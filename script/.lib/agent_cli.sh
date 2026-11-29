@@ -191,6 +191,11 @@ agent_resolve() {
 # nothing: no shell, since git and rg take options that write files or run commands, and for Claude Code none of the
 # project's settings or MCP servers, which would widen that. The caller writes the diff into a file in DIR, and
 # makes DIR no git checkout, so no session-start hook acts there.
+_AGENT_CODEX_NO_SANDBOX='bwrap: .*(namespace|Operation not permitted)'
+_agent_codex_no_sandbox() {
+    echo "Codex cannot start its read-only sandbox here (bubblewrap needs unprivileged user namespaces), so it could review nothing — pick another AGENT_CLI" >&2
+}
+
 _agent_run() {
     local mode="$1" dir="$2" prompt_file work answer status=0
     prompt_file="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"
@@ -212,8 +217,20 @@ _agent_run() {
         ;;
     codex)
         answer="$work/answer.md"
+        if [[ $mode == review ]] && "$AGENT_BIN" sandbox -- true 2>&1 | grep -qE "$_AGENT_CODEX_NO_SANDBOX"; then
+            _agent_codex_no_sandbox
+            rm -rf "$work"
+            return 1
+        fi
         (cd "$dir" && "$AGENT_BIN" exec --sandbox read-only --skip-git-repo-check "$@" \
-            --output-last-message "$answer" -) <"$prompt_file" >/dev/null || status=$?
+            --output-last-message "$answer" -) <"$prompt_file" >/dev/null 2>"$work/log" || status=$?
+        cat "$work/log" >&2
+        # Codex's Linux sandbox needs unprivileged user namespaces; without them every file read fails, and the
+        # answer is a refusal that would otherwise pass for a finished review.
+        if [[ $status -eq 0 && $mode == review ]] && grep -qE "$_AGENT_CODEX_NO_SANDBOX" "$work/log"; then
+            _agent_codex_no_sandbox
+            status=1
+        fi
         if [[ $status -eq 0 ]]; then
             cat "$answer"
         fi

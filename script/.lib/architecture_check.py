@@ -326,7 +326,11 @@ def _metadata_finding(file: Path, line: int, description: str, field: str, value
         return None
     if field == "name" and isinstance(value, ast.Constant) and value.value is None:
         return None
-    hint = "translation_key and icons.json" if field == "icon" else "translation_key"
+    hint = (
+        "translation_key and icons.json (the default of a computed icon property goes into a `fallback_icon=` field)"
+        if field == "icon"
+        else "translation_key"
+    )
     return Finding(str(file), line, f"{description} sets `{field}=` directly — use {hint} instead")
 
 

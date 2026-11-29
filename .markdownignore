@@ -1,0 +1,2 @@
+# Markdown that Prettier and markdownlint skip, on top of the blueprint's ignores; template sync leaves this file alone.
+# gitignore syntax, a directory ends in a slash. Example: docs/user/
