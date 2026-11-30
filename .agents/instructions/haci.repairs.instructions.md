@@ -6,7 +6,7 @@ paths:
   - "custom_components/**/repairs.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v0.5.3 plugins/haci-quality/skills/haci-breaking-changes/references/rules.md sha256:95be685ee291732c — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-quality/skills/haci-breaking-changes/references/rules.md sha256:95be685ee291732c — written by script/haci-vendor, do not edit -->
 
 # Repair issues and flows
 

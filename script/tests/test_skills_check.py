@@ -148,3 +148,33 @@ def test_a_link_into_a_sync_ignored_path_the_project_keeps_is_checked(tmp_path: 
 
     assert result.returncode == 1
     assert "links to a missing file: ../../docs/MISSING_PAGE.md" in result.stdout
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("name", "in_agents", "expected_returncode"),
+    [
+        pytest.param("tibber-periods", True, 0, id="own-skill-in-agents"),
+        pytest.param("tibber-periods", False, 1, id="own-skill-nowhere"),
+        pytest.param("blueprint-extra", True, 1, id="shipped-skill-needs-readme"),
+    ],
+)
+def test_an_own_skill_may_be_listed_in_agents_md_instead_of_the_synced_readme(
+    tmp_path: Path, name: str, *, in_agents: bool, expected_returncode: int
+) -> None:
+    """Every sync replaces the README, so a project skill routed from AGENTS.md passes in an initialised repository."""
+    _write_minimal_skill_repository(tmp_path, blueprint=False)
+    skill_dir = tmp_path / ".agents" / "skills" / name
+    skill_dir.mkdir()
+    (skill_dir / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: Validate the test catalogue behavior.\n---\n\n# A skill\n",
+        encoding="utf-8",
+    )
+    if in_agents:
+        with (tmp_path / "AGENTS.md").open("a", encoding="utf-8") as agents:
+            agents.write(f"\n| periods | [`{name}`](.agents/skills/{name}/SKILL.md) |\n")
+
+    result = subprocess.run([sys.executable, str(CHECKER)], cwd=tmp_path, capture_output=True, text=True, check=False)
+
+    assert result.returncode == expected_returncode, result.stdout
+    assert (f"{name} is not linked from this catalogue" in result.stdout) is (expected_returncode == 1)

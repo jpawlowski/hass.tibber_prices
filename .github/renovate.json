@@ -51,7 +51,7 @@
     },
     {
       "customType": "regex",
-      "description": "The agent plugin marketplace, pinned to one tag in each agent's settings. script/setup/agent-plugins --check fails unless all four move together, so the rule below groups them.",
+      "description": "The agent plugin marketplace, pinned to one major tag in each agent's settings. script/setup/agent-plugins --check fails unless all four move together, so the rule below groups them.",
       "managerFilePatterns": [
         "/(^|/)\\.claude/settings\\.json$/",
         "/(^|/)\\.github/copilot/settings\\.json$/",
@@ -142,7 +142,7 @@
       "matchDepNames": ["node"]
     },
     {
-      "description": "The agent plugins: one pull request that raises the tag in all four settings files. Development tooling, so it stays out of the changelog.",
+      "description": "The agent plugins: one pull request that raises the major tag in all four settings files. Development tooling, so it stays out of the changelog.",
       "matchFileNames": [".claude/settings.json", ".github/copilot/settings.json", ".codex/config.toml", "opencode.json"],
       "matchDatasources": ["github-tags"],
       "groupName": "agent plugins",
@@ -150,6 +150,12 @@
       "prBodyNotes": [
         "Run `script/haci-vendor` on this branch and commit the result: the `haci.*` rules files in `.agents/instructions/` still carry the old tag, and `script/skills-check` fails until they follow."
       ]
+    },
+    {
+      "description": "The pin is a major tag that moves with every release of its major version, which the session-start hook and the haci Rules Update workflow follow. Only the bare major tags are versions here, so a pull request comes for the next one, v2, and never rewrites the pin to an exact release.",
+      "matchFileNames": [".claude/settings.json", ".github/copilot/settings.json", ".codex/config.toml", "opencode.json"],
+      "matchDatasources": ["github-tags"],
+      "versioning": "regex:^v(?<major>\\d+)$"
     },
     {
       "description": "Each release tracks one Home Assistant version. A new release train means raising the minimum in hacs.json, which script/ha-version-sync enforces; a pre-release dependency is closed by the HA stability check workflow.",

@@ -3,14 +3,16 @@ Copy the rules of the pinned haci skills into path-scoped instructions files.
 
 A haci skill keeps its rules in ``references/rules.md``. A plugin cannot ship path-scoped rules, so this writes each one
 to ``.agents/instructions/haci.<topic>.instructions.md`` with the patterns from ``TOPICS`` — they are this repository's
-layout, not the skill's — and the marketplace tag ``.claude/settings.json`` pins. Copilot, VS Code and Claude Code then
-load the rules whenever an agent opens a matching file, with or without the skill.
+layout, not the skill's — and the marketplace tag ``.claude/settings.json`` pins. A major tag such as ``v1`` is resolved
+to the release it points at, which the files are copied from and their marker names. Copilot, VS Code and Claude Code
+then load the rules whenever an agent opens a matching file, with or without the skill.
 
 The tag is read from the settings and nowhere else; the run stops when the Copilot, Codex or OpenCode settings pin
 another one.
 ``HACI_VENDOR_SOURCE`` names a local checkout to read instead of cloning the tag; the marker then says ``<tag>+local``,
 which script/skills-check rejects, so such a file is for trying out a rules change and never passes the gates. The
-marker also carries a digest of the text below it, so a hand edit fails the same check.
+marker also carries a digest of the text below it, so a hand edit fails the same check. ``--behind`` writes nothing: it
+exits 0, and says so, when the files were copied from an older release than the pinned major tag points at now.
 
 Invoked by script/haci-vendor; not intended to be run directly.
 """
@@ -19,6 +21,7 @@ from dataclasses import dataclass
 import hashlib
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -28,6 +31,7 @@ from agent_plugins import (
     CLAUDE_SETTINGS,
     CODEX_CONFIG,
     COPILOT_SETTINGS,
+    MAJOR_TAG,
     OPENCODE_CONFIG,
     Pin,
     _json,
@@ -35,6 +39,8 @@ from agent_plugins import (
     mismatches,
     opencode_pins,
     pins_from_settings,
+    remote_tags,
+    resolve_release,
 )
 
 MARKETPLACE = "ha-custom-integration-skills"
@@ -143,6 +149,24 @@ class VendorError(Exception):
     """The pin or the source cannot produce the rules files."""
 
 
+MARKER_RELEASE = re.compile(r"^<!-- haci-vendor: \S+@(\S+) ", re.MULTILINE)
+
+
+def release_of(pin: Pin) -> Pin:
+    """The pin at the release its ref stands for, so a major tag is copied, and named, as one fixed release."""
+    if not MAJOR_TAG.fullmatch(pin.ref):
+        return pin
+    release = resolve_release(pin.ref, remote_tags(pin.repo))
+    if release is None:
+        raise VendorError(f"{pin.repo} has no release on the commit {pin.ref} points at, or cannot be reached")
+    return Pin(pin.marketplace, pin.repo, release, pin.plugins)
+
+
+def vendored_releases() -> set[str]:
+    """The releases the present haci instructions files name in their markers."""
+    return {match[1] for text in present().values() for match in MARKER_RELEASE.finditer(text)}
+
+
 def pinned() -> Pin:
     """Return the marketplace pin from the Claude settings, after checking the other agents pin the same."""
     pins = pins_from_settings(_json(CLAUDE_SETTINGS))
@@ -225,10 +249,26 @@ def checkout(pin: Pin, into: Path) -> Path:
     return into
 
 
+def behind(pin: Pin) -> int:
+    """Exit 0 and say so when the files predate the release the pinned major tag points at; 1 otherwise or offline."""
+    if not MAJOR_TAG.fullmatch(pin.ref):
+        return 1
+    release = resolve_release(pin.ref, remote_tags(pin.repo, cached=True))
+    have = vendored_releases()
+    if release is None or not have or have == {release}:
+        return 1
+    print(f"the haci rules files are from {', '.join(sorted(have))}; {pin.ref} is {release} now")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     """Write the rules files, or with ``--check`` report where they differ from the pinned tag."""
     try:
         pin = pinned()
+        if "--behind" in argv:
+            return behind(pin)
+        if not os.environ.get("HACI_VENDOR_SOURCE"):
+            pin = release_of(pin)
         with tempfile.TemporaryDirectory() as scratch:
             source = checkout(pin, Path(scratch) / "marketplace")
             if os.environ.get("HACI_VENDOR_SOURCE"):

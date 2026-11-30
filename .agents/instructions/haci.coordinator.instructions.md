@@ -7,7 +7,7 @@ paths:
   - "custom_components/**/api/**/*.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v0.5.3 plugins/haci-build/skills/haci-coordinator-debug/references/rules.md sha256:5918d9d864deda1e — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-coordinator-debug/references/rules.md sha256:5918d9d864deda1e — written by script/haci-vendor, do not edit -->
 
 # Coordinator and API client rules
 

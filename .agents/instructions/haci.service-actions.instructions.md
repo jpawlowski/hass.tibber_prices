@@ -6,7 +6,7 @@ paths:
   - "custom_components/**/service_actions/**/*.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v0.5.3 plugins/haci-build/skills/haci-service-action/references/rules.md sha256:b73894350e2b7218 — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-service-action/references/rules.md sha256:b73894350e2b7218 — written by script/haci-vendor, do not edit -->
 
 # Service action rules
 

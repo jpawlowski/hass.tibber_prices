@@ -1,0 +1,68 @@
+---
+name: haci Rules Update
+
+# The agent settings pin the haci skills to a major tag such as v1, which moves
+# with every release while its name stays the same, so no dependency bot sees
+# the move. This copies the rules of the release the tag points at now into
+# .agents/instructions/ and keeps one pull request open while they differ.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Copy the rules of the pinned release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the update branch
+      pull-requests: write # open the update pull request
+    env:
+      BRANCH: chore/haci-rules
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Copy the rules
+        run: script/haci-vendor
+
+      - name: Open or update the pull request
+        run: |
+          if [[ -z "$(git status --porcelain -- .agents/instructions)" ]]; then
+            echo "The haci rules files match the pinned release" >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          release=$(sed -n 's/^<!-- haci-vendor: [^@]*@\([^ ]*\) .*/\1/p' \
+            .agents/instructions/haci.*.instructions.md | sort -u | head -1)
+          title="chore: copy the haci rules of ${release}"
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --quiet -B "${BRANCH}"
+          git add .agents/instructions
+          git commit --quiet -m "${title}"
+          git push --quiet --force origin "HEAD:${BRANCH}"
+          open=$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${BRANCH}" --state open \
+            --json number --jq '.[].number')
+          if [[ -z "${open}" ]]; then
+            body="The pinned major tag of the haci skills points at ${release} now. script/haci-vendor copied its"
+            body+=" rules into .agents/instructions/. Checks do not start for a pull request this workflow opens:"
+            body+=" close and reopen it to run them."
+            gh pr create --repo "${GITHUB_REPOSITORY}" --head "${BRANCH}" --title "${title}" --body "${body}"
+            gh pr edit "${BRANCH}" --repo "${GITHUB_REPOSITORY}" --add-label tooling ||
+              echo "::notice::No tooling label in this repository; the pull request stays unlabelled"
+          else
+            gh pr edit "${BRANCH}" --repo "${GITHUB_REPOSITORY}" --title "${title}"
+          fi
+          echo "Copied the rules of ${release}" >> "${GITHUB_STEP_SUMMARY}"

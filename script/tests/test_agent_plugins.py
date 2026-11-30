@@ -306,7 +306,9 @@ def test_failed_claude_install_is_not_reported_as_done(
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("name", ["agent_plugins.py", "claude_project_settings.py", "sync_carry_over.py"])
+@pytest.mark.parametrize(
+    "name", ["agent_plugins.py", "claude_project_settings.py", "haci_vendor.py", "sync_carry_over.py"]
+)
 def test_setup_modules_parse_on_an_older_python(name: str) -> None:
     """A cloud environment's setup script runs these with the system python3, before mise installs Python 3.14."""
     source = (MODULE.parent / name).read_text(encoding="utf-8")
@@ -350,3 +352,110 @@ def test_strict_fails_unless_claude_code_got_every_plugin(monkeypatch: pytest.Mo
     monkeypatch.setattr(agent_plugins, "install", lambda _pins: False)
     assert agent_plugins.main(["--strict"]) == agent_plugins.EXIT_CLAUDE_NOT_INSTALLED
     assert agent_plugins.main([]) == 0
+
+
+LS_REMOTE = "c1\trefs/tags/v1\nc2\trefs/tags/v1^{}\nc2\trefs/tags/v1.0.1\nc0\trefs/tags/v1.0.0\n"
+
+
+@pytest.mark.unit
+def test_remote_tags_map_an_annotated_tag_to_its_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An annotated tag lists its own object first and the commit as ^{}; only the commit can be compared."""
+    monkeypatch.chdir(tmp_path)
+    calls = []
+
+    def ls_remote(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, LS_REMOTE, "")
+
+    monkeypatch.setattr(agent_plugins.subprocess, "run", ls_remote)
+    expected = {"v1": "c2", "v1.0.1": "c2", "v1.0.0": "c0"}
+    assert agent_plugins.remote_tags("someone/example-skills", cached=True) == expected
+    assert agent_plugins.remote_tags("someone/example-skills", cached=True) == expected
+    assert len(calls) == 1, "the second check within ten minutes reads the cache"
+    assert agent_plugins.remote_tags("someone/example-skills") == expected
+    assert len(calls) == 2, "a run that acts on the answer asks afresh"
+
+
+@pytest.mark.unit
+def test_remote_tags_offline_is_empty_and_waited_for_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Offline means no tags; the hook's second check reads that from the cache instead of timing out again."""
+    monkeypatch.chdir(tmp_path)
+    calls = []
+
+    def offline(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 128, "", "offline")
+
+    monkeypatch.setattr(agent_plugins.subprocess, "run", offline)
+    assert agent_plugins.remote_tags("someone/example-skills", cached=True) == {}
+    assert agent_plugins.remote_tags("someone/example-skills", cached=True) == {}
+    assert len(calls) == 1
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("ref", "tags", "release"),
+    [
+        pytest.param(
+            "v1", {"v1": "c2", "v1.0.0": "c1", "v1.0.1": "c2", "v1.0.10": "c2"}, "v1.0.10", id="newest-on-commit"
+        ),
+        pytest.param("v1", {"v1": "c2", "v1.0.0": "c1"}, None, id="no-release-on-commit"),
+        pytest.param("v1", {}, None, id="offline"),
+        pytest.param("v1", {"v1": "c3", "v10.0.0": "c3"}, None, id="other-major"),
+        pytest.param("v1.0.0", {}, "v1.0.0", id="exact-tag"),
+    ],
+)
+def test_a_major_tag_resolves_to_the_release_on_its_commit(ref: str, tags: dict, release: str | None) -> None:
+    """v1 stands for the newest vX.Y.Z on its commit; an exact tag stands for itself."""
+    assert agent_plugins.resolve_release(ref, tags) == release
+
+
+MAJOR = {
+    **SETTINGS,
+    "extraKnownMarketplaces": {
+        MARKET: {"source": {**SETTINGS["extraKnownMarketplaces"][MARKET]["source"], "ref": "v1"}}
+    },
+}
+LOCAL_MAJOR = {"extraKnownMarketplaces": {MARKET: {"source": {"source": "github", "ref": "v1"}}}}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("moved", "expected"), [(True, [MARKET]), (False, [])])
+def test_a_major_tag_that_moved_on_counts_as_moved(
+    monkeypatch: pytest.MonkeyPatch, moved: bool, expected: list[str]
+) -> None:
+    """The local ref still reads v1 after a release, so only the commit can tell the plugins fell behind."""
+    monkeypatch.setattr(agent_plugins, "major_tag_moved", lambda _pin, **_: moved)
+    pins = agent_plugins.pins_from_settings(MAJOR)
+    assert agent_plugins.moved_marketplaces(pins, LOCAL_MAJOR) == expected
+    assert agent_plugins.moved_marketplaces(pins, {}) == expected, "Claude Code added it from the project settings"
+    local_checkout = {"extraKnownMarketplaces": {MARKET: {"source": {"source": "directory", "path": "../skills"}}}}
+    assert agent_plugins.moved_marketplaces(pins, local_checkout) == []
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("installed", "remote", "moved"),
+    [("c1", "c2", True), ("c2", "c2", False), (None, "c2", False), ("c1", None, False)],
+)
+def test_major_tag_moved_compares_the_installed_commit(
+    monkeypatch: pytest.MonkeyPatch, installed: str | None, remote: str | None, moved: bool
+) -> None:
+    """Moved only when both commits are known and differ; offline or never installed is not moved."""
+    monkeypatch.setattr(agent_plugins, "_installed_commit", lambda _name: installed)
+    monkeypatch.setattr(agent_plugins, "remote_tags", lambda _repo, **_: {"v1": remote} if remote else {})
+    (pin,) = agent_plugins.pins_from_settings(MAJOR)
+    assert agent_plugins.major_tag_moved(pin) is moved
+    exact = agent_plugins.Pin(MARKET, "someone/example-skills", "v1.2.0", ())
+    assert agent_plugins.major_tag_moved(exact) is False
+
+
+@pytest.mark.unit
+def test_a_refresh_pulls_the_marketplace_and_updates_installed_plugins() -> None:
+    """The ref is unchanged, so marketplace add alone would keep the old checkout."""
+    (pin,) = agent_plugins.pins_from_settings(MAJOR)
+    installed = {f"plan@{MARKET}", f"review@{MARKET}"}
+    commands = agent_plugins.claude_commands(pin, LOCAL_MAJOR, installed, refresh=True)
+    assert ["claude", "plugin", "marketplace", "update", MARKET] in commands
+    assert ["claude", "plugin", "update", f"plan@{MARKET}", "--scope", "local"] in commands
+    assert len(agent_plugins.claude_commands(pin, LOCAL_MAJOR, installed)) == 1

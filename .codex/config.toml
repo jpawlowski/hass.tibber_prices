@@ -1,7 +1,7 @@
 [marketplaces.ha-custom-integration-skills]
 source_type = "git"
 source = "https://github.com/jpawlowski/ha-custom-integration-skills.git"
-ref = "v0.5.3"
+ref = "v1"
 
 [plugins."haci-build@ha-custom-integration-skills"]
 enabled = true
