@@ -15,9 +15,13 @@
 #   dev_access_token       the token itself, mode 0600
 #   dev_access_token.json  non-secret metadata, mode 0600
 #
+# On a config directory with no user yet it first creates the owner account,
+# with a random password in config/.storage/dev_password (see seed_auth.py).
+#
 # Environment:
 #   HA_DEV_TOKEN=0        skip entirely (opt out via script/hooks/develop.pre.sh)
 #   HA_DEV_TOKEN_DAYS=30  token lifetime in days
+#   HA_DEV_USER=dev       name of that owner account; 0 creates none
 #
 # Usage:
 #   ./script/setup/seed-auth [--force] [--revoke]
@@ -36,6 +40,7 @@ cd "$SCRIPT_DIR/../.."
 source "$SCRIPT_DIR/../.lib/output.sh"
 
 TOKEN_FILE="$(ha_config_dir)/.storage/dev_access_token"
+PASSWORD_FILE="$(ha_config_dir)/.storage/dev_password"
 
 run_hook "setup/seed-auth" "pre"
 
@@ -45,11 +50,17 @@ if [[ ${HA_DEV_TOKEN:-1} == "0" ]]; then
 fi
 
 # config/* is gitignored, but that is a default rather than a control, and
-# `git add -f` defeats it. This token is a Home Assistant admin credential.
+# `git add -f` defeats it. Both are Home Assistant admin credentials.
 if git ls-files --error-unmatch "$TOKEN_FILE" >/dev/null 2>&1; then
     log_error "$TOKEN_FILE is tracked by git - it is a Home Assistant admin credential"
     log_step "Untrack it:  git rm --cached $TOKEN_FILE"
     log_step "Then revoke: ./script/setup/seed-auth --revoke"
+    exit 1
+fi
+if git ls-files --error-unmatch "$PASSWORD_FILE" >/dev/null 2>&1; then
+    log_error "$PASSWORD_FILE is tracked by git - it is the password of a Home Assistant administrator"
+    log_step "Untrack it:  git rm --cached $PASSWORD_FILE"
+    log_step "Then change the password in Home Assistant, or start over: ./script/setup/reset"
     exit 1
 fi
 
@@ -70,7 +81,7 @@ case "$status" in
     ;;
 11)
     log_info "Development token skipped - $message"
-    log_step "Start Home Assistant with ./script/develop and complete onboarding in the browser"
+    log_step "HA_DEV_USER=0 creates no account: complete the onboarding in the browser after ./script/develop"
     log_step "Restart it once afterwards and the token is minted automatically"
     ;;
 12)

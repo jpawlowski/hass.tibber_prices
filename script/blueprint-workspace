@@ -1,0 +1,43 @@
+#!/bin/bash
+
+# script/blueprint-workspace: Clone the repositories the blueprint is developed together with
+#
+# Blueprint only: initialize.sh removes it, together with ha-blueprint.code-workspace, and .devcontainer/post-create.sh
+# runs it while it exists. Clones each neighbour repository into .local/workspace/<name>, which is gitignored and on
+# the host mount, so a dev container rebuild keeps the clones and their unpushed work. A clone that exists is left
+# alone; a failed clone is reported and skipped. Each clone gets the git hooks its own .pre-commit-config.yaml declares,
+# since this checkout's agent hooks refuse a push from a repository without its pre-push hook.
+#
+# Usage:
+#   ./script/blueprint-workspace
+#
+# Then open ha-blueprint.code-workspace (File > Open Workspace from File) for all of them in one window.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR/.."
+
+# shellcheck source=script/.lib/output.sh
+source "$SCRIPT_DIR/.lib/output.sh"
+
+NEIGHBOURS=(
+    jpawlowski/ha-custom-integration-skills
+    jpawlowski/ha.blueprint_collection
+)
+
+mkdir -p .local/workspace
+for repo in "${NEIGHBOURS[@]}"; do
+    target=".local/workspace/${repo#*/}"
+    if [[ -d $target/.git ]]; then
+        log_info "$target is already there"
+    elif GIT_TERMINAL_PROMPT=0 git clone --quiet "https://github.com/$repo.git" "$target"; then
+        log_success "Cloned $repo into $target"
+    else
+        log_warning "Could not clone $repo; run script/blueprint-workspace again once GitHub is reachable"
+        continue
+    fi
+    if [[ -f $target/.pre-commit-config.yaml && ! -e $target/.git/hooks/pre-push ]] && command -v prek >/dev/null 2>&1; then
+        (cd "$target" && prek install --quiet) || log_warning "Could not install the git hooks in $target; run prek install there"
+    fi
+done

@@ -27,15 +27,19 @@ ha_envs_install() {
 VERSIONS = {"STUB_MINIMUM": "2026.11.2", "STUB_LATEST": "2026.11.2", "STUB_BETA": "2026.12.0b1"}
 
 
-def _outside_container() -> dict[str, str]:
-    """The environment without what marks a dev container or CI, so the venv root is the test's own."""
+def _outside_container(workdir: Path) -> dict[str, str]:
+    """The environment without what marks a dev container or CI, so the venv root is the test's own.
+
+    HOME moves into workdir as well: resolve_venv_path falls back to ~/ha-venv, and the developer's own environment
+    there would otherwise decide which slot the test starts from.
+    """
     hidden = {"REMOTE_CONTAINERS", "CODESPACES", "GITHUB_ACTIONS", "VIRTUAL_ENV"}
-    return {k: v for k, v in os.environ.items() if k not in hidden}
+    return {**{k: v for k, v in os.environ.items() if k not in hidden}, "HOME": str(workdir)}
 
 
 def _bash(workdir: Path, commands: str, **stubs: str) -> subprocess.CompletedProcess[str]:
     """Run commands with the library and the stubs loaded, in workdir, outside any dev container or CI."""
-    env = _outside_container()
+    env = _outside_container(workdir)
     script = "\n".join(
         [
             "set -euo pipefail",
@@ -146,6 +150,44 @@ def test_a_failed_build_keeps_the_previous_version(workdir: Path) -> None:
     assert result.returncode == 1
     assert _slot(workdir, "beta") == "2026.12.0b1"
     assert _versions(workdir) == ["2026.12.0b1"]
+
+
+def _install(workdir: Path, *, download: str = "-", uv: str = "-") -> subprocess.CompletedProcess[str]:
+    """Build 2026.11.2 with the real install; the _download and uv stubs record calls and fail on a name ending."""
+    script = f"""
+source {LIB / "ha_envs.sh"}
+ha_envs_create_venv() {{ mkdir -p "$1/bin"; }}
+_download() {{ [[ $1 == *"{download}" ]] && return 1; echo "download $1" >>"$PWD/calls"; touch "$2"; }}
+uv() {{ [[ "$*" == *"{uv}" ]] && return 1; echo "uv $*" >>"$PWD/calls"; }}
+ha_envs_build 2026.11.2
+"""
+    return _bash(workdir, script)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "failing",
+    [{"download": "/requirements_test.txt"}, {"uv": "/requirements_all.txt"}],
+    ids=["download", "uv-pip-install"],
+)
+def test_a_failed_install_step_fails_the_build(workdir: Path, failing: dict[str, str]) -> None:
+    """Any step that fails ends the install, so the build is removed and never marked complete."""
+    result = _install(workdir, **failing)
+
+    assert result.returncode == 1
+    assert "Could not build the Home Assistant 2026.11.2 environment" in result.stdout + result.stderr
+    assert not (_root(workdir) / "versions" / "2026.11.2").exists()
+    assert "homeassistant==2026.11.2" not in (workdir / "calls").read_text(encoding="utf-8")
+
+
+@pytest.mark.unit
+def test_a_complete_install_marks_the_build(workdir: Path) -> None:
+    """With every step succeeding, the install ends with Home Assistant itself and the build is marked."""
+    result = _install(workdir)
+
+    assert result.returncode == 0, result.stderr
+    assert (_root(workdir) / "versions" / "2026.11.2" / ".ha-version").read_text(encoding="utf-8") == "2026.11.2\n"
+    assert (workdir / "calls").read_text(encoding="utf-8").splitlines()[-1] == "uv pip install homeassistant==2026.11.2"
 
 
 @pytest.mark.unit
@@ -431,7 +473,7 @@ def _run_script(workdir: Path, name: str, *args: str) -> subprocess.CompletedPro
     return subprocess.run(
         [str(workdir / "script" / name), *args],
         cwd=workdir,
-        env=_outside_container(),
+        env=_outside_container(workdir),
         capture_output=True,
         text=True,
         check=False,
@@ -645,3 +687,53 @@ def test_the_test_pin_keeps_a_nightly_and_drops_a_repackaging(workdir: Path, pin
     (workdir / "requirements_test.txt").write_text(f"pytest-homeassistant=={pin}\n", encoding="utf-8")
 
     assert _bash(workdir, "ha_test_pin_version").stdout == f"{named}\n"
+
+
+INSTALL_STUBS = """
+_use_venv() { :; }
+_download() { : >"$2"; }
+uv() { [[ " $* " != *" --override "* ]] || return 1; echo "uv $*" >>uv.calls; }
+"""
+
+
+def _install_without_plugin(workdir: Path, version: str) -> subprocess.CompletedProcess[str]:
+    """Run the real ha_envs_install with uv, downloads and the venv stubbed, and no plugin release for version."""
+    (workdir / "requirements_dev.txt").write_text("", encoding="utf-8")
+    (workdir / "requirements_test.txt").write_text("pytest-homeassistant==2026.11.2\n", encoding="utf-8")
+    script = "\n".join(
+        [
+            "set -euo pipefail",
+            *(f"source {LIB / name}" for name in ("output.sh", "ha_envs.sh")),
+            INSTALL_STUBS,
+            f"ha_envs_install {workdir / 'venv'} {version}",
+        ]
+    )
+    return subprocess.run(
+        ["bash", "-c", script],
+        cwd=workdir,
+        env=_outside_container(workdir),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.unit
+def test_install_stops_when_the_fixtures_are_newer_than_the_minimum(workdir: Path) -> None:
+    """2026.9 under the 2026.11 fixtures cannot run a test, so building it would only hide the problem."""
+    result = _install_without_plugin(workdir, "2026.9.4")
+
+    assert result.returncode == 1
+    output = result.stdout + result.stderr
+    assert "raise homeassistant in hacs.json to 2026.11.0" in output
+    assert "homeassistant==2026.9.4" not in (workdir / "uv.calls").read_text(encoding="utf-8")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("version", ["2026.11.0", "2026.12.0b1"])
+def test_install_falls_back_to_the_pinned_fixtures_on_the_same_or_a_newer_release(workdir: Path, version: str) -> None:
+    """A patch release without its own plugin, or a newer Home Assistant, still runs the pinned fixtures."""
+    result = _install_without_plugin(workdir, version)
+
+    assert result.returncode == 0, result.stderr
+    assert f"homeassistant=={version}" in (workdir / "uv.calls").read_text(encoding="utf-8")
