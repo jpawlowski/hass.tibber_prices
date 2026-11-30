@@ -1,7 +1,7 @@
 ---
 # A squash merge turns the pull request's title into the commit on main, a rebase merge keeps each of its commits, and
 # release-please reads either for the version and the changelog. The rules come from the base branch, so a pull request
-# cannot loosen them for itself.
+# cannot loosen them for itself — except the first one of an import, while the base branch has no rules to give.
 
 name: PR Title
 
@@ -33,10 +33,28 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      # Before an import is merged the base branch has no tooling yet; the pull request brings its own then.
+      - name: Checkout the pull request's commitlint rules
+        if: ${{ hashFiles('package.json') == '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: .pr-head
+          persist-credentials: false
+          sparse-checkout: |
+            package.json
+            package-lock.json
+            .commitlintrc.json
+          sparse-checkout-cone-mode: false
+
       - name: Check the title against the commit message rules
         env:
           TITLE: ${{ github.event.pull_request.title }}
         run: |
+          if [[ ! -f package.json ]]; then
+            echo "::notice::The base branch has no package.json yet — checking with the pull request's commitlint rules"
+            cp .pr-head/package.json .pr-head/package-lock.json .pr-head/.commitlintrc.json .
+          fi
           npm ci --ignore-scripts --no-audit --no-fund >/dev/null
           printf '%s\n' "${TITLE}" | npx --no-install commitlint --verbose
 

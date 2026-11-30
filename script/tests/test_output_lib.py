@@ -64,6 +64,19 @@ def test_dead_process_counts_as_failed(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.skipif(not Path("/proc/stat").exists(), reason="needs the boot time from /proc/stat")
+def test_a_run_from_before_this_boot_counts_as_none(tmp_path: Path) -> None:
+    """A cloud snapshot can carry the status of a run it interrupted; that run is gone, not failed, so it starts again."""
+    (tmp_path / ".local").mkdir()
+    status = tmp_path / ".local" / "setup.status"
+    status.write_text("running\n", encoding="utf-8")
+    (tmp_path / ".local" / "setup.pid").write_text("999999999\n", encoding="utf-8")
+    os.utime(status, (1_000_000_000, 1_000_000_000))
+
+    assert _bash(tmp_path, "run_state setup").stdout == ""
+
+
+@pytest.mark.unit
 def test_exclusive_run_refuses_a_second_one(tmp_path: Path) -> None:
     """While a run is alive, an exclusive second one stops instead of competing for the environment."""
     with subprocess.Popen(["sleep", "10"]) as alive:

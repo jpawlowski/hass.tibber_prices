@@ -242,7 +242,7 @@ run_hook() {
 }
 
 # Print how the last run of a script that calls track_run went: running, done, failed or nothing. A run whose process
-# is gone without recording an end counts as failed.
+# is gone without recording an end counts as failed — or as nothing when it began before this machine booted.
 run_state() {
     local state pid
     state="$(cat ".local/$1.status" 2>/dev/null || true)"
@@ -250,9 +250,21 @@ run_state() {
         pid="$(cat ".local/$1.pid" 2>/dev/null || true)"
         if [[ -z $pid ]] || ! kill -0 "$pid" 2>/dev/null; then
             state="failed"
+            # A cloud session starts from a snapshot that can hold the status of a run the snapshot interrupted.
+            if _written_before_boot ".local/$1.status"; then
+                state=""
+            fi
         fi
     fi
     printf '%s' "$state"
+}
+
+# Whether a file was last written before this machine booted; false where the boot time is unknown (macOS).
+_written_before_boot() {
+    local booted written
+    booted="$(awk '/^btime / { print $2 }' /proc/stat 2>/dev/null)" || return 1
+    written="$(stat -c %Y "$1" 2>/dev/null)" || return 1
+    [[ -n $booted && -n $written ]] && ((written < booted))
 }
 
 # Record this script's run in .local/<name>.status and .local/<name>.pid, and its outcome when it exits. With

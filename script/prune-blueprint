@@ -9,12 +9,16 @@
 # Refuses to run while initialize.sh exists, because that is the blueprint or a copy that
 # has not been initialised yet.
 #
+# In an initialised repository it removes only what a sync brought: a path that
+# .templatesyncignore already lists, or that exists on --base, is the project's own and stays.
+#
 # Usage:
-#   ./script/prune-blueprint [--apply]
+#   ./script/prune-blueprint [--apply] [--base <ref>]
 #
 # Examples:
-#   ./script/prune-blueprint           # Show what would be removed
-#   ./script/prune-blueprint --apply   # Remove it
+#   ./script/prune-blueprint                             # Show what would be removed
+#   ./script/prune-blueprint --apply                     # Remove it
+#   ./script/prune-blueprint --apply --base origin/main  # On a sync branch: keep what main already had
 
 set -euo pipefail
 
@@ -34,6 +38,8 @@ PRUNE_PATHS=(
 )
 PROJECT_OWNED_PATHS=(
     ".devcontainer/project-feature"
+    ".claude/settings.project.json"
+    ".markdownignore"
 )
 SECTION_FILE=".agents/skills/README.md"
 SECTION_START="<!-- blueprint-only:start -->"
@@ -42,26 +48,56 @@ SYNC_IGNORE=".templatesyncignore"
 
 APPLY=false
 ALLOW_UNINITIALIZED=false
-for arg in "$@"; do
-    case "$arg" in
+BASE=""
+while (($#)); do
+    case "$1" in
     --apply) APPLY=true ;;
     --allow-uninitialized) ALLOW_UNINITIALIZED=true ;; # initialize.sh only
+    --base)
+        [[ -n ${2:-} ]] || die "--base needs a git ref"
+        BASE=$2
+        shift
+        ;;
     *)
-        log_error "Unknown argument: $arg"
+        log_error "Unknown argument: $1"
         exit 2
         ;;
     esac
+    shift
 done
+if [[ -n $BASE ]] && ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
+    die "--base $BASE is not a commit here"
+fi
 
 if [[ -e initialize.sh && $ALLOW_UNINITIALIZED == false ]]; then
     log_error "initialize.sh exists: this is the blueprint or a copy that is not initialised yet. Nothing was changed."
     exit 1
 fi
 
+sync_ignore_lists() {
+    [[ -f $SYNC_IGNORE ]] && grep -qxF -e "$1" -e "$1/" "$SYNC_IGNORE"
+}
+
+# Whether path belongs to the project: the sync never brings a path .templatesyncignore lists, and a path on the base
+# branch was there before the sync. initialize.sh removes the blueprint's own copies, so it skips this.
+project_owns() {
+    local path=$1
+    [[ -e initialize.sh ]] && return 1
+    if sync_ignore_lists "$path"; then
+        log_info "Keeping $path: $SYNC_IGNORE lists it, so the sync did not bring it"
+        return 0
+    fi
+    if [[ -n $BASE ]] && git cat-file -e "$BASE:$path" 2>/dev/null; then
+        log_info "Keeping $path: it exists on $BASE"
+        return 0
+    fi
+    return 1
+}
+
 found=0
 
 for path in "${PRUNE_PATHS[@]}"; do
-    if [[ -e $path ]]; then
+    if [[ -e $path ]] && ! project_owns "$path"; then
         found=$((found + 1))
         if $APPLY; then
             rm -rf -- "$path"
@@ -99,7 +135,7 @@ fi
 if [[ -f $SYNC_IGNORE ]]; then
     missing=()
     for path in "${PRUNE_PATHS[@]}" "${PROJECT_OWNED_PATHS[@]}"; do
-        if ! grep -qxF -e "$path" -e "$path/" "$SYNC_IGNORE"; then
+        if ! sync_ignore_lists "$path"; then
             missing+=("$path")
             $APPLY || log_info "Would add $path to $SYNC_IGNORE"
         fi

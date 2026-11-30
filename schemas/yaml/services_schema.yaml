@@ -4,6 +4,68 @@ $schema: http://json-schema.org/draft-07/schema#
 title: Home Assistant Service Actions Definition
 description: Schema for Home Assistant services.yaml file that defines service actions for custom integrations
 
+definitions:
+  device_filter:
+    type: object
+    description: Filter devices by their properties
+    additionalProperties: false
+    properties:
+      integration:
+        type: string
+        description: Integration linked to the device through a config entry
+      manufacturer:
+        type: string
+      model:
+        type: string
+      model_id:
+        type: string
+
+  device_filters:
+    oneOf:
+      - $ref: "#/definitions/device_filter"
+      - type: array
+        items:
+          $ref: "#/definitions/device_filter"
+
+  entity_filter:
+    type: object
+    description: Filter entities by their properties
+    additionalProperties: false
+    properties:
+      integration:
+        type: string
+      domain:
+        $ref: "#/definitions/string_or_list"
+      device_class:
+        $ref: "#/definitions/string_or_list"
+      unit_of_measurement:
+        $ref: "#/definitions/string_or_list"
+      supported_features:
+        type: array
+        items:
+          oneOf:
+            - type: string
+            - type: number
+            - type: array
+              items:
+                oneOf:
+                  - type: string
+                  - type: number
+
+  entity_filters:
+    oneOf:
+      - $ref: "#/definitions/entity_filter"
+      - type: array
+        items:
+          $ref: "#/definitions/entity_filter"
+
+  string_or_list:
+    oneOf:
+      - type: string
+      - type: array
+        items:
+          type: string
+
 type: object
 patternProperties:
   "^[a-z][a-z0-9_]*$":
@@ -25,59 +87,12 @@ patternProperties:
         additionalProperties: false
         properties:
           entity:
-            type: object
-            description: Entity selector configuration
-            additionalProperties: false
-            properties:
-              domain:
-                oneOf:
-                  - type: string
-                  - type: array
-                    items:
-                      type: string
-                description: Filter entities by domain(s)
-
-              integration:
-                type: string
-                description: Filter entities by integration
-
-              device_class:
-                oneOf:
-                  - type: string
-                  - type: array
-                    items:
-                      type: string
-                description: Filter entities by device class(es)
-
-              supported_features:
-                type: array
-                description: Filter by required supported features. Each item is either a single feature or a list of features (AND logic).
-                items:
-                  oneOf:
-                    - type: string
-                    - type: number
-                    - type: array
-                      items:
-                        oneOf:
-                          - type: string
-                          - type: number
+            $ref: "#/definitions/entity_filters"
+            description: Offer only entities matching these filters (one filter or a list of them)
 
           device:
-            type: object
-            description: Device selector configuration
-            additionalProperties: false
-            properties:
-              integration:
-                type: string
-                description: Filter devices by integration
-
-              manufacturer:
-                type: string
-                description: Filter devices by manufacturer
-
-              model:
-                type: string
-                description: Filter devices by model
+            $ref: "#/definitions/device_filters"
+            description: Offer only devices matching these filters (one filter or a list of them)
 
           area:
             type: object
@@ -176,33 +191,28 @@ patternProperties:
                           type: string
 
                   device:
-                    type: object
+                    type: [object, "null"]
                     description: Device selector with filtering options
                     additionalProperties: false
                     properties:
-                      integration:
-                        type: string
-                      manufacturer:
-                        type: string
-                      model:
-                        type: string
+                      filter:
+                        $ref: "#/definitions/device_filters"
+                        description: Offer only devices matching one of these filters
+                      entity:
+                        $ref: "#/definitions/entity_filters"
+                        description: Offer only devices with an entity matching one of these filters
                       multiple:
                         type: boolean
-                      entity:
-                        type: object
-                        properties:
-                          domain:
-                            oneOf:
-                              - type: string
-                              - type: array
-                                items:
-                                  type: string
-                          device_class:
-                            oneOf:
-                              - type: string
-                              - type: array
-                                items:
-                                  type: string
+                        description: Allow selecting more than one device
+                      integration:
+                        type: string
+                        description: Legacy, feature-frozen filter; prefer filter.integration
+                      manufacturer:
+                        type: string
+                        description: Legacy, feature-frozen filter; prefer filter.manufacturer
+                      model:
+                        type: string
+                        description: Legacy, feature-frozen filter; prefer filter.model
 
                   area:
                     type: object

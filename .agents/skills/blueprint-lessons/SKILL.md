@@ -18,7 +18,7 @@ it lives where the next agent working on that code will meet it.
 
 **Read first:** the rule-versus-procedure split in `AGENTS.md` › _Where the rules live_ and the comment gates in
 [`blueprint.comments`](../../instructions/blueprint.comments.instructions.md). Decisions — a trade-off that was
-chosen — are [`ha-planning`](../ha-planning/references/decision-records.md), not this.
+chosen — are [`blueprint-decisions`](../blueprint-decisions/SKILL.md), not this.
 
 ## 0. Most lessons need no file
 
@@ -52,7 +52,7 @@ following. Growth is the failure mode to guard against, not forgetting.
    if an agent could make it again elsewhere, the lesson needs a home (§2). One earlier fix of a different cause in the
    same file does not.
 
-4. **Regression test** per [`ha-testing`](../ha-testing/SKILL.md).
+4. **Regression test** per `haci-testing`.
 
 ## 2. Where a lesson goes
 
@@ -64,7 +64,7 @@ Cheapest durable home first. Take the first that can hold it:
 | The area's project instructions file (§3)                                                     | The mistake belongs to an area of the code and no check catches it                                                    |
 | A SYMPTOMS clause in a project skill's description                                            | The mistake happens during a kind of task, whatever file it touches                                                   |
 | A code comment with the issue URL                                                             | Only a workaround for an external bug ([`blueprint.comments`](../../instructions/blueprint.comments.instructions.md)) |
-| A decision record                                                                             | Only when a trade-off was chosen ([`ha-planning`](../ha-planning/SKILL.md))                                           |
+| A decision record                                                                             | Only when a trade-off was chosen ([`blueprint-decisions`](../blueprint-decisions/SKILL.md))                           |
 | `AGENTS.md`                                                                                   | Only when it bears on most sessions — `AGENTS.md` costs context in every one                                          |
 
 Never only in your own memory — `AGENTS.md` › _When instructions conflict with a request_ says why.
@@ -115,7 +115,7 @@ Most still have one place they start from. Take the first that fits:
   that area (`api`, `coordinator`), and a test there holds it.
 - **It happens during a task, whatever file it touches** → the project skill for that task, if one exists; otherwise
   the area file of the files that task changes.
-- **It is a word of the domain** → `docs/development/GLOSSARY.md` ([`ha-grill`](../ha-grill/SKILL.md)).
+- **It is a word of the domain** → `docs/development/GLOSSARY.md` (`haci-grill`, where the plugin is on).
 - **It holds in almost every session** → `AGENTS.md`.
 
 The list is closed: no `LESSONS.md`, no rules folder of its own, no second always-loaded file, no nested `AGENTS.md`.
@@ -151,7 +151,7 @@ than mid-task.
 - **A rule found false while editing the code it governs** is fixed in that change.
 - **After a template-sync pull request or a Home Assistant version bump**, check the project's own files against the
   shipped ones they extend: a shipped file may now cover them, or contradict them.
-- **Prune** whenever a rule goes in, and with every release review ([`ha-quality-review`](../ha-quality-review/SKILL.md)):
+- **Prune** whenever a rule goes in, and with every release review (`haci-quality-review`):
   a rule a check now enforces, or that the code no longer needs, goes; bullets that state one rule twice merge. Past
   about fifteen bullets in one `## Traps`, consolidate before adding. A shorter set that is followed beats a complete
   one that is not.

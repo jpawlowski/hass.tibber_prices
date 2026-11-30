@@ -230,3 +230,30 @@ def test_allows_scoped_device_registry_lookup(tmp_path: Path) -> None:
 
     assert result.returncode == 0
     assert "no architecture findings" in result.stdout
+
+
+@pytest.mark.unit
+def test_accepts_a_fallback_icon_for_a_computed_icon(tmp_path: Path) -> None:
+    """The sanctioned home of a computed icon's default passes, and a rejected icon= points at it."""
+    accepted = _run_checker(
+        tmp_path,
+        "from dataclasses import dataclass\n"
+        "from homeassistant.components.sensor import SensorEntityDescription\n"
+        "@dataclass(frozen=True, kw_only=True)\n"
+        "class MyDescription(SensorEntityDescription):\n"
+        "    fallback_icon: str | None = None\n"
+        'MyDescription(key="x", fallback_icon="mdi:test")\n',
+    )
+    assert accepted.returncode == 0, accepted.stdout
+
+
+@pytest.mark.unit
+def test_a_rejected_icon_names_fallback_icon(tmp_path: Path) -> None:
+    """Whoever hits the rule learns where the default of a computed icon belongs."""
+    result = _run_checker(
+        tmp_path,
+        "from homeassistant.components.sensor import SensorEntityDescription\n"
+        'SensorEntityDescription(key="x", icon="mdi:test")\n',
+    )
+    assert result.returncode == 1
+    assert "fallback_icon=" in result.stdout
