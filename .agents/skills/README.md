@@ -16,7 +16,6 @@ any of it in your own repository, see [`../README.md`](../README.md). This file 
 | [`blueprint-release`](blueprint-release/SKILL.md)           | cutting a release, commit messages, changelog, release notes               |
 | [`blueprint-tooling`](blueprint-tooling/SKILL.md)           | validation scripts, hook scripts, dependencies, template sync              |
 | [`blueprint-update`](blueprint-update/SKILL.md)             | carrying over blueprint changes the template sync cannot deliver           |
-| [`tibber-periods`](tibber-periods/SKILL.md)                 | changing or debugging the best and peak price period calculation           |
 
 ## Naming
 
@@ -29,7 +28,9 @@ Two namespaces are in use, by topic rather than by origin:
 
 Both are reserved for skills that ship with the blueprint. **Give your own skills a different prefix** — your
 integration's short name works well. That keeps a future blueprint skill from colliding with yours, and makes it
-obvious in a listing which skills you own.
+obvious in a listing which skills you own. List your own skill in the routing table of `AGENTS.md`, not in this file:
+template sync replaces this catalogue, and in an initialised repository `script/skills-check` accepts a project skill
+from either.
 
 The directory name is also the invocation name (`/blueprint-release`), so keep it short and stable. Renaming a skill changes
 how people invoke it and silently breaks any `.templatesyncignore` entry that pinned the old path.

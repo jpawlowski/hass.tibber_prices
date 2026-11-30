@@ -6,7 +6,7 @@ paths:
   - "**/manifest.json"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v0.5.3 plugins/haci-build/skills/haci-config-flow/references/rules.manifest.md sha256:38b5cbb99ae2a19a — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-config-flow/references/rules.manifest.md sha256:38b5cbb99ae2a19a — written by script/haci-vendor, do not edit -->
 
 # Manifest rules
 

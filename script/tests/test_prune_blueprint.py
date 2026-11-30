@@ -244,6 +244,30 @@ def test_the_catalogue_row_of_a_retired_skill_goes(repo: Path) -> None:
     ) == "| [`blueprint-tooling`](blueprint-tooling/SKILL.md) | tools |\n"
 
 
+ONE_TIME = (
+    "| [`blueprint-tooling`](blueprint-tooling/SKILL.md) | tools |\n\n"
+    "`blueprint-scaffold` and `blueprint-import` are one-time skills: each ends with a step that removes itself once its\n"
+    "job is done. Leaving them in place costs context in every later session.\n\n"
+    "## Naming\n"
+)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("kept", [None, "blueprint-import"])
+def test_the_one_time_skills_paragraph_goes_with_both_skills(repo: Path, kept: str | None) -> None:
+    """After both one-time skills removed themselves, the synced catalogue's paragraph about them goes too."""
+    (repo / SECTION_FILE).write_text(ONE_TIME, encoding="utf-8")
+    if kept:
+        (repo / ".agents" / "skills" / kept).mkdir(parents=True)
+
+    assert _run(repo, "--apply").returncode == 0
+    text = (repo / SECTION_FILE).read_text(encoding="utf-8")
+    assert ("one-time skills" in text) is bool(kept)
+    assert text.endswith("## Naming\n")
+    if not kept:
+        assert text == "| [`blueprint-tooling`](blueprint-tooling/SKILL.md) | tools |\n\n## Naming\n"
+
+
 BLUEPRINT_PRETTIERIGNORE = "config/\nCHANGELOG.md\n"
 BLUEPRINT_MARKDOWNLINT = '{\n  // Keep in sync\n  "ignores": [\n    "config/**",\n    "CHANGELOG.md",\n  ]\n}\n'
 BLUEPRINT_SETTINGS = {"permissions": {"allow": ["Bash(script/lint:*)"]}}

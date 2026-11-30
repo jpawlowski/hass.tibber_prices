@@ -7,7 +7,7 @@ paths:
   - "custom_components/**/config_flow.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v0.5.3 plugins/haci-build/skills/haci-config-flow/references/rules.md sha256:36b26a41a6a4e2f6 — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-config-flow/references/rules.md sha256:36b26a41a6a4e2f6 — written by script/haci-vendor, do not edit -->
 
 # Config flow rules
 

@@ -162,6 +162,25 @@ if [[ -f $SECTION_FILE ]]; then
     done < <(grep -oE '^\.agents/skills/[^/]+/?$' "$SYNC_IGNORE" 2>/dev/null || true)
 fi
 
+# With both one-time skills gone, the synced catalogue's paragraph about them goes too.
+# shellcheck disable=SC2016 # the backticks are the catalogue's Markdown, matched literally
+ONE_TIME_PARAGRAPH='`blueprint-scaffold` and `blueprint-import` are one-time skills'
+if [[ -f $SECTION_FILE && ! -e .agents/skills/blueprint-scaffold && ! -e .agents/skills/blueprint-import ]] &&
+    grep -qF "$ONE_TIME_PARAGRAPH" "$SECTION_FILE"; then
+    found=$((found + 1))
+    if $APPLY; then
+        awk -v start="$ONE_TIME_PARAGRAPH" '
+            index($0, start) == 1 { skip = 1 }
+            skip { if ($0 == "") skip = 0; next }
+            { print }
+        ' "$SECTION_FILE" >"$SECTION_FILE.tmp" && cat "$SECTION_FILE.tmp" >"$SECTION_FILE"
+        rm -f "$SECTION_FILE.tmp"
+        log_success "Removed the catalogue paragraph about the retired one-time skills"
+    else
+        log_info "Would remove the catalogue paragraph about the retired one-time skills"
+    fi
+fi
+
 # The base branch still has the project's own lines in the files the sync replaced; carry them into their successors.
 if [[ -n $BASE ]] && $APPLY && ! $ALLOW_UNINITIALIZED; then
     while IFS=' ' read -r kind detail; do

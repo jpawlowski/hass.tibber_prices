@@ -58,7 +58,9 @@ what does not apply: supported and unsupported devices, prerequisites, configura
 functionality, triggers, conditions and actions, examples, data updates, known limitations, troubleshooting, and
 removing the integration. Most of these answer a Quality Scale `docs-*` rule — `docs-data-update`,
 `docs-known-limitations`, `docs-troubleshooting`, `docs-removal-instructions` and the rest — so a missing section is
-usually a missing rule. Which file meets which rule here:
+usually a missing rule. Which file meets which rule in the blueprint's default layout — a project whose user
+documentation lives elsewhere, such as its own documentation site, names its own pages for these rules in `AGENTS.md`,
+and that mapping wins over this table:
 
 | Rules                                                                                                                           | Where                                                      |
 | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |

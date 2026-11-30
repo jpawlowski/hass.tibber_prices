@@ -15,7 +15,8 @@
 #   - Anywhere else — the dev container included, where VS Code runs it for every new agent session — it runs
 #     script/setup/toolchain, which installs mise only where the environment belongs to the project, and tells the
 #     agent when the checkout still needs script/setup/bootstrap, without running that unasked. When the agent
-#     plugins this checkout installed fell behind the pin, it brings them up to date in the background.
+#     plugins this checkout installed fell behind the pin, it brings them up to date in the background, and it says
+#     when the haci rules files are older than the release the pinned major tag points at.
 #
 # A run already in progress, such as the dev container's own setup, is waited for rather than started again. Plain
 # stdout becomes context for the agent; everything else goes to stderr. Never fails a session: exits 0.
@@ -143,6 +144,10 @@ if [[ $bootstrap != "running" && "$(run_state agent-plugins)" != "running" && -x
     echo "The agent plugins this checkout installed are at another release than .claude/settings.json pins;" \
         "script/setup/agent-plugins is updating them in the background (.local/agent-plugins.log). Skills of the" \
         "pinned release load from the next session on."
+fi
+if [[ -x script/haci-vendor ]] && rules="$(python3 script/.lib/haci_vendor.py --behind 2>/dev/null)"; then
+    echo "The ${rules#the }. The haci Rules Update workflow opens a pull request for them each week;" \
+        "script/haci-vendor copies them now, when a task depends on the newer rules."
 fi
 
 if [[ $have_venv -eq 0 ]]; then
