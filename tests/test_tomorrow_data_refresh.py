@@ -25,7 +25,7 @@ def create_price_intervals(day_offset: int = 0) -> list[dict]:
 
     intervals = []
     for i in range(96):
-        interval_time = base_date.replace(day=base_date.day + day_offset, hour=i // 4, minute=(i % 4) * 15)
+        interval_time = (base_date + timedelta(days=day_offset)).replace(hour=i // 4, minute=(i % 4) * 15)
         intervals.append(
             {
                 "startsAt": interval_time,
