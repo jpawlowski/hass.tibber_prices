@@ -69,6 +69,7 @@ jobs:
           fi
 
       - name: Sync from blueprint template
+        id: sync
         uses: AndreasAugustin/actions-template-sync@6e1d0089686f8940604fc15baae62367bf6ee860 # v2.6.0
         with:
           # Needed only for changes in .github/workflows/*.yml.
@@ -80,25 +81,30 @@ jobs:
           pr_labels: template-sync
           pr_title: "chore: sync updates from integration blueprint template"
           pr_commit_msg: "chore(template): sync blueprint updates :up:"
-          # Reuse/update existing template-sync PRs instead of closing and recreating them.
           is_force_push_pr: true
-          is_pr_cleanup: false
+          # Each sync pull request carries the blueprint's whole state, so a newer one supersedes the older.
+          is_pr_cleanup: true
+          # A maintainer may have pushed conflict resolutions to the older branch.
+          is_keep_branch_on_pr_cleanup: true
 
       # -X theirs lets the template win where both sides changed a pin, which lowers a version this repository's
       # dependency bots already raised. script/template-sync-guard puts the higher one back on the sync branch.
       - name: Keep this repository's newer versions
         env:
           GH_TOKEN: ${{ env.TEMPLATE_SYNC_TARGET_PAT || github.token }}
-          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          PR_NUMBER: ${{ steps.sync.outputs.pr_number }}
+          PR_BRANCH: ${{ steps.sync.outputs.pr_branch }}
         run: |
+          # A run without template changes sets no outputs; the open sync pull request then still gets this step.
           pr=$(gh pr list --repo "${GITHUB_REPOSITORY}" --label template-sync --state open \
-            --json number,headRefName --jq '.[0] // empty')
-          if [[ -z "${pr}" ]]; then
-            echo "No open template sync pull request — nothing to guard"
+            --json number,headRefName,baseRefName,createdAt --jq 'sort_by(.createdAt) | last // empty')
+          number="${PR_NUMBER:-$(jq -r '.number // empty' <<<"${pr}")}"
+          if [[ -z "${number}" ]]; then
+            echo "No template sync pull request — nothing to guard"
             exit 0
           fi
-          number=$(jq -r .number <<<"${pr}")
-          head=$(jq -r .headRefName <<<"${pr}")
+          head="${PR_BRANCH:-$(jq -r .headRefName <<<"${pr}")}"
+          BASE_BRANCH=$(gh pr view "${number}" --repo "${GITHUB_REPOSITORY}" --json baseRefName --jq .baseRefName)
 
           gh auth setup-git
           git fetch --quiet origin "${BASE_BRANCH}" "${head}"
@@ -122,37 +128,51 @@ jobs:
           gh pr comment "${number}" --repo "${GITHUB_REPOSITORY}" --body-file "${RUNNER_TEMP}/kept.md"
 
       # The sync brings every file the blueprint adds, its blueprint-only ones too; .templatesyncignore here does not
-      # know them yet. script/prune-blueprint removes them and adds them to .templatesyncignore on the sync branch.
+      # know them yet. script/prune-blueprint removes them and adds them to .templatesyncignore on the sync branch,
+      # keeping any the base branch already had, which belong to the project.
       - name: Drop blueprint-only files
         env:
           GH_TOKEN: ${{ env.TEMPLATE_SYNC_TARGET_PAT || github.token }}
+          PR_NUMBER: ${{ steps.sync.outputs.pr_number }}
+          PR_BRANCH: ${{ steps.sync.outputs.pr_branch }}
         run: |
           pr=$(gh pr list --repo "${GITHUB_REPOSITORY}" --label template-sync --state open \
-            --json number,headRefName --jq '.[0] // empty')
-          if [[ -z "${pr}" ]]; then
-            echo "No open template sync pull request — nothing to prune"
+            --json number,headRefName,baseRefName,createdAt --jq 'sort_by(.createdAt) | last // empty')
+          number="${PR_NUMBER:-$(jq -r '.number // empty' <<<"${pr}")}"
+          if [[ -z "${number}" ]]; then
+            echo "No template sync pull request — nothing to prune"
             exit 0
           fi
-          number=$(jq -r .number <<<"${pr}")
-          head=$(jq -r .headRefName <<<"${pr}")
+          head="${PR_BRANCH:-$(jq -r .headRefName <<<"${pr}")}"
+          base=$(gh pr view "${number}" --repo "${GITHUB_REPOSITORY}" --json baseRefName --jq .baseRefName)
 
           gh auth setup-git
-          git fetch --quiet origin "${head}"
+          git fetch --quiet origin "${head}" "${base}"
           git checkout --quiet -B "${head}" "origin/${head}"
           if [[ ! -x script/prune-blueprint ]]; then
             echo "The sync branch has no script/prune-blueprint — nothing to prune"
             exit 0
           fi
 
-          script/prune-blueprint --apply > "${RUNNER_TEMP}/pruned.txt"
+          script/prune-blueprint --apply --base "origin/${base}" > "${RUNNER_TEMP}/pruned.txt" 2>&1
+          { echo "\`script/prune-blueprint\` on this sync branch, against \`${base}\`:"
+            echo
+            echo '```text'
+            sed 's/\x1b\[[0-9;]*m//g' "${RUNNER_TEMP}/pruned.txt"
+            echo '```'
+          } > "${RUNNER_TEMP}/pruned.md"
           if [[ -z "$(git status --porcelain)" ]]; then
+            # Allow rules to review change no file, but the maintainer still has to see them before merging — once,
+            # however many runs find the same rules while the pull request stays open.
+            if grep -q "move it into .claude/settings.project.json" "${RUNNER_TEMP}/pruned.txt" &&
+              ! gh pr view "${number}" --repo "${GITHUB_REPOSITORY}" --json comments |
+              jq -e --rawfile body "${RUNNER_TEMP}/pruned.md" \
+                '.comments | any((.body | rtrimstr("\n")) == ($body | rtrimstr("\n")))' > /dev/null; then
+              gh pr comment "${number}" --repo "${GITHUB_REPOSITORY}" --body-file "${RUNNER_TEMP}/pruned.md"
+            fi
             echo "The sync brings no blueprint-only files" >> "${GITHUB_STEP_SUMMARY}"
             exit 0
           fi
-          { echo "Removed blueprint-only files the sync brought, and listed them in \`.templatesyncignore\`:"
-            echo
-            git status --porcelain | sed 's/^.. /- /'
-          } > "${RUNNER_TEMP}/pruned.md"
           cat "${RUNNER_TEMP}/pruned.md" >> "${GITHUB_STEP_SUMMARY}"
 
           git config user.name "github-actions[bot]"

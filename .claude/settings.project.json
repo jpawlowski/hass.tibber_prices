@@ -1,5 +1,11 @@
 {
   "permissions": {
-    "allow": []
+    "allow": [
+      "Bash(script/docs/generate-sensor-reference.py:*)",
+      "Bash(python3 script/docs/generate-sensor-reference.py:*)",
+      "Bash(script/i18n/generate-attribute-translations.py:*)",
+      "Bash(python3 script/i18n/generate-attribute-translations.py:*)",
+      "Bash(script/release/check-if-released:*)"
+    ]
   }
 }
