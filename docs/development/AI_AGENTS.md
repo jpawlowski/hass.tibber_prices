@@ -100,12 +100,21 @@ and a rule you remove from the project file stays in each local file until it is
 
 Claude Code, Codex, OpenCode, VS Code, and Copilot CLI all support lifecycle hooks. The configuration paths differ, but the
 commands here converge on `.agents/hooks/` so security behavior is implemented and tested once. Agent workflows such as backlog triage ship as plugins instead
-(the `haci-triage` plugin), pinned to one tag in four files that move together:
+(the `haci-triage` plugin), pinned to the major tag `v1` in four files that move together:
 [.claude/settings.json](../../.claude/settings.json), [.github/copilot/settings.json](../../.github/copilot/settings.json),
 [.codex/config.toml](../../.codex/config.toml) and [opencode.json](../../opencode.json). OpenCode has no plugin
 marketplace; it loads the skills from one catalog URL per enabled plugin in `opencode.json` → `skills` and fetches
 them each time it starts, so it needs network access then — a catalog whose `index.json` cannot be fetched is dropped
 for that session. `script/setup/agent-plugins --check` fails when the four files disagree.
+
+`v1` moves with every 1.x release of the skills, so a fix there reaches this repository without a pull request:
+the session-start hook notices that `v1` points at another commit than the marketplace Claude Code installed, and
+updates the plugins in the background, Codex's in the same run. The check reads Claude Code's install, so on a machine
+with Codex alone it notices nothing until `script/setup/agent-plugins` runs; Copilot refreshes from its own settings,
+which has not been verified for a moved tag. Where Claude Code had added the marketplace from the project settings
+itself, that update installs the plugins at local scope, as bootstrap does. The rules copied into `.agents/instructions/haci.*.instructions.md` are files in this repository, so they
+follow through a pull request the weekly haci Rules Update workflow opens; until it is merged, the hook says the rules
+are behind. Renovate proposes only the next major tag, `v2`, which may break what the skills expect from a project.
 
 Copilot CLI installs the plugins from `.github/copilot/settings.json` itself, but only in a folder it trusts: confirm
 the trust prompt once, or pass `--trust-folder` with `-p`. The session that installs them does not see them yet; the
@@ -119,8 +128,8 @@ Where the plugins come from, per tool:
 - **Claude Code on your own machine** adds the marketplace from `.claude/settings.json` by itself once the folder is
   trusted, in the background at session start, so the first prompt of a session can come before the skills are
   listed. `script/setup/agent-plugins` installs them at local scope, which writes `.claude/settings.local.json`; that
-  file then wins over the project settings, so after a pull that moves the pin the session-start hook updates the
-  plugins in the background, and the new release loads from the next session on.
+  file then wins over the project settings, so after a pull that moves the pin, or when `v1` moves on, the
+  session-start hook updates the plugins in the background, and the new release loads from the next session on.
 - **A Claude Code cloud session** does not add marketplaces a repository declares, and reads its skill list once, when
   it starts. The session-start hook therefore installs the plugins in the foreground before anything else, which
   takes seconds; bootstrap then runs in the background as before. If that install fails, the hook says so and points

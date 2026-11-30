@@ -88,7 +88,7 @@ Skills are validated by `script/skills-check` (part of `script/lint-check`, so C
 ### Agent plugins
 
 Home Assistant knowledge and working habits that a developer may want to turn off ship as plugins from
-[ha-custom-integration-skills](https://github.com/jpawlowski/ha-custom-integration-skills), pinned to one tag in
+[ha-custom-integration-skills](https://github.com/jpawlowski/ha-custom-integration-skills), pinned to the major tag `v1` in
 `.claude/settings.json`, `.github/copilot/settings.json`, `.codex/config.toml` and the OpenCode catalog URLs in
 `opencode.json`; `script/setup/bootstrap` installs them. Interviewing and planning are `haci-grill` and
 `haci-planning` (plugin `haci-plan`), the review pass is `haci-change-review` (`haci-review`), building is
@@ -98,7 +98,7 @@ Home Assistant knowledge and working habits that a developer may want to turn of
 `haci-marketplace` (`haci-publish`), and backlog
 triage is `haci-issue-triage` with the autonomous `haci-issues` run (`haci-triage`, off by default). A skill's rules
 reach the files they govern as `.agents/instructions/haci.*.instructions.md`, which `script/haci-vendor` copies from the
-pinned tag — never edit them by hand.
+release that tag points at, and the weekly haci Rules Update pull request keeps current — never edit them by hand.
 A plugin that is turned off leaves its task to the developer's own way of doing it. Those skills know no repository;
 this one gives them:
 
@@ -527,6 +527,19 @@ or `docs/user/` (end user). Use `.agents/scratch/` for temporary notes; it is ne
 that is hard to reverse, and a record only when its decision is the one at hand — never load the records by a glob or
 an import. What a decision obliges lives as a rule in an instructions file or here, ending in a `Source:` line
 ([`blueprint-decisions`](.agents/skills/blueprint-decisions/SKILL.md)).
+
+**User documentation** is the Docusaurus site in `docs/user/docs/`, not the pages `blueprint.markdown` names. Which page
+meets which Quality Scale `docs-*` rule:
+
+| Rules                                                                                                 | Where                                                                     |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `docs-high-level-description`, `docs-supported-devices`, `docs-supported-functions`, `docs-use-cases` | `README.md`, `docs/user/docs/intro.md`, `concepts.md`                     |
+| `docs-installation-instructions`, `docs-installation-parameters`                                      | `docs/user/docs/installation.md`                                          |
+| `docs-configuration-parameters`                                                                       | `docs/user/docs/configuration.md` and the `config-*.md` pages             |
+| `docs-data-update`                                                                                    | `docs/user/docs/faq.md` ("How often does the integration update data?")   |
+| `docs-troubleshooting`                                                                                | `docs/user/docs/troubleshooting.md`                                       |
+| `docs-actions`, `docs-examples`                                                                       | `docs/user/docs/actions.md`, the `*-actions.md` and `*-examples.md` pages |
+| `docs-removal-instructions`, `docs-known-limitations`                                                 | missing — tracked in #287                                                 |
 
 ## Custom Integration Flexibility
 

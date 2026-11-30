@@ -42,7 +42,8 @@ When a session starts, `.agents/hooks/session-start.sh` prepares the checkout â€
 background and reports in `.local/<script>.status` and `.local/<script>.log`.
 
 - **On your machine** it checks the pinned tools, updates the agent plugins in the background after a pull that moved
-  their pin, and tells the agent when the checkout still needs `script/setup/bootstrap`. It never installs mise there.
+  their pin or a new release under their major tag, and tells the agent when the checkout still needs
+  `script/setup/bootstrap`. It never installs mise there.
 - **In a Claude Code cloud session** it first installs the agent plugins, which takes seconds, then runs
   `script/setup/bootstrap` in the background. Nothing has to be configured in the cloud environment; wait for
   `.local/bootstrap.status` to read `done` before running tests.
