@@ -1,0 +1,54 @@
+#!/bin/bash
+
+# script/setup/claude-code-cloud: Set up a Claude Code cloud environment before its sessions start
+#
+# Optional. Meant for the "Setup script" field of a cloud environment on claude.ai/code, which runs before Claude Code
+# starts and whose result Anthropic keeps as a snapshot when it finishes within about five minutes. It installs mise,
+# the pinned tools, Home Assistant, the test dependencies and the agent plugins, and returns only when all of that is
+# done, so the snapshot holds a finished environment. Without it the session-start hook does the same in each session.
+# Never fails the setup: a failure is reported, and the session-start hook finds it in .local/bootstrap.status.
+#
+# Usage:
+#   ./script/setup/claude-code-cloud
+#
+# Claude Code only; Codex cloud has script/setup/codex-cloud. The line to paste into the setup script field:
+# docs/development/AI_AGENTS.md, "Session start".
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR/../.." || exit 0
+
+# shellcheck source=script/.lib/output.sh
+source "$SCRIPT_DIR/../.lib/output.sh"
+
+# The setup script may start without the agent CLIs on PATH; the cloud image keeps Claude Code under /opt.
+if ! command -v claude >/dev/null 2>&1; then
+    for bin in /opt/node*/bin; do
+        [[ -x $bin/claude ]] && PATH="$bin:$PATH"
+    done
+fi
+
+log_header "Setting up $(basename "$PWD") for its cloud sessions"
+SECONDS=0
+status=0
+"$SCRIPT_DIR/toolchain" --install-mise || status=$?
+if [[ $status -eq 0 ]]; then
+    "$SCRIPT_DIR/bootstrap" || status=$?
+fi
+# bootstrap only warns when a plugin is missing; a session would then start without its skills.
+if [[ $status -eq 0 ]]; then
+    "$SCRIPT_DIR/agent-plugins" --strict || status=$?
+fi
+
+if [[ $status -eq 0 ]]; then
+    log_success "Cloud environment ready after ${SECONDS}s"
+else
+    # With no status left, the first session sets everything up as if there were no setup script.
+    rm -f .local/bootstrap.status .local/bootstrap.pid .local/bootstrap.lock
+    log_warning "Cloud environment setup failed after ${SECONDS}s (exit $status); sessions retry it in the background"
+fi
+if ((SECONDS > 270)); then
+    log_warning "Setup took over 4.5 minutes; near the five the snapshot allows, sessions may get no snapshot"
+fi
+exit 0

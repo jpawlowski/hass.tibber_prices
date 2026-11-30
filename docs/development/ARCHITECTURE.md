@@ -228,7 +228,7 @@ agents here: [`AI_AGENTS.md`](AI_AGENTS.md).
 
 Tests live in `tests/` and run with `script/test`. Many exercise a whole coordinator on sample prices; entity tests
 assert on `hass.states`, and `tests/test_entity_attributes.py` runs every entity to check its declared attributes.
-The procedure: [`ha-testing`](../../.agents/skills/ha-testing/SKILL.md).
+The procedure: `haci-testing` (plugin `haci-quality`).
 
 ## Dependencies
 

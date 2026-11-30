@@ -98,7 +98,7 @@ repos:
       # Markdown formatting with Prettier
       - id: prettier-markdown
         name: prettier (markdown)
-        entry: bash -c 'if [[ -x "./node_modules/.bin/prettier" ]]; then ./node_modules/.bin/prettier --write "$@"; exit $?; fi; echo "⚠️  Skipping prettier (npm not ready)"; exit 0' --
+        entry: bash -c 'if [[ -x "./node_modules/.bin/prettier" ]]; then source script/.lib/markdown_ignore.sh; ./node_modules/.bin/prettier "${MARKDOWN_PRETTIER_IGNORE[@]}" --write "$@"; exit $?; fi; echo "⚠️  Skipping prettier (npm not ready)"; exit 0' --
         language: system
         types: [markdown]
         pass_filenames: true
@@ -106,7 +106,7 @@ repos:
       # Markdown linting with markdownlint-cli2
       - id: markdownlint-cli2
         name: markdownlint-cli2
-        entry: bash -c 'if [[ -x "./node_modules/.bin/markdownlint-cli2" ]]; then ./node_modules/.bin/markdownlint-cli2 --fix "$@"; exit $?; fi; echo "⚠️  Skipping markdownlint-cli2 (npm not ready)"; exit 0' --
+        entry: bash -c 'if [[ -x "./node_modules/.bin/markdownlint-cli2" ]]; then source script/.lib/markdown_ignore.sh; ./node_modules/.bin/markdownlint-cli2 --fix "$@" "${MARKDOWN_LINT_IGNORE[@]}"; exit $?; fi; echo "⚠️  Skipping markdownlint-cli2 (npm not ready)"; exit 0' --
         language: system
         types: [markdown]
         pass_filenames: true

@@ -30,7 +30,7 @@ A period result depends on one day's prices, so reproduce with that day, not wit
 ## 2. Read the debug log
 
 Turn on `custom_components.tibber_prices.coordinator.period_handlers: debug` in `config/configuration.yaml` (the
-`.details` children carry the per-day and per-interval lines), restart per `ha-coordinator-debug`, then
+`.details` children carry the per-day and per-interval lines), restart per `blueprint-dev-instance`, then
 `script/ha logs`. Walk the run top-down; the indentation follows run → day → flex step → overlap → period.
 
 1. **Configuration line** (`Calculating … periods: relaxation=…, target=…, flex=…`) and any base-flex warning. A
@@ -51,7 +51,7 @@ log shows min_distance removing the candidates.
 - A one-day result is fixed by a configuration change for that user unless the log shows a mechanism doing what
   `PERIODS.md` says it must not. Changing a constant or a filter changes every user's periods.
 - A change to a mechanism that a decision record describes is a new decision: supersede the record per
-  `ha-planning` instead of editing the code around it.
+  `blueprint-decisions` instead of editing the code around it.
 - A new setting that affects periods: add it to `_compute_periods_hash()` and to the period configuration in
   `periods.py`.
 

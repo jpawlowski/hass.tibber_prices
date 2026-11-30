@@ -9,12 +9,16 @@
 # Refuses to run while initialize.sh exists, because that is the blueprint or a copy that
 # has not been initialised yet.
 #
+# In an initialised repository it removes only what a sync brought: a path that
+# .templatesyncignore already lists, or that exists on --base, is the project's own and stays.
+#
 # Usage:
-#   ./script/prune-blueprint [--apply]
+#   ./script/prune-blueprint [--apply] [--base <ref>]
 #
 # Examples:
-#   ./script/prune-blueprint           # Show what would be removed
-#   ./script/prune-blueprint --apply   # Remove it
+#   ./script/prune-blueprint                             # Show what would be removed
+#   ./script/prune-blueprint --apply                     # Remove it
+#   ./script/prune-blueprint --apply --base origin/main  # On a sync branch: keep what main already had
 
 set -euo pipefail
 
@@ -31,9 +35,35 @@ PRUNE_PATHS=(
     "script/tests/test_initialize.py"
     "script/import-overlay"
     "script/tests/test_import_overlay.py"
+    "script/blueprint-workspace"
+    "ha-blueprint.code-workspace"
+)
+# What the blueprint once shipped and no longer has. The sync adds and updates files but never deletes one, so these
+# stay in a repository until removed — unless .templatesyncignore lists them, the sign that the project keeps its own.
+RETIRED_PATHS=(
+    ".agents/skills/ha-breaking-changes"
+    ".agents/skills/ha-config-flow"
+    ".agents/skills/ha-coordinator-debug"
+    ".agents/skills/ha-entity-platform"
+    ".agents/skills/ha-grill"
+    ".agents/skills/ha-issue-triage"
+    ".agents/skills/ha-marketplace"
+    ".agents/skills/ha-modern-apis"
+    ".agents/skills/ha-planning"
+    ".agents/skills/ha-quality-review"
+    ".agents/skills/ha-release"
+    ".agents/skills/ha-service-action"
+    ".agents/skills/ha-testing"
+    ".agents/skills/ha-translations"
+    ".agents/skills/ha-user-experience"
+    ".agents/skills/blueprint-change-review"
+    ".claude/commands/issues.md"
+    ".github/skills/issues"
 )
 PROJECT_OWNED_PATHS=(
     ".devcontainer/project-feature"
+    ".claude/settings.project.json"
+    ".markdownignore"
 )
 SECTION_FILE=".agents/skills/README.md"
 SECTION_START="<!-- blueprint-only:start -->"
@@ -42,26 +72,56 @@ SYNC_IGNORE=".templatesyncignore"
 
 APPLY=false
 ALLOW_UNINITIALIZED=false
-for arg in "$@"; do
-    case "$arg" in
+BASE=""
+while (($#)); do
+    case "$1" in
     --apply) APPLY=true ;;
     --allow-uninitialized) ALLOW_UNINITIALIZED=true ;; # initialize.sh only
+    --base)
+        [[ -n ${2:-} ]] || die "--base needs a git ref"
+        BASE=$2
+        shift
+        ;;
     *)
-        log_error "Unknown argument: $arg"
+        log_error "Unknown argument: $1"
         exit 2
         ;;
     esac
+    shift
 done
+if [[ -n $BASE ]] && ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
+    die "--base $BASE is not a commit here"
+fi
 
 if [[ -e initialize.sh && $ALLOW_UNINITIALIZED == false ]]; then
     log_error "initialize.sh exists: this is the blueprint or a copy that is not initialised yet. Nothing was changed."
     exit 1
 fi
 
+sync_ignore_lists() {
+    [[ -f $SYNC_IGNORE ]] && grep -qxF -e "$1" -e "$1/" "$SYNC_IGNORE"
+}
+
+# Whether path belongs to the project: the sync never brings a path .templatesyncignore lists, and a path on the base
+# branch was there before the sync. initialize.sh removes the blueprint's own copies, so it skips this.
+project_owns() {
+    local path=$1
+    [[ -e initialize.sh ]] && return 1
+    if sync_ignore_lists "$path"; then
+        log_info "Keeping $path: $SYNC_IGNORE lists it, so the sync did not bring it"
+        return 0
+    fi
+    if [[ -n $BASE ]] && git cat-file -e "$BASE:$path" 2>/dev/null; then
+        log_info "Keeping $path: it exists on $BASE"
+        return 0
+    fi
+    return 1
+}
+
 found=0
 
 for path in "${PRUNE_PATHS[@]}"; do
-    if [[ -e $path ]]; then
+    if [[ -e $path ]] && ! project_owns "$path"; then
         found=$((found + 1))
         if $APPLY; then
             rm -rf -- "$path"
@@ -71,6 +131,49 @@ for path in "${PRUNE_PATHS[@]}"; do
         fi
     fi
 done
+
+for path in "${RETIRED_PATHS[@]}"; do
+    if [[ -e $path ]] && ! sync_ignore_lists "$path"; then
+        found=$((found + 1))
+        if $APPLY; then
+            rm -rf -- "$path"
+            log_success "Removed $path, which the blueprint retired"
+        else
+            log_info "Would remove $path, which the blueprint retired"
+        fi
+    fi
+done
+
+# A skill this repository retired comes back in the synced catalogue with every sync; its row goes again.
+if [[ -f $SECTION_FILE ]]; then
+    while IFS= read -r entry; do
+        name=${entry%/}
+        name=${name##*/}
+        if [[ ! -e .agents/skills/$name ]] && grep -qF "]($name/SKILL.md)" "$SECTION_FILE"; then
+            found=$((found + 1))
+            if $APPLY; then
+                grep -vF "]($name/SKILL.md)" "$SECTION_FILE" >"$SECTION_FILE.tmp" && cat "$SECTION_FILE.tmp" >"$SECTION_FILE"
+                rm -f "$SECTION_FILE.tmp"
+                log_success "Removed the catalogue row of the retired $name"
+            else
+                log_info "Would remove the catalogue row of the retired $name"
+            fi
+        fi
+    done < <(grep -oE '^\.agents/skills/[^/]+/?$' "$SYNC_IGNORE" 2>/dev/null || true)
+fi
+
+# The base branch still has the project's own lines in the files the sync replaced; carry them into their successors.
+if [[ -n $BASE ]] && $APPLY && ! $ALLOW_UNINITIALIZED; then
+    while IFS=' ' read -r kind detail; do
+        found=$((found + 1))
+        if [[ $kind == carried ]]; then
+            log_success "Carried over from $BASE into $detail"
+        else
+            log_warning "$BASE allows $detail, which the blueprint's .claude/settings.json does not"
+            log_step "If it is this project's own, move it into .claude/settings.project.json"
+        fi
+    done < <(python3 "$SCRIPT_DIR/.lib/sync_carry_over.py" "$BASE")
+fi
 
 if [[ -f $SECTION_FILE ]] && grep -qF "$SECTION_START" "$SECTION_FILE"; then
     found=$((found + 1))
@@ -99,7 +202,7 @@ fi
 if [[ -f $SYNC_IGNORE ]]; then
     missing=()
     for path in "${PRUNE_PATHS[@]}" "${PROJECT_OWNED_PATHS[@]}"; do
-        if ! grep -qxF -e "$path" -e "$path/" "$SYNC_IGNORE"; then
+        if ! sync_ignore_lists "$path"; then
             missing+=("$path")
             $APPLY || log_info "Would add $path to $SYNC_IGNORE"
         fi

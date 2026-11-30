@@ -28,8 +28,8 @@ DEFAULT_URL = "http://127.0.0.1:8123"
 
 _UNREACHABLE_HINT = "Home Assistant is not reachable at {url} — start it with ./script/develop"
 _NO_TOKEN_HINT = (
-    "no development token yet — run ./script/develop, complete onboarding in the "
-    "browser if you have not, then restart it once"
+    "no development token yet — restart Home Assistant with ./script/develop, which mints it; with HA_DEV_USER=0 "
+    "complete the onboarding in the browser first"
 )
 _BAD_TOKEN_HINT = (
     "the development token was rejected — rotate it with `script/ha token --rotate` (Home Assistant stopped)"

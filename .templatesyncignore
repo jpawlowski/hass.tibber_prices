@@ -32,6 +32,16 @@ requirements.txt
 # Your integration's own tools; mise.toml holds the blueprint's and does get synced.
 .config/mise/conf.d/project.toml
 
+# ── Claude Code allow rules ──────────────────────────────────
+# Your project's own allow rules; bootstrap adds them to the gitignored
+# .claude/settings.local.json. .claude/settings.json does get synced.
+.claude/settings.project.json
+
+# ── Markdown ignores ─────────────────────────────────────────
+# Markdown your project keeps away from Prettier and markdownlint; .prettierignore and
+# .markdownlint-cli2.jsonc hold the blueprint's and do get synced.
+.markdownignore
+
 # ── VS Code workspace settings ───────────────────────────────
 # Where you add your own debug configurations and tasks.
 .vscode/launch.json
@@ -55,6 +65,8 @@ script/import-overlay
 script/tests/test_import_overlay.py
 docs/blueprint/
 .agents/skills/blueprint-skill-maintenance/
+script/blueprint-workspace
+ha-blueprint.code-workspace
 
 # ── AI agent instruction files ───────────────────────────────
 # Project-identity files are customized during initialization and must not be
@@ -75,8 +87,8 @@ CLAUDE.md
 # To take ownership of a blueprint skill (your edits win, and you keep it
 # current yourself), or to switch one off, uncomment and adjust:
 #
-# .agents/skills/ha-testing/
-# .agents/skills/ha-release/
+# .agents/skills/blueprint-tooling/
+# .agents/skills/blueprint-scaffold/
 #
 # See .agents/skills/README.md → "Customizing in your own repository".
 

@@ -1,5 +1,21 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "ha-custom-integration-skills": {
+      "source": {
+        "source": "github",
+        "repo": "jpawlowski/ha-custom-integration-skills",
+        "ref": "v0.5.3"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "haci-build@ha-custom-integration-skills": true,
+    "haci-plan@ha-custom-integration-skills": true,
+    "haci-publish@ha-custom-integration-skills": true,
+    "haci-quality@ha-custom-integration-skills": true,
+    "haci-review@ha-custom-integration-skills": true
+  },
   "env": {
     "GIT_TERMINAL_PROMPT": "0",
     "GCM_INTERACTIVE": "0"
@@ -33,14 +49,20 @@
       "Read(**/config/.storage/auth)",
       "Read(**/config/.storage/auth_provider.*)",
       "Read(**/config/.storage/dev_access_token)",
+      "Read(**/config/.storage/dev_password)",
       "Edit(**/.env.local*)",
       "Edit(**/config/.storage/auth)",
       "Edit(**/config/.storage/auth_provider.*)",
       "Edit(**/config/.storage/dev_access_token)",
+      "Edit(**/config/.storage/dev_password)",
       "Edit(./.git/**)",
       "Edit(./.agents/hooks/**)",
       "Edit(./.claude/settings.json)",
+      "Edit(./.claude/settings.local.json)",
+      "Edit(./.claude/settings.project.json)",
       "Edit(./.codex/hooks.json)",
+      "Edit(./.codex/config.toml)",
+      "Edit(./.github/copilot/settings.json)",
       "Edit(./.opencode/**)",
       "Edit(./opencode.json)",
       "Edit(./opencode.jsonc)",

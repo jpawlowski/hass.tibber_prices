@@ -1,0 +1,18 @@
+#!/bin/bash
+
+# script/setup/codex-cloud: Set up a Codex cloud environment before its tasks run
+#
+# The setup script of a Codex cloud environment, which Codex runs before the agent starts. It installs mise, the
+# pinned tools, Home Assistant, the test dependencies and the agent plugins, and stops at the first step that fails,
+# as the command line it replaces did. Codex only; Claude Code has script/setup/claude-code-cloud.
+#
+# Usage:
+#   ./script/setup/codex-cloud
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR/../.."
+
+"$SCRIPT_DIR/toolchain" --install-mise
+"$SCRIPT_DIR/bootstrap"
