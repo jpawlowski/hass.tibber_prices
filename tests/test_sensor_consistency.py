@@ -1,6 +1,6 @@
 """Tests for sensor state consistency between connection, tomorrow_data_available, and lifecycle_status."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
@@ -61,7 +61,7 @@ def create_price_intervals(day_offset: int = 0) -> list[dict]:
 
     intervals = []
     for i in range(96):
-        interval_time = base_date.replace(day=base_date.day + day_offset, hour=i // 4, minute=(i % 4) * 15)
+        interval_time = (base_date + timedelta(days=day_offset)).replace(hour=i // 4, minute=(i % 4) * 15)
         intervals.append(
             {
                 "startsAt": interval_time.isoformat(),
