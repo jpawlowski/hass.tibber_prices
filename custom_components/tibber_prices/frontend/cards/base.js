@@ -99,10 +99,12 @@ export class TibberPricesCardBase extends HTMLElement {
       this._registry = hass.entities;
       this._entities = homeEntities(hass, this._config);
     }
-    // Re-render only when one of our entities changed (state objects are replaced on change)
+    // Re-render only when one of our entities changed (state objects are replaced on change), or
+    // the price entity's display precision did
+    const price = hass.entities && hass.entities[this._entities.price];
     const signature = Object.values(this._entities)
       .map((id) => hass.states[id])
-      .concat(hass.language);
+      .concat(hass.language, price && price.display_precision);
     if (this._signature && signature.every((value, i) => value === this._signature[i])) return;
     this._signature = signature;
     this._scheduleRender();

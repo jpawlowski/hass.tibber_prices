@@ -52,6 +52,7 @@ import {
   ACTION_BUTTON_POSITIONS,
   DEFAULTS,
   EDITOR_FIELDS,
+  NOW_DECIMALS,
   TOMORROW_PENDING,
   dropdown,
   marked,
@@ -60,6 +61,8 @@ import {
 import {
   averageKindOf,
   dayReferences,
+  decimalsSetting,
+  entityPriceDecimals,
   homePeriods,
   priceState,
   priceUnit,
@@ -114,6 +117,9 @@ const CHART_UNIT_PLACES = { header: "full", tag: "full", axis: "none" };
 const CHART_TAP_OPENS = ["nothing", "forecast"];
 // Decimals of the price axis: by the unit (one in €/kr, none in ct/øre), or fixed
 const CHART_AXIS_DECIMALS = ["auto", "0", "1", "2", "3"];
+// Decimals of the prices in the head and on the curve: by size (one from 10 on, else two),
+// as the price entity shows them, or fixed
+const CHART_PRICE_DECIMALS = ["auto", ...NOW_DECIMALS];
 /**
  * How a view paints its curve: one or more styles (`styles`, the first is the default; with
  * `style_switch`, a small switch in the chart changes between them, remembered per view). A style
@@ -245,6 +251,9 @@ function validateChartConfig(config) {
   }
   if (config.axis_decimals !== undefined && !CHART_AXIS_DECIMALS.includes(String(config.axis_decimals))) {
     throw new Error("`axis_decimals` is `auto` (one in €/kr, none in ct/øre) or 0 to 3");
+  }
+  if (config.price_decimals !== undefined && !CHART_PRICE_DECIMALS.includes(String(config.price_decimals))) {
+    throw new Error("`price_decimals` is `auto` (one from 10 on, else two), `entity` (as the price entity) or 0 to 4");
   }
   for (const key of ["axis_title_x", "axis_title_y"]) {
     if (config[key] !== undefined && typeof config[key] !== "boolean")
@@ -1372,6 +1381,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       // The quarter hours (start, step, prices, totals, levels) on the data itself
       ...quarters,
       unit,
+      entityDecimals: entityPriceDecimals(this._hass, entities.price, factor),
       // Prices in the subunit (ct, øre), not the base currency (€, kr)
       subunit: units ? unit === units.subunit : false,
       // The base currency's unit rate (€/kWh), for sums in the subunit that grow large
@@ -2037,9 +2047,11 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     );
   }
 
-  // Prices in the line above: one decimal in ct and øre, two in € and kr
+  // Prices in the line above and on the curve: as set (price_decimals), else (and while the price
+  // entity's are unknown) one decimal from 10 on (ct, øre), else two
   _readoutFormat(values) {
-    const format = fixedPriceFormat(this._hass, Math.max(...values.map(Math.abs)) >= 10 ? 1 : 2);
+    const places = decimalsSetting(this._config.price_decimals ?? "auto", this._data.entityDecimals);
+    const format = fixedPriceFormat(this._hass, places ?? (Math.max(...values.map(Math.abs)) >= 10 ? 1 : 2));
     // Negative prices with a real minus sign
     return Object.assign((value) => format(value).replace("-", "\u2212"), { decimals: format.decimals });
   }
@@ -2804,6 +2816,18 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
                 marked(e, CHART_AXIS_DECIMALS, (value) => (value === "auto" ? e.axis_decimals_auto : value), "auto")
               ),
             },
+            {
+              name: "price_decimals",
+              selector: dropdown(
+                marked(
+                  e,
+                  CHART_PRICE_DECIMALS,
+                  (value) =>
+                    value === "auto" ? e.price_decimals_auto : value === "entity" ? e.decimals_entity : value,
+                  "auto"
+                )
+              ),
+            },
             // The price lines: thickness and strength (one value for light and dark themes)
             {
               name: "",
@@ -2983,6 +3007,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       axis_title_x: false,
       axis_title_y: false,
       axis_decimals: "auto",
+      price_decimals: "auto",
       grid_line_width: CHART_GRID_WIDTH,
       day_line_width: CHART_DAY_LINE_WIDTH,
       day_shade_strength: CHART_DAY_SHADE.strength,

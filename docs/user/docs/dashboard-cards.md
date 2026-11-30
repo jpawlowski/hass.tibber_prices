@@ -199,6 +199,7 @@ today: # Optional: a view's own options, the same keys as all_views
   resolution: quarter_hour
 units: { header: full, tag: full, axis: none } # Optional, per place: full (ct/kWh), currency (ct) or none
 axis_decimals: auto # Optional: decimals of the price axis: auto (one in €/kr, none in ct/øre) or 0–3
+price_decimals: auto # Optional: decimals of the prices in the head and on the curve: auto (one decimal from 10 on, else two), entity (as set for the price entity) or 0–4
 axis_title_x: false # Optional: "Time" under the hours
 axis_title_y: false # Optional: "Price" up the price axis
 grid_line_width: 0.75 # Optional: the price lines, in px (0: none)
@@ -230,7 +231,7 @@ tap_action: # Optional, on the card's top line (the curve is the cursor's)
 
 **Every view its own:** **All views** sets what every view does; each view's panel can override it (empty fields follow **All views**). The editor shows the values in effect and saves only what you change.
 
-**Lines, axes and colors:** the price lines and the day line are thin and grey by default; their thickness and strength are a share of the text color, so one value suits light and dark themes. Midnight on the time axis is bold, and a soft shade off the day line falls towards the other day. The axes can carry titles and the unit; the price axis has as many decimals as fit the unit unless you set them. **Line colors**, **Area colors** and **Day colors** take colors of your own per state, for light and dark separately; empty means the theme's.
+**Lines, axes and colors:** the price lines and the day line are thin and grey by default; their thickness and strength are a share of the text color, so one value suits light and dark themes. Midnight on the time axis is bold, and a soft shade off the day line falls towards the other day. The axes can carry titles and the unit; the price axis has as many decimals as fit the unit unless you set them. The prices in the head, at the cursor and on the curve (the day's lowest, highest and average price) have one decimal from 10 on (as in ct and øre) and two below (as in € and kr); **Decimals of the prices** (`price_decimals`) sets a fixed number, or **As the price entity** takes as many as **Current Electricity Price** (`current_interval_price`) shows in Home Assistant (set under the entity's display precision). **Line colors**, **Area colors** and **Day colors** take colors of your own per state, for light and dark separately; empty means the theme's.
 
 **Tap and windows:** the card's actions run on its top line (the curve is the cursor's). **Tap opens** (`tap_opens: forecast`) opens the forecast card in a window; see **[Cards inside cards](#cards-inside-cards)**.
 

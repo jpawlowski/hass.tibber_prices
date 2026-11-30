@@ -56,7 +56,6 @@ import {
   DAYS_SHOWN,
   DEFAULTS,
   EDITOR_FIELDS,
-  NOW_DECIMALS,
   SCROLL_BUTTONS,
   SECTIONS,
   SECTION_DEFAULTS,
@@ -70,6 +69,8 @@ import {
 import {
   averageKindOf,
   dayReferences,
+  decimalsSetting,
+  entityPriceDecimals,
   homePeriods,
   priceState,
   priceUnit,
@@ -710,14 +711,10 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     // The blue marks (on today's span, beside the part of the day running now) show this same
     // current price: the one "Now" leads with in its details
     if (Number.isFinite(sensorPrice)) nowPrice = sensorPrice * factor;
-    const registryEntry = this._hass.entities && this._hass.entities[entities.price];
-    const precision = registryEntry && registryEntry.display_precision;
-    const entityPlaces =
-      typeof precision === "number" ? Math.max(0, precision + (factor > 1 ? -2 : factor < 1 ? 2 : 0)) : undefined;
+    const entityPlaces = entityPriceDecimals(this._hass, entities.price, factor);
     // The current price as the section shows it (its own decimals), else `fallback`
     const formatNowFor = (section, fallback) => {
-      const set = String(this._sections[section].now_decimals);
-      const places = NOW_DECIMALS.includes(set) && set !== "entity" ? Number(set) : entityPlaces;
+      const places = decimalsSetting(this._sections[section].now_decimals ?? "entity", entityPlaces);
       return places === undefined ? fallback : fixedPriceFormat(this._hass, places);
     };
     this._renderInfo = {
