@@ -2,9 +2,9 @@
 # top of mise.toml. Nothing the scripts, CI or a cloud session need belongs here.
 [tools]
 bat = "0.26.1"
-delta = "0.21.2"
+delta = "0.22.0"
 eza = "0.23.5"
 fzf = "0.75.0"
 hyperfine = "2.0.0"
 just = "1.59.0"
-miller = "6.22.0"
+miller = "6.23.0"

@@ -68,10 +68,10 @@ jobs:
       # Only a project that builds needs its tools from mise.toml and .config/mise/conf.d/project.toml.
       - name: Set up mise
         if: steps.hooks.outputs.present == 'true'
-        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+)$
-          version: "2026.11.12"
+          version: "2026.11.14"
 
       # Build hooks may run third-party code (npm install scripts): they get no token.
       - name: Build the ZIP asset
