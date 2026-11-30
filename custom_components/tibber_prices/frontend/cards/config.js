@@ -256,7 +256,7 @@ export const EDITOR_FIELDS = {
   nowDecimals: (e) => ({
     name: "now_decimals",
     selector: dropdown(
-      marked(e, NOW_DECIMALS, (value) => (value === "entity" ? e.now_decimals_entity : value), "entity")
+      marked(e, NOW_DECIMALS, (value) => (value === "entity" ? e.decimals_entity : value), "entity")
     ),
   }),
   // Tap, then hold and double tap (added on demand), and the entity "More info" opens

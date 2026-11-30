@@ -18,6 +18,23 @@ export function priceUnit(stateObj, setting) {
   return { factor, unit: units[target] };
 }
 
+// The decimals Home Assistant shows the price entity with, moved two places for the card's unit
+// (ct ↔ €); undefined while the registry doesn't say
+export function entityPriceDecimals(hass, entityId, factor) {
+  const entry = hass.entities && hass.entities[entityId];
+  const precision = entry && entry.display_precision;
+  if (typeof precision !== "number") return undefined;
+  return Math.max(0, precision + (factor > 1 ? -2 : factor < 1 ? 2 : 0));
+}
+
+// The decimals a decimals option sets: the price entity's (`entity`), a fixed number, or
+// undefined for the card's own default
+export function decimalsSetting(setting, entityPlaces) {
+  const value = String(setting);
+  if (value === "entity") return entityPlaces;
+  return /^\d$/.test(value) ? Number(value) : undefined;
+}
+
 // Every price_* field of an outlook entry, scaled
 export function scalePrices(entries, factor) {
   if (factor === 1) return entries;
