@@ -13,8 +13,9 @@ paths:
 
 # Coordinator Instructions
 
-**Procedure:** [`ha-coordinator-debug`](../skills/ha-coordinator-debug/SKILL.md) — load it when data is stale or the
-setup fails. This file adds this integration's own rules to `blueprint.coordinator` and `blueprint.repairs`. The
+**Procedure:** `haci-coordinator-debug` (plugin `haci-build`) — load it when data is stale or the setup fails. This
+file adds this integration's own rules to `haci.coordinator`, `blueprint.coordinator`, `haci.repairs` and
+`blueprint.repairs`. The
 components and the data flow: [`ARCHITECTURE.md`](../../docs/development/ARCHITECTURE.md); caches:
 [`CACHING.md`](../../docs/development/CACHING.md); views: [`TIME_TRAVEL.md`](../../docs/development/TIME_TRAVEL.md).
 

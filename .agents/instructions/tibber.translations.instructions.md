@@ -13,8 +13,8 @@ paths:
 
 # Translation and User Documentation Instructions
 
-**Procedure:** [`ha-translations`](../skills/ha-translations/SKILL.md) — load it before adding or changing strings.
-This file adds this integration's own rules to `blueprint.translations` and to the `docs/user/` section of
+**Procedure:** `haci-translations` (plugin `haci-build`) — load it before adding or changing strings. This file adds
+this integration's own rules to `haci.translations`, `blueprint.translations` and to the `docs/user/` section of
 `blueprint.markdown`. Which languages a change covers: the project rules in [`AGENTS.md`](../../AGENTS.md).
 
 ## Traps

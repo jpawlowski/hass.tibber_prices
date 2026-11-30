@@ -108,40 +108,44 @@ path/to/my-file.json
 
 Files already excluded by default:
 
-| Path                                                                                    | Reason                                                                   |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `custom_components/`                                                                    | Your integration code                                                    |
-| `tests/`                                                                                | Test files reference your domain (set by `initialize.sh`)                |
-| `pyproject.toml`                                                                        | Your package metadata and tool settings                                  |
-| `requirements.txt`                                                                      | Your integration's PyPI dependencies (managed alongside `manifest.json`) |
-| `.vscode/launch.json`, `.vscode/tasks.json`                                             | Your own debug configurations and tasks                                  |
-| `README.md`, `LICENSE`, etc.                                                            | Replaced by `initialize.sh`                                              |
-| `AGENTS.md`, `CLAUDE.md`                                                                | Contain domain-specific references                                       |
-| `AI_POLICY.md`, `.github/pull_request_template.md`                                      | Project-specific governance and contribution process                     |
-| `.github/CODEOWNERS`, `.github/FUNDING.yml`, `.github/COPILOT_CODING_AGENT.md`          | Per-project GitHub settings                                              |
-| `config/`                                                                               | Local HA instance (credentials, test data)                               |
-| `docs/`                                                                                 | Your project documentation                                               |
-| `script/hooks/`, `.devcontainer/hooks/`                                                 | Your hook scripts                                                        |
-| `.devcontainer/project-feature/`                                                        | Your project's dev container additions, such as required extensions      |
-| `.devcontainer/.env`                                                                    | Your HA_VERSION pin and DevContainer settings                            |
-| `release-please-config.json`, `.release-please-manifest.json`, `.github/release-notes/` | Release management, release header and footer, release notes prompt      |
-| `.github/workflows/template-sync.yml`                                                   | Sync workflow itself                                                     |
-| `uv.lock`                                                                               | Your pinned dependency lockfile                                          |
+| Path                                                                                    | Reason                                                                                          |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `custom_components/`                                                                    | Your integration code                                                                           |
+| `tests/`                                                                                | Test files reference your domain (set by `initialize.sh`)                                       |
+| `pyproject.toml`                                                                        | Your package metadata and tool settings                                                         |
+| `requirements.txt`                                                                      | Your integration's PyPI dependencies (managed alongside `manifest.json`)                        |
+| `.vscode/launch.json`, `.vscode/tasks.json`                                             | Your own debug configurations and tasks                                                         |
+| `README.md`, `LICENSE`, etc.                                                            | Replaced by `initialize.sh`                                                                     |
+| `AGENTS.md`, `CLAUDE.md`                                                                | Contain domain-specific references                                                              |
+| `AI_POLICY.md`, `.github/pull_request_template.md`                                      | Project-specific governance and contribution process                                            |
+| `.github/CODEOWNERS`, `.github/FUNDING.yml`, `.github/COPILOT_CODING_AGENT.md`          | Per-project GitHub settings                                                                     |
+| `config/`                                                                               | Local HA instance (credentials, test data)                                                      |
+| `docs/`                                                                                 | Your project documentation                                                                      |
+| `script/hooks/`, `.devcontainer/hooks/`                                                 | Your hook scripts                                                                               |
+| `.devcontainer/project-feature/`                                                        | Your project's dev container additions, such as required extensions                             |
+| `.markdownignore`                                                                       | Markdown that Prettier and markdownlint skip, such as an MDX docs site                          |
+| `.claude/settings.project.json`                                                         | Your project's own Claude Code allow rules, added to `.claude/settings.local.json` by bootstrap |
+| `.devcontainer/.env`                                                                    | Your HA_VERSION pin and DevContainer settings                                                   |
+| `release-please-config.json`, `.release-please-manifest.json`, `.github/release-notes/` | Release management, release header and footer, release notes prompt                             |
+| `.github/workflows/template-sync.yml`                                                   | Sync workflow itself                                                                            |
+| `uv.lock`                                                                               | Your pinned dependency lockfile                                                                 |
 
 > [!TIP]
 > If a file keeps causing conflicts in every sync PR, add it to `.templatesyncignore` instead of resolving the conflict every week.
+
+`.gitignore` is synced, so an ignore pattern only your integration needs does not belong there — the next sync removes it. Put it into `.git/info/exclude`, which Git reads like a `.gitignore` but never commits, or propose it upstream when every integration would need it.
 
 ### Staying on an older Home Assistant version
 
 The blueprint tracks the current Home Assistant release, so a sync PR can raise the version your tooling targets. Your integration code and `hacs.json` are never synced, which means your minimum Home Assistant version only changes when you change it.
 
-`requirements_test.txt` is synced, and `pytest-homeassistant` in it is tied to one Home Assistant release. If your integration stays on an older release, the pinned plugin no longer matches your `hacs.json`, tests fail, and `script/ha-version-sync` reports a mismatch. To keep control of the pin, add the file to `.templatesyncignore` and set the plugin to the release matching your minimum version:
+`requirements_test.txt` is synced, and `pytest-homeassistant` in it is tied to one Home Assistant release. If your integration stays on an older release, the pinned plugin no longer matches your `hacs.json`: `script/setup/bootstrap` stops rather than build a minimum environment the tests cannot run in, and `script/ha-version-sync` reports a mismatch. Either raise the minimum in `hacs.json`, or keep the pin yourself. To keep control of the pin, add the file to `.templatesyncignore` and set the plugin to the release matching your minimum version:
 
 ```text
 requirements_test.txt
 ```
 
-`pytest-homeassistant` starts at Home Assistant 2026.11. Below that, keep its predecessor `pytest-homeassistant-custom-component` (its last release, 0.13.375, matches 2026.10) and the `pytest_homeassistant_custom_component` imports in your tests; `script/ha-version-sync` checks either. The synced skills and instructions describe the 2026.11 APIs, and some of them break an older Home Assistant: return `True` from `async_setup_entry`, `async_unload_entry` and `async_migrate_entry` instead of nothing, unload with `async_unload_platforms`, and keep the climate and water heater temperature names without the `native_` prefix. The installed Home Assistant source decides ([`ha-modern-apis`](../../.agents/skills/ha-modern-apis/SKILL.md)).
+`pytest-homeassistant` starts at Home Assistant 2026.11. Below that, keep its predecessor `pytest-homeassistant-custom-component` (its last release, 0.13.375, matches 2026.10) and the `pytest_homeassistant_custom_component` imports in your tests; `script/ha-version-sync` checks either. The synced skills and instructions describe the 2026.11 APIs, and some of them break an older Home Assistant: return `True` from `async_setup_entry`, `async_unload_entry` and `async_migrate_entry` instead of nothing, unload with `async_unload_platforms`, and keep the climate and water heater temperature names without the `native_` prefix. The installed Home Assistant source decides (`haci-modern-apis`).
 
 Moving up later needs the minimum in `hacs.json` and the plugin pin raised together. Since Home Assistant 2026.9, schemas use `probatio` instead of `voluptuous`. Existing `import voluptuous as vol` code keeps working at runtime because Home Assistant aliases it, and only the type checker complains. Switching to `import probatio` is optional, and it is only needed for probatio-only features such as dataclass schemas.
 
@@ -228,6 +232,7 @@ such as `HA_VERSION` and `HA_ENVS`, take effect with the next `script/setup/boot
 | `HA_ENVS`         | `minimum` | Home Assistant environments bootstrap installs, e.g. `minimum latest beta` — see [Testing against a newer Home Assistant](#testing-against-a-newer-home-assistant). |
 | `HA_INSTALL_HACS` | `1`       | Set to `0` to skip HACS installation (speeds up first-time setup). Ignored from Home Assistant 2026.11, which ships HACS as the built-in Marketplace.               |
 | `APT_UPDATE`      | `0`       | Set to `1` to run `apt-get update && apt-get upgrade` during setup.                                                                                                 |
+| `BOOTSTRAP_HOOKS` | unset     | Set to `1` to install the git hooks from a linked worktree too. Without it bootstrap skips them there, because every checkout of the repository shares them.        |
 
 ### Scope limitations
 
@@ -241,17 +246,23 @@ For feature versions (Python, Node.js) or Python runtime flags (`PYTHONASYNCIODE
 Scripts under `script/` are also outside this scope — they read the **process** environment and never source these
 files. Variables that steer them belong in a hook script (see [Hook Scripts](#hook-scripts)):
 
-| Variable            | Default                 | Description                                                                                |
-| ------------------- | ----------------------- | ------------------------------------------------------------------------------------------ |
-| `HA_DEV_TOKEN`      | `1`                     | Set to `0` so `script/develop` does not mint the access token `script/ha` uses.            |
-| `HA_DEV_TOKEN_DAYS` | `30`                    | Lifetime of that token in days. It is rotated automatically once fewer than 7 days remain. |
-| `HA_URL`            | `http://127.0.0.1:8123` | Which instance `script/ha` talks to.                                                       |
-| `HA_TOKEN`          | the seeded token file   | Authenticate `script/ha` as someone else, e.g. against a real installation.                |
+| Variable            | Default                 | Description                                                                                                     |
+| ------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `HA_DEV_TOKEN`      | `1`                     | Set to `0` so `script/develop` does not mint the access token `script/ha` uses.                                 |
+| `HA_DEV_TOKEN_DAYS` | `30`                    | Lifetime of that token in days. It is rotated automatically once fewer than 7 days remain.                      |
+| `HA_DEV_USER`       | `dev`                   | The owner account created on a config directory with no user yet, so the token can be minted. `0` turns it off. |
+| `HA_URL`            | `http://127.0.0.1:8123` | Which instance `script/ha` talks to.                                                                            |
+| `HA_TOKEN`          | the seeded token file   | Authenticate `script/ha` as someone else, e.g. against a real installation.                                     |
 
 ```bash
 # script/hooks/develop.pre.sh
 export HA_DEV_TOKEN=0
 ```
+
+On a config directory that has no user yet — a fresh checkout, a cloud session, after `script/setup/reset` — the
+first start creates the owner account `dev` and marks the onboarding done, so nobody has to click through it. Its
+password is random and stays in `config/.storage/dev_password`: log in with `dev` and that password to use the UI. A
+config directory that already has a user never gets a second one.
 
 The token itself lives in `config/.storage/dev_access_token` (mode `0600`), next to the Home Assistant auth store it
 belongs to — gitignored, excluded from template sync, and removed by `script/setup/reset` along with that store.

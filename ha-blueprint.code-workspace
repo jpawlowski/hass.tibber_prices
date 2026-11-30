@@ -1,7 +1,0 @@
-{
-  "folders": [
-    { "name": "ha-integration-blueprint", "path": "." },
-    { "name": "ha-custom-integration-skills", "path": ".local/workspace/ha-custom-integration-skills" },
-    { "name": "ha.blueprint_collection", "path": ".local/workspace/ha.blueprint_collection" }
-  ]
-}

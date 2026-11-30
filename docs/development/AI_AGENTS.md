@@ -11,8 +11,8 @@ publish. Before merging, review the diff and accurately record which checks, aut
 performed. If review is partial or some behavior could not be tested, document that limitation instead of implying full
 verification.
 
-Before that, agents run a review pass of their own — simplify, run the gates again, then a review in a context that
-did not write the change ([`blueprint-change-review`](../../.agents/skills/blueprint-change-review/SKILL.md)). It is
+Before they push, agents run a review pass of their own over the commits since the last one — simplify, run the gates again, then a review in a context that
+did not write the change (`haci-change-review`, from the `haci-review` plugin). It is
 recorded as _Agent review_ in the pull request, and it does not replace yours.
 
 Extensive AI assistance is acceptable for a community custom integration. See [`AI_POLICY.md`](../../AI_POLICY.md) for
@@ -92,23 +92,66 @@ If you edit the instructions and skills under `.agents/` with VS Code's chat,
   apply only inside the dev container; the project files carry the same protection to a local or cloud session. `script/skills-check` fails when they disagree and prints the missing entry in each tool's syntax.
 - Keep markdown instruction files for workflow guidance only.
 
+**Your project's own Claude Code allow rules** go in `.claude/settings.project.json`, not in `.claude/settings.json`,
+which template sync replaces and agents may not edit. The file holds `{"permissions": {"allow": [...]}}` and nothing
+else; `script/setup/bootstrap` adds its rules to the gitignored `.claude/settings.local.json`, so every maintainer and
+every cloud session that bootstraps gets them. The merge only adds: a deny rule in `.claude/settings.json` still wins,
+and a rule you remove from the project file stays in each local file until it is removed there too.
+
 Claude Code, Codex, OpenCode, VS Code, and Copilot CLI all support lifecycle hooks. The configuration paths differ, but the
-commands here converge on `.agents/hooks/` so security behavior is implemented and tested once. Claude slash commands
-under `.claude/commands/` remain Claude-specific; the corresponding reusable workflow is the vendor-neutral
-[`ha-issue-triage`](../../.agents/skills/ha-issue-triage/SKILL.md), with `.github/prompts/` providing Copilot dispatch.
+commands here converge on `.agents/hooks/` so security behavior is implemented and tested once. Agent workflows such as backlog triage ship as plugins instead
+(the `haci-triage` plugin), pinned to one tag in four files that move together:
+[.claude/settings.json](../../.claude/settings.json), [.github/copilot/settings.json](../../.github/copilot/settings.json),
+[.codex/config.toml](../../.codex/config.toml) and [opencode.json](../../opencode.json). OpenCode has no plugin
+marketplace; it loads the skills from one catalog URL per enabled plugin in `opencode.json` → `skills` and fetches
+them each time it starts, so it needs network access then — a catalog whose `index.json` cannot be fetched is dropped
+for that session. `script/setup/agent-plugins --check` fails when the four files disagree.
+
+Copilot CLI installs the plugins from `.github/copilot/settings.json` itself, but only in a folder it trusts: confirm
+the trust prompt once, or pass `--trust-folder` with `-p`. The session that installs them does not see them yet; the
+next one does. `copilot plugin list` shows them as disabled, because they are enabled for this project only.
 These agent lifecycle hooks are unrelated to `script/hooks/`, which customizes the repository's validation scripts.
+
+Where the plugins come from, per tool:
+
+- **Copilot Chat in VS Code** installs them from `.github/copilot/settings.json`, as Copilot CLI does; they show up
+  from the next chat session on.
+- **Claude Code on your own machine** adds the marketplace from `.claude/settings.json` by itself once the folder is
+  trusted, in the background at session start, so the first prompt of a session can come before the skills are
+  listed. `script/setup/agent-plugins` installs them at local scope, which writes `.claude/settings.local.json`; that
+  file then wins over the project settings, so after a pull that moves the pin the session-start hook updates the
+  plugins in the background, and the new release loads from the next session on.
+- **A Claude Code cloud session** does not add marketplaces a repository declares, and reads its skill list once, when
+  it starts. The session-start hook therefore installs the plugins in the foreground before anything else, which
+  takes seconds; bootstrap then runs in the background as before. If that install fails, the hook says so and points
+  the agent at the skills' `SKILL.md` files under `~/.claude/plugins/marketplaces/`.
 
 ### Session start
 
 Every agent runs [`session-start.sh`](../../.agents/hooks/session-start.sh) when a session begins, so a checkout works
-without the dev container. Nothing slow happens in front of the session: in a Claude Code cloud session, which starts
-on a fresh machine each time, it runs `script/setup/bootstrap` in the background, which installs mise from its GitHub
-release (checksum-verified); everywhere else it checks the tools [`mise.toml`](../../mise.toml) pins in the background
-and reports a checkout that still needs `script/setup/bootstrap`. Both scripts record their state, with the PID, in
+without the dev container. Only one step runs in front of the session: in a Claude Code cloud session, which starts
+on a fresh machine each time, it installs the agent plugins (seconds, at most two minutes), because the session reads
+its skills once; then it runs `script/setup/bootstrap` in the background, which installs mise from its GitHub release
+(checksum-verified). Everywhere else it checks the tools [`mise.toml`](../../mise.toml) pins in the background, updates
+plugins whose pin moved, and reports a checkout that still needs `script/setup/bootstrap`. Both scripts record their state, with the PID, in
 `.local/<script>.status`, so a run in progress is waited for and a dead one is not mistaken for it. Every later command
 of the session applies `mise env` — the pinned tools and the Home Assistant venv; OpenCode has no session-start event,
-so its plugin runs the script when it loads and applies `mise env` to every shell. Codex cloud builds its environment from the repository; `AGENTS.md` names the install command it should
+so its plugin runs the script when it loads and applies `mise env` to every shell. Codex cloud builds its environment from the repository; `AGENTS.md` names the setup script it should
 record. After pulling this change, Codex asks once to trust the changed `.codex/hooks.json`.
+
+**Optional, for Claude Code cloud environments:** a cloud environment on claude.ai/code has a _Setup script_ field
+that runs before Claude Code starts, and its result is kept as a snapshot when it finishes within about five minutes.
+Pasting this line there makes every session start from a finished environment instead of setting it up in the
+background:
+
+```bash
+for repo in /home/user/*/; do [ -x "${repo}script/setup/claude-code-cloud" ] && "${repo}script/setup/claude-code-cloud"; done; exit 0
+```
+
+[`script/setup/claude-code-cloud`](../../script/setup/claude-code-cloud) installs everything bootstrap does and
+reports how long it took; above four and a half minutes the snapshot may be skipped, and each session then waits for
+the whole setup before it starts. The session-start hook still runs bootstrap in the background, which only brings
+the snapshot up to date after a pull.
 
 ### Previewing Home Assistant
 
@@ -133,7 +176,7 @@ it) so the hook exists in your clone.
 The `main` ruleset takes every change through a pull request, squash-merged by default — what it requires and how to
 relax it is in [REPOSITORY_SETUP.md](REPOSITORY_SETUP.md). That suits agent work: a branch's working commits never reach `main`,
 each change can be reverted as a whole, and release-please reads exactly one commit per change. Open a pull request as
-a draft while an agent still pushes to it; [`ha-issue-triage`](../../.agents/skills/ha-issue-triage/SKILL.md) walks a
+a draft while an agent still pushes to it; `haci-issue-triage`, or its autonomous run `haci-issues`, walks a
 backlog the same way, one branch and pull request per issue.
 
 ## Resources
