@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ATTRIBUTION, get_translation
+from .const import get_attribution
 from .coordinator import TibberPricesDataUpdateCoordinator
 from .device import build_device_info
 from .utils.attribute_specs import declared_keys, excluded_keys, report_undeclared
@@ -43,11 +43,7 @@ class TibberPricesEntity(CoordinatorEntity[TibberPricesDataUpdateCoordinator]):
 
         self.subentry = subentry
 
-        # Get configured language
-        language = coordinator.hass.config.language or "en"
-
-        # Get translated attribution, fallback to constant if translation not found
-        self._attr_attribution = get_translation(["attribution"], language) or ATTRIBUTION
+        self._attr_attribution = get_attribution(coordinator.hass.config.language or "en")
 
         # Device info is shared across all platforms - see device.py
         self._attr_device_info = build_device_info(coordinator, subentry)

@@ -9,7 +9,7 @@ options flow setting for period calculations.
 import logging
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import get_translation
+from custom_components.tibber_prices.const import get_attribution, get_translation
 from custom_components.tibber_prices.device import build_device_info, entity_unique_id
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import callback
@@ -68,6 +68,8 @@ class TibberPricesConfigSwitch(RestoreEntity, SwitchEntity):
 
         # Initialize with None - will be set in async_added_to_hass
         self._attr_is_on: bool | None = None
+
+        self._attr_attribution = get_attribution(coordinator.hass.config.language or "en")
 
         # Setup device info
         self._setup_device_info()

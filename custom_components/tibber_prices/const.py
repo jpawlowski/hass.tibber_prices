@@ -985,6 +985,11 @@ async def async_get_entity_description(
     return None
 
 
+def get_attribution(language: str) -> str:
+    """Return the data source notice every entity of this integration shows, in the given language."""
+    return get_translation(["attribution"], language) or ATTRIBUTION
+
+
 def get_entity_description(
     entity_type: str,
     entity_key: str,
