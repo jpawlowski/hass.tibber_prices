@@ -13,7 +13,7 @@ import probatio
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_ACCESS_TOKEN, Platform
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
@@ -320,8 +320,11 @@ async def async_setup_entry(
     # Get home_id from config entry (required for single-home pool architecture)
     home_id = entry.data.get("home_id")
     if not home_id:
-        msg = f"[{entry.title}] Config entry missing home_id (required for interval pool)"
-        raise ConfigEntryAuthFailed(msg)
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="entry_missing_home_id",
+            translation_placeholders={"title": entry.title},
+        )
 
     interval_pool = await _async_create_interval_pool(hass, entry, api_client, home_id)
 

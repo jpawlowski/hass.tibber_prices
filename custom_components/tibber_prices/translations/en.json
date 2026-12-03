@@ -5454,6 +5454,9 @@
     "invalid_entry_id": {
       "message": "Invalid or unavailable config entry. Please check the entry ID and ensure the integration is loaded."
     },
+    "entry_missing_home_id": {
+      "message": "“{title}” has no Tibber home assigned. Delete this entry and add the home again."
+    },
     "missing_home_id": {
       "message": "Home ID not found in the config entry. Please reconfigure the integration."
     },

@@ -5454,6 +5454,9 @@
     "invalid_entry_id": {
       "message": "Ongeldige of niet-beschikbare configuratie-item. Controleer de item-ID en zorg dat de integratie geladen is."
     },
+    "entry_missing_home_id": {
+      "message": "Aan „{title}” is geen Tibber-huis gekoppeld. Verwijder deze vermelding en voeg het huis opnieuw toe."
+    },
     "missing_home_id": {
       "message": "Huis-ID niet gevonden in het configuratie-item. Configureer de integratie opnieuw."
     },
