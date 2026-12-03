@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.40.1](https://github.com/jpawlowski/hass.tibber_prices/compare/v0.40.0...v0.40.1) (2026-12-03)
+
+
+### 🎉 What's new
+
+* **cards:** add price_decimals to the chart card for the prices in its head and on its curve ([#298](https://github.com/jpawlowski/hass.tibber_prices/issues/298)) ([87037c1](https://github.com/jpawlowski/hass.tibber_prices/commit/87037c17764750d7f1593cca5fe96f1a1c928a57)), closes [#293](https://github.com/jpawlowski/hass.tibber_prices/issues/293)
+* **cards:** offer a reload when an update left a page with old cards ([#281](https://github.com/jpawlowski/hass.tibber_prices/issues/281)) ([0f00a56](https://github.com/jpawlowski/hass.tibber_prices/commit/0f00a56c1a531e567e6ec215e76c95031409f290))
+* require Home Assistant 2026.11 or newer ([#288](https://github.com/jpawlowski/hass.tibber_prices/issues/288)) ([cfb04dc](https://github.com/jpawlowski/hass.tibber_prices/commit/cfb04dca2bb78053fd2136a996d1d889156e2cf1))
+
+
+### ⚡ More reliable
+
+* **cards:** load the dashboard cards gzip-compressed ([#278](https://github.com/jpawlowski/hass.tibber_prices/issues/278)) ([4e1d93e](https://github.com/jpawlowski/hass.tibber_prices/commit/4e1d93ebeb27643db6539d6656f4063893f7d1e6))
+
+
+### 📦 Updated dependencies
+
+* **deps:** bump @swc/html from 1.15.43 to 1.16.22 in /docs/user ([#325](https://github.com/jpawlowski/hass.tibber_prices/issues/325)) ([0e6875f](https://github.com/jpawlowski/hass.tibber_prices/commit/0e6875f9c736a0504a10e7cb0e6da9dad638955a))
+* **deps:** bump baseline-browser-mapping from 2.10.42 to 2.11.41 in /docs/user ([#327](https://github.com/jpawlowski/hass.tibber_prices/issues/327)) ([05def2a](https://github.com/jpawlowski/hass.tibber_prices/commit/05def2ab2dedcaf6a9eca420cb4d69d4b82ede84))
+* **deps:** bump body-parser from 1.20.4 to 1.20.9 in /docs/user ([#313](https://github.com/jpawlowski/hass.tibber_prices/issues/313)) ([6931ab6](https://github.com/jpawlowski/hass.tibber_prices/commit/6931ab6b8f87ff05c4c9c3930dc9d44b626cbd17))
+* **deps:** bump brace-expansion from 1.1.12 to 1.1.22 in /docs/user ([#320](https://github.com/jpawlowski/hass.tibber_prices/issues/320)) ([6d7f85f](https://github.com/jpawlowski/hass.tibber_prices/commit/6d7f85f14883b5be12fb68d3a055b781bd64141a))
+* **deps:** bump browserslist from 4.28.5 to 4.29.6 in /docs/user ([#321](https://github.com/jpawlowski/hass.tibber_prices/issues/321)) ([29e5d26](https://github.com/jpawlowski/hass.tibber_prices/commit/29e5d26be98dacee3a45e96b6ff4125177fb706f))
+* **deps:** bump compression from 1.8.1 to 1.8.2 in /docs/user ([#317](https://github.com/jpawlowski/hass.tibber_prices/issues/317)) ([717c96a](https://github.com/jpawlowski/hass.tibber_prices/commit/717c96aae1b07246e8bbc644b3982db83213c25d))
+* **deps:** bump cross-spawn from 7.0.6 to 7.1.2 in /docs/user ([#331](https://github.com/jpawlowski/hass.tibber_prices/issues/331)) ([b44a968](https://github.com/jpawlowski/hass.tibber_prices/commit/b44a968d66967fbb56be99dab72bfb885788dcb0))
+* **deps:** bump dompurify from 3.3.0 to 3.5.0 in /docs/user ([#306](https://github.com/jpawlowski/hass.tibber_prices/issues/306)) ([8ed2f98](https://github.com/jpawlowski/hass.tibber_prices/commit/8ed2f989ac5dcd08bffdc9453bda59237679f620))
+* **deps:** bump fast-uri from 3.1.0 to 3.1.9 in /docs/user ([#315](https://github.com/jpawlowski/hass.tibber_prices/issues/315)) ([b3fd05f](https://github.com/jpawlowski/hass.tibber_prices/commit/b3fd05f16f973fd75314b986fecb25c891cdd39f))
+* **deps:** bump image-size from 2.0.2 to 2.3.0 in /docs/user ([#319](https://github.com/jpawlowski/hass.tibber_prices/issues/319)) ([8936bdb](https://github.com/jpawlowski/hass.tibber_prices/commit/8936bdba648de8748d6667801af06c3055ee6da2))
+* **deps:** bump joi from 17.13.3 to 17.13.9 in /docs/user ([#305](https://github.com/jpawlowski/hass.tibber_prices/issues/305)) ([c0135b2](https://github.com/jpawlowski/hass.tibber_prices/commit/c0135b23c7dc8c4b07095bf1835352b5ad39673d))
+* **deps:** bump js-yaml from 4.1.1 to 4.3.2 in /docs/user ([#323](https://github.com/jpawlowski/hass.tibber_prices/issues/323)) ([06be63f](https://github.com/jpawlowski/hass.tibber_prices/commit/06be63f1357f6fe9c6fa57d6341e67da251c3487))
+* **deps:** bump launch-editor from 2.12.0 to 2.14.2 in /docs/user ([#312](https://github.com/jpawlowski/hass.tibber_prices/issues/312)) ([f314a65](https://github.com/jpawlowski/hass.tibber_prices/commit/f314a65d90c460a476ac79da8bbaff72cb726fc4))
+* **deps:** bump nanoid from 3.3.11 to 3.3.20 in /docs/user ([#326](https://github.com/jpawlowski/hass.tibber_prices/issues/326)) ([fa20d56](https://github.com/jpawlowski/hass.tibber_prices/commit/fa20d56669e29e3ff3b11d44bab822fdfecc31a1))
+* **deps:** bump postcss from 8.5.8 to 8.5.34 in /docs/user ([#322](https://github.com/jpawlowski/hass.tibber_prices/issues/322)) ([94df8f3](https://github.com/jpawlowski/hass.tibber_prices/commit/94df8f3a171b2394f94e35244b946e423a4f5c19))
+* **deps:** bump postcss-selector-parser from 7.1.4 to 7.2.1 in /docs/user ([#310](https://github.com/jpawlowski/hass.tibber_prices/issues/310)) ([54a5d89](https://github.com/jpawlowski/hass.tibber_prices/commit/54a5d899061d072bd75abb66505d62be648bdd83))
+* **deps:** bump proxy-addr from 2.0.7 to 2.0.8 in /docs/user ([#318](https://github.com/jpawlowski/hass.tibber_prices/issues/318)) ([17a5185](https://github.com/jpawlowski/hass.tibber_prices/commit/17a51856dc731c72a73a888e32c04169ed19f664))
+* **deps:** bump source-map-js from 1.2.1 to 1.3.0 in /docs/user ([#316](https://github.com/jpawlowski/hass.tibber_prices/issues/316)) ([8e9c06d](https://github.com/jpawlowski/hass.tibber_prices/commit/8e9c06d0606e631c770cd1ee960c1bf05cb31ed8))
+* **deps:** bump svgo from 3.3.3 to 3.3.5 in /docs/user ([#309](https://github.com/jpawlowski/hass.tibber_prices/issues/309)) ([8c98d68](https://github.com/jpawlowski/hass.tibber_prices/commit/8c98d689a112a7cbe0255ca916e59041cad1b916))
+* **deps:** bump webpack-dev-middleware from 7.4.5 to 7.4.6 in /docs/user ([#307](https://github.com/jpawlowski/hass.tibber_prices/issues/307)) ([dd23289](https://github.com/jpawlowski/hass.tibber_prices/commit/dd23289f8dae9dba52dedcfc0ccd3f83ad9d4945))
+* **deps:** bump webpack-dev-server from 5.2.2 to 5.2.7 in /docs/user ([#324](https://github.com/jpawlowski/hass.tibber_prices/issues/324)) ([8b87010](https://github.com/jpawlowski/hass.tibber_prices/commit/8b87010f7afab97d544b44b71f9f977438b0c48f))
+
 ## [0.40.0](https://github.com/jpawlowski/hass.tibber_prices/compare/v0.39.1...v0.40.0) (2026-11-22)
 
 ### ⚠️ Before You Update: Some Attribute Names Change
