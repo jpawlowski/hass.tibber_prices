@@ -1,7 +1,5 @@
 """Tests for the fixes of the repair issues: removing a home that's gone, confirming notices."""
 
-from unittest.mock import MagicMock, patch
-
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -12,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 
 ISSUE_ID = "home_not_found_abc"
 
@@ -103,21 +102,47 @@ async def test_notices_are_confirmed_without_side_effects(
     assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
-@pytest.mark.unit
-def test_runtime_issues_of_an_earlier_run_are_cleared_on_start() -> None:
-    """An issue reported (and maybe ignored) before a restart goes; what's still wrong comes again."""
-    with patch.object(runtime.ir, "async_delete_issue") as delete_issue:
-        runtime.TibberPricesRepairManager(MagicMock(), "abc", "Home")
+@pytest.mark.integration
+async def test_an_issue_of_an_earlier_run_survives_the_restart(hass: HomeAssistant) -> None:
+    """An outage still going on after a restart keeps its notice, and loses it once the API answers again."""
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
+    entry.add_to_hass(hass)
+    before = runtime.TibberPricesRepairManager(hass, "abc", "Home")
+    before._outage_since = dt_util.utcnow() - runtime.OUTAGE_REPAIR_DELAY  # noqa: SLF001 - an outage long enough to report
+    await before.track_api_failure(dt_util.utcnow())
+    issue_id = "api_outage_abc"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
 
-    assert sorted(call.args[2] for call in delete_issue.call_args_list) == sorted(
-        f"{key}_abc" for key in runtime.RUNTIME_ISSUES
-    )
+    after = runtime.TibberPricesRepairManager(hass, "abc", "Home")
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+
+    await after.clear_api_failure_tracking()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
 
 
-@pytest.mark.unit
-def test_time_travel_views_leave_the_live_entrys_issues_alone() -> None:
-    """A time-travel view shares its parent's entry ID: it must not clear the live entry's issues."""
-    with patch.object(runtime.ir, "async_delete_issue") as delete_issue:
-        runtime.TibberPricesRepairManager(MagicMock(), "abc", "Home", enabled=False)
+@pytest.mark.integration
+async def test_runtime_issues_go_with_their_entry(hass: HomeAssistant) -> None:
+    """Issues are linked to the entry, so removing the entry removes them too."""
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
+    entry.add_to_hass(hass)
+    manager = runtime.TibberPricesRepairManager(hass, "abc", "Home")
+    await manager.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=dt_util.now().replace(hour=20))
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "tomorrow_data_missing_abc")
+    assert issue is not None
+    assert issue.config_entry_id == "abc"
 
-    delete_issue.assert_not_called()
+    await hass.config_entries.async_remove("abc")
+
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "tomorrow_data_missing_abc") is None
+
+
+@pytest.mark.integration
+async def test_time_travel_views_report_no_issues(hass: HomeAssistant) -> None:
+    """A time-travel view shares its parent's entry ID: the live entry alone reports and clears issues."""
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
+    entry.add_to_hass(hass)
+    view = runtime.TibberPricesRepairManager(hass, "abc", "Home", enabled=False)
+
+    await view.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=dt_util.now().replace(hour=20))
+
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "tomorrow_data_missing_abc") is None

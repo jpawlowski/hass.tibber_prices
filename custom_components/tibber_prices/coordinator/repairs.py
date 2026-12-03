@@ -38,10 +38,6 @@ RATE_LIMIT_WARNING_THRESHOLD = 3  # Warn after 3 consecutive rate limit errors
 OUTAGE_REPAIR_DELAY = timedelta(hours=2)
 
 
-# The issues this manager reports while running, each as "<key>_<entry_id>"
-RUNTIME_ISSUES = ("tomorrow_data_missing", "rate_limit_exceeded", "api_outage", "home_not_found")
-
-
 class TibberPricesRepairManager:
     """Manage repair issues for Tibber Prices integration."""
 
@@ -79,18 +75,15 @@ class TibberPricesRepairManager:
         # Set on the first failed/degraded update, cleared on a genuine success.
         self._outage_since: datetime | None = None
 
-        # Track if repairs are currently active
-        self._tomorrow_data_repair_active = False
-        self._rate_limit_repair_active = False
-        self._home_not_found_repair_active = False
-        self._outage_repair_active = False
+        # An issue survives a restart, and is cleared when its problem is gone - which also
+        # resets the user's "ignore", so the problem shows again when it comes back
+        def reported(key: str) -> bool:
+            return enabled and ir.async_get(hass).async_get_issue(DOMAIN, f"{key}_{entry_id}") is not None
 
-        # A fresh start: what an earlier run reported no longer holds (what's still wrong is
-        # reported again). Above all, one ignored back then would stay in the registry for good,
-        # and keep the same problem hidden when it comes back
-        if enabled:
-            for key in RUNTIME_ISSUES:
-                ir.async_delete_issue(hass, DOMAIN, f"{key}_{entry_id}")
+        self._tomorrow_data_repair_active = reported("tomorrow_data_missing")
+        self._rate_limit_repair_active = reported("rate_limit_exceeded")
+        self._home_not_found_repair_active = reported("home_not_found")
+        self._outage_repair_active = reported("api_outage")
 
     async def check_tomorrow_data_availability(
         self,
@@ -208,6 +201,7 @@ class TibberPricesRepairManager:
             self._hass,
             DOMAIN,
             f"home_not_found_{self._entry_id}",
+            config_entry_id=self._entry_id,
             # Its fix (repairs.py) removes the home's entry, as the notice suggests
             is_fixable=True,
             severity=ir.IssueSeverity.ERROR,
@@ -236,23 +230,6 @@ class TibberPricesRepairManager:
         )
         self._home_not_found_repair_active = False
 
-    async def clear_all_repairs(self) -> None:
-        """
-        Clear all active repair issues.
-
-        Called during coordinator shutdown or entry removal.
-        """
-        if not self._enabled:
-            return
-        if self._tomorrow_data_repair_active:
-            await self._clear_tomorrow_data_repair()
-        if self._rate_limit_repair_active:
-            await self._clear_rate_limit_repair()
-        if self._home_not_found_repair_active:
-            await self.clear_home_not_found_repair()
-        if self._outage_repair_active:
-            await self._clear_outage_repair()
-
     async def _create_tomorrow_data_repair(self) -> None:
         """Create repair issue for missing tomorrow data."""
         _LOGGER.warning(
@@ -265,6 +242,7 @@ class TibberPricesRepairManager:
             self._hass,
             DOMAIN,
             f"tomorrow_data_missing_{self._entry_id}",
+            config_entry_id=self._entry_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key="tomorrow_data_missing",
@@ -298,6 +276,7 @@ class TibberPricesRepairManager:
             self._hass,
             DOMAIN,
             f"rate_limit_exceeded_{self._entry_id}",
+            config_entry_id=self._entry_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key="rate_limit_exceeded",
@@ -332,6 +311,7 @@ class TibberPricesRepairManager:
             self._hass,
             DOMAIN,
             f"api_outage_{self._entry_id}",
+            config_entry_id=self._entry_id,
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key="api_outage",
