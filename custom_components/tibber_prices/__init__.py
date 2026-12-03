@@ -14,6 +14,7 @@ import probatio
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_ACCESS_TOKEN, Platform
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_loaded_integration
@@ -46,6 +47,7 @@ from .coordinator.interval_pool import (
     async_save_pool_state,
 )
 from .data import TibberPricesData, TibberPricesSubentryData
+from .device import build_device_info
 from .frontend import async_register_frontend
 from .migrations import async_migrate_entry_version, check_entity_migrations
 from .service_actions import async_setup_services
@@ -366,6 +368,12 @@ async def async_setup_entry(
     # Reload when subentries are added, removed or reconfigured - each one owns a
     # coordinator and a set of entities that are wired up during setup.
     entry.async_on_unload(entry.add_update_listener(_async_handle_subentry_change))
+
+    # View devices link to the home device by its ID, so it must exist before any
+    # platform builds their DeviceInfo.
+    dr.async_get(hass).async_get_or_create_from_info(
+        config_entry_id=entry.entry_id, device_info=build_device_info(coordinator)
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

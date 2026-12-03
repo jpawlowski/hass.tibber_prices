@@ -42,6 +42,7 @@ Entity ``unique_id``s of subentry entities must likewise be scoped with
 
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
 from .const import DOMAIN, INTEGRATION_VERSION, get_home_type_translation
@@ -138,8 +139,9 @@ def build_device_info(
     Args:
         coordinator: Coordinator owning the config entry.
         subentry: Optional config subentry the entity belongs to. Its device is
-            separate from the parent entry's device and named after the
-            subentry title.
+            separate from the parent entry's device, named after the subentry
+            title, and reached through the home device, which setup registers
+            before the platforms.
 
     Returns:
         DeviceInfo for a service device.
@@ -150,8 +152,14 @@ def build_device_info(
     language = coordinator.hass.config.language or "en"
     model = get_home_type_translation(home_type, language) if home_type else UNKNOWN_MODEL
 
+    via_device_id: str | None = None
     if subentry is not None:
         home_name = subentry.title or home_name
+        via_device_id = dr.async_get_device_id_by_identifier(
+            coordinator.hass,
+            (DOMAIN, device_identifier(coordinator)),
+            config_entry_id=coordinator.config_entry.entry_id,
+        )
 
     return DeviceInfo(
         entry_type=DeviceEntryType.SERVICE,
@@ -163,6 +171,7 @@ def build_device_info(
         serial_number=home_id or None,
         sw_version=INTEGRATION_VERSION,
         configuration_url=CONFIGURATION_URL,
+        via_device_id=via_device_id,
     )
 
 
