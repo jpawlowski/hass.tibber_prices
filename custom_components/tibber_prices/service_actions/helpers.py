@@ -326,13 +326,16 @@ def _resolve_view_device(hass: HomeAssistant, device_id: str) -> tuple[str, str 
     and not worth rejecting.
 
     Raises:
-        ServiceValidationError: If the device is unknown to Home Assistant.
+        ServiceValidationError: If the device is unknown to Home Assistant or belongs to
+            another integration.
 
     """
-    device = dr.async_get(hass).async_get(device_id)
-    if device is None:
+    device, entry = dr.async_get_device_and_config_entry_for_domain(
+        hass, device_id, domain=DOMAIN, include_child_devices=False
+    )
+    if device is None or entry is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_view_device")
-    return device.config_entry_id, device.config_subentry_id
+    return entry.entry_id, device.config_subentry_id
 
 
 def resolve_service_target(

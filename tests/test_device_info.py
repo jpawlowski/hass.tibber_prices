@@ -105,10 +105,10 @@ def test_home_entry_uses_app_nickname() -> None:
 
     device_info = build_device_info(coordinator)
 
-    assert device_info.get("name") == "My House"
-    assert device_info.get("serial_number") == HOME_ID
-    assert device_info.get("identifiers") == {(DOMAIN, "user-123")}
-    assert device_info.get("sw_version") == INTEGRATION_VERSION
+    assert device_info.name == "My House"
+    assert device_info.serial_number == HOME_ID
+    assert device_info.identifiers == {(DOMAIN, "user-123")}
+    assert device_info.sw_version == INTEGRATION_VERSION
 
 
 @pytest.mark.unit
@@ -150,8 +150,8 @@ def test_account_entry_uses_user_profile() -> None:
 
     device_info = build_device_info(coordinator)
 
-    assert device_info.get("name") == "Tibber - Arya Stark (arya@example.com)"
-    assert device_info.get("serial_number") == "user-123"
+    assert device_info.name == "Tibber - Arya Stark (arya@example.com)"
+    assert device_info.serial_number == "user-123"
 
 
 @pytest.mark.unit
@@ -166,10 +166,10 @@ def test_fallback_without_any_data() -> None:
 
     device_info = build_device_info(coordinator)
 
-    assert device_info.get("name") == "Tibber Home"
-    assert device_info.get("model") == "Unknown"
+    assert device_info.name == "Tibber Home"
+    assert device_info.model == "Unknown"
     # No unique_id yet -> identifier falls back to the entry_id
-    assert device_info.get("identifiers") == {(DOMAIN, "01JENTRYID")}
+    assert device_info.identifiers == {(DOMAIN, "01JENTRYID")}
 
 
 @pytest.mark.unit
@@ -192,12 +192,12 @@ def test_subentry_gets_its_own_device() -> None:
     parent = build_device_info(coordinator)
     child = build_device_info(coordinator, subentry)
 
-    assert parent.get("identifiers") != child.get("identifiers")
-    assert child.get("identifiers") == {(DOMAIN, "user-123_01JSUBENTRY")}
-    assert child.get("name") == "My House (7 days ago)"
+    assert parent.identifiers != child.identifiers
+    assert child.identifiers == {(DOMAIN, "user-123_01JSUBENTRY")}
+    assert child.name == "My House (7 days ago)"
     # Everything else stays inherited from the parent home
-    assert child.get("serial_number") == parent.get("serial_number")
-    assert child.get("model") == parent.get("model")
+    assert child.serial_number == parent.serial_number
+    assert child.model == parent.model
 
 
 @pytest.mark.unit
@@ -222,12 +222,12 @@ def test_model_id_states_which_timeline_a_device_shows() -> None:
     view = build_device_info(coordinator, _make_subentry())
     headless = build_device_info(coordinator, _make_subentry(headless=True))
 
-    assert home.get("model_id") == LIVE_MODEL_ID
-    assert view.get("model_id") == VIEW_MODEL_ID
+    assert home.model_id == LIVE_MODEL_ID
+    assert view.model_id == VIEW_MODEL_ID
     # A headless view is a different kind of device: diagnostics only, so nothing
     # that reads entities can work against it.
-    assert headless.get("model_id") == HEADLESS_VIEW_MODEL_ID
-    assert len({home["model_id"], view["model_id"], headless["model_id"]}) == 3
+    assert headless.model_id == HEADLESS_VIEW_MODEL_ID
+    assert len({home.model_id, view.model_id, headless.model_id}) == 3
 
 
 @pytest.mark.unit

@@ -760,7 +760,7 @@ def test_view_title_is_built_on_the_home_device_name() -> None:
             CONF_HEADLESS: True,
         },
     )
-    home_device_name = build_device_info(coordinator).get("name")
+    home_device_name = build_device_info(coordinator).name
 
     assert home_device_name == "Pählstraße"
     assert title.startswith("Pählstraße ("), title
