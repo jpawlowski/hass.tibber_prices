@@ -56,18 +56,11 @@ async def handle_debug_clear_tomorrow(call: ServiceCall) -> ServiceResponse:
     # Get entry_id from call data or use first available
     entry_id = call.data.get("entry_id")
 
-    if entry_id:
-        entry = next(
-            (e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id == entry_id),
-            None,
-        )
-    else:
-        # Use first available entry
-        entries = hass.config_entries.async_entries(DOMAIN)
-        entry = entries[0] if entries else None
+    loaded = hass.config_entries.async_loaded_entries(DOMAIN)
+    entry = next((e for e in loaded if e.entry_id == entry_id), None) if entry_id else next(iter(loaded), None)
 
-    if not entry or not hasattr(entry, "runtime_data") or not entry.runtime_data:
-        return {"success": False, "error": "No valid config entry found"}
+    if entry is None:
+        return {"success": False, "error": "No loaded config entry found"}
 
     coordinator: TibberPricesDataUpdateCoordinator = entry.runtime_data.coordinator
 

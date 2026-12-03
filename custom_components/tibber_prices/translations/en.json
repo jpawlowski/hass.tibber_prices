@@ -5451,9 +5451,6 @@
     "multiple_entries_no_entry_id": {
       "message": "Multiple Tibber Prices entries found. Please specify 'entry_id' to select which entry to use."
     },
-    "invalid_entry_id": {
-      "message": "Invalid or unavailable config entry. Please check the entry ID and ensure the integration is loaded."
-    },
     "entry_missing_home_id": {
       "message": "“{title}” has no Tibber home assigned. Delete this entry and add the home again."
     },

@@ -19,11 +19,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.service_actions.helpers import (
     ServiceTarget,
     resolve_search_range,
     resolve_service_target,
 )
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ServiceValidationError
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -44,6 +46,8 @@ def _entry(views: dict[str, Any] | None = None) -> SimpleNamespace:
     live = _coordinator(LIVE_NOW)
     return SimpleNamespace(
         entry_id="entry_1",
+        domain=DOMAIN,
+        state=ConfigEntryState.LOADED,
         title="My House",
         runtime_data=SimpleNamespace(
             coordinator=live,
@@ -63,7 +67,8 @@ def _view(subentry_id: str = "sub_1", *, headless: bool = False) -> SimpleNamesp
 
 def _hass(entry: SimpleNamespace) -> MagicMock:
     hass = MagicMock()
-    hass.config_entries.async_entries.return_value = [entry]
+    hass.config_entries.async_loaded_entries.return_value = [entry]
+    hass.config_entries.async_get_entry.side_effect = lambda entry_id: entry if entry_id == entry.entry_id else None
     return hass
 
 

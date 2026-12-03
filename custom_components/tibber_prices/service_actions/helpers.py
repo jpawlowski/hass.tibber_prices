@@ -42,7 +42,7 @@ from custom_components.tibber_prices.api.exceptions import (
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, service
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
@@ -50,6 +50,7 @@ if TYPE_CHECKING:
 
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
     from custom_components.tibber_prices.coordinator.interval_pool import TibberPricesIntervalPool
+    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
@@ -282,24 +283,16 @@ class ServiceTarget:
         return f"{self.entry.title} / {self.subentry.title}"
 
 
-def _resolve_entry(hass: HomeAssistant, entry_id: str) -> Any:
-    """Resolve a config entry by ID, auto-selecting when there is exactly one."""
-    if not entry_id:
-        entries = hass.config_entries.async_entries(DOMAIN)
-        if len(entries) == 1:
-            entry = entries[0]
-        elif len(entries) == 0:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_entries_found")
-        else:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="multiple_entries_no_entry_id")
-    else:
-        entry = next(
-            (e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id == entry_id),
-            None,
-        )
-    if not entry or not hasattr(entry, "runtime_data") or not entry.runtime_data:
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_entry_id")
-    return entry
+def _resolve_entry(hass: HomeAssistant, entry_id: str) -> ConfigEntry:
+    """Resolve a loaded config entry by ID, auto-selecting when exactly one is loaded."""
+    if entry_id:
+        return service.async_get_config_entry(hass, DOMAIN, entry_id)
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_entries_found")
+    if len(entries) > 1:
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="multiple_entries_no_entry_id")
+    return entries[0]
 
 
 def _entry_title(hass: HomeAssistant, entry_id: str) -> str:
@@ -308,7 +301,7 @@ def _entry_title(hass: HomeAssistant, entry_id: str) -> str:
     Used for error messages only, so an ID that resolves to nothing must not raise -
     naming it verbatim is still more useful to the reader than omitting it.
     """
-    entry = next((e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id == entry_id), None)
+    entry = hass.config_entries.async_get_entry(entry_id)
     return entry.title if entry is not None else entry_id
 
 
