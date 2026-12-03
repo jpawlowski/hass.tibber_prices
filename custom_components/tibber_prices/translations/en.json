@@ -7,6 +7,9 @@
         "data": {
           "account_choice": "Account"
         },
+        "data_description": {
+          "account_choice": "Add a home from a Tibber account that is already set up, or enter a token for another account."
+        },
         "submit": "Continue →"
       },
       "new_token": {
@@ -15,6 +18,9 @@
         "data": {
           "access_token": "API access token"
         },
+        "data_description": {
+          "access_token": "Your personal access token from the Tibber developer page linked above."
+        },
         "submit": "Validate Token"
       },
       "user": {
@@ -22,12 +28,18 @@
         "data": {
           "access_token": "API access token"
         },
+        "data_description": {
+          "access_token": "Your personal access token from the Tibber developer page linked above."
+        },
         "submit": "Validate Token"
       },
       "select_home": {
         "description": "Select a home to fetch price information and ratings.",
         "data": {
           "home_id": "Home"
+        },
+        "data_description": {
+          "home_id": "The home whose prices this entry shows. For another home, add the integration again."
         },
         "title": "Pick a Home",
         "submit": "Select Home"
@@ -37,6 +49,9 @@
         "data": {
           "home_id": "Home ID"
         },
+        "data_description": {
+          "home_id": "The home whose prices this entry shows. For another home, add the integration again."
+        },
         "title": "Pick a home",
         "submit": "Select Home"
       },
@@ -45,6 +60,9 @@
         "description": "The access token for Tibber is no longer valid. Please enter a new API access token to continue using this integration.\n\nTo generate a new API access token, visit [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API access token"
+        },
+        "data_description": {
+          "access_token": "A new personal access token from the Tibber developer page linked above. Your homes, entities and settings stay as they are."
         },
         "submit": "Update Token"
       }
@@ -100,6 +118,9 @@
           "description": "How should this time-travel view pick its date?\n\n**A number of days ago** shifts by a fixed number of days — useful for rehearsing automations against a recent day.\n\n**The same date in an earlier year** compares like-for-like across years (e.g. last Christmas).",
           "data": {
             "virtual_time_offset_mode": "Offset Mode"
+          },
+          "data_description": {
+            "virtual_time_offset_mode": "A fixed number of days back, or the same date in an earlier year."
           }
         },
         "offset": {
@@ -400,6 +421,9 @@
         "description": "⚠️ **Warning:** This will reset **ALL** settings to factory defaults.\n\n**What will be reset:**\n• All price rating thresholds\n• All volatility thresholds\n• All price trend thresholds\n• All best price period settings\n• All peak price period settings\n• Display settings\n• General settings\n\n**What will NOT be reset:**\n• Your Tibber API token\n• Selected home\n• Currency\n\n**💡 Tip:** This is useful if you want to start fresh after experimenting with settings.",
         "data": {
           "confirm_reset": "Yes, reset everything to defaults"
+        },
+        "data_description": {
+          "confirm_reset": "Leave this unselected to cancel without changing anything."
         },
         "submit": "Reset Now"
       }
@@ -5453,6 +5477,12 @@
     },
     "entry_missing_home_id": {
       "message": "“{title}” has no Tibber home assigned. Delete this entry and add the home again."
+    },
+    "missing_access_token": {
+      "message": "“{title}” has no Tibber access token. Enter your token again to continue."
+    },
+    "invalid_access_token": {
+      "message": "Tibber no longer accepts the access token. Enter a new token to continue."
     },
     "missing_home_id": {
       "message": "Home ID not found in the config entry. Please reconfigure the integration."

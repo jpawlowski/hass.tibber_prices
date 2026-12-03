@@ -258,8 +258,11 @@ def _get_access_token(entry: ConfigEntry) -> str:
     """
     if token := entry.data.get(CONF_ACCESS_TOKEN):
         return token
-    msg = f"No access token found for entry {entry.entry_id}"
-    raise ConfigEntryAuthFailed(msg)
+    raise ConfigEntryAuthFailed(
+        translation_domain=DOMAIN,
+        translation_key="missing_access_token",
+        translation_placeholders={"title": entry.title},
+    )
 
 
 # https://developers.home-assistant.io/docs/config_entries_index/#setting-up-an-entry
