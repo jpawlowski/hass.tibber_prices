@@ -7,11 +7,13 @@ requires: one device per config entry plus one device per config subentry, with
 identifiers scoped per entry.
 """
 
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 import yaml
 
 from custom_components.tibber_prices.const import CONF_HEADLESS, DOMAIN, INTEGRATION_VERSION
@@ -24,8 +26,23 @@ from custom_components.tibber_prices.device import (
     device_identifier,
     resolve_home_identity,
 )
+from homeassistant.config_entries import ConfigSubentryData
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 
 HOME_ID = "c70dcbe5-4485-4821-933d-a8a86452737b"
+HOME_DEVICE_ID = "home-device-id"
+_real_lookup = dr.async_get_device_id_by_identifier
+
+
+@pytest.fixture(autouse=True)
+def home_device_lookup() -> Iterator[Mock]:
+    """Answer the home device lookup a view device makes, without a device registry."""
+    with patch(
+        "custom_components.tibber_prices.device.dr.async_get_device_id_by_identifier",
+        return_value=HOME_DEVICE_ID,
+    ) as lookup:
+        yield lookup
 
 
 def _make_coordinator(
@@ -314,3 +331,65 @@ def test_all_platforms_share_one_device() -> None:
     assert entity.device_info == number._attr_device_info  # noqa: SLF001
     assert entity.device_info == switch._attr_device_info  # noqa: SLF001
     assert entity.device_info == build_device_info(coordinator)
+
+
+@pytest.mark.unit
+def test_view_device_is_reached_through_its_home(home_device_lookup: Mock) -> None:
+    """Test a view device links to the home device it belongs to.
+
+    Scenario: Device info for the home and for one of its views.
+    Expected: The view carries the home device's ID as via_device_id, looked up
+        by the home's identifier within the same config entry; the home has none.
+    """
+    coordinator = _make_coordinator(entry_data={"home_id": HOME_ID, "home_data": {"appNickname": "My House"}})
+
+    home = build_device_info(coordinator)
+    view = build_device_info(coordinator, _make_subentry())
+
+    assert view.via_device_id == HOME_DEVICE_ID
+    assert home.via_device_id is None
+    home_device_lookup.assert_called_once_with(coordinator.hass, (DOMAIN, "user-123"), config_entry_id="01JENTRYID")
+
+
+@pytest.mark.integration
+async def test_view_device_links_to_the_registered_home_device(hass: HomeAssistant) -> None:
+    """Test the via link against Home Assistant's real device registry.
+
+    Scenario: The home device is registered the way setup does it, then a view
+        device is registered from its DeviceInfo under a subentry.
+    Expected: The view device points at the home device, and both stay owned by
+        the same config entry.
+    """
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="user-123",
+        data={"home_id": HOME_ID, "home_data": {"appNickname": "My House"}},
+        subentries_data=[
+            ConfigSubentryData(
+                data={CONF_HEADLESS: False},
+                subentry_id="01JSUBENTRY",
+                subentry_type="time_travel",
+                title="My House (7 days ago)",
+                unique_id=None,
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    coordinator = _make_coordinator(unique_id="user-123", entry_id=entry.entry_id)
+    coordinator.hass = hass
+    coordinator.config_entry = entry
+    registry = dr.async_get(hass)
+
+    with patch("custom_components.tibber_prices.device.dr.async_get_device_id_by_identifier", wraps=_real_lookup):
+        home = registry.async_get_or_create_from_info(
+            config_entry_id=entry.entry_id, device_info=build_device_info(coordinator)
+        )
+        view = registry.async_get_or_create_from_info(
+            config_entry_id=entry.entry_id,
+            config_subentry_id="01JSUBENTRY",
+            device_info=build_device_info(coordinator, entry.subentries["01JSUBENTRY"]),
+        )
+
+    assert view.via_device_id == home.id
+    assert view.id != home.id
+    assert view.config_entry_id == home.config_entry_id == entry.entry_id
