@@ -1,7 +1,7 @@
 """Tests for the fixes of the repair issues: removing a home that's gone, confirming notices."""
 
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, flush_store
 
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator import repairs as runtime
@@ -102,8 +102,16 @@ async def test_notices_are_confirmed_without_side_effects(
     assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
+async def _restart(issue_registry: ir.IssueRegistry) -> None:
+    """Write the issue registry and load it again, as a restart of Home Assistant does."""
+    await flush_store(issue_registry._store)  # noqa: SLF001 - the store the registry writes before a restart
+    await issue_registry.async_load()
+
+
 @pytest.mark.integration
-async def test_an_issue_of_an_earlier_run_survives_the_restart(hass: HomeAssistant) -> None:
+async def test_an_issue_of_an_earlier_run_survives_the_restart(
+    hass: HomeAssistant, issue_registry: ir.IssueRegistry
+) -> None:
     """An outage still going on after a restart keeps its notice, and loses it once the API answers again."""
     entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
     entry.add_to_hass(hass)
@@ -111,13 +119,88 @@ async def test_an_issue_of_an_earlier_run_survives_the_restart(hass: HomeAssista
     before._outage_since = dt_util.utcnow() - runtime.OUTAGE_REPAIR_DELAY  # noqa: SLF001 - an outage long enough to report
     await before.track_api_failure(dt_util.utcnow())
     issue_id = "api_outage_abc"
-    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
 
+    await _restart(issue_registry)
     after = runtime.TibberPricesRepairManager(hass, "abc", "Home")
-    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.active
 
     await after.clear_api_failure_tracking()
-    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
+
+
+@pytest.mark.integration
+async def test_an_issue_that_comes_back_inactive_is_reported_anew(
+    hass: HomeAssistant, issue_registry: ir.IssueRegistry
+) -> None:
+    """A non-persistent issue comes back inactive after a restart and is shown again while its problem goes on."""
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
+    entry.add_to_hass(hass)
+    issue_id = "tomorrow_data_missing_abc"
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        config_entry_id="abc",
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="tomorrow_data_missing",
+    )
+
+    await _restart(issue_registry)
+    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert not issue.active
+
+    manager = runtime.TibberPricesRepairManager(hass, "abc", "Home")
+    await manager.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=dt_util.now().replace(hour=20))
+    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.active
+
+
+@pytest.mark.integration
+async def test_an_ignored_issue_stays_ignored_across_a_restart(
+    hass: HomeAssistant, issue_registry: ir.IssueRegistry
+) -> None:
+    """A restart does not bring back an issue the user ignored while its problem goes on."""
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
+    entry.add_to_hass(hass)
+    issue_id = "tomorrow_data_missing_abc"
+    evening = dt_util.now().replace(hour=20)
+    before = runtime.TibberPricesRepairManager(hass, "abc", "Home")
+    await before.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=evening)
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
+
+    await _restart(issue_registry)
+    after = runtime.TibberPricesRepairManager(hass, "abc", "Home")
+    await after.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=evening)
+    issue = issue_registry.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.dismissed_version is not None
+
+    await after.check_tomorrow_data_availability(has_tomorrow_data=True, current_time=evening)
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
+
+
+@pytest.mark.integration
+async def test_a_leftover_issue_is_deleted_once_its_problem_is_gone(
+    hass: HomeAssistant, issue_registry: ir.IssueRegistry
+) -> None:
+    """An inactive issue from before the restart goes once the problem is found solved, resetting its "ignore"."""
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
+    entry.add_to_hass(hass)
+    issue_id = "home_not_found_abc"
+    before = runtime.TibberPricesRepairManager(hass, "abc", "Home")
+    await before.create_home_not_found_repair()
+
+    await _restart(issue_registry)
+    after = runtime.TibberPricesRepairManager(hass, "abc", "Home")
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is not None
+
+    await after.clear_home_not_found_repair()
+    assert issue_registry.async_get_issue(DOMAIN, issue_id) is None
 
 
 @pytest.mark.integration

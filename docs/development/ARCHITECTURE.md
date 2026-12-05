@@ -197,9 +197,9 @@ into every frontend with `add_extra_js_url`. They are plain web components as na
 
 ## Repairs
 
-`coordinator/repairs.py` raises and clears the runtime issues listed in `RUNTIME_ISSUES`: tomorrow's prices missing
-in the evening, persistent rate limits, an API outage after `OUTAGE_REPAIR_DELAY`, and a home gone from the account.
-All are cleared when the entry starts and reported again if still true. `home_not_found` is fixable in `repairs.py`,
+`coordinator/repairs.py` raises and clears the runtime issues: tomorrow's prices missing in the evening, persistent
+rate limits, an API outage after `OUTAGE_REPAIR_DELAY`, and a home gone from the account. They survive a restart and
+are deleted once their problem is gone; outage and rate limit are persistent, as only memory counted them. `home_not_found` is fixable in `repairs.py`,
 which also confirms the notices `migrations.py` creates after an upgrade. Time-travel views raise none, as they share
 their parent's entry.
 

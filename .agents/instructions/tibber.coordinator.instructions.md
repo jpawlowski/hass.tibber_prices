@@ -51,5 +51,7 @@ components and the data flow: [`ARCHITECTURE.md`](../../docs/development/ARCHITE
 - **A notice that only informs is created with `is_fixable=True`, listed in `migrations.NOTICES` and answered with
   `ConfirmRepairFlow` in `repairs.py`.** An ignorable issue stays in the registry for good. Its translation has
   `title` and `fix_flow.step.confirm`, and no issue-level `description` — Home Assistant allows one of the two.
-- **A new runtime issue type goes into `RUNTIME_ISSUES` in `coordinator/repairs.py`.** `TibberPricesRepairManager`
-  clears those on start, so an issue ignored before a restart does not hide the same problem later.
+- **A runtime issue in `coordinator/repairs.py` survives a restart and is deleted once its problem is gone**, which
+  resets the user's "ignore". `TibberPricesRepairManager` decides from the registry, not from flags of its own: an
+  issue a restart left inactive is created again while its problem lasts, which keeps the "ignore". `is_persistent=True`
+  only where the problem was counted in memory (outage, rate limit) and would take hours to report again.
