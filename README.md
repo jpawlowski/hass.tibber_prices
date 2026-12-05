@@ -55,7 +55,6 @@ Most Tibber integrations give you a single price sensor. This one gives you a **
 - **Dashboard cards of its own** — Nothing to install, a visual editor, and you only pick your home: the **Forecast Card** shows the price now, the coming hours, the parts of the day and today and tomorrow like a weather forecast, with details on every tap; the **Now Card** puts the price now on today's scale as a tile, a gauge or a 12-hour clock; the **Chart Card** draws the price curve, read by sliding a cursor across it. They open each other in windows ([see the cards](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards))
 - **Dynamic icons & colors** — Every sensor adapts its icon and color to the current price state — cheap prices glow green, expensive ones turn red ([icon guide](https://jpawlowski.github.io/hass.tibber_prices/user/dynamic-icons))
 - **Chart data export** — Flexible data API with filtering, resolution control, and multiple output formats for any visualization card
-- **ApexCharts as an alternative** — Already using ApexCharts everywhere? One action call generates complete charts in the same look as your others ([see examples](https://jpawlowski.github.io/hass.tibber_prices/user/chart-examples))
 
 ### 📈 Understand Your Market
 
@@ -209,9 +208,12 @@ automation:
 
 📖 **[More automations →](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples)** — EV charging, heat pump control, price notifications, and more
 
-## 📈 ApexCharts as an Alternative
+## 📈 ApexCharts for Existing Setups
 
-The chart card covers the price curve with nothing to install. If you use [ApexCharts](https://github.com/RomRider/apexcharts-card) a lot and want your price charts to look like the others on your dashboards, generate them with a single action call — dynamic Y-axis, color-coded price levels, and multiple chart modes included. `get_dashboard_yaml` builds the whole dashboard with them, too (`chart_card: apexcharts`).
+> [!CAUTION]
+> [ApexCharts Card](https://github.com/RomRider/apexcharts-card) is archived since December 2026 and gets no more fixes, so we no longer recommend starting with it. For new dashboards, use the integration's own [Chart Card](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards#chart-card).
+
+If your dashboards already use ApexCharts, the integration still generates price charts for it with a single action call: dynamic Y-axis, color-coded price levels, and multiple chart modes. `get_dashboard_yaml` builds the whole dashboard with them, too (`chart_card: apexcharts`).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/charts/two-days-dark.jpg">

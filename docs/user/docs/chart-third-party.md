@@ -1,6 +1,6 @@
 # Third-Party Cards & Integrations
 
-Besides the built-in [ApexCharts YAML generator](chart-examples.md), you can feed your Tibber price data into other cards and integrations. This page explains the two ways to do that, which one to prefer, and which projects are known to work.
+Besides the integration's own [dashboard cards](dashboard-cards.md), you can feed your Tibber price data into other cards and integrations. This page explains the two ways to do that, which one to prefer, and which projects are known to work.
 
 :::tip Entity ID tip
 `<home_name>` is a placeholder for your Tibber home display name in Home Assistant. Entity IDs are derived from the displayed name (localized), so the exact slug may differ. **Can't find a sensor?** Use the **[Entity Reference (All Languages)](sensor-reference.md)** to search by name in your language.
@@ -65,7 +65,7 @@ The table lists projects whose documented data format matches what the sensor pr
 
 | Project | What it does | How to connect |
 |---|---|---|
-| [ApexCharts Card](https://github.com/RomRider/apexcharts-card) | Flexible chart card (HACS) | Easiest with the built-in [YAML generator](chart-examples.md). To build your own series from the sensor, use `data_generator` and map `entity.attributes.data` to `[timestamp, price]` pairs. |
+| [ApexCharts Card](https://github.com/RomRider/apexcharts-card) | Flexible chart card (HACS), archived since December 2026 and no longer maintained | Easiest with the built-in [YAML generator](chart-examples.md). To build your own series from the sensor, use `data_generator` and map `entity.attributes.data` to `[timestamp, price]` pairs. |
 | [tibber-graph](https://github.com/stefanes/tibber-graph) | Renders price graphs as camera images, for example for e-ink or wall displays | Use the sensor as price source (`price_entity_id` in `create_graph` or `set_data_source`). It reads `data` with `start_time` and `price_per_kwh` and the optional `currency`, which match the defaults. |
 | [Energy Flow & Price Card](https://github.com/dennisbest85/energy-flow-price-card) | Live energy flow plus price chart | Set `price_entity` to the sensor. It looks for a list attribute such as `data` with `start_time` and `price_per_kwh`, in EUR/kWh. Leave `price_use_tibber_service` off, that option is for the official Tibber integration. |
 
