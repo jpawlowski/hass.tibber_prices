@@ -847,13 +847,11 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         - Timer #2: Quarter-hour entity updates
         - Timer #3: Minute timing sensor updates
 
-        Also saves cache to persist any unsaved changes and clears all repairs.
+        Also saves cache to persist any unsaved changes. Repair issues stay: they are
+        linked to the config entry, so Home Assistant removes them with the entry.
         """
         # Cancel all timers first
         self._listener_manager.cancel_timers()
-
-        # Clear all repairs when integration is removed or disabled
-        await self._repair_manager.clear_all_repairs()
 
         # Save cache to persist any unsaved data
         # This ensures we don't lose data if HA is shutting down
