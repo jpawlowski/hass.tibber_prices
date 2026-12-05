@@ -114,6 +114,31 @@ class TestTargetingTheHome:
         assert target.is_view is False
         assert target.interval_pool == "live-pool"
 
+    def test_no_loaded_entry_names_the_unloaded_one(self) -> None:
+        """An entry that exists but is not loaded is reported as not loaded, not as missing."""
+        entry = _entry()
+        entry.state = ConfigEntryState.SETUP_RETRY
+        hass = _hass(entry)
+        hass.config_entries.async_loaded_entries.return_value = []
+        hass.config_entries.async_entries.return_value = [entry]
+
+        with pytest.raises(ServiceValidationError) as err:
+            _resolve(hass, device=None)
+
+        assert err.value.translation_key == "service_config_entry_not_loaded"
+        assert err.value.translation_placeholders == {"domain": DOMAIN, "entry_title": "My House"}
+
+    def test_no_entry_at_all_asks_to_set_up(self) -> None:
+        """With nothing configured, the caller is told to set the integration up."""
+        hass = _hass(_entry())
+        hass.config_entries.async_loaded_entries.return_value = []
+        hass.config_entries.async_entries.return_value = []
+
+        with pytest.raises(ServiceValidationError) as err:
+            _resolve(hass, device=None)
+
+        assert err.value.translation_key == "no_entries_found"
+
 
 class TestTargetingAView:
     """A view swaps the clock, the pool and the coordinator data together."""

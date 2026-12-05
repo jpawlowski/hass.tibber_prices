@@ -41,6 +41,7 @@ from custom_components.tibber_prices.api.exceptions import (
 )
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, service
 from homeassistant.util import dt as dt_util
@@ -289,7 +290,14 @@ def _resolve_entry(hass: HomeAssistant, entry_id: str) -> ConfigEntry:
         return service.async_get_config_entry(hass, DOMAIN, entry_id)
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
     if not entries:
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_entries_found")
+        configured = hass.config_entries.async_entries(DOMAIN, include_ignore=False, include_disabled=False)
+        if not configured:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_entries_found")
+        raise ServiceValidationError(
+            translation_domain=HOMEASSISTANT_DOMAIN,
+            translation_key="service_config_entry_not_loaded",
+            translation_placeholders={"domain": DOMAIN, "entry_title": ", ".join(e.title for e in configured)},
+        )
     if len(entries) > 1:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="multiple_entries_no_entry_id")
     return entries[0]
@@ -302,7 +310,7 @@ def _entry_title(hass: HomeAssistant, entry_id: str) -> str:
     naming it verbatim is still more useful to the reader than omitting it.
     """
     entry = hass.config_entries.async_get_entry(entry_id)
-    return entry.title if entry is not None else entry_id
+    return entry.title if entry is not None and entry.domain == DOMAIN else entry_id
 
 
 def _resolve_view_device(hass: HomeAssistant, device_id: str) -> tuple[str, str | None]:
