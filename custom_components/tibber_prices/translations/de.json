@@ -7,6 +7,9 @@
         "data": {
           "account_choice": "Konto"
         },
+        "data_description": {
+          "account_choice": "Füge ein Zuhause aus einem bereits eingerichteten Tibber-Konto hinzu, oder gib einen Token für ein anderes Konto ein."
+        },
         "submit": "Weiter →"
       },
       "new_token": {
@@ -15,6 +18,9 @@
         "data": {
           "access_token": "API-Zugriffstoken"
         },
+        "data_description": {
+          "access_token": "Dein persönlicher Zugriffstoken von der oben verlinkten Tibber-Entwicklerseite."
+        },
         "submit": "Token validieren"
       },
       "user": {
@@ -22,12 +28,18 @@
         "data": {
           "access_token": "API-Zugriffstoken"
         },
+        "data_description": {
+          "access_token": "Dein persönlicher Zugriffstoken von der oben verlinkten Tibber-Entwicklerseite."
+        },
         "submit": "Token validieren"
       },
       "select_home": {
         "description": "Wähle ein Zuhause, um Preisinformationen und Bewertungen abzurufen.",
         "data": {
           "home_id": "Zuhause"
+        },
+        "data_description": {
+          "home_id": "Das Zuhause, dessen Preise dieser Eintrag zeigt. Für ein weiteres Zuhause fügst du die Integration erneut hinzu."
         },
         "title": "Wähle ein Zuhause",
         "submit": "Zuhause auswählen"
@@ -37,6 +49,9 @@
         "data": {
           "home_id": "Zuhause-ID"
         },
+        "data_description": {
+          "home_id": "Das Zuhause, dessen Preise dieser Eintrag zeigt. Für ein weiteres Zuhause fügst du die Integration erneut hinzu."
+        },
         "title": "Wähle ein Zuhause",
         "submit": "Zuhause auswählen"
       },
@@ -45,6 +60,9 @@
         "description": "Der Zugriffstoken für Tibber ist nicht mehr gültig. Bitte gib einen neuen API-Zugriffstoken ein, um diese Integration weiter zu nutzen.\n\nUm einen neuen API-Zugriffstoken zu generieren, besuche [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API-Zugriffstoken"
+        },
+        "data_description": {
+          "access_token": "Ein neuer persönlicher Zugriffstoken von der oben verlinkten Tibber-Entwicklerseite. Deine Zuhause, Entitäten und Einstellungen bleiben, wie sie sind."
         },
         "submit": "Token aktualisieren"
       }
@@ -100,6 +118,9 @@
           "description": "Wie soll diese Zeitreise-Ansicht ihr Datum bestimmen?\n\n**Eine Anzahl Tage zurück** verschiebt um eine feste Anzahl Tage – praktisch, um Automationen an einem kürzlich vergangenen Tag zu proben.\n\n**Dasselbe Datum in einem früheren Jahr** vergleicht Gleiches mit Gleichem über Jahre hinweg (z. B. letztes Weihnachten).",
           "data": {
             "virtual_time_offset_mode": "Versatzmodus"
+          },
+          "data_description": {
+            "virtual_time_offset_mode": "Eine feste Anzahl Tage zurück, oder dasselbe Datum in einem früheren Jahr."
           }
         },
         "offset": {
@@ -400,6 +421,9 @@
         "description": "⚠️ **Warnung:** Dies setzt **ALLE** Einstellungen auf Werkseinstellungen zurück.\n\n**Was wird zurückgesetzt:**\n• Alle Preisbewertungs-Schwellwerte\n• Alle Volatilitäts-Schwellwerte\n• Alle Preistrend-Schwellwerte\n• Alle Einstellungen für Best-Price-Perioden\n• Alle Einstellungen für Peak-Price-Perioden\n• Anzeigeeinstellungen\n• Allgemeine Einstellungen\n\n**Was wird NICHT zurückgesetzt:**\n• Dein Tibber API-Token\n• Ausgewähltes Zuhause\n• Währung\n\n**💡 Tipp:** Nützlich, wenn du nach dem Experimentieren mit Einstellungen neu beginnen möchtest.",
         "data": {
           "confirm_reset": "Ja, alles auf Werkseinstellungen zurücksetzen"
+        },
+        "data_description": {
+          "confirm_reset": "Lass das Feld leer, um ohne Änderung abzubrechen."
         },
         "submit": "Jetzt zurücksetzen"
       }
@@ -5453,6 +5477,15 @@
     },
     "entry_missing_home_id": {
       "message": "„{title}“ ist kein Tibber-Zuhause zugeordnet. Lösche diesen Eintrag und füge das Zuhause erneut hinzu."
+    },
+    "missing_access_token": {
+      "message": "Für „{title}“ ist kein Tibber-Zugriffstoken hinterlegt. Gib deinen Token erneut ein, um fortzufahren."
+    },
+    "invalid_access_token": {
+      "message": "Tibber akzeptiert den Zugriffstoken nicht mehr. Gib einen neuen Token ein, um fortzufahren."
+    },
+    "api_request_failed": {
+      "message": "Die Anfrage an Tibber ist fehlgeschlagen: {error}"
     },
     "missing_home_id": {
       "message": "Home-ID nicht im Konfigurationseintrag gefunden. Bitte konfiguriere die Integration neu."

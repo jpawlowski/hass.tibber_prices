@@ -33,7 +33,7 @@ from custom_components.tibber_prices.api import (
     TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
 )
-from custom_components.tibber_prices.const import get_default_currency_for_home
+from custom_components.tibber_prices.const import DOMAIN, get_default_currency_for_home
 from custom_components.tibber_prices.utils.subscription import (
     PHASE_ACTIVE,
     PHASE_ENDED,
@@ -718,11 +718,16 @@ class TibberPricesPriceDataManager:
         it will use its cached intervals if API is unavailable.
         """
         if isinstance(error, TibberPricesApiClientAuthenticationError):
-            msg = "Invalid access token"
-            raise ConfigEntryAuthFailed(msg) from error
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN,
+                translation_key="invalid_access_token",
+            ) from error
 
-        msg = f"Error communicating with API: {error}"
-        raise UpdateFailed(msg) from error
+        raise UpdateFailed(
+            translation_domain=DOMAIN,
+            translation_key="api_request_failed",
+            translation_placeholders={"error": str(error)},
+        ) from error
 
     @property
     def cached_user_data(self) -> dict[str, Any] | None:

@@ -7,6 +7,9 @@
         "data": {
           "account_choice": "Account"
         },
+        "data_description": {
+          "account_choice": "Voeg een huis toe uit een Tibber-account dat al is ingesteld, of voer een token in voor een ander account."
+        },
         "submit": "Doorgaan →"
       },
       "new_token": {
@@ -15,6 +18,9 @@
         "data": {
           "access_token": "API-toegangstoken"
         },
+        "data_description": {
+          "access_token": "Je persoonlijke toegangstoken van de hierboven gelinkte Tibber-ontwikkelaarspagina."
+        },
         "submit": "Token valideren"
       },
       "user": {
@@ -22,12 +28,18 @@
         "data": {
           "access_token": "API-toegangstoken"
         },
+        "data_description": {
+          "access_token": "Je persoonlijke toegangstoken van de hierboven gelinkte Tibber-ontwikkelaarspagina."
+        },
         "submit": "Token valideren"
       },
       "select_home": {
         "description": "Selecteer een huis om prijsinformatie en beoordelingen op te halen.",
         "data": {
           "home_id": "Huis"
+        },
+        "data_description": {
+          "home_id": "Het huis waarvan deze vermelding de prijzen toont. Voor een ander huis voeg je de integratie opnieuw toe."
         },
         "title": "Kies een huis",
         "submit": "Huis selecteren"
@@ -37,6 +49,9 @@
         "data": {
           "home_id": "Huis-ID"
         },
+        "data_description": {
+          "home_id": "Het huis waarvan deze vermelding de prijzen toont. Voor een ander huis voeg je de integratie opnieuw toe."
+        },
         "title": "Kies een huis",
         "submit": "Huis selecteren"
       },
@@ -45,6 +60,9 @@
         "description": "Het toegangstoken voor Tibber is niet langer geldig. Voer een nieuw API-toegangstoken in om deze integratie te blijven gebruiken.\n\nOm een nieuw API-toegangstoken te genereren, bezoek [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API-toegangstoken"
+        },
+        "data_description": {
+          "access_token": "Een nieuwe persoonlijke toegangstoken van de hierboven gelinkte Tibber-ontwikkelaarspagina. Je huizen, entiteiten en instellingen blijven zoals ze zijn."
         },
         "submit": "Token bijwerken"
       }
@@ -100,6 +118,9 @@
           "description": "Hoe moet deze tijdreis-weergave haar datum bepalen?\n\n**Een aantal dagen geleden** verschuift met een vast aantal dagen.\n\n**Dezelfde datum in een eerder jaar** vergelijkt gelijkwaardige dagen over jaren heen.",
           "data": {
             "virtual_time_offset_mode": "Verschuivingsmodus"
+          },
+          "data_description": {
+            "virtual_time_offset_mode": "Een vast aantal dagen terug, of dezelfde datum in een eerder jaar."
           }
         },
         "offset": {
@@ -400,6 +421,9 @@
         "description": "⚠️ **Waarschuwing:** Dit zal **ALLE** instellingen naar fabrieksinstellingen terugzetten.\n\n**Wat wordt gereset:**\n• Alle prijsbeoordeling drempelwaarden\n• Alle volatiliteit drempelwaarden\n• Alle prijstrend drempelwaarden\n• Alle beste prijsperiode instellingen\n• Alle piekprijs periode instellingen\n• Weergave-instellingen\n• Algemene instellingen\n\n**Wat wordt NIET gereset:**\n• Je Tibber API-token\n• Geselecteerd huis\n• Valuta\n\n**💡 Tip:** Dit is handig als je opnieuw wilt beginnen na het experimenteren met instellingen.",
         "data": {
           "confirm_reset": "Ja, reset alles naar standaardwaarden"
+        },
+        "data_description": {
+          "confirm_reset": "Laat dit leeg om te annuleren zonder iets te wijzigen."
         },
         "submit": "Nu Resetten"
       }
@@ -5453,6 +5477,15 @@
     },
     "entry_missing_home_id": {
       "message": "Aan „{title}” is geen Tibber-huis gekoppeld. Verwijder deze vermelding en voeg het huis opnieuw toe."
+    },
+    "missing_access_token": {
+      "message": "Voor „{title}” is geen Tibber-toegangstoken opgeslagen. Voer je token opnieuw in om verder te gaan."
+    },
+    "invalid_access_token": {
+      "message": "Tibber accepteert de toegangstoken niet meer. Voer een nieuwe token in om verder te gaan."
+    },
+    "api_request_failed": {
+      "message": "Het verzoek aan Tibber is mislukt: {error}"
     },
     "missing_home_id": {
       "message": "Huis-ID niet gevonden in het configuratie-item. Configureer de integratie opnieuw."

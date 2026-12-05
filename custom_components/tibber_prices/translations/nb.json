@@ -7,6 +7,9 @@
         "data": {
           "account_choice": "Konto"
         },
+        "data_description": {
+          "account_choice": "Legg til et hjem fra en Tibber-konto som allerede er satt opp, eller skriv inn et token for en annen konto."
+        },
         "submit": "Fortsett →"
       },
       "new_token": {
@@ -15,6 +18,9 @@
         "data": {
           "access_token": "API-tilgangstoken"
         },
+        "data_description": {
+          "access_token": "Ditt personlige tilgangstoken fra Tibbers utviklerside som er lenket ovenfor."
+        },
         "submit": "Valider token"
       },
       "user": {
@@ -22,12 +28,18 @@
         "data": {
           "access_token": "API-tilgangstoken"
         },
+        "data_description": {
+          "access_token": "Ditt personlige tilgangstoken fra Tibbers utviklerside som er lenket ovenfor."
+        },
         "submit": "Valider token"
       },
       "select_home": {
         "description": "Velg et hjem for å hente prisinformasjon og vurderinger.",
         "data": {
           "home_id": "Hjem"
+        },
+        "data_description": {
+          "home_id": "Hjemmet som denne oppføringen viser prisene for. For et annet hjem legger du til integrasjonen på nytt."
         },
         "title": "Velg et hjem",
         "submit": "Velg hjem"
@@ -37,6 +49,9 @@
         "data": {
           "home_id": "Hjem-ID"
         },
+        "data_description": {
+          "home_id": "Hjemmet som denne oppføringen viser prisene for. For et annet hjem legger du til integrasjonen på nytt."
+        },
         "title": "Velg et hjem",
         "submit": "Velg hjem"
       },
@@ -45,6 +60,9 @@
         "description": "Tilgangstokenet for Tibber er ikke lenger gyldig. Vennligst oppgi et nytt API-tilgangstoken for å fortsette å bruke denne integrasjonen.\n\nFor å generere et nytt API-tilgangstoken, besøk [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API-tilgangstoken"
+        },
+        "data_description": {
+          "access_token": "Et nytt personlig tilgangstoken fra Tibbers utviklerside som er lenket ovenfor. Hjemmene, entitetene og innstillingene dine forblir som de er."
         },
         "submit": "Oppdater token"
       }
@@ -100,6 +118,9 @@
           "description": "Hvordan skal denne tidsreisevisningen velge datoen sin?\n\n**Et antall dager tilbake** forskyver med et fast antall dager.\n\n**Samme dato i et tidligere år** sammenligner like dager på tvers av år.",
           "data": {
             "virtual_time_offset_mode": "Forskyvningsmodus"
+          },
+          "data_description": {
+            "virtual_time_offset_mode": "Et fast antall dager tilbake, eller samme dato i et tidligere år."
           }
         },
         "offset": {
@@ -400,6 +421,9 @@
         "description": "⚠️ **Advarsel:** Dette vil tilbakestille **ALLE** innstillinger til fabrikkstandard.\n\n**Hva vil bli tilbakestilt:**\n• Alle prisvurderingsterskler\n• Alle volatilitetsterskler\n• Alle pristrendterskler\n• Alle innstillinger for beste prisperiode\n• Alle innstillinger for toppprisperiode\n• Visningsinnstillinger\n• Generelle innstillinger\n\n**Hva vil IKKE bli tilbakestilt:**\n• Ditt Tibber API-token\n• Valgt hjem\n• Valuta\n\n**💡 Tips:** Dette er nyttig hvis du vil starte på nytt etter å ha eksperimentert med innstillinger.",
         "data": {
           "confirm_reset": "Ja, tilbakestill alt til standard"
+        },
+        "data_description": {
+          "confirm_reset": "La feltet stå tomt for å avbryte uten å endre noe."
         },
         "submit": "Tilbakestill nå"
       }
@@ -5453,6 +5477,15 @@
     },
     "entry_missing_home_id": {
       "message": "«{title}» har ikke noe Tibber-hjem tilordnet. Slett denne oppføringen og legg til hjemmet på nytt."
+    },
+    "missing_access_token": {
+      "message": "«{title}» har ikke noe Tibber-tilgangstoken. Skriv inn tokenet ditt på nytt for å fortsette."
+    },
+    "invalid_access_token": {
+      "message": "Tibber godtar ikke lenger tilgangstokenet. Skriv inn et nytt token for å fortsette."
+    },
+    "api_request_failed": {
+      "message": "Forespørselen til Tibber mislyktes: {error}"
     },
     "missing_home_id": {
       "message": "Hjemme-ID ikke funnet i konfigurasjonsoppføringen. Vennligst rekonfigurer integrasjonen."

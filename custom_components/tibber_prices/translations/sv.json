@@ -7,6 +7,9 @@
         "data": {
           "account_choice": "Konto"
         },
+        "data_description": {
+          "account_choice": "Lägg till ett hem från ett Tibber-konto som redan är konfigurerat, eller ange en token för ett annat konto."
+        },
         "submit": "Fortsätt →"
       },
       "new_token": {
@@ -15,6 +18,9 @@
         "data": {
           "access_token": "API-åtkomsttoken"
         },
+        "data_description": {
+          "access_token": "Din personliga åtkomsttoken från Tibbers utvecklarsida som länkas ovan."
+        },
         "submit": "Validera token"
       },
       "user": {
@@ -22,12 +28,18 @@
         "data": {
           "access_token": "API-åtkomsttoken"
         },
+        "data_description": {
+          "access_token": "Din personliga åtkomsttoken från Tibbers utvecklarsida som länkas ovan."
+        },
         "submit": "Validera token"
       },
       "select_home": {
         "description": "Välj ett hem för att hämta prisinformation och betyg.",
         "data": {
           "home_id": "Hem"
+        },
+        "data_description": {
+          "home_id": "Hemmet vars priser den här posten visar. För ett annat hem lägger du till integrationen igen."
         },
         "title": "Välj ett hem",
         "submit": "Välj hem"
@@ -37,6 +49,9 @@
         "data": {
           "home_id": "Hem-ID"
         },
+        "data_description": {
+          "home_id": "Hemmet vars priser den här posten visar. För ett annat hem lägger du till integrationen igen."
+        },
         "title": "Välj ett hem",
         "submit": "Välj hem"
       },
@@ -45,6 +60,9 @@
         "description": "Åtkomsttoken för Tibber är inte längre giltig. Ange en ny API-åtkomsttoken för att fortsätta använda denna integration.\n\nFör att generera en ny API-åtkomsttoken, besök [{tibber_url}]({tibber_url}).",
         "data": {
           "access_token": "API-åtkomsttoken"
+        },
+        "data_description": {
+          "access_token": "En ny personlig åtkomsttoken från Tibbers utvecklarsida som länkas ovan. Dina hem, entiteter och inställningar förblir som de är."
         },
         "submit": "Uppdatera token"
       }
@@ -100,6 +118,9 @@
           "description": "Hur ska den här tidsresevyn välja sitt datum?\n\n**Ett antal dagar tillbaka** förskjuter med ett fast antal dagar.\n\n**Samma datum ett tidigare år** jämför likvärdiga dagar mellan år.",
           "data": {
             "virtual_time_offset_mode": "Förskjutningsläge"
+          },
+          "data_description": {
+            "virtual_time_offset_mode": "Ett fast antal dagar bakåt, eller samma datum ett tidigare år."
           }
         },
         "offset": {
@@ -400,6 +421,9 @@
         "description": "⚠️ **Varning:** Detta kommer att återställa **ALLA** inställningar till fabriksstandard.\n\n**Vad som kommer att återställas:**\n• Alla prisbetygströsklar\n• Alla volatilitetströsklar\n• Alla pristrendtrösklar\n• Alla bästa prisperiodinställningar\n• Alla topprisperiodinställningar\n• Visningsinställningar\n• Allmänna inställningar\n\n**Vad som INTE kommer att återställas:**\n• Din Tibber API-token\n• Valt hem\n• Valuta\n\n**💡 Tips:** Detta är användbart om du vill börja om från början efter att ha experimenterat med inställningar.",
         "data": {
           "confirm_reset": "Ja, återställ allt till standard"
+        },
+        "data_description": {
+          "confirm_reset": "Lämna fältet tomt för att avbryta utan att ändra något."
         },
         "submit": "Återställ nu"
       }
@@ -5453,6 +5477,15 @@
     },
     "entry_missing_home_id": {
       "message": "”{title}” har inget Tibber-hem kopplat. Ta bort posten och lägg till hemmet igen."
+    },
+    "missing_access_token": {
+      "message": "”{title}” har ingen Tibber-åtkomsttoken. Ange din token igen för att fortsätta."
+    },
+    "invalid_access_token": {
+      "message": "Tibber godtar inte längre åtkomsttoken. Ange en ny token för att fortsätta."
+    },
+    "api_request_failed": {
+      "message": "Begäran till Tibber misslyckades: {error}"
     },
     "missing_home_id": {
       "message": "Hem-ID hittades inte i konfigurationsposten. Konfigurera om integrationen."
