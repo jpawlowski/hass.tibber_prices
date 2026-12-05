@@ -5451,9 +5451,6 @@
     "multiple_entries_no_entry_id": {
       "message": "Flera Tibber Prices poster hittades. Ange 'entry_id' för att välja vilken post som ska användas."
     },
-    "invalid_entry_id": {
-      "message": "Ogiltig eller otillgänglig konfigurationspost. Kontrollera post-ID:t och se till att integrationen är laddad."
-    },
     "entry_missing_home_id": {
       "message": "”{title}” har inget Tibber-hem kopplat. Ta bort posten och lägg till hemmet igen."
     },

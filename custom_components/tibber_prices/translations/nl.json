@@ -5451,9 +5451,6 @@
     "multiple_entries_no_entry_id": {
       "message": "Meerdere Tibber Prices items gevonden. Geef 'entry_id' op om het gewenste item te selecteren."
     },
-    "invalid_entry_id": {
-      "message": "Ongeldige of niet-beschikbare configuratie-item. Controleer de item-ID en zorg dat de integratie geladen is."
-    },
     "entry_missing_home_id": {
       "message": "Aan „{title}” is geen Tibber-huis gekoppeld. Verwijder deze vermelding en voeg het huis opnieuw toe."
     },

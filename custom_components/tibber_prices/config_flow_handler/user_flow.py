@@ -163,21 +163,10 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
             if choice == "new_token":
                 return await self.async_step_new_token()
 
-            # User selected an existing account - copy its token
-            selected_entry_id = choice
-            selected_entry = next(
-                (
-                    entry
-                    for entry in self.hass.config_entries.async_entries(DOMAIN)
-                    if entry.entry_id == selected_entry_id
-                ),
-                None,
-            )
-
-            if not selected_entry:
+            selected_entry = self.hass.config_entries.async_get_entry(choice)
+            if not selected_entry or selected_entry.domain != DOMAIN:
                 return self.async_abort(reason="unknown")
 
-            # Copy token from selected entry and proceed
             access_token = selected_entry.data.get(CONF_ACCESS_TOKEN)
             if not access_token:
                 return self.async_abort(reason="unknown")
