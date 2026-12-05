@@ -5454,6 +5454,9 @@
     "invalid_entry_id": {
       "message": "Ungültige oder nicht verfügbare Konfigurations-Entry. Bitte überprüfe die Entry-ID und stelle sicher, dass die Integration geladen ist."
     },
+    "entry_missing_home_id": {
+      "message": "„{title}“ ist kein Tibber-Zuhause zugeordnet. Lösche diesen Eintrag und füge das Zuhause erneut hinzu."
+    },
     "missing_home_id": {
       "message": "Home-ID nicht im Konfigurationseintrag gefunden. Bitte konfiguriere die Integration neu."
     },

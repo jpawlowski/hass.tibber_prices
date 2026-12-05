@@ -5454,6 +5454,9 @@
     "invalid_entry_id": {
       "message": "Ogiltig eller otillgänglig konfigurationspost. Kontrollera post-ID:t och se till att integrationen är laddad."
     },
+    "entry_missing_home_id": {
+      "message": "”{title}” har inget Tibber-hem kopplat. Ta bort posten och lägg till hemmet igen."
+    },
     "missing_home_id": {
       "message": "Hem-ID hittades inte i konfigurationsposten. Konfigurera om integrationen."
     },

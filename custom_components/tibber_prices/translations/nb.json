@@ -5454,6 +5454,9 @@
     "invalid_entry_id": {
       "message": "Ugyldig eller utilgjengelig konfigurasjonsoppføring. Vennligst sjekk oppførings-ID-en og sørg for at integrasjonen er lastet."
     },
+    "entry_missing_home_id": {
+      "message": "«{title}» har ikke noe Tibber-hjem tilordnet. Slett denne oppføringen og legg til hjemmet på nytt."
+    },
     "missing_home_id": {
       "message": "Hjemme-ID ikke funnet i konfigurasjonsoppføringen. Vennligst rekonfigurer integrasjonen."
     },
