@@ -391,19 +391,13 @@ def add_relaxation_attributes(attributes: dict, current_period: dict) -> None:
     """
     Add relaxation information attributes (priority 6).
 
-    Only adds relaxation attributes if the period was actually relaxed.
-    If relaxation_active is False or missing, no attributes are added.
+    Always present: relaxation_active is False for a period found with the original
+    filters, and the level and thresholds are None then.
     """
-    if current_period.get("relaxation_active"):
-        attributes["relaxation_active"] = True
-        if "relaxation_level" in current_period:
-            attributes["relaxation_level"] = current_period["relaxation_level"]
-        if "relaxation_threshold_original_percent" in current_period:
-            attributes["relaxation_threshold_original_percent"] = current_period[
-                "relaxation_threshold_original_percent"
-            ]
-        if "relaxation_threshold_applied_percent" in current_period:
-            attributes["relaxation_threshold_applied_percent"] = current_period["relaxation_threshold_applied_percent"]
+    relaxed = bool(current_period.get("relaxation_active"))
+    attributes["relaxation_active"] = relaxed
+    for key in ("relaxation_level", "relaxation_threshold_original_percent", "relaxation_threshold_applied_percent"):
+        attributes[key] = current_period.get(key) if relaxed else None
 
 
 def add_calculation_summary_attributes(attributes: dict, period_metadata: dict) -> None:
@@ -413,10 +407,10 @@ def add_calculation_summary_attributes(attributes: dict, period_metadata: dict) 
     Provides diagnostic visibility into the period calculation: whether any flat days
     triggered adaptive min_periods, and whether relaxation could not satisfy all days.
 
-    Only adds non-default/interesting values to avoid clutter:
-    - min_periods_configured: always added (useful reference for automations)
-    - flat_days_detected: only when > 0 (explains why fewer periods than configured)
-    - relaxation_incomplete: only when True (diagnostic flag for troubleshooting)
+    All three are present whenever the calculation ran:
+    - min_periods_configured: the configured target
+    - flat_days_detected: days whose target was reduced to 1 for uniform prices, 0 if none
+    - relaxation_incomplete: whether relaxation could not reach the target on some day
 
     """
     relaxation_meta = period_metadata.get("relaxation", {})
@@ -426,12 +420,8 @@ def add_calculation_summary_attributes(attributes: dict, period_metadata: dict) 
     if "min_periods_requested" in relaxation_meta:
         attributes["min_periods_configured"] = relaxation_meta["min_periods_requested"]
 
-    flat_days = relaxation_meta.get("flat_days_detected", 0)
-    if flat_days > 0:
-        attributes["flat_days_detected"] = flat_days
-
-    if relaxation_meta.get("relaxation_incomplete"):
-        attributes["relaxation_incomplete"] = True
+    attributes["flat_days_detected"] = relaxation_meta.get("flat_days_detected", 0)
+    attributes["relaxation_incomplete"] = bool(relaxation_meta.get("relaxation_incomplete"))
 
 
 def _convert_periods_to_display_units(period_summaries: list[dict], factor: int) -> list[dict]:
@@ -498,7 +488,7 @@ def build_final_attributes_simple(
      5. Day context (day_volatility_percent, day_price_min, day_price_max, day_price_span)
      6. Detail information (period_interval_count, period_position, period_count_total, period_count_remaining)
      7. Relaxation information (relaxation_active, relaxation_level, relaxation_threshold_original_percent,
-       relaxation_threshold_applied_percent) - only if current period was relaxed
+       relaxation_threshold_applied_percent)
      8. Calculation summary (min_periods_configured, flat_days_detected,
        relaxation_incomplete) - diagnostic info about the overall calculation
      9. Meta information (periods list)
@@ -546,7 +536,7 @@ def build_final_attributes_simple(
         # 6.5 Per-day period counts (how many cheap/peak periods per day)
         add_period_count_attributes(attributes, period_summaries, time)
 
-        # 7. Relaxation information (only if current period was relaxed)
+        # 7. Relaxation information
         add_relaxation_attributes(attributes, current_period)
 
         # 8. Calculation summary (diagnostic: min_periods_configured, flat_days_detected, etc.)

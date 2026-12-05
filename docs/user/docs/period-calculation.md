@@ -640,9 +640,9 @@ automation:
 
 ### Fewer Periods Than Configured
 
-**Symptom:** You configured `min_periods_best: 2` or `min_periods_peak: 2` but the sensor shows fewer periods on some days, and the attributes contain `flat_days_detected: 1` or `relaxation_incomplete: true`.
+**Symptom:** You configured `min_periods_best: 2` or `min_periods_peak: 2` but the sensor shows fewer periods on some days, and the attributes show `flat_days_detected: 1` or `relaxation_incomplete: true`.
 
-**If `flat_days_detected` is present:**
+**If `flat_days_detected` is above 0:**
 
 This is **expected behavior** on days with very uniform electricity prices. When prices vary by less than ~10% across the day (e.g. on sunny spring days with high solar generation), there is no meaningful second "cheap window" or second "expensive peak" – all hours are equally priced. The integration automatically reduces the target to 1 period for that day. This applies to both Best Price and Peak Price periods.
 
@@ -665,7 +665,7 @@ flat_days_detected: 1    # No distinct peaks today → 1 period is the right ans
 
 You don't need to change anything. This is the integration protecting you from artificial periods.
 
-**If `relaxation_incomplete` is present (without `flat_days_detected`):**
+**If `relaxation_incomplete` is `true` (and `flat_days_detected` is 0):**
 
 Relaxation tried all configured attempts but couldn't reach your target. Options:
 
@@ -846,7 +846,7 @@ When prices barely change across the day – typically a variation of less than 
 
 **`relaxation_incomplete`**
 
-This flag appears when even after all relaxation attempts, at least one day could not reach the configured minimum number of periods:
+This flag is `true` when even after all relaxation attempts, at least one day could not reach the configured minimum number of periods:
 
 <details>
 <summary>Show YAML: Relaxation Incomplete Attribute</summary>

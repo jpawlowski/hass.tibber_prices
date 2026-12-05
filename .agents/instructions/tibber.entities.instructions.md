@@ -38,10 +38,6 @@ the sensor platform is built: [`ARCHITECTURE.md`](../../docs/development/ARCHITE
 - **Deviation: every sensor and binary sensor keeps its `timestamp` attribute, first in the dict.** Removing or
   renaming it breaks users' automations; a new time attribute follows `blueprint.entities` and is named for what it
   means.
-- **Deviation: some attributes appear only when they apply** — `flat_days_detected` when above zero,
-  `relaxation_incomplete` when true, and the relaxation attributes of a period only when it was relaxed. They mark
-  exceptions that most days do not have; keep a new diagnostic attribute present with `None` unless it is the same
-  kind of exception marker.
 - **`description` is always set; the long description and `usage_tips` only with `CONF_EXTENDED_DESCRIPTIONS`.** The
   texts come from `custom_translations/` through `add_description_attributes()` in `entity_utils/attributes.py`.
 - **Nothing in `sensor/attributes/` or `sensor/helpers.py` imports from `sensor/calculators/`.** The trend and
