@@ -5621,7 +5621,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "Get ApexCharts Card YAML",
-      "description": "⚠️ IMPORTANT: This service generates a BASIC EXAMPLE configuration for ApexCharts Card as a starting point. It is NOT a complete solution for all ApexCharts features. This integration is primarily a DATA PROVIDER. The generated YAML demonstrates how to use the `get_chartdata` service to fetch price data. Due to the segmented nature of our data (different time periods per series) and the use of Home Assistant's service API instead of entity attributes, many advanced ApexCharts features (like in_header, certain transformations) are not compatible or require manual customization. You are welcome to customize the generated YAML for your specific needs, but please understand that comprehensive ApexCharts configuration support is beyond the scope of this integration. Community contributions with improved configurations are always appreciated - if you find a better setup that works, please share it so everyone can benefit! For direct data access to build your own charts, use the `get_chartdata` service instead.",
+      "description": "ApexCharts Card is no longer maintained. For new dashboards, use the integration's own chart card (`get_dashboard_yaml` builds a view with it); this action stays for existing ApexCharts setups. ⚠️ IMPORTANT: This service generates a BASIC EXAMPLE configuration for ApexCharts Card as a starting point. It is NOT a complete solution for all ApexCharts features. This integration is primarily a DATA PROVIDER. The generated YAML demonstrates how to use the `get_chartdata` service to fetch price data. Due to the segmented nature of our data (different time periods per series) and the use of Home Assistant's service API instead of entity attributes, many advanced ApexCharts features (like in_header, certain transformations) are not compatible or require manual customization. You are welcome to customize the generated YAML for your specific needs, but please understand that comprehensive ApexCharts configuration support is beyond the scope of this integration. Community contributions with improved configurations are always appreciated - if you find a better setup that works, please share it so everyone can benefit! For direct data access to build your own charts, use the `get_chartdata` service instead.",
       "fields": {
         "entry_id": {
           "name": "Entry ID",
@@ -5683,7 +5683,7 @@
         },
         "chart_card": {
           "name": "Chart card",
-          "description": "What draws the charts: the integration's own chart card (default: nothing to install, move a cursor across the curve to read each price) or ApexCharts charts in tabs (ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace or HACS)."
+          "description": "What draws the charts: the integration's own chart card (default: nothing to install, move a cursor across the curve to read each price) or ApexCharts charts in tabs (ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace or HACS). ApexCharts Card is no longer maintained, so choose it only for existing setups."
         },
         "language": {
           "name": "Language",
@@ -5693,7 +5693,7 @@
     },
     "get_chartdata": {
       "name": "Get Chart Data",
-      "description": "Returns price data in a simple chart-friendly format compatible with the Tibber Core integration output structure. Perfect for use with popular chart cards like ha-price-timeline-card, ApexCharts Card, Plotly Graph Card, Mini Graph Card, or the built-in History Graph Card. Field names and data structure can be customized to match your specific chart requirements.",
+      "description": "Returns price data in a simple chart-friendly format compatible with the Tibber Core integration output structure. Perfect for use with popular chart cards like ha-price-timeline-card, Plotly Graph Card, Mini Graph Card, or the built-in History Graph Card. Field names and data structure can be customized to match your specific chart requirements.",
       "sections": {
         "general": {
           "name": "General",

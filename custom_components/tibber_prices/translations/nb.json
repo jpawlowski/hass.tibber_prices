@@ -5621,7 +5621,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "Hent ApexCharts-kort YAML",
-      "description": "⚠️ VIKTIG: Denne tjenesten genererer en GRUNNLEGGENDE EKSEMPEL-konfigurasjon for ApexCharts-kort som et utgangspunkt. Det er IKKE en komplett løsning for alle ApexCharts-funksjoner. Denne integrasjonen er primært en DATALEVERANDØR. Den genererte YAML-en demonstrerer hvordan du bruker `get_chartdata`-tjenesten for å hente prisdata. På grunn av den segmenterte naturen til våre data (forskjellige tidsperioder per serie) og bruken av Home Assistants service-API i stedet for entitetsattributter, er mange avanserte ApexCharts-funksjoner (som in_header, visse transformasjoner) ikke kompatible eller krever manuell tilpasning. Du er velkommen til å tilpasse den genererte YAML for dine spesifikke behov, men vær oppmerksom på at omfattende ApexCharts-konfigurasjonsstøtte er utenfor rammen av denne integrasjonen. Bidrag fra fellesskapet med forbedrede konfigurasjoner er alltid velkomne - hvis du finner en bedre oppsett som fungerer, vennligst del det slik at alle kan dra nytte av det! For direkte datatilgang for å bygge dine egne diagrammer, bruk `get_chartdata`-tjenesten i stedet.",
+      "description": "ApexCharts Card vedlikeholdes ikke lenger. For nye dashbord, bruk integrasjonens eget diagramkort (`get_dashboard_yaml` lager en visning med det); denne handlingen blir værende for eksisterende ApexCharts-oppsett. ⚠️ VIKTIG: Denne tjenesten genererer en GRUNNLEGGENDE EKSEMPEL-konfigurasjon for ApexCharts-kort som et utgangspunkt. Det er IKKE en komplett løsning for alle ApexCharts-funksjoner. Denne integrasjonen er primært en DATALEVERANDØR. Den genererte YAML-en demonstrerer hvordan du bruker `get_chartdata`-tjenesten for å hente prisdata. På grunn av den segmenterte naturen til våre data (forskjellige tidsperioder per serie) og bruken av Home Assistants service-API i stedet for entitetsattributter, er mange avanserte ApexCharts-funksjoner (som in_header, visse transformasjoner) ikke kompatible eller krever manuell tilpasning. Du er velkommen til å tilpasse den genererte YAML for dine spesifikke behov, men vær oppmerksom på at omfattende ApexCharts-konfigurasjonsstøtte er utenfor rammen av denne integrasjonen. Bidrag fra fellesskapet med forbedrede konfigurasjoner er alltid velkomne - hvis du finner en bedre oppsett som fungerer, vennligst del det slik at alle kan dra nytte av det! For direkte datatilgang for å bygge dine egne diagrammer, bruk `get_chartdata`-tjenesten i stedet.",
       "fields": {
         "entry_id": {
           "name": "Oppførings-ID",
@@ -5683,7 +5683,7 @@
         },
         "chart_card": {
           "name": "Diagramkort",
-          "description": "Hva som tegner diagrammene: integrasjonens eget diagramkort (standard: ingenting å installere, en markør over kurven viser hver pris) eller ApexCharts-diagrammer i faner (ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace eller HACS)."
+          "description": "Hva som tegner diagrammene: integrasjonens eget diagramkort (standard: ingenting å installere, en markør over kurven viser hver pris) eller ApexCharts-diagrammer i faner (ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace eller HACS). ApexCharts Card vedlikeholdes ikke lenger, så velg det bare for eksisterende oppsett."
         },
         "language": {
           "name": "Språk",
@@ -5693,7 +5693,7 @@
     },
     "get_chartdata": {
       "name": "Hent diagramdata",
-      "description": "Returnerer prisdata i et enkelt diagramvennlig format kompatibelt med Tibber Core-integrasjonens utdatastruktur. Perfekt for bruk med populære diagramkort som ha-price-timeline-card, ApexCharts Card, Plotly Graph Card, Mini Graph Card eller den innebygde History Graph Card. Feltnavn og datastruktur kan tilpasses for å matche diagrammets krav.",
+      "description": "Returnerer prisdata i et enkelt diagramvennlig format kompatibelt med Tibber Core-integrasjonens utdatastruktur. Perfekt for bruk med populære diagramkort som ha-price-timeline-card, Plotly Graph Card, Mini Graph Card eller den innebygde History Graph Card. Feltnavn og datastruktur kan tilpasses for å matche diagrammets krav.",
       "sections": {
         "general": {
           "name": "Generelt",
