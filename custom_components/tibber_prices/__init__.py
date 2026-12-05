@@ -245,39 +245,19 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
         LOGGER.debug("[%s] Config migration completed", entry.title)
 
 
-def _get_access_token(hass: HomeAssistant, entry: ConfigEntry) -> str:
+def _get_access_token(entry: ConfigEntry) -> str:
     """
-    Get access token from entry or parent entry.
+    Return the access token of this entry.
 
-    For parent entries, the token is stored in entry.data.
-    For subentries, we need to find the parent entry and get its token.
-
-    Args:
-        hass: HomeAssistant instance
-        entry: Config entry (parent or subentry)
-
-    Returns:
-        Access token string
+    Every home is an entry of its own and keeps its own token; the token of another entry may belong to another
+    Tibber account and never stands in.
 
     Raises:
-        ConfigEntryAuthFailed: If no access token found
+        ConfigEntryAuthFailed: If the entry has no access token
 
     """
-    # Try to get token from this entry (works for parent)
-    if CONF_ACCESS_TOKEN in entry.data:
-        return entry.data[CONF_ACCESS_TOKEN]
-
-    # This is a subentry, find parent entry
-    # Parent entry is the one without subentries in its data structure
-    # and has the same domain
-    for potential_parent in hass.config_entries.async_entries(DOMAIN):
-        # Parent has ACCESS_TOKEN and is not the current entry
-        if potential_parent.entry_id != entry.entry_id and CONF_ACCESS_TOKEN in potential_parent.data:
-            # Check if this entry is actually a subentry of this parent
-            # (HA Core manages this relationship internally)
-            return potential_parent.data[CONF_ACCESS_TOKEN]
-
-    # No token found anywhere
+    if token := entry.data.get(CONF_ACCESS_TOKEN):
+        return token
     msg = f"No access token found for entry {entry.entry_id}"
     raise ConfigEntryAuthFailed(msg)
 
@@ -316,8 +296,7 @@ async def async_setup_entry(
             translation_placeholders={"title": entry.title},
         )
 
-    # Get access token (from this entry if parent, from parent if subentry)
-    access_token = _get_access_token(hass, entry)
+    access_token = _get_access_token(entry)
 
     # Create API client
     api_client = TibberPricesApiClient(

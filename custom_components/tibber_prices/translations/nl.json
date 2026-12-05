@@ -55,7 +55,7 @@
       "unknown": "Onverwachte fout",
       "cannot_connect": "Verbinding mislukt",
       "invalid_access_token": "Ongeldig toegangstoken",
-      "missing_homes": "Het nieuwe toegangstoken heeft geen toegang tot alle geconfigureerde huizen. Gebruik een toegangstoken dat toegang heeft tot dezelfde Tibber-huizen.",
+      "missing_homes": "Het nieuwe toegangstoken heeft geen toegang tot dit huis. Gebruik een toegangstoken van het Tibber-account waar het huis bij hoort.",
       "home_already_configured": "Dit huis is al geconfigureerd in een ander item. Elk huis kan slechts één keer worden geconfigureerd.",
       "no_active_subscription": "Dit huis heeft geen actief Tibber-contract. Alleen huizen met actieve elektriciteitscontracten kunnen worden toegevoegd aan Home Assistant.",
       "subscription_expired": "Het Tibber-contract voor dit huis is verlopen. Alleen huizen met actieve of toekomstige elektriciteitscontracten kunnen worden toegevoegd aan Home Assistant.",

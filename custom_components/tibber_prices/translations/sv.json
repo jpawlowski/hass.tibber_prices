@@ -55,7 +55,7 @@
       "unknown": "Oväntat fel",
       "cannot_connect": "Anslutning misslyckades",
       "invalid_access_token": "Ogiltig åtkomsttoken",
-      "missing_homes": "Den nya åtkomsttoken har inte åtkomst till alla konfigurerade hem. Använd en åtkomsttoken som har åtkomst till samma Tibber-hem.",
+      "missing_homes": "Den nya åtkomsttoken har inte åtkomst till det här hemmet. Använd en åtkomsttoken från det Tibber-konto som hemmet hör till.",
       "home_already_configured": "Detta hem är redan konfigurerat i en annan post. Varje hem kan bara konfigureras en gång.",
       "no_active_subscription": "Detta hem har inget aktivt Tibber-avtal. Endast hem med aktiva elavtal kan läggas till i Home Assistant.",
       "subscription_expired": "Tibber-avtalet för detta hem har löpt ut. Endast hem med aktiva eller framtida elavtal kan läggas till i Home Assistant.",

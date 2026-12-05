@@ -55,7 +55,7 @@
       "unknown": "Uventet feil",
       "cannot_connect": "Kunne ikke koble til",
       "invalid_access_token": "Ugyldig tilgangstoken",
-      "missing_homes": "Det nye tilgangstokenet har ikke tilgang til alle konfigurerte hjem. Vennligst bruk et tilgangstoken som har tilgang til de samme Tibber-hjemmene.",
+      "missing_homes": "Det nye tilgangstokenet har ikke tilgang til dette hjemmet. Bruk et tilgangstoken fra Tibber-kontoen hjemmet tilhører.",
       "home_already_configured": "Dette hjemmet er allerede konfigurert i en annen oppføring. Hvert hjem kan kun konfigureres én gang.",
       "no_active_subscription": "Dette hjemmet har ikke en aktiv Tibber-kontrakt. Bare hjem med aktive strømkontrakter kan legges til Home Assistant.",
       "subscription_expired": "Tibber-kontrakten for dette hjemmet har utløpt. Bare hjem med aktive eller fremtidige strømkontrakter kan legges til Home Assistant.",
