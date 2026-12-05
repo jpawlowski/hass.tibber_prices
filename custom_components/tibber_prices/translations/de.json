@@ -5484,8 +5484,8 @@
     "invalid_access_token": {
       "message": "Tibber akzeptiert den Zugriffstoken nicht mehr. Gib einen neuen Token ein, um fortzufahren."
     },
-    "api_communication_failed": {
-      "message": "Tibber ist nicht erreichbar: {error}"
+    "api_request_failed": {
+      "message": "Die Anfrage an Tibber ist fehlgeschlagen: {error}"
     },
     "missing_home_id": {
       "message": "Home-ID nicht im Konfigurationseintrag gefunden. Bitte konfiguriere die Integration neu."

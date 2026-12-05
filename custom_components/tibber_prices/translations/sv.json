@@ -5484,8 +5484,8 @@
     "invalid_access_token": {
       "message": "Tibber godtar inte längre åtkomsttoken. Ange en ny token för att fortsätta."
     },
-    "api_communication_failed": {
-      "message": "Det går inte att nå Tibber: {error}"
+    "api_request_failed": {
+      "message": "Begäran till Tibber misslyckades: {error}"
     },
     "missing_home_id": {
       "message": "Hem-ID hittades inte i konfigurationsposten. Konfigurera om integrationen."

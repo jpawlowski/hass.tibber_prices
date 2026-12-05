@@ -725,7 +725,7 @@ class TibberPricesPriceDataManager:
 
         raise UpdateFailed(
             translation_domain=DOMAIN,
-            translation_key="api_communication_failed",
+            translation_key="api_request_failed",
             translation_placeholders={"error": str(error)},
         ) from error
 
