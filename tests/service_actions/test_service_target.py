@@ -73,13 +73,13 @@ def _device(entry_id: str | None = "entry_1", subentry_id: str | None = "sub_1")
     return SimpleNamespace(config_entry_id=entry_id, config_subentry_id=subentry_id)
 
 
-def _resolve(hass: MagicMock, entry_id: str = "", view: str = "", device: Any = ...) -> ServiceTarget:
-    """Resolve a target with the device registry stubbed to return `device`."""
-    registry = MagicMock()
-    registry.async_get.return_value = _device() if device is ... else device
+def _resolve(hass: MagicMock, entry_id: str = "", view: str = "", device: Any = ..., owner: Any = ...) -> ServiceTarget:
+    """Resolve a target with the device lookup stubbed to return `device` and its owner."""
+    device = _device() if device is ... else device
+    owner = SimpleNamespace(entry_id=device.config_entry_id) if owner is ... and device is not None else owner
     with patch(
-        "custom_components.tibber_prices.service_actions.helpers.dr.async_get",
-        return_value=registry,
+        "custom_components.tibber_prices.service_actions.helpers.dr.async_get_device_and_config_entry_for_domain",
+        return_value=(device, None if owner is ... else owner),
     ):
         return resolve_service_target(hass, entry_id, view)
 
@@ -171,6 +171,13 @@ class TestTargetingErrors:
         """A device Home Assistant does not know cannot be resolved."""
         with pytest.raises(ServiceValidationError):
             _resolve(_hass(_entry()), view="device_gone", device=None)
+
+    def test_device_of_another_integration_is_rejected(self) -> None:
+        """A device ID taken from another integration is rejected as an unknown device."""
+        with pytest.raises(ServiceValidationError) as raised:
+            _resolve(_hass(_entry()), view="device_foreign", device=_device(entry_id="entry_1"), owner=None)
+
+        assert raised.value.translation_key == "invalid_view_device"
 
     def test_mismatched_entry_and_view_is_rejected(self) -> None:
         """A view belonging to another home must not silently win over entry_id.
