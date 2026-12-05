@@ -12,7 +12,7 @@ Set up a view with a `-7 days` offset and, at 14:30 today, it reports the prices
 
 **Rehearsing automations.** Your washing-machine automation is supposed to start in the cheapest period. Point it at a view instead of the live device and you can watch it decide against a day whose prices you already know — including the part where tomorrow's prices only show up in the afternoon.
 
-**Comparing days.** Put the live device and a view side by side in an ApexCharts card to see today against the same weekday last week, or against the same date last year.
+**Comparing days.** Put the live device and a view side by side on a dashboard to see today against the same weekday last week, or against the same date last year.
 
 **Reproducing problems.** "The best price period was wrong on the 12th" is much easier to investigate on a view pinned to the 12th than from recorder history.
 

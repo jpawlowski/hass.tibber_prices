@@ -168,7 +168,7 @@ In a sections view the tile takes one row and the gauge and clock four and five,
 
 ## Chart Card
 
-**Tibber Prices Chart** draws the price curve, and you read it by moving a cursor across it: the price, its time and how it relates to the average appear in the line on top, never under your finger. It reads the prices the integration already has, so it draws at once, and like the other cards it comes with the integration. It's the integration's own answer to the ApexCharts dashboard: the same zoom levels as tabs, without anything to install (ApexCharts stays available, see **[Charts](chart-examples.md)**).
+**Tibber Prices Chart** draws the price curve, and you read it by moving a cursor across it: the price, its time and how it relates to the average appear in the line on top, never under your finger. It reads the prices the integration already has, so it draws at once, and like the other cards it comes with the integration. It's the integration's own answer to the ApexCharts dashboard: the same zoom levels as tabs, without anything to install (ApexCharts stays available for existing setups, see **[Charts](chart-examples.md)**).
 
 ![Chart card: the price curve with the price in the line on top, a style switch, and below one card with the price in a ring and one with only the outlook](/img/cards/chart.jpg#gh-light-mode-only)
 ![Chart card: the price curve with the price in the line on top, a style switch, and below one card with the price in a ring and one with only the outlook](/img/cards/chart-dark.jpg#gh-dark-mode-only)

@@ -37,7 +37,7 @@ data:
   chart_resolutions: # Optional, default: both, with a 15 min / 60 min switch in each chart
     - interval
     - hourly
-  chart_card: tibber_prices # Optional, default; or apexcharts
+  chart_card: tibber_prices # Optional, default; or apexcharts (no longer maintained, existing setups only)
   language: de # Optional, default: system language
 ```
 
@@ -46,7 +46,7 @@ data:
 **Good to know:**
 
 - **Pick your charts:** `charts` chooses the chart views, `chart_resolutions` whether you get 15-minute intervals, hourly averages or a switch between both. With a single chart there are no tabs at all.
-- **Chart card or ApexCharts:** by default the integration's own chart card draws the price curve (nothing to install; drag across it to read each price). With `chart_card: apexcharts` you get ApexCharts charts in tabs instead, and the compact view's tile opens only the forecast card.
+- **Chart card or ApexCharts:** by default the integration's own chart card draws the price curve (nothing to install; drag across it to read each price). With `chart_card: apexcharts` you get ApexCharts charts in tabs instead, and the compact view's tile opens only the forecast card. ApexCharts Card is no longer maintained, so we don't recommend it for new dashboards ([why](chart-examples.md)).
 - **It's your copy.** The action writes to no dashboard, and updates of the integration don't change what you pasted. Call the action again to see what's new.
 - **Labels are in your Home Assistant system language** unless you pick another one with `language` (de, en, nb, nl, sv), for example when your profile uses a different language than the system. Entity IDs are the ones of the home you picked. With several homes, call it once per home and rename the view paths (`tibber-prices`, `tibber-prices-compact`), which must be unique within a dashboard.
 - **Custom cards** (only with `chart_card: apexcharts`): the views use [ApexCharts Card](https://github.com/RomRider/apexcharts-card), [Config Template Card](https://github.com/iantrich/config-template-card) and [TabDeck Card](https://github.com/tempus2016/tabdeck-card) from the Marketplace (Home Assistant 2026.11 or newer) or HACS. Without them you still get a valid view: a hint replaces each chart that can't work, and each tab group shows only its first tab. A notification lists what's missing, with links to the store (the response also has it under `missing_cards`).
@@ -169,8 +169,8 @@ type: grid
 columns: 3
 square: false
 cards:
-  - type: custom:apexcharts-card
-    # See chart-examples.md for ApexCharts config
+  - type: custom:tibber-prices-chart-card
+    device_id: YOUR_HOME_DEVICE_ID
 
   - type: vertical-stack
     cards:

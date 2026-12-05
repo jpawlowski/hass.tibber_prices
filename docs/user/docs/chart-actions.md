@@ -219,6 +219,10 @@ Returns data points like:
 
 ## tibber_prices.get_apexcharts_yaml
 
+:::caution ApexCharts Card is no longer maintained
+For new dashboards, use the integration's own **[Chart Card](dashboard-cards.md#chart-card)** ([why](chart-examples.md)).
+:::
+
 > ⚠️ **IMPORTANT:** This action generates a **basic example configuration** as a starting point, NOT a complete solution for all ApexCharts features.
 >
 > This integration is primarily a **data provider**. The generated YAML demonstrates how to use the `get_chartdata` action to fetch price data. Due to the segmented nature of our data (different time periods per series) and the use of Home Assistant's service API instead of entity attributes, many advanced ApexCharts features (like `in_header`, certain transformations) are **not compatible** or require manual customization.
