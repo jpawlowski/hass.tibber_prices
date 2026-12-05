@@ -48,7 +48,6 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialize the config flow."""
         super().__init__()
-        self._reauth_entry: ConfigEntry | None = None
         self._viewer: dict | None = None
         self._access_token: str | None = None
         self._user_name: str | None = None
@@ -80,16 +79,14 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         """Handle reauth flow when access token becomes invalid."""
-        entry_id = self.context.get("entry_id")
-        if entry_id:
-            self._reauth_entry = self.hass.config_entries.async_get_entry(entry_id)
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input: dict | None = None) -> ConfigFlowResult:
-        """Confirm reauth dialog - prompt for new access token."""
+        """Ask for a new access token that still reaches the home of the entry being reauthenticated."""
         _errors = {}
 
         if user_input is not None:
+            reauth_entry = self._get_reauth_entry()
             try:
                 viewer = await validate_api_token(self.hass, user_input[CONF_ACCESS_TOKEN])
             except TibberPricesInvalidAuthError as exception:
@@ -99,36 +96,16 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                 LOGGER.error(exception)
                 _errors["base"] = "connection"
             else:
-                # Validate that the new token has access to all configured homes
-                if self._reauth_entry:
-                    # Get all configured home IDs (main entry + subentries)
-                    configured_home_ids = self._get_all_configured_home_ids(self._reauth_entry)
-
-                    # Get accessible home IDs from the new token
-                    accessible_homes = viewer.get("homes", [])
-                    accessible_home_ids = {home["id"] for home in accessible_homes}
-
-                    # Check if all configured homes are accessible with the new token
-                    missing_home_ids = configured_home_ids - accessible_home_ids
-
-                    if missing_home_ids:
-                        # New token doesn't have access to all configured homes
-                        LOGGER.error(
-                            "New access token missing access to configured homes: %s",
-                            ", ".join(missing_home_ids),
-                        )
-                        _errors["base"] = "missing_homes"
-                    else:
-                        # Update the config entry with the new access token
-                        self.hass.config_entries.async_update_entry(
-                            self._reauth_entry,
-                            data={
-                                **self._reauth_entry.data,
-                                CONF_ACCESS_TOKEN: user_input[CONF_ACCESS_TOKEN],
-                            },
-                        )
-                        await self.hass.config_entries.async_reload(self._reauth_entry.entry_id)
-                        return self.async_abort(reason="reauth_successful")
+                home_id = reauth_entry.data.get("home_id")
+                accessible_home_ids = {home["id"] for home in viewer.get("homes", [])}
+                if home_id and home_id not in accessible_home_ids:
+                    LOGGER.error("New access token has no access to the home of %s", reauth_entry.title)
+                    _errors["base"] = "missing_homes"
+                else:
+                    return self.async_update_reload_and_abort(
+                        reauth_entry,
+                        data_updates={CONF_ACCESS_TOKEN: user_input[CONF_ACCESS_TOKEN]},
+                    )
 
         return self.async_show_form(
             step_id="reauth_confirm",
@@ -405,21 +382,6 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="select_home",
             data_schema=get_select_home_schema(home_options),
         )
-
-    def _get_all_configured_home_ids(self, main_entry: ConfigEntry) -> set[str]:
-        """Get all configured home IDs from main entry and all subentries."""
-        home_ids = set()
-
-        # Add home_id from main entry if it exists
-        if main_entry.data.get("home_id"):
-            home_ids.add(main_entry.data["home_id"])
-
-        # Add home_ids from all subentries
-        for entry in self.hass.config_entries.async_entries(DOMAIN):
-            if entry.data.get("home_id") and entry != main_entry:
-                home_ids.add(entry.data["home_id"])
-
-        return home_ids
 
     @staticmethod
     def _get_subscription_status(home: dict) -> str:

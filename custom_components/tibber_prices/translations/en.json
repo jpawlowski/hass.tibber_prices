@@ -55,7 +55,7 @@
       "unknown": "Unexpected error",
       "cannot_connect": "Failed to connect",
       "invalid_access_token": "Invalid access token",
-      "missing_homes": "The new access token does not have access to all configured homes. Please use an access token that has access to the same Tibber homes.",
+      "missing_homes": "The new access token has no access to this home. Use an access token of the Tibber account the home belongs to.",
       "home_already_configured": "This home is already configured in another entry. Each home can only be configured once.",
       "no_active_subscription": "This home does not have an active Tibber contract. Only homes with active electricity contracts can be added to Home Assistant.",
       "subscription_expired": "The Tibber contract for this home has expired. Only homes with active or future electricity contracts can be added to Home Assistant.",
