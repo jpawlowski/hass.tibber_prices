@@ -723,8 +723,11 @@ class TibberPricesPriceDataManager:
                 translation_key="invalid_access_token",
             ) from error
 
-        msg = f"Error communicating with API: {error}"
-        raise UpdateFailed(msg) from error
+        raise UpdateFailed(
+            translation_domain=DOMAIN,
+            translation_key="api_communication_failed",
+            translation_placeholders={"error": str(error)},
+        ) from error
 
     @property
     def cached_user_data(self) -> dict[str, Any] | None:

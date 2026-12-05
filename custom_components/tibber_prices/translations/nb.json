@@ -5484,6 +5484,9 @@
     "invalid_access_token": {
       "message": "Tibber godtar ikke lenger tilgangstokenet. Skriv inn et nytt token for å fortsette."
     },
+    "api_communication_failed": {
+      "message": "Får ikke kontakt med Tibber: {error}"
+    },
     "missing_home_id": {
       "message": "Hjemme-ID ikke funnet i konfigurasjonsoppføringen. Vennligst rekonfigurer integrasjonen."
     },
