@@ -93,7 +93,7 @@ All min/max sensors include:
 
 **Entity ID:** `sensor.<home_name>_chart_metadata`
 
-> **✨ New Feature**: This sensor provides dynamic chart configuration metadata for optimal visualization. Perfect for use with the `get_apexcharts_yaml` action!
+> This sensor provides dynamic chart configuration metadata for the `get_apexcharts_yaml` action.
 
 This diagnostic sensor provides essential chart configuration values as sensor attributes, enabling dynamic Y-axis scaling and optimal chart appearance in rolling window modes.
 
@@ -128,7 +128,7 @@ See the **[Chart Examples Guide](chart-examples.md)** for practical examples!
 
 > **⚠️ Legacy Feature**: For chart data, use the **`tibber_prices.get_chartdata`** action instead of this sensor. A configurable price list is a poor fit for an attribute: it can grow large, is rewritten every 15 minutes and is pushed to every open dashboard, even where nobody looks at it. The action returns data on demand, in exactly the range, resolution and unit you ask for. Small summaries with a fixed shape are a different case: the outlook attributes on the current price sensor, which the bundled cards read, stay small and are not recorded. This sensor stays available for consumers that can only read sensor attributes, for example [tibber-graph](chart-third-party.md). If you use such a project, consider asking its author to support the action.
 
-This diagnostic sensor provides cached chart-friendly price data that can be consumed by chart cards (ApexCharts, custom cards, etc.).
+This diagnostic sensor provides cached chart-friendly price data that can be consumed by cards and integrations that read sensor attributes.
 
 **Key Features:**
 

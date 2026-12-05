@@ -1264,4 +1264,4 @@ automation:
 
 ## Charts & Visualizations
 
-> **Looking for chart configurations?** See the **[Chart Examples Guide](chart-examples.md)** for ApexCharts card configurations, rolling window modes, and more.
+> **Looking for a price chart?** See the integration's own **[Chart Card](dashboard-cards.md#chart-card)**.

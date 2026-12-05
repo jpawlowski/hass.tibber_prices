@@ -62,7 +62,7 @@ function HomepageFeatures() {
             <div className="text--center padding-horiz--md">
               <h3>🎨 Beautiful Visualizations</h3>
               <p>
-                Auto-generated ApexCharts configurations with dynamic Y-axis scaling.
+                Our own dashboard cards: forecast, the price now and a price chart, nothing to install.
                 Dynamic icons and color-coded sensors for stunning dashboards.
               </p>
             </div>

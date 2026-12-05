@@ -65,7 +65,7 @@ The table lists projects whose documented data format matches what the sensor pr
 
 | Project | What it does | How to connect |
 |---|---|---|
-| [ApexCharts Card](https://github.com/RomRider/apexcharts-card) | Flexible chart card (HACS), archived since December 2026 and no longer maintained | Easiest with the built-in [YAML generator](chart-examples.md). To build your own series from the sensor, use `data_generator` and map `entity.attributes.data` to `[timestamp, price]` pairs. |
+| [ApexCharts Card](https://github.com/RomRider/apexcharts-card) | Flexible chart card (HACS), no longer maintained ([why](chart-examples.md)) | Easiest with the built-in [YAML generator](chart-examples.md). To build your own series from the sensor, use `data_generator` and map `entity.attributes.data` to `[timestamp, price]` pairs. |
 | [tibber-graph](https://github.com/stefanes/tibber-graph) | Renders price graphs as camera images, for example for e-ink or wall displays | Use the sensor as price source (`price_entity_id` in `create_graph` or `set_data_source`). It reads `data` with `start_time` and `price_per_kwh` and the optional `currency`, which match the defaults. |
 | [Energy Flow & Price Card](https://github.com/dennisbest85/energy-flow-price-card) | Live energy flow plus price chart | Set `price_entity` to the sensor. It looks for a list attribute such as `data` with `start_time` and `price_per_kwh`, in EUR/kWh. Leave `price_use_tibber_service` off, that option is for the official Tibber integration. |
 

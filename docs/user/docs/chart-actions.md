@@ -220,7 +220,7 @@ Returns data points like:
 ## tibber_prices.get_apexcharts_yaml
 
 :::caution ApexCharts Card is no longer maintained
-ApexCharts Card is [archived](https://github.com/RomRider/apexcharts-card) since December 2026 and gets no more fixes, so we no longer recommend starting with it. For new dashboards, use the integration's own **[Chart Card](dashboard-cards.md#chart-card)**. The generator stays as a starting point for existing setups.
+For new dashboards, use the integration's own **[Chart Card](dashboard-cards.md#chart-card)** ([why](chart-examples.md)).
 :::
 
 > ⚠️ **IMPORTANT:** This action generates a **basic example configuration** as a starting point, NOT a complete solution for all ApexCharts features.

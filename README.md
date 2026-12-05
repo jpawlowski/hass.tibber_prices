@@ -28,7 +28,7 @@
 - **[🔧 Developer Documentation](https://github.com/jpawlowski/hass.tibber_prices/tree/main/docs/development)** — Architecture, contributing, development
 
 **Quick Links:**
-[Installation](https://jpawlowski.github.io/hass.tibber_prices/user/installation) · [Sensor Reference](https://jpawlowski.github.io/hass.tibber_prices/user/sensor-reference) · [Dashboard Cards](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards) · [ApexCharts](https://jpawlowski.github.io/hass.tibber_prices/user/chart-examples) · [Automations](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples) · [FAQ](https://jpawlowski.github.io/hass.tibber_prices/user/faq) · [Changelog](https://github.com/jpawlowski/hass.tibber_prices/releases)
+[Installation](https://jpawlowski.github.io/hass.tibber_prices/user/installation) · [Sensor Reference](https://jpawlowski.github.io/hass.tibber_prices/user/sensor-reference) · [Dashboard Cards](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards) · [Automations](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples) · [FAQ](https://jpawlowski.github.io/hass.tibber_prices/user/faq) · [Changelog](https://github.com/jpawlowski/hass.tibber_prices/releases)
 
 ## ✨ Why This Integration?
 
@@ -211,7 +211,7 @@ automation:
 ## 📈 ApexCharts for Existing Setups
 
 > [!CAUTION]
-> [ApexCharts Card](https://github.com/RomRider/apexcharts-card) is archived since December 2026 and gets no more fixes, so we no longer recommend starting with it. For new dashboards, use the integration's own [Chart Card](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards#chart-card).
+> [ApexCharts Card](https://github.com/RomRider/apexcharts-card) has been archived since December 2026 and gets no more fixes, so we no longer recommend starting with it. For new dashboards, use the integration's own [Chart Card](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards#chart-card) ([details](https://jpawlowski.github.io/hass.tibber_prices/user/chart-examples)).
 
 If your dashboards already use ApexCharts, the integration still generates price charts for it with a single action call: dynamic Y-axis, color-coded price levels, and multiple chart modes. `get_dashboard_yaml` builds the whole dashboard with them, too (`chart_card: apexcharts`).
 
