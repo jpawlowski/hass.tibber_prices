@@ -1,11 +1,16 @@
 """Period diagnostics are always present, so templates can read them without checking whether they exist."""
 
+from unittest.mock import Mock
+
 import pytest
 
 from custom_components.tibber_prices.binary_sensor.attributes import (
     add_calculation_summary_attributes,
     add_relaxation_attributes,
+    get_price_intervals_attributes,
 )
+from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from homeassistant.util import dt as dt_util
 
 RELAXATION_KEYS = (
     "relaxation_active",
@@ -56,3 +61,23 @@ def test_calculation_summary_on_an_ordinary_day() -> None:
     add_calculation_summary_attributes(attributes, {"relaxation": {"min_periods_requested": 2}})
 
     assert attributes == {"min_periods_configured": 2, "flat_days_detected": 0, "relaxation_incomplete": False}
+
+
+@pytest.mark.unit
+def test_calculation_summary_on_a_day_without_any_period() -> None:
+    """A day without a period keeps the summary, which is what explains the empty result."""
+    now = dt_util.parse_datetime("2025-11-22T12:00:00+01:00")
+    assert now is not None
+    yesterday_period = {"start": now.replace(day=21, hour=2), "end": now.replace(day=21, hour=4)}
+    metadata = {"relaxation": {"min_periods_requested": 2, "relaxation_incomplete": True}}
+    coordinator_data = {"pricePeriods": {"best_price": {"periods": [yesterday_period], "metadata": metadata}}}
+
+    attributes = get_price_intervals_attributes(
+        coordinator_data, time=TibberPricesTimeService(reference_time=now), reverse_sort=False, config_entry=Mock()
+    )
+    assert attributes is not None
+
+    assert attributes["periods"] == []
+    assert attributes["min_periods_configured"] == 2
+    assert attributes["flat_days_detected"] == 0
+    assert attributes["relaxation_incomplete"] is True

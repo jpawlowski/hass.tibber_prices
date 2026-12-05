@@ -784,20 +784,20 @@ price_mean: 18.5                     # Arithmetic mean price in the period
 price_median: 18.3                   # Median price in the period
 rating_level: "LOW"                  # All intervals have LOW rating
 
-# Relaxation info (shows if filter loosening was needed):
-relaxation_active: true              # This day needed relaxation
+# Relaxation info (whether filter loosening was needed):
+relaxation_active: true              # This period needed relaxation (false and level null without it)
 relaxation_level: "price_diff_18.0%+level_any"  # Found at 18% flex, level filter removed
 
 # Calculation summary (always shown – diagnostic overview of this calculation run):
 min_periods_configured: 2           # What you configured as target
 period_count_today: 2               # How many periods are scheduled today
 period_count_tomorrow: 2            # How many periods are scheduled tomorrow (when data available)
+flat_days_detected: 1               # Days where prices were so flat that 1 period is enough (0 if none)
+relaxation_incomplete: true         # Some days couldn't reach the configured target (false otherwise)
 
 # Optional (only shown when relevant):
 period_interval_smoothed_count: 2    # Number of price spikes smoothed
 period_interval_level_gap_count: 1   # Number of "mediocre" intervals tolerated
-flat_days_detected: 1               # Days where prices were so flat that 1 period is enough
-relaxation_incomplete: true         # Some days couldn't reach the configured target
 ```
 
 </details>

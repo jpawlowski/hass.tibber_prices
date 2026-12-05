@@ -156,9 +156,10 @@ def get_price_intervals_attributes(
     if not period_data:
         return build_no_periods_result(time=time)
 
+    period_metadata = period_data.get("metadata", {})
     period_summaries = period_data.get("periods", [])
     if not period_summaries:
-        return build_no_periods_result(time=time)
+        return build_no_periods_result(time=time, period_metadata=period_metadata)
 
     # Filter periods for today+tomorrow (sensors don't show yesterday's periods)
     # Coordinator cache contains yesterday/today/tomorrow, but sensors only need today+tomorrow
@@ -167,7 +168,7 @@ def get_price_intervals_attributes(
     filtered_periods = [period for period in period_summaries if period.get("end") and period["end"] >= today_start]
 
     if not filtered_periods:
-        return build_no_periods_result(time=time)
+        return build_no_periods_result(time=time, period_metadata=period_metadata)
 
     # Recalculate position metadata after filtering (coordinator stamped values include yesterday)
     # Use shallow copies so coordinator dicts are not mutated
@@ -201,21 +202,20 @@ def get_price_intervals_attributes(
                 current_period = period
                 break
 
-    # Extract calculation metadata for diagnostic attributes
-    period_metadata = period_data.get("metadata", {})
-
     # Build final attributes (use filtered_periods for display)
     return build_final_attributes_simple(
         current_period, filtered_periods, time=time, config_entry=config_entry, period_metadata=period_metadata
     )
 
 
-def build_no_periods_result(*, time: TibberPricesTimeService) -> dict:
+def build_no_periods_result(*, time: TibberPricesTimeService, period_metadata: dict | None = None) -> dict:
     """
     Build result when no periods exist (not filtered, just none available).
 
+    The calculation summary stays, as it explains why a day has no period.
+
     Returns:
-        A dict with empty periods and timestamp.
+        A dict with empty periods, the timestamp and the calculation summary when one is known.
 
     """
     # Calculate timestamp: current time rounded down to last quarter hour
@@ -223,12 +223,15 @@ def build_no_periods_result(*, time: TibberPricesTimeService) -> dict:
     current_minute = (now.minute // 15) * 15
     timestamp = now.replace(minute=current_minute, second=0, microsecond=0)
 
-    return {
+    result: dict = {
         "timestamp": timestamp,
         "start": None,
         "end": None,
-        "periods": [],
     }
+    if period_metadata:
+        add_calculation_summary_attributes(result, period_metadata)
+    result["periods"] = []
+    return result
 
 
 def add_time_attributes(attributes: dict, current_period: dict, timestamp: datetime) -> None:
