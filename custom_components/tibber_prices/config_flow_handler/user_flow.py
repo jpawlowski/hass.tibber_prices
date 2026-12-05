@@ -102,10 +102,13 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                     LOGGER.error("New access token has no access to the home of %s", reauth_entry.title)
                     _errors["base"] = "missing_homes"
                 else:
-                    return self.async_update_reload_and_abort(
+                    # async_update_reload_and_abort reports entries with an update listener, which this one has.
+                    self.hass.config_entries.async_update_entry(
                         reauth_entry,
-                        data_updates={CONF_ACCESS_TOKEN: user_input[CONF_ACCESS_TOKEN]},
+                        data={**reauth_entry.data, CONF_ACCESS_TOKEN: user_input[CONF_ACCESS_TOKEN]},
                     )
+                    self.hass.config_entries.async_schedule_reload(reauth_entry.entry_id)
+                    return self.async_abort(reason="reauth_successful")
 
         return self.async_show_form(
             step_id="reauth_confirm",
