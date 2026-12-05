@@ -10,9 +10,10 @@ from homeassistant.core import HomeAssistant
 
 
 @pytest.mark.integration
-async def test_entry_without_home_id_fails_without_reauth(hass: HomeAssistant) -> None:
+@pytest.mark.parametrize("data", [{CONF_ACCESS_TOKEN: "token"}, {}], ids=["with_token", "without_token"])
+async def test_entry_without_home_id_fails_without_reauth(hass: HomeAssistant, data: dict[str, str]) -> None:
     """An entry with no home assigned ends in a setup error, and no reauth flow starts."""
-    entry = MockConfigEntry(domain=DOMAIN, title="My House", data={CONF_ACCESS_TOKEN: "token"})
+    entry = MockConfigEntry(domain=DOMAIN, title="My House", data=data)
     entry.add_to_hass(hass)
 
     assert not await hass.config_entries.async_setup(entry.entry_id)
