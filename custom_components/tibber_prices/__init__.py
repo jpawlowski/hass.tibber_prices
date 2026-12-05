@@ -296,7 +296,6 @@ async def async_setup_entry(
             translation_placeholders={"title": entry.title},
         )
 
-    # Get access token (from this entry if parent, from parent if subentry)
     access_token = _get_access_token(entry)
 
     # Create API client
