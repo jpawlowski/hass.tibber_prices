@@ -113,7 +113,6 @@
       "initiate_flow": {
         "user": "Create Time-Travel View"
       },
-      "title": "Create Time-Travel View",
       "step": {
         "user": {
           "title": "Choose Offset Mode",
@@ -5504,9 +5503,6 @@
     },
     "end_before_start": {
       "message": "End time ({search_end}) must be after start time ({search_start}). Check your time parameters and any day offsets."
-    },
-    "price_fetch_failed": {
-      "message": "Unable to fetch price data for the requested search range."
     },
     "invalid_search_scope": {
       "message": "Invalid search scope value. Valid scopes are: today, tomorrow, remaining_today, next_24h, next_48h."

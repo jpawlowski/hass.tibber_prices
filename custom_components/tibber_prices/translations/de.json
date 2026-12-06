@@ -113,7 +113,6 @@
       "initiate_flow": {
         "user": "Zeitreise-Ansicht erstellen"
       },
-      "title": "Zeitreise-Ansicht erstellen",
       "step": {
         "user": {
           "title": "Versatzmodus wählen",
@@ -5504,9 +5503,6 @@
     },
     "end_before_start": {
       "message": "Der Endzeitpunkt ({search_end}) muss nach dem Startzeitpunkt ({search_start}) liegen. Überprüfe die Zeit-Parameter und eventuelle Day-Offsets."
-    },
-    "price_fetch_failed": {
-      "message": "Preisdaten für den angeforderten Suchbereich konnten nicht abgerufen werden."
     },
     "invalid_search_scope": {
       "message": "Ungültiger Suchbereich. Gültige Werte sind: today, tomorrow, remaining_today, next_24h, next_48h."
