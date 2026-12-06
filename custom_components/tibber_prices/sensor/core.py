@@ -27,7 +27,11 @@ from custom_components.tibber_prices.entity_utils.icons import (
     uses_icons_json,
 )
 from custom_components.tibber_prices.utils.average import calculate_next_n_hours_mean
-from custom_components.tibber_prices.utils.price import calculate_volatility_level
+from custom_components.tibber_prices.utils.price import (
+    aggregate_level_data,
+    aggregate_rating_data,
+    calculate_volatility_level,
+)
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
@@ -57,7 +61,7 @@ from .chart_metadata import (
     get_chart_metadata_state,
 )
 from .definitions import TibberPricesSensorDescription
-from .helpers import aggregate_level_data, aggregate_rating_data, normalize_enum_state
+from .helpers import normalize_enum_state
 from .value_getters import get_value_getter_mapping
 
 if TYPE_CHECKING:

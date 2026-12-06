@@ -29,13 +29,13 @@ from custom_components.tibber_prices.const import (
     get_translation,
 )
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.sensor.helpers import aggregate_level_data, aggregate_rating_data
 from custom_components.tibber_prices.utils.average import (
     calculate_mean,
     calculate_median,
     clock_hour_key,
     clock_hour_start,
 )
+from custom_components.tibber_prices.utils.price import aggregate_level_data, aggregate_rating_data
 
 
 def normalize_level_filter(value: list[str] | None) -> list[str] | None:

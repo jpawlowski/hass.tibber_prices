@@ -57,7 +57,9 @@ from .formatters import aggregate_to_hourly, get_period_data, normalize_level_fi
 from .helpers import has_tomorrow_data, resolve_service_target
 
 if TYPE_CHECKING:
-    from homeassistant.core import ServiceCall
+    from collections.abc import Mapping
+
+    from homeassistant.core import HomeAssistant, ServiceCall
 
 
 def _is_transition_to_more_expensive(
@@ -333,7 +335,23 @@ CHARTDATA_SERVICE_SCHEMA: Final = probatio.Schema(
 )
 
 
-async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
+async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:
+    """Return price data in chart-friendly format for a get_chartdata call."""
+    return build_chartdata_response(call.hass, call.data)
+
+
+def validate_chartdata_params(params: Mapping[str, Any]) -> dict[str, Any]:
+    """
+    Validate get_chartdata parameters with the action's own schema.
+
+    Raises:
+        probatio.Invalid: If a parameter is unknown or out of range.
+
+    """
+    return CHARTDATA_SERVICE_SCHEMA(dict(params))
+
+
+def build_chartdata_response(hass: HomeAssistant, data: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901
     """
     Return price data in chart-friendly format.
 
@@ -349,19 +367,19 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
     See services.yaml for detailed parameter documentation.
 
     Args:
-        call: Service call with parameters
+        hass: Home Assistant instance.
+        data: Parameters already validated by CHARTDATA_SERVICE_SCHEMA.
 
     Returns:
         Dictionary with chart data in requested format
 
     Raises:
-        ServiceValidationError: If entry_id is missing or invalid
+        ServiceValidationError: If entry_id is missing or invalid, or the parameters
+            contradict each other
 
     """
-    hass = call.hass
-
     # Resolve entity references
-    data, resolved_refs = resolve_entity_references(hass, call.data, _CHARTDATA_ENTITY_PARAMS)
+    data, resolved_refs = resolve_entity_references(hass, data, _CHARTDATA_ENTITY_PARAMS)
 
     entry_id: str = data.get(ATTR_ENTRY_ID, "")
     view_device_id: str = data.get(ATTR_VIEW, "")

@@ -1182,6 +1182,49 @@ def aggregate_price_rating(differences: list[float], threshold_low: float, thres
     return rating_level or PRICE_RATING_NORMAL, avg_difference
 
 
+def aggregate_level_data(window_data: list[dict]) -> str | None:
+    """
+    Aggregate price levels from window data.
+
+    Args:
+        window_data: List of price interval dictionaries with 'level' key
+
+    Returns:
+        Aggregated price level (lowercase), or None if no levels
+
+    """
+    levels = [i["level"] for i in window_data if "level" in i]
+    if not levels:
+        return None
+    aggregated = aggregate_price_levels(levels)
+    return aggregated.lower() if aggregated else None
+
+
+def aggregate_rating_data(
+    window_data: list[dict],
+    threshold_low: float,
+    threshold_high: float,
+) -> str | None:
+    """
+    Aggregate price ratings from window data.
+
+    Args:
+        window_data: List of price interval dictionaries with 'difference' and 'rating_level'
+        threshold_low: Low threshold for rating calculation
+        threshold_high: High threshold for rating calculation
+
+    Returns:
+        Aggregated price rating (lowercase), or None if no ratings
+
+    """
+    differences = [i["difference"] for i in window_data if "difference" in i and "rating_level" in i]
+    if not differences:
+        return None
+
+    aggregated, _ = aggregate_price_rating(differences, threshold_low, threshold_high)
+    return aggregated.lower() if aggregated else None
+
+
 def aggregate_period_levels(interval_data_list: list[dict[str, Any]]) -> str | None:
     """
     Aggregate price levels across multiple intervals in a period.

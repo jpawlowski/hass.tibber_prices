@@ -5,12 +5,13 @@ This module provides utility functions used by both sensor and binary_sensor pla
 - Price value conversion (major/subunit currency units)
 
 - Time-based calculations (rolling hour center index)
+- The active segment of today's day pattern
 
 These functions operate on entity-level concepts (states, translations) but are
 platform-agnostic and can be used by both sensor and binary_sensor platforms.
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.const import get_display_precision, get_display_unit_factor
 from homeassistant.util import dt as dt_util
@@ -134,3 +135,49 @@ def get_rolling_hour_window(
     if center_idx is None or not 0 <= center_idx < len(all_prices):
         return []
     return [all_prices[idx] for idx in range(center_idx - 2, center_idx + 3) if 0 <= idx < len(all_prices)]
+
+
+def find_current_segment_in_data(
+    coordinator_data: dict[str, Any],
+    *,
+    time: TibberPricesTimeService,
+) -> tuple[int, list[dict[str, Any]]] | tuple[None, None]:
+    """
+    Find the currently active segment in today's day pattern data.
+
+    Shared helper for all phase-related attribute/value lookups.
+
+    Args:
+        coordinator_data: Coordinator's data dict (must not be None).
+        time: TibberPricesTimeService instance.
+
+    Returns:
+        Tuple of (current_index, segments) or (None, None) if unavailable.
+
+    """
+    day_patterns = coordinator_data.get("dayPatterns")
+    if not day_patterns:
+        return None, None
+
+    today_data: dict[str, Any] | None = day_patterns.get("today")
+    if not today_data:
+        return None, None
+
+    segments: list[dict[str, Any]] | None = today_data.get("segments")
+    if not segments:
+        return None, None
+
+    now = time.now()
+    current_index: int | None = None
+    for i, segment in enumerate(segments):
+        seg_start_str: str | None = segment.get("start")
+        if not seg_start_str:
+            continue
+        seg_start = dt_util.parse_datetime(seg_start_str)
+        if seg_start is not None and now >= seg_start:
+            current_index = i
+
+    if current_index is None:
+        return None, None
+
+    return current_index, segments

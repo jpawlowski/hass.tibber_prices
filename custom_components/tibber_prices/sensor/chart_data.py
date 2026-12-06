@@ -2,7 +2,14 @@
 
 from typing import TYPE_CHECKING
 
+import probatio
+
 from custom_components.tibber_prices.const import DATA_CHART_CONFIG, DOMAIN
+from custom_components.tibber_prices.service_actions.get_chartdata import (
+    build_chartdata_response,
+    validate_chartdata_params,
+)
+from homeassistant.exceptions import HomeAssistantError
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -18,7 +25,7 @@ async def call_chartdata_service_async(
     config_entry: TibberPricesConfigEntry,
 ) -> tuple[dict | None, str | None]:
     """
-    Call the get_chartdata service, with the deprecated chart_export settings if there are any (async).
+    Build the get_chartdata response, with the deprecated chart_export settings if there are any.
 
     Returns:
         Tuple of (response, error_message).
@@ -32,18 +39,11 @@ async def call_chartdata_service_async(
         "metadata": "none",
     }
 
-    # Call get_chartdata service using official HA service system
     try:
-        response = await hass.services.async_call(
-            DOMAIN,
-            "get_chartdata",
-            service_params,
-            blocking=True,
-            return_response=True,
-        )
-    except Exception as ex:
-        coordinator.logger.exception("Chart data service call failed")
-        return None, str(ex)
+        response = build_chartdata_response(hass, validate_chartdata_params(service_params))
+    except (HomeAssistantError, probatio.Invalid) as err:
+        coordinator.logger.error("Chart data export failed: %s", err)
+        return None, str(err)
     else:
         return response, None
 

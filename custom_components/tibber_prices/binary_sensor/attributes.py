@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from custom_components.tibber_prices.const import get_display_unit_factor
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.entity_utils import add_icon_color_attribute
-from custom_components.tibber_prices.sensor.attributes.metadata import _find_current_segment_in_data
+from custom_components.tibber_prices.entity_utils.helpers import find_current_segment_in_data
 
 # Constants for price display conversion
 _SUBUNIT_FACTOR = 100  # Conversion factor for subunit currency (ct/øre)
@@ -40,7 +40,7 @@ def get_current_phase_type(coordinator_data: dict, *, time: TibberPricesTimeServ
     """
     if not coordinator_data:
         return None
-    current_index, segments = _find_current_segment_in_data(coordinator_data, time=time)
+    current_index, segments = find_current_segment_in_data(coordinator_data, time=time)
     if current_index is None or segments is None:
         return None
     return segments[current_index].get("type")
@@ -60,7 +60,7 @@ def get_phase_attributes(coordinator_data: dict, *, time: TibberPricesTimeServic
     """
     if not coordinator_data:
         return None
-    current_index, segments = _find_current_segment_in_data(coordinator_data, time=time)
+    current_index, segments = find_current_segment_in_data(coordinator_data, time=time)
     if current_index is None or segments is None:
         return None
 

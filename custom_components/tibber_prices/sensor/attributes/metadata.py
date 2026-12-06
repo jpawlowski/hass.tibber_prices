@@ -2,59 +2,12 @@
 
 from typing import TYPE_CHECKING, Any
 
+from custom_components.tibber_prices.entity_utils.helpers import find_current_segment_in_data
 from custom_components.tibber_prices.utils.price import find_price_data_for_interval
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
-
-
-def _find_current_segment_in_data(
-    coordinator_data: dict,
-    *,
-    time: TibberPricesTimeService,
-) -> tuple[int, list[dict[str, Any]]] | tuple[None, None]:
-    """
-    Find the currently active segment in today's day pattern data.
-
-    Shared helper for all phase-related attribute/value lookups.
-
-    Args:
-        coordinator_data: Coordinator's data dict (must not be None).
-        time: TibberPricesTimeService instance.
-
-    Returns:
-        Tuple of (current_index, segments) or (None, None) if unavailable.
-
-    """
-    day_patterns = coordinator_data.get("dayPatterns")
-    if not day_patterns:
-        return None, None
-
-    today_data: dict[str, Any] | None = day_patterns.get("today")
-    if not today_data:
-        return None, None
-
-    segments: list[dict[str, Any]] | None = today_data.get("segments")
-    if not segments:
-        return None, None
-
-    from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
-    now = time.now()
-    current_index: int | None = None
-    for i, segment in enumerate(segments):
-        seg_start_str: str | None = segment.get("start")
-        if not seg_start_str:
-            continue
-        seg_start = parse_datetime(seg_start_str)
-        if seg_start is not None and now >= seg_start:
-            current_index = i
-
-    if current_index is None:
-        return None, None
-
-    return current_index, segments
 
 
 def get_current_interval_data(
@@ -177,7 +130,7 @@ def get_current_price_phase_attributes(
     if not coordinator.data:
         return None
 
-    current_index, segments = _find_current_segment_in_data(coordinator.data, time=time)
+    current_index, segments = find_current_segment_in_data(coordinator.data, time=time)
     if current_index is None or segments is None:
         return None
 
@@ -217,7 +170,7 @@ def get_next_price_phase_attributes(
     if not coordinator.data:
         return None
 
-    current_index, segments = _find_current_segment_in_data(coordinator.data, time=time)
+    current_index, segments = find_current_segment_in_data(coordinator.data, time=time)
     if current_index is None or segments is None:
         return None
 
