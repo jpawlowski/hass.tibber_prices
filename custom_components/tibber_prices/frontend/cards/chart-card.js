@@ -708,8 +708,9 @@ const CHART_STYLE = `
   .action-button { padding: 0 10px; }
   .head-action { flex: none; margin-top: 2px; }
   .card-footer { flex: none; display: flex; justify-content: flex-end; margin-top: 6px; }
-  /* The curve: as high as the card leaves (rows in a sections view), else from its width */
-  .chart { position: relative; flex: 1 1 clamp(150px, 46cqw, 320px); min-height: 96px; margin: 4px 0 2px; }
+  /* The curve: as high as the card leaves (rows in a sections view), else from its width. The first flex is
+     for WebViews without cqw, which drop the second: https://github.com/jpawlowski/hass.tibber_prices/issues/346 */
+  .chart { position: relative; flex: 1 1 150px; flex: 1 1 clamp(150px, 46cqw, 320px); min-height: 96px; margin: 4px 0 2px; }
   .plot { position: absolute; inset: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
           cursor: crosshair; border-radius: 8px; }
   .plot:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
