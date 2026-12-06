@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/bootstrap: Install/update all dependencies required to run the project
 #

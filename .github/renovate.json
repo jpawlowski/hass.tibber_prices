@@ -27,6 +27,25 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "The blueprint's minimum Home Assistant version, which a new project starts with: hacs.json and where the READMEs and the user docs name it. Only the first release of a month, written as YEAR.MONTH; the rule further down turns it off in every other repository.",
+      "managerFilePatterns": [
+        "/^hacs\\.json$/",
+        "/^README(\\.template)?\\.md$/",
+        "/^docs/user/GETTING_STARTED\\.md$/"
+      ],
+      "matchStrings": [
+        "\"homeassistant\":\\s*\"(?<currentValue>\\d{4}\\.\\d+)\\.0\"",
+        "Home%20Assistant-(?<currentValue>\\d{4}\\.\\d+)%2B",
+        "Home Assistant (?<currentValue>\\d{4}\\.\\d+)\\+",
+        "\\| (?<currentValue>\\d{4}\\.\\d+)\\+ \\(Python",
+        "Home Assistant (?<currentValue>\\d{4}\\.\\d+)(?:\\.0)? or newer(?:,|\\n)"
+      ],
+      "depNameTemplate": "homeassistant",
+      "datasourceTemplate": "pypi",
+      "extractVersionTemplate": "^(?<version>\\d{4}\\.\\d+)\\.0$"
+    },
+    {
+      "customType": "regex",
       "managerFilePatterns": ["/(^|/)custom_components/[^/]+/manifest\\.json$/"],
       "matchStrings": ["\"(?<depName>[A-Za-z0-9][A-Za-z0-9._-]*)(?:\\[[^\\]]*\\])?==(?<currentValue>[^\"\\s;]+)\""],
       "datasourceTemplate": "pypi"
@@ -158,10 +177,23 @@
       "versioning": "regex:^v(?<major>\\d+)$"
     },
     {
-      "description": "Each release tracks one Home Assistant version. A new release train means raising the minimum in hacs.json, which script/ha-version-sync enforces; a pre-release dependency is closed by the HA stability check workflow.",
-      "matchPackageNames": ["pytest-homeassistant"],
+      "description": "Each release tracks one Home Assistant version; a pre-release dependency is closed by the HA stability check workflow. In the blueprint the minimum moves in the same pull request, so a new project starts on the newest release.",
+      "matchPackageNames": ["pytest-homeassistant", "homeassistant"],
       "groupName": "Home Assistant test environment",
       "addLabels": ["home-assistant"]
+    },
+    {
+      "description": "The minimum waits until the test environment of the same release can follow it, so the group never raises it alone.",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["homeassistant"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "A project decides its own minimum Home Assistant version; script/ha-version-sync only keeps the test pin from falling below it.",
+      "matchRepositories": ["!jpawlowski/ha-integration-blueprint"],
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["homeassistant"],
+      "enabled": false
     },
     {
       "description": "The secret scanners carry their detection rules in the binary, so a release is mostly new rules: outside the weekly schedule, still after the release age, and merged once the pull request's checks are green. A release that finds something keeps them red and the pull request open.",

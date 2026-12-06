@@ -20,7 +20,7 @@ def repo(tmp_path: Path) -> Path:
     subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "x", "--no-verify"], cwd=checkout, check=True)
     stub = tmp_path / "bin" / "prek"
     stub.parent.mkdir()
-    stub.write_text(f'#!/bin/bash\necho "$*" >>"{tmp_path}/prek.calls"\n', encoding="utf-8")
+    stub.write_text(f'#!/usr/bin/env bash\necho "$*" >>"{tmp_path}/prek.calls"\n', encoding="utf-8")
     stub.chmod(0o755)
     return checkout
 
@@ -78,5 +78,5 @@ def test_a_linked_worktree_leaves_the_shared_hooks_alone(repo: Path) -> None:
 @pytest.mark.unit
 def test_a_failed_install_fails(repo: Path) -> None:
     """Bootstrap stops on a failed install instead of reporting hooks that are not there."""
-    (repo.parent / "bin" / "prek").write_text("#!/bin/bash\nexit 3\n", encoding="utf-8")
+    (repo.parent / "bin" / "prek").write_text("#!/usr/bin/env bash\nexit 3\n", encoding="utf-8")
     assert _install(repo).returncode == 1

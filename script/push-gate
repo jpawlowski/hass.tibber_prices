@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/push-gate: Validate the pushed commit before git push sends it
 #

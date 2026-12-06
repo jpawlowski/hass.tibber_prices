@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/ha-env: Manage the Home Assistant environments side by side
 #

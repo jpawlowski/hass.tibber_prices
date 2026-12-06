@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # ha_version.sh: Home Assistant version resolution for setup and validation scripts.
 #
 # Provides resolve_ha_version(), which resolves flexible version specifiers to

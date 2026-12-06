@@ -11,7 +11,7 @@ ROOT = Path(__file__).parents[2]
 BRIEF_TEXT = "# Reviewer brief\n\nYou review a change to this repository.\n"
 
 # A codex stand-in: writes where it ran and the prompt's range line as its last message.
-CODEX = """#!/bin/bash
+CODEX = """#!/usr/bin/env bash
 [[ "$1" == login ]] && exit 0
 out=""
 while [[ $# -gt 0 ]]; do

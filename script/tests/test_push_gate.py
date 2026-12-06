@@ -13,7 +13,7 @@ SCRIPT_DIR = Path(__file__).parents[1]
 def _stub(repository: Path, name: str, exit_code: int) -> None:
     """Install a script/<name> stub that prints its name and exits with exit_code."""
     script = repository / "script" / name
-    script.write_text(f"#!/bin/bash\necho {name} output\nexit {exit_code}\n", encoding="utf-8")
+    script.write_text(f"#!/usr/bin/env bash\necho {name} output\nexit {exit_code}\n", encoding="utf-8")
     script.chmod(0o755)
 
 

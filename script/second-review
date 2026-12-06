@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/second-review: Review a branch with a different coding agent than the one this session runs in
 #

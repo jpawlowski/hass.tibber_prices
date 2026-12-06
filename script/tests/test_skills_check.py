@@ -27,7 +27,7 @@ def _write_minimal_skill_repository(path: Path, *, blueprint: bool) -> None:
         encoding="utf-8",
     )
     if blueprint:
-        (path / "initialize.sh").write_text("#!/bin/bash\n", encoding="utf-8")
+        (path / "initialize.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
 
 
 @pytest.mark.unit

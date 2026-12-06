@@ -116,7 +116,7 @@ def test_after_record_only_new_blueprint_changes_show(repos: tuple[Path, Path]) 
 def test_refuses_in_the_blueprint_itself(repos: tuple[Path, Path]) -> None:
     """A repository that still has initialize.sh is the blueprint, or not initialised yet."""
     blueprint, project = repos
-    (project / "initialize.sh").write_text("#!/bin/bash\n", encoding="utf-8")
+    (project / "initialize.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
 
     result = _update(project, blueprint)
 

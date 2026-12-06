@@ -193,7 +193,7 @@ Two bots share the updates without overlapping — a dependency raised by both w
 | GitHub Actions, npm, dev container features, `requirements_dev.txt` | Dependabot (`.github/dependabot.yml`) | weekly, minor/patch grouped per ecosystem                                                                                                                                                                |
 | `mise.toml`, the mise version in workflows and the dev container    | Renovate (`.github/renovate.json`)    | weekly, one `tooling` group                                                                                                                                                                              |
 | `manifest.json` + `requirements.txt`                                | Renovate                              | one per package, a major waits for approval; `fix(deps)` only for a security advisory                                                                                                                    |
-| `pytest-homeassistant`                                              | Renovate                              | its own; a new release train fails `script/ha-version-sync` until `hacs.json` follows                                                                                                                    |
+| `pytest-homeassistant`                                              | Renovate                              | its own; in the blueprint together with the minimum in `hacs.json` and the READMEs, elsewhere alone: the minimum stays the project's                                                                     |
 | the agent plugin major tag in the four agent settings files         | Renovate                              | only the next major tag, one `agent plugins` pull request for all four; `script/setup/agent-plugins --check` fails on a partial bump, `script/skills-check` until `script/haci-vendor` ran on the branch |
 | the `haci.*` rules files, as the major tag moves                    | the haci Rules Update workflow        | weekly, one pull request while they trail the release the tag points at                                                                                                                                  |
 
@@ -215,7 +215,7 @@ Dependabot alerts on in the repository settings either way — Renovate reads th
 ## Bumping the Home Assistant version
 
 ```bash
-script/ha-version-sync        # keeps hacs.json, .devcontainer/.env, mise's Python and the pytest plugin aligned
+script/ha-version-sync        # the pytest plugin not below hacs.json, .devcontainer/.env on its train, mise's Python enough
 ```
 
 Then rebuild the container (or re-run `script/setup/bootstrap`), and:

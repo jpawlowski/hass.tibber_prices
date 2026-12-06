@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/develop: Start Home Assistant in development mode
 #
@@ -99,7 +99,7 @@ log_info "Home Assistant: ${HA_RUNNING_VERSION}${SLOT:+ ($SLOT)}"
 log_info "Config directory: ${CONFIG_PATH}"
 mkdir -p .local
 jq -n --arg slot "$SLOT" --arg version "$HA_RUNNING_VERSION" --arg config_dir "$HA_CONFIG_DIR" \
-    --arg started_by "$(ha_actor)" --arg started_at "$(date -Is)" \
+    --arg started_by "$(ha_actor)" --arg started_at "$(date +%Y-%m-%dT%H:%M:%S%z)" \
     '{slot: $slot, version: $version, config_dir: $config_dir, started_by: $started_by, started_at: $started_at}' \
     >.local/ha-develop.json
 log_info "asyncio debug mode: enabled"

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/setup/toolchain: Install the command-line tools mise.toml pins
 #
@@ -52,7 +52,7 @@ mise_release_asset() {
     aarch64 | arm64) arch="arm64" ;;
     *) return 1 ;;
     esac
-    if [[ $os == "linux" ]] && ldd --version 2>&1 | grep -qi musl; then
+    if [[ $os == "linux" ]] && grep -qi musl <<<"$(ldd --version 2>&1)"; then
         libc="-musl"
     fi
     printf 'mise-v%s-%s-%s%s.tar.gz' "$1" "$os" "$arch" "$libc"

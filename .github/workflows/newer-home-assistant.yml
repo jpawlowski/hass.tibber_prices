@@ -44,10 +44,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up mise
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+)$
-          version: "2026.11.14"
+          version: "2026.12.2"
 
       - name: Resolve the Home Assistant version
         id: ha_version
@@ -57,12 +57,13 @@ jobs:
           source script/.lib/output.sh
           source script/.lib/ha_version.sh
           version=""
+          minimum=""
           target_ha_version version
-          pinned=$(ha_test_pin_version)
+          HA_VERSION="" target_ha_version minimum
           echo "HA_VERSION=${version}" >> "${GITHUB_OUTPUT}"
-          # A beta older than the pin, as between two release trains, is skipped.
-          if ! ha_version_newer "${version}" "${pinned}"; then
-            echo "Home Assistant ${version} is not newer than the pinned ${pinned}, which the Lint workflow tests" \
+          # A beta older than the minimum, as between two release trains, is skipped.
+          if ! ha_version_newer "${version}" "${minimum}"; then
+            echo "Home Assistant ${version} is not newer than ${minimum}, the minimum the Lint workflow tests" \
               >> "${GITHUB_STEP_SUMMARY}"
             echo "skip=true" >> "${GITHUB_OUTPUT}"
           fi

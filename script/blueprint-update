@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/blueprint-update: Show what the blueprint changed in the files template sync never ships
 #

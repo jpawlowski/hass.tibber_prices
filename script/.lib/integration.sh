@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Integration detection library
 # shellcheck disable=SC2034  # INTEGRATION_DOMAIN and INTEGRATION_PATH are used by sourcing scripts
 #
