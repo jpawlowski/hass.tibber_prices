@@ -40,16 +40,26 @@ async def test_save_task_belongs_to_the_config_entry(hass: HomeAssistant) -> Non
     assert task.cancelled()
 
 
-async def test_save_task_without_entry_runs_on_hass(hass: HomeAssistant) -> None:
-    """Without a config entry the save is a Home Assistant background task."""
+async def test_pool_without_entry_does_not_auto_save(hass: HomeAssistant) -> None:
+    """Without a config entry to own the task, a change schedules no save."""
     pool = _pool(hass, None)
 
     pool._schedule_debounced_save()  # noqa: SLF001 - The debounced save has no public trigger or handle.
+
+    assert pool._save_debounce_task is None  # noqa: SLF001 - The debounced save has no public trigger or handle.
+
+
+async def test_shutdown_cancels_a_pending_save(hass: HomeAssistant) -> None:
+    """Shutting the pool down cancels a save still waiting out its debounce."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    pool = _pool(hass, entry)
+
+    pool._schedule_debounced_save()  # noqa: SLF001 - The debounced save has no public trigger or handle.
     task = pool._save_debounce_task  # noqa: SLF001 - The debounced save has no public trigger or handle.
+    await pool.async_shutdown()
 
     assert task is not None
-    assert task in hass._background_tasks  # noqa: SLF001 - The debounced save has no public trigger or handle.
-    await pool.async_shutdown()
     assert task.cancelled()
 
 

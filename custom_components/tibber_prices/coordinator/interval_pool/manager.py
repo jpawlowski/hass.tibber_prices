@@ -7,6 +7,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
+from custom_components.tibber_prices.api.client import extract_home_timezones
 from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientAuthenticationError,
     TibberPricesApiClientError,
@@ -129,8 +130,9 @@ class TibberPricesIntervalPool:
             home_id: Tibber home ID (required, immutable).
             api: API client for fetching intervals.
             hass: HomeAssistant instance for auto-save (optional).
-            entry_id: Config entry ID for auto-save (optional).
-            config_entry: Config entry that owns the auto-save task, so unloading it cancels the task (optional).
+            entry_id: Storage ID for auto-save (optional).
+            config_entry: Config entry that owns the auto-save task, so unloading it cancels the task. Auto-save
+                needs all three of hass, entry_id and config_entry; without them the pool is never saved on change.
             time_service: TimeService for time-travel support (optional).
                          If None, uses real time (dt_util.now()).
 
@@ -148,7 +150,6 @@ class TibberPricesIntervalPool:
         self._hass = hass
         self._entry_id = entry_id
         self._config_entry = config_entry
-        self._background_tasks: set[asyncio.Task] = set()
         self._save_debounce_task: asyncio.Task | None = None
         self._save_lock = asyncio.Lock()
 
@@ -396,8 +397,8 @@ class TibberPricesIntervalPool:
 
         """
         tz_str = home_timezone
-        if not tz_str:
-            tz_str = self._extract_timezone_from_user_data(user_data)
+        if not tz_str and user_data:
+            tz_str = extract_home_timezones(user_data).get(self._home_id)
 
         # Calculate range in home's timezone
         tz = ZoneInfo(tz_str) if tz_str else None
@@ -700,20 +701,6 @@ class TibberPricesIntervalPool:
         """
         return self._get_sensor_interval_stats()["has_gaps"]
 
-    def _extract_timezone_from_user_data(self, user_data: dict[str, Any]) -> str | None:
-        """Extract timezone for this home from user_data."""
-        if not user_data:
-            return None
-
-        viewer = user_data.get("viewer", {})
-        homes = viewer.get("homes", [])
-
-        for home in homes:
-            if home.get("id") == self._home_id:
-                return home.get("timeZone")
-
-        return None
-
     def _covers_current_interval(self, intervals: list[dict[str, Any]]) -> bool:
         """
         Return True if the cached intervals cover the current moment.
@@ -944,7 +931,7 @@ class TibberPricesIntervalPool:
                 gc_changed_data,
             )
 
-            if (intervals_to_touch or gc_changed_data) and self._hass is not None and self._entry_id is not None:
+            if intervals_to_touch or gc_changed_data:
                 self._schedule_debounced_save()
             return
 
@@ -977,7 +964,7 @@ class TibberPricesIntervalPool:
 
         # Schedule debounced auto-save if data changed
         data_changed = len(new_intervals) > 0 or len(intervals_to_touch) > 0 or gc_changed_data
-        if data_changed and self._hass is not None and self._entry_id is not None:
+        if data_changed:
             self._schedule_debounced_save()
 
     def _touch_intervals(
@@ -1035,24 +1022,20 @@ class TibberPricesIntervalPool:
 
         Cancels existing timer and starts new one if already scheduled.
         This prevents multiple saves during rapid successive changes.
+        Does nothing for a pool without auto-save (see __init__).
 
         """
+        if self._hass is None or self._entry_id is None or self._config_entry is None:
+            return
+
         # Cancel existing debounce timer if running
         if self._save_debounce_task is not None and not self._save_debounce_task.done():
             self._save_debounce_task.cancel()
             _LOGGER.debug("Cancelled pending auto-save (new changes detected, resetting timer)")
 
-        if TYPE_CHECKING:
-            assert self._hass is not None
-
-        name = f"interval_pool_debounce_{self._entry_id}"
-        if self._config_entry is not None:
-            task = self._config_entry.async_create_background_task(self._hass, self._debounced_save_worker(), name)
-        else:
-            task = self._hass.async_create_background_task(self._debounced_save_worker(), name)
-        self._save_debounce_task = task
-        self._background_tasks.add(task)
-        task.add_done_callback(self._background_tasks.discard)
+        self._save_debounce_task = self._config_entry.async_create_background_task(
+            self._hass, self._debounced_save_worker(), f"interval_pool_debounce_{self._entry_id}"
+        )
 
     async def _debounced_save_worker(self) -> None:
         """Debounce worker: waits configured delay, then saves if not cancelled."""
@@ -1064,13 +1047,7 @@ class TibberPricesIntervalPool:
             raise
 
     async def async_shutdown(self) -> None:
-        """
-        Clean shutdown - cancel pending background tasks.
-
-        Should be called when the config entry is unloaded to prevent
-        orphaned tasks and ensure clean resource cleanup.
-
-        """
+        """Cancel a pending auto-save and wait for it to stop."""
         _LOGGER.debug("Shutting down interval pool for home %s", self._home_id)
 
         # Cancel debounce task if running
@@ -1079,17 +1056,6 @@ class TibberPricesIntervalPool:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._save_debounce_task
             _LOGGER.debug("Cancelled pending auto-save task")
-
-        # Cancel any other background tasks
-        if self._background_tasks:
-            for task in list(self._background_tasks):
-                if not task.done():
-                    task.cancel()
-            # Wait for all tasks to complete cancellation
-            if self._background_tasks:
-                await asyncio.gather(*self._background_tasks, return_exceptions=True)
-            _LOGGER.debug("Cancelled %d background tasks", len(self._background_tasks))
-            self._background_tasks.clear()
 
         _LOGGER.debug("Interval pool shutdown complete for home %s", self._home_id)
 
@@ -1197,7 +1163,7 @@ class TibberPricesIntervalPool:
             api: API client for fetching intervals.
             hass: HomeAssistant instance for auto-save (optional).
             entry_id: Config entry ID for auto-save (optional).
-            config_entry: Config entry that owns the auto-save task (optional).
+            config_entry: Config entry that owns the auto-save task (optional, needed for auto-save).
             time_service: TimeService for time-travel support (optional).
 
         Returns:
