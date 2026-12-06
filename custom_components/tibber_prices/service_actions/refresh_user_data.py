@@ -19,12 +19,9 @@ from typing import TYPE_CHECKING, Any, Final
 
 import probatio
 
-from custom_components.tibber_prices.api import (
-    TibberPricesApiClientAuthenticationError,
-    TibberPricesApiClientCommunicationError,
-    TibberPricesApiClientError,
-)
-from homeassistant.exceptions import ServiceValidationError
+from custom_components.tibber_prices.api import TibberPricesApiClientAuthenticationError
+from custom_components.tibber_prices.const import DOMAIN
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .helpers import get_entry_and_data
 
@@ -59,7 +56,7 @@ async def handle_refresh_user_data(call: ServiceCall) -> dict[str, Any]:
         Dictionary with refresh status and updated data
 
     Raises:
-        ServiceValidationError: If entry_id is missing or invalid
+        HomeAssistantError: If Tibber rejected the access token; a reauth flow is started
 
     """
     entry_id = call.data.get(ATTR_ENTRY_ID, "")
@@ -67,7 +64,7 @@ async def handle_refresh_user_data(call: ServiceCall) -> dict[str, Any]:
 
     # Get the entry and coordinator
     try:
-        _, coordinator, _ = get_entry_and_data(hass, entry_id)
+        entry, coordinator, _ = get_entry_and_data(hass, entry_id)
     except ServiceValidationError as ex:
         return {
             "success": False,
@@ -77,15 +74,9 @@ async def handle_refresh_user_data(call: ServiceCall) -> dict[str, Any]:
     # Force refresh user data using the public method
     try:
         updated = await coordinator.refresh_user_data()
-    except (
-        TibberPricesApiClientAuthenticationError,
-        TibberPricesApiClientCommunicationError,
-        TibberPricesApiClientError,
-    ) as ex:
-        return {
-            "success": False,
-            "message": f"API error refreshing user data: {ex!s}",
-        }
+    except TibberPricesApiClientAuthenticationError as ex:
+        entry.async_start_reauth(hass)
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_access_token") from ex
     else:
         if updated:
             user_profile = coordinator.get_user_profile()
