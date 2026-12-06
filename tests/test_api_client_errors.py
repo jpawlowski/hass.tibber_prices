@@ -1,6 +1,7 @@
 """Test how the API client maps Tibber's failures and how the coordinator retries them."""
 
 from datetime import timedelta
+import logging
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -173,3 +174,22 @@ async def test_rate_limit_errors_feed_the_repair_tracking(error: Exception, coun
 def test_parse_retry_after(value: object, expected: int | None) -> None:
     """Retry-After values that are not a number of seconds are dropped."""
     assert parse_retry_after(value) == expected
+
+
+@pytest.mark.unit
+async def test_response_log_redacts_what_diagnostics_redact(caplog: pytest.LogCaptureFixture) -> None:
+    """The debug log of a response hides the home's nickname, avatar and grid details, as diagnostics do."""
+    home = {
+        "id": "home-123",
+        "appNickname": "Casa Rossi",
+        "appAvatar": "avatar-secret",
+        "meteringPointData": {"gridCompany": "Netz GmbH", "gridAreaCode": "AREA-9"},
+    }
+    client, _ = _client(_response(body={"data": {"viewer": {"userId": "user-7", "homes": [home]}}}))
+
+    caplog.set_level(logging.DEBUG, logger="custom_components.tibber_prices.api.client.details")
+    await client.async_get_viewer_details()
+
+    assert "Received API response" in caplog.text
+    for secret in ("user-7", "home-123", "Casa Rossi", "avatar-secret", "Netz GmbH", "AREA-9"):
+        assert secret not in caplog.text
