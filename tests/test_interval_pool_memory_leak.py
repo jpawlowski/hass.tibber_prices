@@ -20,6 +20,7 @@ Architecture:
 
 from datetime import UTC, datetime
 import json
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -30,6 +31,9 @@ from custom_components.tibber_prices.coordinator.interval_pool.garbage_collector
 )
 from custom_components.tibber_prices.coordinator.interval_pool.index import TibberPricesIntervalPoolTimestampIndex
 from custom_components.tibber_prices.coordinator.interval_pool.manager import TibberPricesIntervalPool
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 
 
 @pytest.fixture
@@ -167,7 +171,7 @@ class TestGarbageCollection:
         index: TibberPricesIntervalPoolTimestampIndex,
     ) -> None:
         """Test that GC cleanup removes dead intervals from old fetch groups."""
-        gc = TibberPricesIntervalPoolGarbageCollector(cache, index, "test_home")
+        gc = TibberPricesIntervalPoolGarbageCollector(cache, index, _LOG)
 
         # Create sample intervals
         sample_intervals = [
@@ -213,7 +217,7 @@ class TestGarbageCollection:
         index: TibberPricesIntervalPoolTimestampIndex,
     ) -> None:
         """Test that GC removes empty fetch groups after dead interval cleanup."""
-        gc = TibberPricesIntervalPoolGarbageCollector(cache, index, "test_home")
+        gc = TibberPricesIntervalPoolGarbageCollector(cache, index, _LOG)
 
         # Create sample intervals
         sample_intervals = [

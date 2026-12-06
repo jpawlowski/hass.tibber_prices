@@ -5,6 +5,8 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
+
     from .cache import TibberPricesIntervalPoolFetchGroupCache
     from .index import TibberPricesIntervalPoolTimestampIndex
 
@@ -42,18 +44,19 @@ class TibberPricesIntervalPoolGarbageCollector:
         self,
         cache: TibberPricesIntervalPoolFetchGroupCache,
         index: TibberPricesIntervalPoolTimestampIndex,
-        log_prefix: str,
+        log: TibberPricesLogAdapter,
     ) -> None:
         """
         Initialize garbage collector.
 
         Args:
-            log_prefix: Prefix identifying the home and view in log lines.
             cache: Fetch group cache to manage.
             index: Timestamp index for living interval detection.
+            log: Logger carrying the prefix of the home and view.
 
         """
-        self._log_prefix = log_prefix
+        self._log = log.for_logger(_LOGGER)
+        self._log_details = log.for_logger(_LOGGER_DETAILS)
         self._cache = cache
         self._index = index
 
@@ -77,18 +80,16 @@ class TibberPricesIntervalPoolGarbageCollector:
         dead_count = self._cleanup_dead_intervals(fetch_groups)
 
         if dead_count > 0:
-            _LOGGER_DETAILS.debug(
-                "%s GC cleaned %d dead intervals",
-                self._log_prefix,
+            self._log_details.debug(
+                "GC cleaned %d dead intervals",
                 dead_count,
             )
 
         # Phase 1.5: Remove empty fetch groups (after dead interval cleanup)
         empty_removed = self._remove_empty_groups(fetch_groups)
         if empty_removed > 0:
-            _LOGGER_DETAILS.debug(
-                "%s GC removed %d empty fetch groups",
-                self._log_prefix,
+            self._log_details.debug(
+                "GC removed %d empty fetch groups",
                 empty_removed,
             )
         elif dead_count > 0:
@@ -100,18 +101,16 @@ class TibberPricesIntervalPoolGarbageCollector:
             # an IndexError in _get_cached_intervals. Rebuild the index here to
             # keep it consistent with the compacted groups.
             self._index.rebuild(fetch_groups)
-            _LOGGER_DETAILS.debug(
-                "%s GC rebuilt index after dead interval cleanup",
-                self._log_prefix,
+            self._log_details.debug(
+                "GC rebuilt index after dead interval cleanup",
             )
 
         # Phase 2: Count total intervals after cleanup
         total_intervals = self._cache.count_total_intervals()
 
         if total_intervals <= MAX_CACHE_SIZE:
-            _LOGGER_DETAILS.debug(
-                "%s GC cleanup only: %d intervals <= %d limit (no eviction needed)",
-                self._log_prefix,
+            self._log_details.debug(
+                "GC cleanup only: %d intervals <= %d limit (no eviction needed)",
                 total_intervals,
                 MAX_CACHE_SIZE,
             )
@@ -129,9 +128,8 @@ class TibberPricesIntervalPoolGarbageCollector:
         self._cache.set_fetch_groups(new_fetch_groups)
         self._index.rebuild(new_fetch_groups)
 
-        _LOGGER_DETAILS.debug(
-            "%s GC evicted %d fetch groups: %d intervals remaining",
-            self._log_prefix,
+        self._log_details.debug(
+            "GC evicted %d fetch groups: %d intervals remaining",
             len(evicted_indices),
             self._cache.count_total_intervals(),
         )
@@ -210,9 +208,8 @@ class TibberPricesIntervalPoolGarbageCollector:
             if len(living_intervals) < len(old_intervals):
                 group["intervals"] = living_intervals
                 dead_count = len(old_intervals) - len(living_intervals)
-                _LOGGER_DETAILS.debug(
-                    "%s GC cleaned %d dead intervals from fetch group %d",
-                    self._log_prefix,
+                self._log_details.debug(
+                    "GC cleaned %d dead intervals from fetch group %d",
                     dead_count,
                     group_idx,
                 )
@@ -240,7 +237,7 @@ class TibberPricesIntervalPoolGarbageCollector:
         """
         start_protected_iso, end_protected_iso = self._cache.get_protected_range()
 
-        _LOGGER_DETAILS.debug(
+        self._log_details.debug(
             "Protected range: %s to %s",
             start_protected_iso[:10],
             end_protected_iso[:10],
@@ -258,7 +255,7 @@ class TibberPricesIntervalPoolGarbageCollector:
         # Sort by fetched_at (oldest first)
         evictable_groups.sort(key=lambda x: x[1]["fetched_at"])
 
-        _LOGGER_DETAILS.debug(
+        self._log_details.debug(
             "GC: %d protected groups, %d evictable groups",
             len(fetch_groups) - len(evictable_groups),
             len(evictable_groups),
@@ -276,7 +273,7 @@ class TibberPricesIntervalPoolGarbageCollector:
             evicted_indices.add(idx)
             remaining -= group_count
 
-            _LOGGER_DETAILS.debug(
+            self._log_details.debug(
                 "GC evicting group %d (fetched %s): %d intervals, %d remaining",
                 idx,
                 group["fetched_at"].isoformat(),
@@ -285,9 +282,8 @@ class TibberPricesIntervalPoolGarbageCollector:
             )
 
         if not evicted_indices:
-            _LOGGER.warning(
-                "%s GC cannot evict any groups: all %d intervals are protected",
-                self._log_prefix,
+            self._log.warning(
+                "GC cannot evict any groups: all %d intervals are protected",
                 total_intervals,
             )
 

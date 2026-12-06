@@ -1,11 +1,16 @@
 """Regression for #233: DST fall-back extras must not grow with every re-add."""
 
 from datetime import UTC, datetime, timedelta
+import logging
 from unittest.mock import MagicMock
 from zoneinfo import ZoneInfo
 
 from custom_components.tibber_prices.coordinator.interval_pool.fetcher import TibberPricesIntervalPoolFetcher
 from custom_components.tibber_prices.coordinator.interval_pool.manager import TibberPricesIntervalPool
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
+
 
 _TZ = ZoneInfo("Europe/Berlin")
 
@@ -35,9 +40,7 @@ def test_re_adding_fall_back_intervals_keeps_one_extra_per_timestamp() -> None:
 
 
 def _fetcher() -> TibberPricesIntervalPoolFetcher:
-    return TibberPricesIntervalPoolFetcher(
-        api=MagicMock(), cache=MagicMock(), index=MagicMock(), home_id="h", log_prefix="[test]"
-    )
+    return TibberPricesIntervalPoolFetcher(api=MagicMock(), cache=MagicMock(), index=MagicMock(), home_id="h", log=_LOG)
 
 
 def _day(date: tuple[int, int, int]) -> list[dict]:

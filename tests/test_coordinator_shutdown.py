@@ -23,7 +23,7 @@ async def test_coordinator_shutdown_saves_cache() -> None:
     mock_listener_manager = MagicMock()
     mock_listener_manager.cancel_timers = MagicMock()
     coordinator._listener_manager = mock_listener_manager
-    coordinator._log = lambda *_a, **_kw: None
+    coordinator._log = MagicMock()
 
     # Call shutdown
     await coordinator.async_shutdown()
@@ -49,7 +49,7 @@ async def test_coordinator_shutdown_handles_cache_error() -> None:
     mock_listener_manager = MagicMock()
     mock_listener_manager.cancel_timers = MagicMock()
     coordinator._listener_manager = mock_listener_manager
-    coordinator._log = lambda *_a, **_kw: None
+    coordinator._log = MagicMock()
 
     # Shutdown should complete without raising
     await coordinator.async_shutdown()

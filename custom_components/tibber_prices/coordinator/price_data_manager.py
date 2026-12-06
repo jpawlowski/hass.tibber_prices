@@ -57,6 +57,7 @@ if TYPE_CHECKING:
 
     from custom_components.tibber_prices.api import TibberPricesApiClient
     from custom_components.tibber_prices.coordinator.interval_pool import TibberPricesIntervalPool
+    from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 
     from .time_service import TibberPricesTimeService
 
@@ -99,7 +100,7 @@ class TibberPricesPriceDataManager:
         *,
         api: TibberPricesApiClient,
         store: Any,
-        log_prefix: str,
+        log: TibberPricesLogAdapter,
         user_update_interval: timedelta,
         time: TibberPricesTimeService,
         home_id: str,
@@ -112,7 +113,7 @@ class TibberPricesPriceDataManager:
         Args:
             api: API client for direct requests (user data only).
             store: Home Assistant storage for persistence.
-            log_prefix: Prefix for log messages (e.g., "[Home Name]").
+            log: Logger of the coordinator, carrying the prefix of its home and view.
             user_update_interval: How often to refresh user data (default: 1 day).
             time: TimeService for time operations.
             home_id: Home ID this manager is responsible for.
@@ -124,7 +125,7 @@ class TibberPricesPriceDataManager:
         """
         self.api = api
         self._store = store
-        self._log_prefix = log_prefix
+        self._log = log.for_logger(_LOGGER)
         self._user_update_interval = user_update_interval
         self.time: TibberPricesTimeService = time
         self.home_id = home_id
@@ -137,11 +138,6 @@ class TibberPricesPriceDataManager:
         self._subscription_source: dict[str, Any] | None = None
         self._subscription: dict[str, Any] | None = None
         interval_pool.set_user_data_source(lambda: self._cached_user_data)
-
-    def _log(self, level: str, message: str, *args: object, **kwargs: object) -> None:
-        """Log with coordinator-specific prefix."""
-        prefixed_message = f"{self._log_prefix} {message}"
-        getattr(_LOGGER, level)(prefixed_message, *args, **kwargs)
 
     def _phase_of(self, subscription: dict[str, Any] | None) -> str:
         """
@@ -174,7 +170,7 @@ class TibberPricesPriceDataManager:
 
     async def load_cache(self) -> None:
         """Load cached user data from storage (price data is in IntervalPool)."""
-        cache_data = await cache.load_cache(self._store, self._log_prefix, time=self.time)
+        cache_data = await cache.load_cache(self._store, self._log, time=self.time)
 
         self._cached_user_data = cache_data.user_data
         self._last_user_update = cache_data.last_user_update
@@ -236,22 +232,20 @@ class TibberPricesPriceDataManager:
 
         # Before TOMORROW_DATA_CHECK_HOUR - tomorrow data not available yet
         if current_hour < TOMORROW_DATA_CHECK_HOUR:
-            self._log("debug", "Before %d:00 - not requesting tomorrow data", TOMORROW_DATA_CHECK_HOUR)
+            self._log.debug("Before %d:00 - not requesting tomorrow data", TOMORROW_DATA_CHECK_HOUR)
             return False
 
         # After TOMORROW_DATA_CHECK_HOUR - check if we already have tomorrow data
         if current_price_info:
             status = helpers.get_tomorrow_status({"priceInfo": current_price_info}, time=self.time)
             if status == "full":
-                self._log(
-                    "debug", "After %d:00 but already have tomorrow data - not requesting", TOMORROW_DATA_CHECK_HOUR
-                )
+                self._log.debug("After %d:00 but already have tomorrow data - not requesting", TOMORROW_DATA_CHECK_HOUR)
                 return False
-            self._log("debug", "After %d:00 and tomorrow data %s - will request", TOMORROW_DATA_CHECK_HOUR, status)
+            self._log.debug("After %d:00 and tomorrow data %s - will request", TOMORROW_DATA_CHECK_HOUR, status)
             return True
 
         # No current data - request tomorrow data if after TOMORROW_DATA_CHECK_HOUR
-        self._log("debug", "After %d:00 with no current data - will request tomorrow data", TOMORROW_DATA_CHECK_HOUR)
+        self._log.debug("After %d:00 with no current data - will request tomorrow data", TOMORROW_DATA_CHECK_HOUR)
         return True
 
     async def store_cache(self, last_midnight_check: datetime | None = None) -> None:
@@ -261,7 +255,7 @@ class TibberPricesPriceDataManager:
             last_user_update=self._last_user_update,
             last_midnight_check=last_midnight_check,
         )
-        await cache.save_cache(self._store, cache_data, self._log_prefix)
+        await cache.save_cache(self._store, cache_data, self._log)
 
     def _validate_user_data(self, user_data: dict, home_id: str) -> bool:
         """
@@ -283,20 +277,20 @@ class TibberPricesPriceDataManager:
         # After the end of a contract the API may answer without a subscription at all,
         # and before the start a contract just confirmed may have no price yet; both are
         # expected then and not worth a warning every time.
-        level = "debug" if self.subscription_phase in (PHASE_PENDING, PHASE_ENDED) else "warning"
+        level = logging.DEBUG if self.subscription_phase in (PHASE_PENDING, PHASE_ENDED) else logging.WARNING
 
         if not user_data:
-            self._log(level, "User data validation failed: Empty data")
+            self._log.log(level, "User data validation failed: Empty data")
             return False
 
         viewer = user_data.get("viewer")
         if not viewer or not isinstance(viewer, dict):
-            self._log(level, "User data validation failed: Missing or invalid viewer")
+            self._log.log(level, "User data validation failed: Missing or invalid viewer")
             return False
 
         homes = viewer.get("homes")
         if not homes or not isinstance(homes, list) or len(homes) == 0:
-            self._log(level, "User data validation failed: No homes found")
+            self._log.log(level, "User data validation failed: No homes found")
             return False
 
         # Find our home and validate it has required data
@@ -307,14 +301,14 @@ class TibberPricesPriceDataManager:
 
                 # Validate home has timezone (required for cursor calculation)
                 if not home.get("timeZone"):
-                    self._log(level, "User data validation failed: Home missing timezone")
+                    self._log.log(level, "User data validation failed: Home missing timezone")
                     return False
 
                 # Currency is REQUIRED - we cannot function without it
                 # The currency is nested in currentSubscription.priceInfo.current.currency
                 subscription = home.get("currentSubscription")
                 if not subscription:
-                    self._log(
+                    self._log.log(
                         level,
                         "User data validation failed: Home has no active subscription",
                     )
@@ -326,7 +320,7 @@ class TibberPricesPriceDataManager:
 
                 price_info = subscription.get("priceInfo")
                 if not price_info:
-                    self._log(
+                    self._log.log(
                         level,
                         "User data validation failed: Home subscription has no priceInfo",
                     )
@@ -334,7 +328,7 @@ class TibberPricesPriceDataManager:
 
                 current = price_info.get("current")
                 if not current:
-                    self._log(
+                    self._log.log(
                         level,
                         "User data validation failed: Home priceInfo has no current data",
                     )
@@ -342,7 +336,7 @@ class TibberPricesPriceDataManager:
 
                 currency = current.get("currency")
                 if not currency:
-                    self._log(
+                    self._log.log(
                         level,
                         "User data validation failed: Home has no currency",
                     )
@@ -351,10 +345,10 @@ class TibberPricesPriceDataManager:
                 break
 
         if not home_found:
-            self._log(level, "User data validation failed: Home not found in homes list")
+            self._log.log(level, "User data validation failed: Home not found in homes list")
             return False
 
-        self._log("debug", "User data validation passed")
+        self._log.debug("User data validation passed")
         return True
 
     async def update_user_data_if_needed(self, current_time: datetime) -> bool:
@@ -385,7 +379,7 @@ class TibberPricesPriceDataManager:
         if self._last_user_update is None or current_time - self._last_user_update >= interval:
             ended = phase == PHASE_ENDED
             try:
-                self._log("debug", "Updating user data")
+                self._log.debug("Updating user data")
                 user_data = await self.api.async_get_viewer_details()
 
                 # Validate before caching
@@ -396,12 +390,11 @@ class TibberPricesPriceDataManager:
                     return False
                 if not valid and phase == PHASE_PENDING:
                     # E.g. "running" before Tibber's first price: keep the pending copy, look again in an hour
-                    self._log("debug", "User data not usable yet - keeping the pending copy")
+                    self._log.debug("User data not usable yet - keeping the pending copy")
                     self._last_user_update = current_time
                     return False
                 if not valid:
-                    self._log(
-                        "warning",
+                    self._log.warning(
                         "Rejecting incomplete user data from API - keeping existing cached data",
                     )
                     return False  # Keep existing data, don't update timestamp
@@ -409,9 +402,9 @@ class TibberPricesPriceDataManager:
                 # Data is valid, cache it
                 self._cached_user_data = user_data
                 self._last_user_update = current_time
-                self._log("debug", "User data updated successfully")
+                self._log.debug("User data updated successfully")
             except TibberPricesApiClientTransientError as ex:
-                self._log("warning", "Failed to update user data: %s", ex)
+                self._log.warning("Failed to update user data: %s", ex)
                 return False  # Update failed
             else:
                 return True  # User data was updated
@@ -438,7 +431,7 @@ class TibberPricesPriceDataManager:
         if self._cached_user_data and self._validate_user_data(self._cached_user_data, self.home_id):
             return False
 
-        self._log("info", "User data not cached or outdated, fetching before price data")
+        self._log.info("User data not cached or outdated, fetching before price data")
         try:
             user_data = await self.api.async_get_viewer_details()
         except TibberPricesApiClientTransientError as ex:
@@ -466,7 +459,7 @@ class TibberPricesPriceDataManager:
         """
         if self._cached_user_data:
             # An outdated copy still beats failing every cycle; the next update tries again
-            self._log("warning", "Could not refresh outdated user data, keeping the cached copy: %s", ex)
+            self._log.warning("Could not refresh outdated user data, keeping the cached copy: %s", ex)
             return False
         if isinstance(ex, TibberPricesApiClientRateLimitError):
             # The coordinator reads the type and retry_after for the repair issue and the next refresh.
@@ -497,7 +490,7 @@ class TibberPricesPriceDataManager:
 
         """
         if not home_id:
-            self._log("warning", "No home ID provided - cannot fetch price data")
+            self._log.warning("No home ID provided - cannot fetch price data")
             return (
                 {
                     "timestamp": current_time,
@@ -522,10 +515,10 @@ class TibberPricesPriceDataManager:
         # it ended: the former needs no request, the latter only what is already cached.
         phase = self.subscription_phase
         if phase == PHASE_PENDING:
-            self._log("debug", "Subscription has not started yet - not fetching price data")
+            self._log.debug("Subscription has not started yet - not fetching price data")
             price_info, api_called = [], False
         elif phase == PHASE_ENDED:
-            self._log("debug", "Subscription has ended - serving cached price data only")
+            self._log.debug("Subscription has ended - serving cached price data only")
             price_info = self._interval_pool.get_cached_sensor_data()
             api_called = False
         else:
@@ -534,8 +527,7 @@ class TibberPricesPriceDataManager:
         # Extract currency for this home from user_data
         currency = self._get_currency_for_home(home_id)
 
-        self._log(
-            "debug",
+        self._log.debug(
             "Successfully fetched data (%d intervals, api_called=%s)",
             len(price_info),
             api_called,
@@ -583,8 +575,7 @@ class TibberPricesPriceDataManager:
         if self._cached_user_data is None:
             return [], False  # No data, no API call
 
-        self._log(
-            "debug",
+        self._log.debug(
             "Retrieving price data via interval pool (include_tomorrow=%s)",
             include_tomorrow,
         )
@@ -609,7 +600,7 @@ class TibberPricesPriceDataManager:
         """
         if not self._cached_user_data:
             msg = "No user data cached - cannot determine currency"
-            self._log("error", msg)
+            self._log.error(msg)
             raise TibberPricesApiClientError(msg)
 
         viewer = self._cached_user_data.get("viewer", {})
@@ -628,20 +619,20 @@ class TibberPricesPriceDataManager:
                     # No current price before the contract starts or after it ended:
                     # the currency of the home's country is what Tibber bills in there.
                     currency = get_default_currency_for_home(home)
-                    self._log("debug", "No current price yet or any more - using %s from the home's country", currency)
+                    self._log.debug("No current price yet or any more - using %s from the home's country", currency)
 
                 if not currency:
                     # This should not happen if validation worked correctly
                     msg = f"Home {partial_redact(home_id)} has no active subscription - currency unavailable"
-                    self._log("error", msg)
+                    self._log.error(msg)
                     raise TibberPricesApiClientError(msg)
 
-                self._log("debug", "Extracted currency %s", currency)
+                self._log.debug("Extracted currency %s", currency)
                 return currency
 
         # Home not found in cached data - data validation should have caught this
         msg = f"Home {partial_redact(home_id)} not found in user data - data validation failed"
-        self._log("error", msg)
+        self._log.error(msg)
         raise TibberPricesApiClientError(msg)
 
     def _check_home_exists(self, home_id: str) -> bool:
@@ -706,7 +697,7 @@ class TibberPricesPriceDataManager:
         # This detects when a home was removed from the Tibber account
         home_exists = self._check_home_exists(home_id)
         if not home_exists:
-            self._log("warning", "Home not found in Tibber account")
+            self._log.warning("Home not found in Tibber account")
             # Return a special marker in the result that coordinator can check
             result = transform_fn({})
             result["_home_not_found"] = True  # Special marker for coordinator
@@ -719,8 +710,7 @@ class TibberPricesPriceDataManager:
         include_tomorrow = self.should_fetch_tomorrow_data(current_price_info)
 
         # Fetch price data via IntervalPool
-        self._log(
-            "debug",
+        self._log.debug(
             "Fetching price data via interval pool (include_tomorrow=%s)",
             include_tomorrow,
         )

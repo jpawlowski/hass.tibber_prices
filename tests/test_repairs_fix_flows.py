@@ -1,16 +1,22 @@
 """Tests for the fixes of the repair issues: removing a home that's gone, confirming notices."""
 
+import logging
+
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, flush_store
 
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator import repairs as runtime
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from homeassistant.components.repairs import RepairsFlowManager, repairs_flow_manager
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
+
 
 ISSUE_ID = "home_not_found_abc"
 
@@ -115,13 +121,13 @@ async def test_an_issue_of_an_earlier_run_survives_the_restart(
     """An outage still going on after a restart keeps its notice, and loses it once the API answers again."""
     entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
     entry.add_to_hass(hass)
-    before = runtime.TibberPricesRepairManager(hass, "abc", "Home", "[home]")
+    before = runtime.TibberPricesRepairManager(hass, "abc", "Home", _LOG)
     before._outage_since = dt_util.utcnow() - runtime.OUTAGE_REPAIR_DELAY  # noqa: SLF001 - an outage long enough to report
     await before.track_api_failure(dt_util.utcnow())
     issue_id = "api_outage_abc"
 
     await _restart(issue_registry)
-    after = runtime.TibberPricesRepairManager(hass, "abc", "Home", "[home]")
+    after = runtime.TibberPricesRepairManager(hass, "abc", "Home", _LOG)
     issue = issue_registry.async_get_issue(DOMAIN, issue_id)
     assert issue is not None
     assert issue.active
@@ -153,7 +159,7 @@ async def test_an_issue_that_comes_back_inactive_is_reported_anew(
     assert issue is not None
     assert not issue.active
 
-    manager = runtime.TibberPricesRepairManager(hass, "abc", "Home", "[home]")
+    manager = runtime.TibberPricesRepairManager(hass, "abc", "Home", _LOG)
     await manager.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=dt_util.now().replace(hour=20))
     issue = issue_registry.async_get_issue(DOMAIN, issue_id)
     assert issue is not None
@@ -169,12 +175,12 @@ async def test_an_ignored_issue_stays_ignored_across_a_restart(
     entry.add_to_hass(hass)
     issue_id = "tomorrow_data_missing_abc"
     evening = dt_util.now().replace(hour=20)
-    before = runtime.TibberPricesRepairManager(hass, "abc", "Home", "[home]")
+    before = runtime.TibberPricesRepairManager(hass, "abc", "Home", _LOG)
     await before.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=evening)
     ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
 
     await _restart(issue_registry)
-    after = runtime.TibberPricesRepairManager(hass, "abc", "Home", "[home]")
+    after = runtime.TibberPricesRepairManager(hass, "abc", "Home", _LOG)
     await after.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=evening)
     issue = issue_registry.async_get_issue(DOMAIN, issue_id)
     assert issue is not None
@@ -192,11 +198,11 @@ async def test_a_leftover_issue_is_deleted_once_its_problem_is_gone(
     entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
     entry.add_to_hass(hass)
     issue_id = "home_not_found_abc"
-    before = runtime.TibberPricesRepairManager(hass, "abc", "Home", "[home]")
+    before = runtime.TibberPricesRepairManager(hass, "abc", "Home", _LOG)
     await before.create_home_not_found_repair()
 
     await _restart(issue_registry)
-    after = runtime.TibberPricesRepairManager(hass, "abc", "Home", "[home]")
+    after = runtime.TibberPricesRepairManager(hass, "abc", "Home", _LOG)
     assert issue_registry.async_get_issue(DOMAIN, issue_id) is not None
 
     await after.clear_home_not_found_repair()
@@ -208,7 +214,7 @@ async def test_runtime_issues_go_with_their_entry(hass: HomeAssistant) -> None:
     """Issues are linked to the entry, so removing the entry removes them too."""
     entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
     entry.add_to_hass(hass)
-    manager = runtime.TibberPricesRepairManager(hass, "abc", "Home", "[home]")
+    manager = runtime.TibberPricesRepairManager(hass, "abc", "Home", _LOG)
     await manager.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=dt_util.now().replace(hour=20))
     issue = ir.async_get(hass).async_get_issue(DOMAIN, "tomorrow_data_missing_abc")
     assert issue is not None
@@ -224,7 +230,7 @@ async def test_time_travel_views_report_no_issues(hass: HomeAssistant) -> None:
     """A time-travel view shares its parent's entry ID: the live entry alone reports and clears issues."""
     entry = MockConfigEntry(domain=DOMAIN, entry_id="abc")
     entry.add_to_hass(hass)
-    view = runtime.TibberPricesRepairManager(hass, "abc", "Home", "[home]", enabled=False)
+    view = runtime.TibberPricesRepairManager(hass, "abc", "Home", _LOG, enabled=False)
 
     await view.check_tomorrow_data_availability(has_tomorrow_data=False, current_time=dt_util.now().replace(hour=20))
 

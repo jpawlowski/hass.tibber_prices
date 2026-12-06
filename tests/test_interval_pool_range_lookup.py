@@ -14,6 +14,7 @@ Coverage here pins the two properties that replaced the assumption:
 """
 
 from datetime import UTC, datetime, timedelta
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -21,6 +22,9 @@ import pytest
 from custom_components.tibber_prices.coordinator.interval_pool.fetcher import TibberPricesIntervalPoolFetcher
 from custom_components.tibber_prices.coordinator.interval_pool.index import TibberPricesIntervalPoolTimestampIndex
 from custom_components.tibber_prices.coordinator.interval_pool.manager import TibberPricesIntervalPool
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 
 
 @pytest.fixture
@@ -139,7 +143,7 @@ class TestLeadingGapDetection:
             cache=MagicMock(),
             index=MagicMock(),
             home_id="test_home_id",
-            log_prefix="[test]",
+            log=_LOG,
         )
 
     def test_sub_interval_leading_slack_is_not_a_gap(self) -> None:

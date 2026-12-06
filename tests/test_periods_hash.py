@@ -1,6 +1,7 @@
 """Regression tests for period calculation cache hashing."""
 
 from copy import deepcopy
+import logging
 from typing import Any
 from unittest.mock import Mock
 
@@ -10,7 +11,10 @@ from custom_components.tibber_prices import const as _const
 from custom_components.tibber_prices.coordinator import periods as periods_module
 from custom_components.tibber_prices.coordinator.periods import TibberPricesPeriodCalculator
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from homeassistant.util import dt as dt_util
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 
 
 def _create_hash_interval(starts_at: str, price: float, level: str, rating_level: str, difference: float) -> dict:
@@ -43,7 +47,7 @@ def _compute_hash(calculator: TibberPricesPeriodCalculator, price_info: list[dic
 
 def _create_calculator(options: dict[str, Any]) -> TibberPricesPeriodCalculator:
     """Create a period calculator with deterministic test time."""
-    calculator = TibberPricesPeriodCalculator(Mock(options=options), "[test]")
+    calculator = TibberPricesPeriodCalculator(Mock(options=options), _LOG)
     reference_time = dt_util.parse_datetime("2025-11-22T12:00:00+01:00")
     assert reference_time is not None
     calculator.time = TibberPricesTimeService(reference_time=reference_time)
@@ -57,7 +61,7 @@ class TestPeriodsHash:
 
     def test_hash_changes_when_same_day_price_changes(self) -> None:
         """Changing an interval price with identical timestamps must change the cache hash."""
-        calculator = TibberPricesPeriodCalculator(Mock(options={}), "[test]")
+        calculator = TibberPricesPeriodCalculator(Mock(options={}), _LOG)
         original = _create_hash_price_info()
         updated = deepcopy(original)
         updated[1]["total"] = 0.125
@@ -66,7 +70,7 @@ class TestPeriodsHash:
 
     def test_hash_changes_when_same_day_level_changes(self) -> None:
         """Changing level/rating metadata with identical timestamps must change the cache hash."""
-        calculator = TibberPricesPeriodCalculator(Mock(options={}), "[test]")
+        calculator = TibberPricesPeriodCalculator(Mock(options={}), _LOG)
         original = _create_hash_price_info()
         updated = deepcopy(original)
         updated[1]["level"] = "CHEAP"

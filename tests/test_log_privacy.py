@@ -15,6 +15,7 @@ from custom_components.tibber_prices.const import (
     CONF_VIRTUAL_TIME_OFFSET_YEARS,
 )
 from custom_components.tibber_prices.time_travel import MODE_DAYS, MODE_YEARLY, build_log_prefix
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from homeassistant.core import HomeAssistant
 
 HOME_ID = "96a14971-525a-4420-aae9-e5aedaa129ff"
@@ -48,6 +49,20 @@ def test_log_prefix_masks_the_home_and_names_the_view(subentry_data: dict[str, A
     assert build_log_prefix(HOME_ID, subentry) == expected
 
 
+@pytest.mark.unit
+def test_log_adapter_prefixes_lines_of_each_modules_own_logger(caplog: pytest.LogCaptureFixture) -> None:
+    """A component logs through its own module logger, formats lazily and reports its own call site."""
+    caplog.set_level(logging.DEBUG)
+    coordinator_log = TibberPricesLogAdapter(logging.getLogger("tibber_test.core"), build_log_prefix(HOME_ID, None))
+
+    coordinator_log.for_logger(logging.getLogger("tibber_test.component")).debug("Fetched %d intervals", 96)
+
+    (record,) = caplog.records
+    assert record.name == "tibber_test.component"
+    assert record.getMessage() == "[home 96a1***29ff] Fetched 96 intervals"
+    assert record.funcName == "test_log_adapter_prefixes_lines_of_each_modules_own_logger"
+
+
 @pytest.mark.integration
 @pytest.mark.usefixtures("mock_api")
 async def test_setup_logs_neither_the_address_nor_the_full_home_id(
@@ -70,3 +85,4 @@ async def test_setup_logs_neither_the_address_nor_the_full_home_id(
     street = config_entry.data["home_data"]["address"]["address1"]
     leaks = [message for message in messages if home_id in message or street in message]
     assert leaks == []
+    assert any(message.startswith(build_log_prefix(home_id, None)) for message in messages)

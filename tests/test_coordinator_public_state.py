@@ -1,6 +1,7 @@
 """The coordinator's read-only state, as the lifecycle sensor and diagnostics read it."""
 
 from datetime import UTC, date, datetime, timedelta
+import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock
 
@@ -11,7 +12,11 @@ from custom_components.tibber_prices.coordinator.interval_pool import TibberPric
 from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
 from custom_components.tibber_prices.diagnostics import async_get_config_entry_diagnostics
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from custom_components.tibber_prices.utils.subscription import PHASE_ACTIVE
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
+
 
 PRICE_UPDATE = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
 USER_UPDATE = datetime(2026, 3, 1, 9, 0, tzinfo=UTC)
@@ -126,7 +131,7 @@ async def test_refresh_user_data_updates_the_copy_the_manager_keeps() -> None:
     manager = TibberPricesPriceDataManager(
         api=api,
         store=Mock(),
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=time,
         home_id="home1",
@@ -134,7 +139,7 @@ async def test_refresh_user_data_updates_the_copy_the_manager_keeps() -> None:
     )
     coordinator = object.__new__(TibberPricesDataUpdateCoordinator)
     coordinator._price_data_manager = manager
-    coordinator._log_prefix = "[Test]"
+    coordinator._log = _LOG
     coordinator.time = time
     coordinator._store_cache = AsyncMock()
 
@@ -158,7 +163,7 @@ async def test_get_intervals_fetches_with_the_pools_client_and_the_managers_user
     manager = TibberPricesPriceDataManager(
         api=Mock(),
         store=Mock(),
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=Mock(),
         home_id="home1",

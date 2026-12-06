@@ -18,7 +18,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
 from .const import CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_BASE, DOMAIN
-from .time_travel import entry_log_prefix
+from .time_travel import entry_log
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -81,9 +81,8 @@ def check_entity_migrations(
         rename_lines = [f"- `{old_key}` → `{new_key}`" for old_key, new_key, _ in migrated]
         entity_list = "\n".join(rename_lines)
 
-        _LOGGER.info(
-            "%s Auto-migrated %d entity key(s): %s",
-            entry_log_prefix(entry),
+        entry_log(entry, _LOGGER).info(
+            "Auto-migrated %d entity key(s): %s",
             len(migrated),
             ", ".join(f"{old} → {new}" for old, new, _ in migrated),
         )
@@ -252,7 +251,7 @@ def async_migrate_entry_version(hass: HomeAssistant, entry: ConfigEntry) -> bool
         _notify(hass, entry, "period_flex_base")
     if entry.minor_version < 3:
         _notify(hass, entry, "attribute_percent_renamed")
-        _LOGGER.info("%s Migrated config entry to version 1.3", entry_log_prefix(entry))
+        entry_log(entry, _LOGGER).info("Migrated config entry to version 1.3")
         hass.config_entries.async_update_entry(entry, minor_version=3)
     return True
 

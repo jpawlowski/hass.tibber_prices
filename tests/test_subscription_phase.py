@@ -9,6 +9,7 @@ After ``validTo`` the entities stay on the last day of the contract.
 """
 
 from datetime import datetime, timedelta
+import logging
 from types import MethodType
 from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
@@ -20,6 +21,7 @@ from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpd
 from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
 from custom_components.tibber_prices.time_travel import TimeShift
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from custom_components.tibber_prices.utils.subscription import (
     PHASE_ACTIVE,
     PHASE_ENDED,
@@ -27,6 +29,9 @@ from custom_components.tibber_prices.utils.subscription import (
     get_subscription_last_interval_start,
     get_subscription_phase,
 )
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
+
 
 BERLIN = ZoneInfo("Europe/Berlin")
 HOME_ID = "home-123"
@@ -68,7 +73,7 @@ def _manager(user_data: dict | None = None) -> TibberPricesPriceDataManager:
     manager = TibberPricesPriceDataManager(
         api=Mock(),
         store=Mock(),
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=Mock(),
         home_id=HOME_ID,

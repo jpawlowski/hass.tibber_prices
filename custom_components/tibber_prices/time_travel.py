@@ -53,9 +53,11 @@ from .const import (
     DEFAULT_REALISTIC_TOMORROW,
     DEFAULT_TOMORROW_ARRIVAL_HOUR,
 )
+from .utils.log_adapter import TibberPricesLogAdapter
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
+    import logging
 
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 
@@ -291,9 +293,9 @@ def build_log_prefix(home_id: str, subentry: ConfigSubentry | None) -> str:
     return f"[{label}]"
 
 
-def entry_log_prefix(entry: ConfigEntry) -> str:
-    """Return the log prefix of a config entry's live home, for code that runs without its coordinator."""
-    return build_log_prefix(entry.data.get("home_id", ""), None)
+def entry_log(entry: ConfigEntry, logger: logging.Logger) -> TibberPricesLogAdapter:
+    """Return a logger with the prefix of a config entry's live home, for code that runs without its coordinator."""
+    return TibberPricesLogAdapter(logger, build_log_prefix(entry.data.get("home_id", ""), None))
 
 
 def subentry_storage_id(entry_id: str, subentry: ConfigSubentry | None) -> str:

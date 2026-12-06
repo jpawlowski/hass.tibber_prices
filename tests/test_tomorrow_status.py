@@ -8,6 +8,7 @@ asks `get_tomorrow_status()`.
 """
 
 from datetime import date, datetime, timedelta
+import logging
 from typing import Any
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
@@ -18,6 +19,9 @@ from custom_components.tibber_prices.coordinator.helpers import get_intervals_fo
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from custom_components.tibber_prices.utils import chart_data
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 
 
 def _day(day: date, zone: ZoneInfo, *, count: int | None = None) -> list[dict[str, Any]]:
@@ -97,7 +101,7 @@ def _manager(time: TibberPricesTimeService) -> TibberPricesPriceDataManager:
     return TibberPricesPriceDataManager(
         api=Mock(),
         store=Mock(),
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=time,
         home_id="home-123",
