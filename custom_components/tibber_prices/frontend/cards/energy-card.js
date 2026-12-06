@@ -21,6 +21,7 @@ import {
 import { STRINGS, languageStrings } from "./strings.js";
 import { dayBounds } from "./time.js";
 import { loadEditors } from "./base.js";
+import { NO_CONTAINER_QUERIES } from "./styles.js";
 import {
   CHART_DEFAULT_VIEWS,
   CHART_SINGLE_DAY_VIEWS,
@@ -86,6 +87,18 @@ const SOLAR_DEFAULTS = {
 // What fades while other curves are brought to the front (each carries its curve's name as a class)
 const SOLAR_FADES =
   ".energy-line, .energy-casing, .energy-area, .energy-end, .energy-dot, .balloon:not(.merged), .balloon-line";
+// Narrow (a phone): the tiles in one row, each its sum and its word, the curves as swatches
+const NARROW_ENERGY_STYLE = `
+    .energy-tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+    .energy-tile { padding: 4px 8px; }
+    .energy-tile .tile-sub, .energy-tile .curve-name { display: none; }
+    .energy-tile .tile-value { font-size: 15px; }
+    .energy-tile .tile-value small { display: block; font-size: 11px; }
+    .energy-tile .tile-curves { gap: 0; }
+    .energy-tile .tile-curves i { width: 14px; border-top-width: 3px; }
+    .energy-hero { font-size: 12px; gap: 2px 10px; }
+    .energy-hero b { font-size: 15px; }
+`;
 const SOLAR_BAR_STYLE = `
   .plot text.balloon-text { font-size: 12px; }
   .plot .balloon-line { stroke-width: 1.5; stroke-dasharray: 2 3; stroke-linecap: round; }
@@ -125,18 +138,8 @@ const SOLAR_BAR_STYLE = `
     font-variant-numeric: tabular-nums; }
   .energy-tile .tile-value small { font-size: 12px; font-weight: normal; color: var(--secondary-text-color); }
   .energy-tile .tile-curves { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 2px -4px 0; }
-  /* Narrow (a phone): the tiles in one row, each its sum and its word, the curves as swatches */
-  @container (max-width: 560px) {
-    .energy-tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-    .energy-tile { padding: 4px 8px; }
-    .energy-tile .tile-sub, .energy-tile .curve-name { display: none; }
-    .energy-tile .tile-value { font-size: 15px; }
-    .energy-tile .tile-value small { display: block; font-size: 11px; }
-    .energy-tile .tile-curves { gap: 0; }
-    .energy-tile .tile-curves i { width: 14px; border-top-width: 3px; }
-    .energy-hero { font-size: 12px; gap: 2px 10px; }
-    .energy-hero b { font-size: 15px; }
-  }
+  @container (max-width: 560px) { ${NARROW_ENERGY_STYLE} }
+  ${NO_CONTAINER_QUERIES} { ${NARROW_ENERGY_STYLE} }
   .plot .time-mark rect { fill: var(--primary-text-color); }
   .plot .time-mark text { fill: var(--ha-card-background, var(--card-background-color, #fff)); font-size: 11px;
     font-weight: var(--ha-font-weight-medium, 500); }
