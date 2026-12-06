@@ -17,7 +17,7 @@ from custom_components.tibber_prices.config_flow_handler.validators import (
     validate_api_token,
 )
 from custom_components.tibber_prices.const import DOMAIN, LOGGER, get_default_currency_for_home, get_default_options
-from custom_components.tibber_prices.time_travel import SUBENTRY_TYPE_TIME_TRAVEL, build_log_prefix
+from custom_components.tibber_prices.time_travel import SUBENTRY_TYPE_TIME_TRAVEL
 from custom_components.tibber_prices.utils.subscription import PHASE_ENDED, PHASE_PENDING, get_subscription_phase
 from custom_components.tibber_prices.utils.translations import get_translation
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
@@ -72,6 +72,25 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
         """Return True if match_dict matches this flow."""
         return bool(other_flow.get("domain") == DOMAIN)
 
+    async def _async_validate_token(self, token: str) -> tuple[dict[str, Any] | None, dict[str, str]]:
+        """
+        Check a token with Tibber.
+
+        Returns:
+            The viewer and no errors, or None and the form errors that say why the token failed.
+
+        """
+        try:
+            viewer = await validate_api_token(self.hass, token)
+        except TibberPricesInvalidAuthError:
+            return None, {"base": "auth"}
+        except TibberPricesCannotConnectError:
+            return None, {"base": "connection"}
+        except Exception:
+            LOGGER.exception("Unexpected exception")
+            return None, {"base": "unknown"}
+        return viewer, {}
+
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         """Handle reauth flow when access token becomes invalid."""
         return await self.async_step_reauth_confirm()
@@ -82,22 +101,11 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             reauth_entry = self._get_reauth_entry()
-            try:
-                viewer = await validate_api_token(self.hass, user_input[CONF_ACCESS_TOKEN])
-            except TibberPricesInvalidAuthError as exception:
-                LOGGER.warning(exception)
-                _errors["base"] = "auth"
-            except TibberPricesCannotConnectError as exception:
-                LOGGER.error(exception)
-                _errors["base"] = "connection"
-            except Exception:
-                LOGGER.exception("Unexpected exception")
-                _errors["base"] = "unknown"
-            else:
+            viewer, _errors = await self._async_validate_token(user_input[CONF_ACCESS_TOKEN])
+            if viewer is not None:
                 home_id = reauth_entry.data.get("home_id")
                 accessible_home_ids = {home["id"] for home in viewer.get("homes", [])}
                 if home_id and home_id not in accessible_home_ids:
-                    LOGGER.error("%s New access token has no access to this home", build_log_prefix(home_id, None))
                     _errors["base"] = "missing_homes"
                 else:
                     # async_update_reload_and_abort reports entries with an update listener, which this one has.
@@ -214,18 +222,8 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
         """Handle token input (new or copied from existing account)."""
         _errors = {}
         if user_input is not None:
-            try:
-                viewer = await validate_api_token(self.hass, user_input[CONF_ACCESS_TOKEN])
-            except TibberPricesInvalidAuthError as exception:
-                LOGGER.warning(exception)
-                _errors["base"] = "auth"
-            except TibberPricesCannotConnectError as exception:
-                LOGGER.error(exception)
-                _errors["base"] = "connection"
-            except Exception:
-                LOGGER.exception("Unexpected exception")
-                _errors["base"] = "unknown"
-            else:
+            viewer, _errors = await self._async_validate_token(user_input[CONF_ACCESS_TOKEN])
+            if viewer is not None:
                 user_id = viewer.get("userId", None)
                 user_name = viewer.get("name") or user_id or "Unknown User"
                 user_login = viewer.get("login", "N/A")
