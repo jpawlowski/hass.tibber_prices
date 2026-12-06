@@ -23,6 +23,7 @@ from custom_components.tibber_prices.api import (
     TibberPricesApiClientAuthenticationError,
     TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
+    TibberPricesApiClientRateLimitError,
 )
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.time_travel import (
@@ -271,7 +272,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             enabled=not self.is_time_travel,
         )
 
-        # Push the initial TimeService into every helper (API rate limiting, pool, ...)
+        # Push the initial TimeService into every helper (pool, ...)
         self._propagate_time_service(self.time)
 
         # Register options update listener to invalidate config caches
@@ -352,20 +353,14 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         live coordinator leaves the pool on real time, which is what it already
         did before subentries existed.
 
-        The API client is deliberately excluded for views: it is SHARED with the
-        live coordinator and all sibling views, and it uses its TimeService only
-        to space out requests. A shifted clock there would make the elapsed time
-        since the last request come out days negative and stall the client for
-        just as long. Rate limiting must run on real time - the live coordinator
-        keeps it supplied.
+        The API client takes no TimeService: it is shared with the live
+        coordinator and all sibling views, and talks to Tibber in real time.
         """
         self._price_data_manager.time = time_service
         self._data_transformer.time = time_service
         self._period_calculator.time = time_service
         if self.is_time_travel:
             self.interval_pool.set_time_service(time_service)
-        else:
-            self.api.time = time_service
 
     @property
     def subscription_phase(self) -> str:
@@ -1014,9 +1009,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _track_rate_limit_error(self, error: Exception) -> None:
         """Track rate limit errors for repair notification system."""
-        error_str = str(error).lower()
-        is_rate_limit = "429" in error_str or "rate limit" in error_str or "too many requests" in error_str
-        if is_rate_limit:
+        if isinstance(error, TibberPricesApiClientRateLimitError):
             await self._repair_manager.track_rate_limit_error()
 
     async def _check_repair_conditions(

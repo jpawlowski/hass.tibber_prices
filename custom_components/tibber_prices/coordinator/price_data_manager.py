@@ -32,6 +32,7 @@ from custom_components.tibber_prices.api import (
     TibberPricesApiClientAuthenticationError,
     TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
+    TibberPricesApiClientRateLimitError,
 )
 from custom_components.tibber_prices.const import DOMAIN, get_default_currency_for_home
 from custom_components.tibber_prices.utils.subscription import (
@@ -47,6 +48,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from . import cache, helpers
+from .constants import RATE_LIMIT_MIN_RETRY_AFTER, UPDATE_INTERVAL
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -66,6 +68,18 @@ PENDING_USER_UPDATE_INTERVAL = timedelta(hours=1)
 # Hour when Tibber publishes tomorrow's prices (around 13:00 local time)
 # Before this hour, requesting tomorrow data will always fail → wasted API call
 TOMORROW_DATA_AVAILABLE_HOUR = 13
+
+
+def bounded_retry_after(error: Exception) -> float | None:
+    """
+    Return the seconds the coordinator waits after a rate limit, or None for the usual interval.
+
+    Tibber's own value is kept between RATE_LIMIT_MIN_RETRY_AFTER and the update
+    interval, so a zero does not poll in a loop and a huge value does not stop polling.
+    """
+    if not isinstance(error, TibberPricesApiClientRateLimitError) or error.retry_after is None:
+        return None
+    return float(min(max(error.retry_after, RATE_LIMIT_MIN_RETRY_AFTER), UPDATE_INTERVAL.total_seconds()))
 
 
 class TibberPricesPriceDataManager:
@@ -727,6 +741,7 @@ class TibberPricesPriceDataManager:
             translation_domain=DOMAIN,
             translation_key="api_request_failed",
             translation_placeholders={"error": str(error)},
+            retry_after=bounded_retry_after(error),
         ) from error
 
     @property

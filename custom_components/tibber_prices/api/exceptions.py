@@ -20,6 +20,17 @@ class TibberPricesApiClientCommunicationError(TibberPricesApiClientError):
     CONNECTION_ERROR = "Error fetching information - {exception}"
 
 
+class TibberPricesApiClientRateLimitError(TibberPricesApiClientCommunicationError):
+    """Exception to indicate that Tibber rate-limited the request."""
+
+    def __init__(self, retry_after: int | None = None) -> None:
+        """Store the seconds Tibber asked to wait, or None when it did not say."""
+        super().__init__(
+            self.RATE_LIMIT_ERROR.format(retry_after=retry_after if retry_after is not None else "unknown")
+        )
+        self.retry_after = retry_after
+
+
 class TibberPricesApiClientAuthenticationError(TibberPricesApiClientError):
     """Exception to indicate an authentication error."""
 

@@ -20,6 +20,7 @@ import probatio
 from custom_components.tibber_prices.const import DOMAIN
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.redact import partial_redact
 from homeassistant.util import dt as dt_util
 
 from .entity_resolver import or_entity_ref, resolve_entity_references
@@ -144,10 +145,10 @@ async def handle_get_price(call: ServiceCall) -> ServiceResponse:
             translation_key="end_before_start",
         )
 
-    _LOGGER.info(
+    _LOGGER.debug(
         "get_price service called: entry_id=%s, home_id=%s, range=%s to %s",
         entry_id,
-        home_id,
+        partial_redact(home_id),
         start_time,
         end_time,
     )

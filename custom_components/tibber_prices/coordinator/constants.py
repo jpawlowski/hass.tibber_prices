@@ -13,6 +13,9 @@ STORAGE_VERSION = 1
 # - No cached data exists
 UPDATE_INTERVAL = timedelta(minutes=15)
 
+# Lower bound for the wait after a rate limit, so "Retry-After: 0" does not poll in a loop.
+RATE_LIMIT_MIN_RETRY_AFTER = 10  # seconds
+
 # Quarter-hour boundaries for entity state updates (minutes: 00, 15, 30, 45)
 QUARTER_HOUR_BOUNDARIES = (0, 15, 30, 45)
 

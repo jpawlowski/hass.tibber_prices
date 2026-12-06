@@ -327,33 +327,6 @@ def test_needs_tomorrow_data_uses_reference_time() -> None:
 
 
 @pytest.mark.unit
-def test_shared_api_client_keeps_real_time() -> None:
-    """
-    Test a view never puts its shifted clock on the shared API client.
-
-    Scenario: A time-travel coordinator propagates its TimeService.
-    Expected: The API client is left alone. It is shared with the live entry and
-        uses its clock only for request spacing - a clock days in the past would
-        make "time since last request" negative and stall the client for days.
-    """
-    from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator  # noqa: PLC0415
-
-    coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
-    coordinator.api = Mock(time="real-time-service")
-    coordinator._price_data_manager = Mock()  # noqa: SLF001
-    coordinator._data_transformer = Mock()  # noqa: SLF001
-    coordinator._period_calculator = Mock()  # noqa: SLF001
-    coordinator.interval_pool = Mock()
-    coordinator.is_time_travel = True
-
-    shifted = TibberPricesTimeService(reference_time=datetime(2026, 7, 31, 12, 0, tzinfo=TZ))
-    TibberPricesDataUpdateCoordinator._propagate_time_service(coordinator, shifted)  # noqa: SLF001
-
-    assert coordinator.api.time == "real-time-service"
-    coordinator.interval_pool.set_time_service.assert_called_once_with(shifted)
-
-
-@pytest.mark.unit
 def test_pool_protected_range_follows_shifted_clock() -> None:
     """
     Test the interval pool protects the view's window, not the live one.

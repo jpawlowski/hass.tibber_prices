@@ -55,7 +55,7 @@ if TYPE_CHECKING:
 # =============================================================================
 #
 # Other modules may import dt_util ONLY in these cases:
-# 1. api/client.py - Rate limiting (non-critical, cosmetic)
+# 1. api/client.py - Tibber's API boundaries run on real time
 # 2. entity_utils/icons.py - Icon updates (cosmetic, independent)
 #
 # All business logic MUST use TimeService instead.

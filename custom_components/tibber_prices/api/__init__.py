@@ -4,7 +4,7 @@ Tibber GraphQL API client package.
 This package handles all communication with Tibber's GraphQL API:
 - GraphQL query construction and execution
 - Authentication and session management
-- Error handling and retry logic
+- Error handling
 - Response parsing and validation
 
 Main components:
@@ -20,6 +20,7 @@ from .exceptions import (
     TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
     TibberPricesApiClientPermissionError,
+    TibberPricesApiClientRateLimitError,
 )
 
 __all__ = [
@@ -28,4 +29,5 @@ __all__ = [
     "TibberPricesApiClientCommunicationError",
     "TibberPricesApiClientError",
     "TibberPricesApiClientPermissionError",
+    "TibberPricesApiClientRateLimitError",
 ]
