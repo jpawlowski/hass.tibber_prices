@@ -103,7 +103,9 @@
     "override_field_label_peak_price_min_distance_from_avg": "Minsta avstånd",
     "override_field_label_enable_min_periods_peak": "Uppnå minsta antal",
     "override_field_label_min_periods_peak": "Minimiperioder",
-    "override_field_label_relaxation_attempts_peak": "Avslappningsförsök"
+    "override_field_label_relaxation_attempts_peak": "Avslappningsförsök",
+    "chart_data_export_status_enabled": "✅ **Status: sensorn är aktiverad**\n\nSensorn **Diagramdataexport** är aktiv och ger sina data som attribut. Som standard exporterar den i dag och i morgon i 15-minutersintervall, bara priser.\n\n**Andra data:** anropa åtgärden `tibber_prices.get_chartdata`, som tar alla parametrar vid varje anrop. `chart_export`-blocket i `configuration.yaml` är föråldrat.",
+    "chart_data_export_status_disabled": "❌ **Status: sensorn är avaktiverad**\n\n**Aktivera sensorn:**\n\n1. Öppna **Inställningar > Enheter och tjänster > Tibber Prices & Planning**\n2. Välj ditt hem och hitta **Diagramdataexport** i diagnostikdelen\n3. Aktivera sensorn"
   },
   "config_subentries": {
     "time_travel": {
@@ -5466,6 +5468,10 @@
           }
         }
       }
+    },
+    "deprecated_yaml_chart_export": {
+      "title": "chart_export-konfigurationen i configuration.yaml försvinner",
+      "description": "Din configuration.yaml har ett `chart_export`-block under `tibber_prices`. Det fungerar fortfarande, men en framtida version slutar läsa det.\n\nDu får samma data genom att anropa åtgärden `tibber_prices.get_chartdata` med samma parametrar, till exempel från en mallsensor eller ett kort som stöder åtgärder. Den tar parametrarna vid varje anrop, så en ändring kräver ingen omstart.\n\nNär du har bytt tar du bort `chart_export`-blocket och startar om Home Assistant. Då försvinner det här meddelandet."
     }
   },
   "exceptions": {

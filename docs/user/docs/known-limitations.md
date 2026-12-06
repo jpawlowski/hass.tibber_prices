@@ -1,0 +1,43 @@
+---
+comments: false
+---
+
+# Known limitations
+
+These limits come from Tibber, from Home Assistant, or from how the integration is built. Each one links to the page that explains it in more detail.
+
+## Tomorrow's prices arrive in the afternoon
+
+Tibber publishes tomorrow's prices around 13:00, and the integration cannot get them any earlier. Until then, the sensors for tomorrow have no value, and timing sensors of best and peak price periods can show "Unknown" when no further period is known yet. If tomorrow's prices are still missing at 18:00, a repair issue tells you. See [Why don't I see tomorrow's prices yet?](faq.md#why-dont-i-see-tomorrows-prices-yet) and [Tomorrow's prices not available](troubleshooting.md#tomorrows-prices-not-available).
+
+## Updates follow a 15-minute cycle
+
+The integration checks for new data every 15 minutes, and the sensors change at each quarter hour. Tibber does not push new prices, so a change can take up to one cycle to show. See [How often does the integration update data?](faq.md#how-often-does-the-integration-update-data)
+
+## The Tibber API limits how often you can ask
+
+Tibber limits the number of requests per API token. If other integrations use the same token, you can reach that limit, and the integration retries later. After three rate-limit errors in a row, a repair issue tells you. Each [time-travel view](time-travel.md#limits) makes requests of its own. See [Sensors show "Unavailable"](troubleshooting.md#sensors-show-unavailable).
+
+## Prices only
+
+The integration reads electricity prices and the details of your home. It does not read your consumption or live readings from a Tibber Pulse. The **Realtime Consumption Enabled** (`realtime_consumption_enabled`) sensor only shows whether real-time consumption is turned on for your home. You need a Tibber electricity contract and an API token; see [Does this work without a Tibber subscription?](faq.md#does-this-work-without-a-tibber-subscription)
+
+## One entry per Tibber home
+
+Each Tibber home is added separately and gets its own entry, its own device and its own entities. With more than one home, actions need the `entry_id` of the home they should use. See [Adding additional homes](configuration.md#adding-additional-homes) and [Actions](actions.md).
+
+## No prices before or after your contract
+
+Right after you sign up, Tibber sends no prices until the switch from your old supplier is confirmed, so only the diagnostic entities exist. When a contract ends, the entities keep showing its last day. See [Contract has not started yet (or has ended)](troubleshooting.md#contract-has-not-started-yet-or-has-ended).
+
+## The currency comes from your Tibber account
+
+The currency of a home is set by Tibber and cannot be changed. You can only choose whether prices show in the base currency (€, kr) or the subunit (ct, øre). See [Currency display](config-currency.md).
+
+## Time-travel views start in October 2025
+
+Tibber switched to quarter-hourly prices on 1 October 2025, and the integration cannot use the older hourly data, so a time-travel view cannot look further back. How much history Tibber still serves is up to Tibber. See [Time-travel views: limits](time-travel.md#limits).
+
+## Home Assistant 2026.11 or newer
+
+The integration needs Home Assistant 2026.11.0 or newer. See [Installation](installation.md#prerequisites).

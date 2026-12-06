@@ -539,7 +539,7 @@ meets which Quality Scale `docs-*` rule:
 | `docs-data-update`                                                                                    | `docs/user/docs/faq.md` ("How often does the integration update data?")   |
 | `docs-troubleshooting`                                                                                | `docs/user/docs/troubleshooting.md`                                       |
 | `docs-actions`, `docs-examples`                                                                       | `docs/user/docs/actions.md`, the `*-actions.md` and `*-examples.md` pages |
-| `docs-removal-instructions`, `docs-known-limitations`                                                 | missing — tracked in #287                                                 |
+| `docs-removal-instructions`, `docs-known-limitations`                                                 | `docs/user/docs/removal.md`, `docs/user/docs/known-limitations.md`        |
 
 ## Custom Integration Flexibility
 

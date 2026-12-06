@@ -121,7 +121,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: '🔧 Help & Support',
       link: { type: 'doc', id: 'faq' },
-      items: ['faq', 'troubleshooting'],
+      items: ['faq', 'troubleshooting', 'known-limitations', 'removal'],
       collapsible: true,
       collapsed: false,
     },

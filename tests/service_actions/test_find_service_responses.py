@@ -29,6 +29,7 @@ from custom_components.tibber_prices.service_actions.find_cheapest_schedule impo
     _determine_schedule_reason,
 )
 from custom_components.tibber_prices.service_actions.helpers import ServiceTarget
+from homeassistant.config_entries import ConfigEntryState
 
 
 def _make_intervals(prices: list[float], start: datetime | None = None) -> list[dict]:
@@ -183,12 +184,13 @@ class _FakePool:
         return self._intervals, False
 
 
-def _build_fake_entry_and_coordinator(intervals: list[dict]) -> ServiceTarget:
+def _build_fake_entry_and_coordinator(intervals: list[dict], currency: str = "EUR") -> ServiceTarget:
     """Build a minimal ServiceTarget (live, real clock) used by service handlers."""
     pool = _FakePool(intervals)
     entry = SimpleNamespace(
-        data={"home_id": "home_1", "currency": "EUR"},
-        runtime_data=SimpleNamespace(interval_pool=pool),
+        data={"home_id": "home_1"},
+        state=ConfigEntryState.LOADED,
+        runtime_data=SimpleNamespace(interval_pool=pool, coordinator=SimpleNamespace(data={"currency": currency})),
     )
     coordinator = SimpleNamespace(
         api=object(),
@@ -451,9 +453,10 @@ async def test_block_handler_must_finish_by_end_to_end_regression(monkeypatch: p
 
     pool = _FakeRangeFilteringPool(intervals)
     entry = SimpleNamespace(
-        data={"home_id": "home_1", "currency": "EUR"},
+        data={"home_id": "home_1"},
         options={},
-        runtime_data=SimpleNamespace(interval_pool=pool),
+        state=ConfigEntryState.LOADED,
+        runtime_data=SimpleNamespace(interval_pool=pool, coordinator=SimpleNamespace(data={"currency": "EUR"})),
     )
     # Fix "now" so the default search_start (no search_start_time given) is deterministic.
     fixed_now = datetime(2026, 6, 28, 22, 0, tzinfo=UTC)
@@ -548,3 +551,27 @@ async def test_hours_handler_preserves_service_search_data(monkeypatch: pytest.M
     assert response["search_start"] == fixed_start.isoformat()
     assert response["search_end"] == deadline.isoformat()
     assert response["must_finish_by"] == deadline.isoformat()
+
+
+@pytest.mark.asyncio
+async def test_block_handler_reports_the_currency_of_the_home(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Norwegian home gets its answer in NOK, not in EUR."""
+    intervals = _make_intervals([10.0, 11.0, 12.0, 13.0])
+    fake_target = _build_fake_entry_and_coordinator(intervals, currency="NOK")
+
+    monkeypatch.setattr(block_module, "resolve_service_target", lambda _hass, _entry_id, _view="": fake_target)
+    monkeypatch.setattr(block_module, "resolve_home_timezone", lambda _coord, _home_id: "UTC")
+    monkeypatch.setattr(
+        block_module,
+        "resolve_search_range",
+        lambda _call_data, _now, _home_tz: (
+            datetime(2026, 1, 1, 0, 0, tzinfo=UTC),
+            datetime(2026, 1, 1, 1, 0, tzinfo=UTC),
+        ),
+    )
+
+    call = SimpleNamespace(hass=object(), data={"duration": timedelta(hours=1), "use_base_unit": True})
+    response = cast("dict[str, Any]", await handle_find_cheapest_block(cast("ServiceCall", call)))
+
+    assert response["currency"] == "NOK"
+    assert response["price_unit"] == "NOK/kWh"

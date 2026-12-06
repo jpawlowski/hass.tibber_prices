@@ -103,7 +103,9 @@
     "override_field_label_peak_price_min_distance_from_avg": "Minimum Distance",
     "override_field_label_enable_min_periods_peak": "Achieve Minimum Count",
     "override_field_label_min_periods_peak": "Minimum Periods",
-    "override_field_label_relaxation_attempts_peak": "Relaxation Attempts"
+    "override_field_label_relaxation_attempts_peak": "Relaxation Attempts",
+    "chart_data_export_status_enabled": "✅ **Status: Sensor is enabled**\n\nThe **Chart Data Export** sensor is active and provides its data as attributes. By default it exports today and tomorrow in 15-minute intervals, prices only.\n\n**Other data:** call the `tibber_prices.get_chartdata` action, which takes every parameter per call. The `chart_export` block in `configuration.yaml` is deprecated.",
+    "chart_data_export_status_disabled": "❌ **Status: Sensor is disabled**\n\n**Enable the sensor:**\n\n1. Open **Settings > Devices & services > Tibber Prices & Planning**\n2. Select your home and find **Chart Data Export** in the diagnostic section\n3. Enable the sensor"
   },
   "config_subentries": {
     "time_travel": {
@@ -5466,6 +5468,10 @@
           }
         }
       }
+    },
+    "deprecated_yaml_chart_export": {
+      "title": "The chart_export configuration in configuration.yaml is going away",
+      "description": "Your configuration.yaml has a `chart_export` block under `tibber_prices`. It still works for now, but a future release will stop reading it.\n\nTo get the same data, call the `tibber_prices.get_chartdata` action with the same parameters, for example from a template sensor or a card that supports actions. It takes the parameters per call, so changing them needs no restart.\n\nOnce you have switched, remove the `chart_export` block and restart Home Assistant. This notice then disappears."
     }
   },
   "exceptions": {

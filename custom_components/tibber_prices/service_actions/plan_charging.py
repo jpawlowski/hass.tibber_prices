@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 import probatio
 
 from custom_components.tibber_prices.const import DOMAIN, get_display_unit_factor, get_display_unit_string
+from custom_components.tibber_prices.utils.currency import get_entry_currency
 from custom_components.tibber_prices.utils.price_window import (
     calculate_window_statistics,
     find_cheapest_n_intervals,
@@ -674,7 +675,7 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
 
     if current_soc_kwh >= target_soc_kwh - 1e-6:
         entry = resolve_service_target(hass, entry_id, view_device_id).entry
-        currency = entry.data.get("currency", "EUR")
+        currency = get_entry_currency(entry)
         price_unit = f"{currency}/kWh" if use_base_unit else get_display_unit_string(entry, currency)
         response: dict[str, Any] = {
             "success": True,
@@ -722,7 +723,7 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
     now = target.now(home_tz)
     search_start, search_end = resolve_search_range(effective_data, now, home_tz)
 
-    currency = entry.data.get("currency", "EUR")
+    currency = get_entry_currency(entry)
     unit_factor = 1 if use_base_unit else get_display_unit_factor(entry)
     price_unit = f"{currency}/kWh" if use_base_unit else get_display_unit_string(entry, currency)
     expected_discharge_price_base = (

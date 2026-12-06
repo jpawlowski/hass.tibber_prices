@@ -18,7 +18,7 @@ async def call_chartdata_service_async(
     config_entry: TibberPricesConfigEntry,
 ) -> tuple[dict | None, str | None]:
     """
-    Call get_chartdata service with configuration from configuration.yaml (async).
+    Call the get_chartdata service, with the deprecated chart_export settings if there are any (async).
 
     Returns:
         Tuple of (response, error_message).
@@ -26,18 +26,11 @@ async def call_chartdata_service_async(
         If failed: (None, error_string)
 
     """
-    # Get configuration from hass.data (loaded from configuration.yaml)
-    domain_data = hass.data.get(DOMAIN, {})
-    chart_config = domain_data.get(DATA_CHART_CONFIG, {})
-
-    # Use chart_config directly (already a dict from async_setup)
-    service_params = dict(chart_config) if chart_config else {}
-
-    # Add required entry_id parameter
-    service_params["entry_id"] = config_entry.entry_id
-
-    # Make sure metadata is never requested for this sensor
-    service_params["metadata"] = "none"
+    service_params = {
+        **hass.data.get(DOMAIN, {}).get(DATA_CHART_CONFIG, {}),
+        "entry_id": config_entry.entry_id,
+        "metadata": "none",
+    }
 
     # Call get_chartdata service using official HA service system
     try:
