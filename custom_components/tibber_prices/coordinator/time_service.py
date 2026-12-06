@@ -694,37 +694,6 @@ class TibberPricesTimeService:
         """
         target_date = day_date if day_date is not None else self._reference_time.date()
 
-        # Get midnight of target day and next day in local timezone
-        #
-        # IMPORTANT: We cannot use dt_util.start_of_local_day() here due to TWO issues:
-        #
-        # Issue 1 - pytz LMT Bug:
-        #   dt_util.start_of_local_day() uses: datetime.combine(date, time(), tzinfo=tz)
-        #   With pytz, this triggers the "Local Mean Time" bug - using historical timezone
-        #   offsets from before standard timezones were established (e.g., +00:53 for Berlin
-        #   instead of +01:00/+02:00). Both timestamps get the same wrong offset, making
-        #   duration calculations incorrect for DST transitions.
-        #
-        # Issue 2 - Python datetime Subtraction Ignores Timezone Offsets:
-        #   Even with correct offsets (e.g., via zoneinfo):
-        #     start = 2025-03-30 00:00+01:00  (= 2025-03-29 23:00 UTC)
-        #     end   = 2025-03-31 00:00+02:00  (= 2025-03-30 22:00 UTC)
-        #     end - start = 1 day = 24 hours  (WRONG!)
-        #
-        #   Python's datetime subtraction uses naive date/time difference, ignoring that
-        #   timezone offsets changed between the two timestamps. The real UTC duration is
-        #   23 hours (Spring Forward) or 25 hours (Fall Back).
-        #
-        # Solution:
-        #   1. Use replace(tzinfo=tz) (zoneinfo) to get correct timezone-aware
-        #      datetimes with proper offsets
-        #   2. Convert to UTC before calculating duration to account for offset changes
-        #
-        #   This ensures DST transitions are correctly handled:
-        #     - Spring Forward: 23 hours (92 intervals)
-        #     - Fall Back: 25 hours (100 intervals)
-        #     - Normal day: 24 hours (96 intervals)
-        #
         tz = self._reference_time.tzinfo  # Get timezone from reference time
         if tz is None:
             # Should never happen - dt_util.now() always returns timezone-aware datetime
