@@ -2,12 +2,8 @@
 
 from typing import TYPE_CHECKING
 
-from custom_components.tibber_prices.const import (
-    CONF_EXTENDED_DESCRIPTIONS,
-    DEFAULT_EXTENDED_DESCRIPTIONS,
-    async_get_entity_description,
-    get_entity_description,
-)
+from custom_components.tibber_prices.const import CONF_EXTENDED_DESCRIPTIONS, DEFAULT_EXTENDED_DESCRIPTIONS
+from custom_components.tibber_prices.utils.translations import async_get_entity_description, get_entity_description
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.data import TibberPricesConfigEntry

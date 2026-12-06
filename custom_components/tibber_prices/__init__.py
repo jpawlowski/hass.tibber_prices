@@ -35,8 +35,6 @@ from .const import (
     LOGGER,
     MAX_PRICE_TREND_MIN_PRICE_CHANGE,
     MAX_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY,
-    async_load_standard_translations,
-    async_load_translations,
 )
 from .coordinator import STORAGE_VERSION, TibberPricesDataUpdateCoordinator
 from .coordinator.interval_pool import (
@@ -51,6 +49,7 @@ from .frontend import async_register_frontend
 from .migrations import async_migrate_entry_version, check_entity_migrations
 from .service_actions import async_setup_services
 from .time_travel import build_log_prefix, iter_time_travel_subentries, subentry_storage_id
+from .utils.translations import async_load_translations
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
@@ -270,14 +269,8 @@ async def async_setup_entry(
     # Check for entity migrations (renames, breaking changes) and create repairs
     check_entity_migrations(hass, entry)
 
-    # Preload translations to populate the cache
-    await async_load_translations(hass, "en")
-    await async_load_standard_translations(hass, "en")
-
-    # Try to load translations for the user's configured language if not English
-    if hass.config.language and hass.config.language != "en":
-        await async_load_translations(hass, hass.config.language)
-        await async_load_standard_translations(hass, hass.config.language)
+    # Entities read their descriptions and the attribution synchronously from this cache
+    await async_load_translations(hass, hass.config.language or "en")
 
     integration = async_get_loaded_integration(hass, entry.domain)
 

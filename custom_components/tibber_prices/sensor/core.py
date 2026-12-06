@@ -12,7 +12,6 @@ from custom_components.tibber_prices.const import (
     DEFAULT_PRICE_RATING_THRESHOLD_HIGH,
     DEFAULT_PRICE_RATING_THRESHOLD_LOW,
     format_price_unit_base,
-    get_custom_translation,
     get_display_precision,
     get_display_unit_factor,
     get_display_unit_string,
@@ -32,6 +31,7 @@ from custom_components.tibber_prices.utils.price import (
     aggregate_rating_data,
     calculate_volatility_level,
 )
+from custom_components.tibber_prices.utils.translations import get_custom_translation
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback

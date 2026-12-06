@@ -17,7 +17,7 @@ Tibber's API to an entity, and where the deeper topics are documented.
 custom_components/tibber_prices/
 ├── __init__.py              # async_setup (service actions), setup and unload of an entry, PLATFORMS
 ├── config_flow.py           # Discovery shim; the flow lives in config_flow_handler/
-├── const.py                 # Constants, option keys, currency helpers, translation loading and cache
+├── const.py                 # Constants, option keys, currency helpers
 ├── data.py                  # Runtime data types
 ├── diagnostics.py           # Redacted diagnostics
 ├── migrations.py            # One-time upgrades: entity key renames, entry versions, confirmable notices
@@ -44,7 +44,7 @@ custom_components/tibber_prices/
 ├── number/, switch/         # Runtime overrides of period settings
 ├── entity/                  # TibberPricesEntity (base.py), base of every entity
 ├── entity_utils/            # device.py (the one DeviceInfo of an entry), attribute, icon, colour and window helpers
-├── utils/                   # Pure functions: price.py, average.py, trend.py, day_outlook.py, subscription.py, …
+├── utils/                   # Pure functions: price.py, average.py, trend.py, day_outlook.py, subscription.py, translations.py, …
 ├── service_actions/         # One module per action; charging/ holds the plan_charging solver
 ├── frontend/                # The bundled dashboard cards (frontend/cards/)
 ├── blueprints/              # Automation and script blueprints shipped with the integration

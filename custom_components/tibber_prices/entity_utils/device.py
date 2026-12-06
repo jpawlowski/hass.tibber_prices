@@ -42,8 +42,9 @@ Entity ``unique_id``s of subentry entities must likewise be scoped with
 
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import DOMAIN, INTEGRATION_VERSION, get_home_type_translation
+from custom_components.tibber_prices.const import DOMAIN, INTEGRATION_VERSION
 from custom_components.tibber_prices.time_travel import is_headless
+from custom_components.tibber_prices.utils.translations import get_home_type_translation
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 

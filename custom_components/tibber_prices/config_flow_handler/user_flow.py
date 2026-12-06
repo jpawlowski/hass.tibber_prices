@@ -16,15 +16,10 @@ from custom_components.tibber_prices.config_flow_handler.validators import (
     TibberPricesInvalidAuthError,
     validate_api_token,
 )
-from custom_components.tibber_prices.const import (
-    DOMAIN,
-    LOGGER,
-    get_default_currency_for_home,
-    get_default_options,
-    get_translation,
-)
+from custom_components.tibber_prices.const import DOMAIN, LOGGER, get_default_currency_for_home, get_default_options
 from custom_components.tibber_prices.time_travel import SUBENTRY_TYPE_TIME_TRAVEL, build_log_prefix
 from custom_components.tibber_prices.utils.subscription import PHASE_ENDED, PHASE_PENDING, get_subscription_phase
+from custom_components.tibber_prices.utils.translations import get_translation
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_ACCESS_TOKEN
 from homeassistant.core import callback

@@ -29,7 +29,6 @@ async def _generators(view_id: str) -> list[str]:
         patch.object(get_apexcharts_yaml, "resolve_service_target", return_value=target),
         patch.object(get_apexcharts_yaml, "async_get_entity_registry", return_value=_registry()),
         patch.object(get_apexcharts_yaml, "async_load_translations"),
-        patch.object(get_apexcharts_yaml, "async_load_standard_translations"),
         patch.object(get_apexcharts_yaml, "get_display_unit_string", return_value="ct/kWh"),
     ):
         card = await get_apexcharts_yaml.async_build_apexcharts_card(

@@ -74,13 +74,13 @@ from custom_components.tibber_prices.const import (
     DEFAULT_VOLATILITY_THRESHOLD_MODERATE,
     DEFAULT_VOLATILITY_THRESHOLD_VERY_HIGH,
     DOMAIN,
-    async_get_translation,
     get_default_options,
     get_display_unit_factor,
     get_display_unit_string,
 )
 from custom_components.tibber_prices.time_travel import build_log_prefix
 from custom_components.tibber_prices.utils.currency import get_entry_currency
+from custom_components.tibber_prices.utils.translations import async_get_translation
 from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 

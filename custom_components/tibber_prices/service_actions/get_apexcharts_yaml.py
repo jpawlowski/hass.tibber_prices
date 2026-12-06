@@ -34,11 +34,9 @@ from custom_components.tibber_prices.const import (
     PRICE_RATING_LOW,
     PRICE_RATING_NORMAL,
     TRANSLATION_LANGUAGES,
-    async_load_standard_translations,
-    async_load_translations,
     get_display_unit_string,
-    get_translation,
 )
+from custom_components.tibber_prices.utils.translations import async_load_translations, get_translation
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -370,7 +368,6 @@ async def async_build_apexcharts_card(  # noqa: C901 - one card assembled from m
     # Labels in the requested language, else the system language (not the viewer's profile language)
     user_language = data.get("language") or hass.config.language or "en"
     await async_load_translations(hass, user_language)
-    await async_load_standard_translations(hass, user_language)
 
     # Get coordinator to access price data (for currency) and config entry for display settings
     if target is None:

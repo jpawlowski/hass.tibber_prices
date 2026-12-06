@@ -26,7 +26,6 @@ from custom_components.tibber_prices.const import (
     DEFAULT_AVERAGE_SENSOR_DISPLAY,
     DEFAULT_PRICE_RATING_THRESHOLD_HIGH,
     DEFAULT_PRICE_RATING_THRESHOLD_LOW,
-    get_translation,
 )
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.utils.average import (
@@ -36,6 +35,7 @@ from custom_components.tibber_prices.utils.average import (
     clock_hour_start,
 )
 from custom_components.tibber_prices.utils.price import aggregate_level_data, aggregate_rating_data
+from custom_components.tibber_prices.utils.translations import get_translation
 
 
 def normalize_level_filter(value: list[str] | None) -> list[str] | None:

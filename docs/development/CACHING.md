@@ -26,12 +26,12 @@ reconfiguration and when the entry is disabled.
 
 ## In-memory caches
 
-| Cache               | Where                                                                                | Dropped when                                                                     |
-| ------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| Translations        | `_TRANSLATIONS_CACHE`, `_STANDARD_TRANSLATIONS_CACHE` in `const.py`                  | never — loaded at setup by `async_load_translations()` and its standard sibling  |
-| Config dictionaries | `_config_cache` in `coordinator/data_transformation.py` and `coordinator/periods.py` | the options change (`invalidate_config_cache()`)                                 |
-| Enriched price data | `_cached_transformed_data` in `coordinator/data_transformation.py`                   | options change, new source data, a new local date (`_should_retransform_data()`) |
-| Calculated periods  | `_cached_periods` in `coordinator/periods.py`                                        | the hash from `_compute_periods_hash()` changes, or the options change           |
+| Cache               | Where                                                                                | Dropped when                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Translations        | `_CUSTOM_CACHE`, `_STANDARD_CACHE` in `utils/translations.py`                        | never — loaded at setup by `async_load_translations()`; standard strings are refreshed from Home Assistant's own cache on each load |
+| Config dictionaries | `_config_cache` in `coordinator/data_transformation.py` and `coordinator/periods.py` | the options change (`invalidate_config_cache()`)                                                                                    |
+| Enriched price data | `_cached_transformed_data` in `coordinator/data_transformation.py`                   | options change, new source data, a new local date (`_should_retransform_data()`)                                                    |
+| Calculated periods  | `_cached_periods` in `coordinator/periods.py`                                        | the hash from `_compute_periods_hash()` changes, or the options change                                                              |
 
 - **Translations** are cached because entity attributes are built synchronously on every state write, and reading a
   file there would block the event loop. `get_translation()` reads the cache; it never loads.

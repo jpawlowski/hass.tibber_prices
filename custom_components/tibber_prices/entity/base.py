@@ -3,10 +3,10 @@
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import get_attribution
 from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.entity_utils.device import build_device_info, entity_unique_id
 from custom_components.tibber_prices.utils.attribute_specs import declared_keys, excluded_keys, report_undeclared
+from custom_components.tibber_prices.utils.translations import get_attribution
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 if TYPE_CHECKING:
