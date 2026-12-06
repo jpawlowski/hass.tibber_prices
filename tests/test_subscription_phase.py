@@ -451,3 +451,48 @@ async def test_rate_limit_without_cache_reaches_the_coordinator_unchanged() -> N
         await manager._ensure_user_data(NOW)  # noqa: SLF001
 
     assert raised.value is error
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("cached", [pytest.param(False, id="no-cache"), pytest.param(True, id="outdated-cache")])
+async def test_rejected_token_on_user_data_reaches_the_coordinator_unchanged(cached: bool) -> None:
+    """A 401 on the account query starts reauth, even where an outdated cached copy could be kept."""
+    from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientAuthenticationError  # noqa: PLC0415 - matches this module's other review follow-ups
+
+    manager = _manager(_user_data(_subscription("2020-01-01T00:00:00+01:00", current=True)) if cached else None)
+    manager._validate_user_data = Mock(return_value=False)  # noqa: SLF001
+    error = TibberPricesApiClientAuthenticationError("Invalid access token")
+    manager.api.async_get_viewer_details = AsyncMock(side_effect=error)
+
+    with pytest.raises(TibberPricesApiClientAuthenticationError) as raised:
+        await manager._ensure_user_data(NOW)  # noqa: SLF001
+
+    assert raised.value is error
+
+
+@pytest.mark.unit
+async def test_rejected_token_on_daily_user_data_check_reaches_the_coordinator() -> None:
+    """The daily account refresh does not swallow a 401 the way it swallows a passing failure."""
+    from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientAuthenticationError  # noqa: PLC0415 - matches this module's other review follow-ups
+
+    manager = _manager(_user_data(_subscription("2020-01-01T00:00:00+01:00", current=True)))
+    manager.api.async_get_viewer_details = AsyncMock(
+        side_effect=TibberPricesApiClientAuthenticationError("Invalid access token")
+    )
+
+    with pytest.raises(TibberPricesApiClientAuthenticationError):
+        await manager.update_user_data_if_needed(NOW)
+
+
+@pytest.mark.unit
+async def test_forbidden_user_data_query_keeps_the_cached_copy() -> None:
+    """A 403 is a passing hiccup at Tibber: the outdated cached copy stays in use."""
+    from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientPermissionError  # noqa: PLC0415 - matches this module's other review follow-ups
+
+    cached = _user_data(_subscription("2020-01-01T00:00:00+01:00", current=True))
+    manager = _manager(cached)
+    manager._validate_user_data = Mock(return_value=False)  # noqa: SLF001
+    manager.api.async_get_viewer_details = AsyncMock(side_effect=TibberPricesApiClientPermissionError("Forbidden"))
+
+    assert await manager._ensure_user_data(NOW) is False  # noqa: SLF001
+    assert manager.cached_user_data == cached

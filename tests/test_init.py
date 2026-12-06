@@ -131,14 +131,6 @@ async def test_token_rejected_for_prices_stops_setup_and_starts_reauth(
 
 
 @pytest.mark.integration
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Bug: PriceDataManager._ensure_user_data() re-raises every API error as a plain TibberPricesApiClientError, "
-        "so a token rejected on the first (account) query becomes UpdateFailed and the entry retries for ever "
-        "instead of starting reauthentication"
-    ),
-)
 async def test_token_rejected_for_account_stops_setup_and_starts_reauth(
     hass: HomeAssistant, config_entry: MockConfigEntry, mock_api: AsyncMock
 ) -> None:
