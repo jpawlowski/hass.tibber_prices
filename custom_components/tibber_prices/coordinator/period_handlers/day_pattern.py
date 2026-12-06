@@ -151,8 +151,9 @@ def _detect_single_day_pattern(
     The returned dict has the shape of DayPatternDict.
     """
     # Extract prices and datetimes (already tz-aware from enrichment)
-    prices_raw: list[float] = [float(iv["total"]) for iv in intervals]
-    times = [start for iv in intervals if (start := time.get_interval_time(iv)) is not None]
+    timed = [(start, float(iv["total"])) for iv in intervals if (start := time.get_interval_time(iv)) is not None]
+    times = [start for start, _ in timed]
+    prices_raw = [price for _, price in timed]
 
     # ── coefficient of variation ────────────────────────────────────────────────
     n = len(prices_raw)

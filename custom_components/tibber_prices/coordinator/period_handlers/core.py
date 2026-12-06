@@ -4,7 +4,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from datetime import datetime
+    from datetime import date, datetime
 
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 
@@ -41,9 +41,13 @@ MAX_SAFE_FLEX = 0.50  # 50% - hard cap: above this, period detection becomes unr
 MIN_SEGMENT_FORCING_INTERVALS = 8  # Minimum intervals per day half to attempt segment forcing (< 2 hours is too few)
 
 
-def _sorted_by_time(intervals: list[dict], time: TibberPricesTimeService) -> list[dict]:
-    """Return the intervals that have a start time, ordered by it."""
-    dated = [(start, iv) for iv in intervals if (start := time.get_interval_time(iv)) is not None]
+def _sorted_by_time(intervals: list[dict], time: TibberPricesTimeService, day: date | None = None) -> list[dict]:
+    """Return the intervals that have a start time, on ``day`` when given, ordered by it."""
+    dated = [
+        (start, iv)
+        for iv in intervals
+        if (start := time.get_interval_time(iv)) is not None and (day is None or start.date() == day)
+    ]
     dated.sort(key=lambda pair: pair[0])
     return [iv for _, iv in dated]
 
@@ -353,14 +357,7 @@ def _apply_segment_forcing(
             continue
 
         # Collect and sort this day's intervals
-        day_intervals = _sorted_by_time(
-            [
-                iv
-                for iv in all_prices_smoothed
-                if (t := time.get_interval_time(iv)) is not None and t.date() == day_date
-            ],
-            time,
-        )
+        day_intervals = _sorted_by_time(all_prices_smoothed, time, day_date)
         if len(day_intervals) < MIN_SEGMENT_FORCING_INTERVALS:  # need at least a few intervals per segment
             continue
 
