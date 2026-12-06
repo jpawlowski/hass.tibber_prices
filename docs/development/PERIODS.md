@@ -173,13 +173,13 @@ define its own subset), so one run reads as a tree: run, day, flex step, overlap
 
 Attributes on the period binary sensors that explain a result:
 
-| Attribute                                      | Present                 | Meaning                                        |
-| ---------------------------------------------- | ----------------------- | ---------------------------------------------- |
-| `min_periods_configured`                       | always                  | the configured target per day                  |
-| `flat_days_detected`                           | only when above zero    | days whose target was lowered to one           |
-| `relaxation_incomplete`                        | only when true          | relaxation ran out before a day met its target |
-| `relaxation_active`, `relaxation_level`        | only on relaxed periods | which flex and filter combination found it     |
-| `day_volatility_percent` and the `day_price_*` | always on a period      | the day's spread, for midnight changes         |
+| Attribute                                      | Present                           | Meaning                                                                         |
+| ---------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------- |
+| `min_periods_configured`                       | when periods were calculated      | the configured target per day                                                   |
+| `flat_days_detected`                           | always                            | days whose target was lowered to one, or 0                                      |
+| `relaxation_incomplete`                        | always                            | true when relaxation ran out before a target                                    |
+| `relaxation_active`, `relaxation_level`        | while a period is current or next | which flex and filter combination found it, false and `None` without relaxation |
+| `day_volatility_percent` and the `day_price_*` | while a period is current or next | the day's spread, for midnight changes                                          |
 
 ### Two day shapes worth recognising
 
