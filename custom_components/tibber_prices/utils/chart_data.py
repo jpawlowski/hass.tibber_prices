@@ -45,7 +45,7 @@ from custom_components.tibber_prices.const import (
     get_currency_info,
     get_currency_name,
 )
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, get_tomorrow_status
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
@@ -61,25 +61,6 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
-
-
-def has_tomorrow_data(coordinator: TibberPricesDataUpdateCoordinator) -> bool:
-    """
-    Check if tomorrow's price data is available in coordinator.
-
-    Uses get_intervals_for_day_offsets() to automatically determine tomorrow
-    based on current date.
-
-    Args:
-        coordinator: TibberPricesDataUpdateCoordinator instance
-
-    Returns:
-        True if tomorrow's data exists (at least one interval), False otherwise
-
-    """
-    coordinator_data = coordinator.data or {}
-    tomorrow_intervals = get_intervals_for_day_offsets(coordinator_data, [1])
-    return len(tomorrow_intervals) > 0
 
 
 def _is_transition_to_more_expensive(
@@ -373,8 +354,8 @@ def build_chartdata_response(  # noqa: C901 - one branch per output format and n
 
     Default behavior (no day parameter):
     - Returns rolling 2-day window for continuous chart display
-    - If tomorrow data available: today + tomorrow
-    - If tomorrow data NOT available: yesterday + today
+    - If tomorrow's data is complete: today + tomorrow
+    - Otherwise: yesterday + today
 
     See services.yaml for detailed parameter documentation.
 
@@ -392,11 +373,9 @@ def build_chartdata_response(  # noqa: C901 - one branch per output format and n
 
     """
     days_raw = data.get(ATTR_DAY)
-    # If no day specified, use rolling 2-day window:
-    # - If tomorrow data available: today + tomorrow
-    # - If tomorrow data NOT available: yesterday + today
     if days_raw is None:
-        days = ["today", "tomorrow"] if has_tomorrow_data(coordinator) else ["yesterday", "today"]
+        tomorrow_complete = get_tomorrow_status(coordinator.data, time=coordinator.time) == "full"
+        days = ["today", "tomorrow"] if tomorrow_complete else ["yesterday", "today"]
     # Convert single string to list for uniform processing
     elif isinstance(days_raw, str):
         days = [days_raw]

@@ -654,7 +654,7 @@
   "binary_sensor": {
     "tomorrow_data_available": {
       "description": "Of prijsgegevens voor morgen beschikbaar zijn",
-      "long_description": "Geeft aan of prijsgegevens voor de volgende dag zijn ontvangen van Tibber",
+      "long_description": "Aan zodra Tibber alle prijzen van morgen heeft geleverd, elk kwartier van de dag. Uit zolang er geen of maar een deel van is; het attribuut data_status zegt dan none of partial",
       "usage_tips": "Gebruik dit om te controleren of de prijzen van morgen beschikbaar zijn voor planning"
     },
     "peak_price_period": {

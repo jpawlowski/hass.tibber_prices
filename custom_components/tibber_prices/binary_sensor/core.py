@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.coordinator import TIME_SENSITIVE_ENTITY_KEYS
 from custom_components.tibber_prices.coordinator.core import get_connection_state
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from custom_components.tibber_prices.coordinator.helpers import get_tomorrow_status
 from custom_components.tibber_prices.entity import TibberPricesEntity
 from custom_components.tibber_prices.entity_utils import get_binary_sensor_icon
 from homeassistant.components.binary_sensor import BinarySensorEntity
@@ -178,16 +178,7 @@ class TibberPricesBinarySensor(TibberPricesEntity, BinarySensorEntity, RestoreEn
         if not self.coordinator.data:
             return None
 
-        # Check tomorrow data availability (normal operation)
-        tomorrow_prices = get_intervals_for_day_offsets(self.coordinator.data, [1])
-        tomorrow_date = self.coordinator.time.get_local_date(offset_days=1)
-        interval_count = len(tomorrow_prices)
-
-        # Get expected intervals for tomorrow (handles DST)
-        expected_intervals = self.coordinator.time.get_expected_intervals_for_day(tomorrow_date)
-
-        # True only when ALL intervals are available (partial = not available)
-        return interval_count == expected_intervals
+        return get_tomorrow_status(self.coordinator.data, time=self.coordinator.time) == "full"
 
     @property
     def available(self) -> bool:

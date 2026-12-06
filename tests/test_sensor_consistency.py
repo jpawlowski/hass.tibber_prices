@@ -292,6 +292,7 @@ def test_tomorrow_data_available_normal_operation_full_data() -> None:
     # Mock time service for expected intervals calculation
     now_date = dt_util.now().date()
     time_service = Mock()
+    time_service.now.return_value = dt_util.now()
     time_service.get_local_date.return_value = now_date
     time_service.get_expected_intervals_for_day.return_value = 96  # Standard day
     coordinator.time = time_service
@@ -314,6 +315,7 @@ def test_tomorrow_data_available_normal_operation_missing_data() -> None:
     coordinator.last_exception = None
 
     time_service = Mock()
+    time_service.now.return_value = dt_util.now()
     time_service.get_local_date.return_value = datetime(2025, 11, 23, tzinfo=UTC).date()
     time_service.get_expected_intervals_for_day.return_value = 96
     coordinator.time = time_service
@@ -350,6 +352,7 @@ def test_combined_states_auth_error_scenario() -> None:
     coordinator.last_exception = ConfigEntryAuthFailed("Invalid access token")
 
     time_service = Mock()
+    time_service.now.return_value = dt_util.now()
     time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd
     time_service.get_expected_intervals_for_day.return_value = 96
     coordinator.time = time_service
@@ -389,6 +392,7 @@ def test_combined_states_api_error_with_cache_scenario() -> None:
     coordinator.last_exception = UpdateFailed("API timeout after 30s")
 
     time_service = Mock()
+    time_service.now.return_value = dt_util.now()
     time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd
     time_service.get_expected_intervals_for_day.return_value = 96
     coordinator.time = time_service
@@ -429,11 +433,11 @@ def test_combined_states_normal_operation_scenario() -> None:
     coordinator.last_exception = None
 
     # Mock time (10 minutes after last update = "cached" state)
-    now = datetime(2025, 11, 22, 10, 10, 0, tzinfo=UTC)
+    now = dt_util.now().replace(hour=10, minute=10, second=0, microsecond=0)
     time_service = _time_mock()
     time_service.now.return_value = now
     time_service.as_local.return_value = now
-    time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd
+    time_service.get_local_date.return_value = now.date()
     time_service.get_expected_intervals_for_day.return_value = 96
     coordinator.time = time_service
 
@@ -452,6 +456,6 @@ def test_combined_states_normal_operation_scenario() -> None:
 
     # Test 3: Lifecycle state
     lifecycle = TibberPricesLifecycle(coordinator)
-    lifecycle.end_fetch(datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC), fetched=True)
+    lifecycle.end_fetch(now - timedelta(minutes=10), fetched=True)
     lifecycle_state = lifecycle.state
     assert lifecycle_state == "cached", "Lifecycle should be 'cached' (>5min since fetch)"

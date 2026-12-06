@@ -1031,9 +1031,8 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # 2. Tomorrow data availability (after 18:00). Not expected before the subscription
         # starts or after it ended.
         if result and "priceInfo" in result and self.subscription_phase == PHASE_ACTIVE:
-            has_tomorrow_data = self._price_data_manager.has_tomorrow_data(result["priceInfo"])
             await self._repair_manager.check_tomorrow_data_availability(
-                has_tomorrow_data=has_tomorrow_data,
+                has_tomorrow_data=helpers.get_tomorrow_status(result, time=self.time) == "full",
                 current_time=current_time,
             )
 
@@ -1089,14 +1088,8 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._store.async_remove()
 
     def needs_tomorrow_data(self) -> bool:
-        """Check if tomorrow data is missing or invalid."""
-        # Check self.data (from Pool) instead of _cached_price_data
-        if not self.data or "priceInfo" not in self.data:
-            return True
-        return helpers.needs_tomorrow_data(
-            {"price_info": self.data["priceInfo"]},
-            reference_time=self.time.now(),
-        )
+        """Return True until tomorrow's prices cover the whole day."""
+        return helpers.get_tomorrow_status(self.data, time=self.time) != "full"
 
     @callback
     def _merge_cached_data(self) -> dict[str, Any]:

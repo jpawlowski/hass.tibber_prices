@@ -1377,7 +1377,8 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     const yesterday = dateOf(todayStart - 1);
     const yesterdayStart = dayBounds(yesterday, zone)[0];
     const end = start + (last + 1) * step;
-    const days = scalePrices(stateObj.attributes.outlook_days || [], factor);
+    const tomorrowState = entities.tomorrow && this._hass.states[entities.tomorrow];
+    const days =scalePrices(stateObj.attributes.outlook_days || [], factor);
     const averageKind = averageKindOf(this._config, days);
     const average = averageOf(t, averageKind);
     return {
@@ -1398,7 +1399,9 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       tomorrowStart,
       dayAfter,
       yesterdayStart,
-      tomorrowKnown: end > tomorrowStart,
+      // Tomorrow counts once its prices are complete: the integration's answer, else (its sensor
+      // disabled) prices up to the end of tomorrow
+      tomorrowKnown: tomorrowState ? tomorrowState.state === "on" : end >= dayAfter,
       averageKind,
       averageLabel: average.label,
       references: dayReferences(stateObj, factor, days, average.key),

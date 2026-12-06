@@ -10,6 +10,7 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tibber_prices.const import DATA_CHART_CONFIG, DOMAIN
+from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from custom_components.tibber_prices.sensor.chart_data import (
     build_chart_response,
     chart_data_params,
@@ -27,7 +28,9 @@ def _loaded_entry(hass: HomeAssistant) -> MockConfigEntry:
     entry = MockConfigEntry(domain=DOMAIN, title="My House", data={}, options={})
     entry.add_to_hass(hass)
     entry.mock_state(hass, ConfigEntryState.LOADED)
-    coordinator = SimpleNamespace(data={"priceInfo": [], "currency": "EUR"}, config_entry=entry, logger=_LOGGER)
+    coordinator = SimpleNamespace(
+        data={"priceInfo": [], "currency": "EUR"}, config_entry=entry, logger=_LOGGER, time=TibberPricesTimeService()
+    )
     entry.runtime_data = SimpleNamespace(coordinator=coordinator, interval_pool=None, subentries={})
     return entry
 
@@ -71,7 +74,7 @@ def _coordinator(entry: MockConfigEntry, now: datetime, price: float) -> SimpleN
     """Stub a coordinator whose clock stands at `now`, with one interval priced `price`."""
     interval = {"startsAt": now, "total": price, "energy": price, "tax": 0.0}
     data = {"priceInfo": [interval], "currency": "EUR", "referenceTime": now}
-    return SimpleNamespace(data=data, config_entry=entry, logger=_LOGGER)
+    return SimpleNamespace(data=data, config_entry=entry, logger=_LOGGER, time=TibberPricesTimeService(now))
 
 
 @pytest.mark.parametrize(

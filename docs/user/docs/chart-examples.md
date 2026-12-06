@@ -144,7 +144,7 @@ data:
 Looks like **Today**, with tomorrow's data. `day: yesterday` works the same way.
 
 :::tip Hide the chart until the data is there
-Wrap the card in a `visibility` condition on the **Tomorrow's Data Available** binary sensor (`tomorrow_data_available`), so the dashboard doesn't show an empty chart in the morning.
+Wrap the card in a `visibility` condition on the **Tomorrow's Data Available** binary sensor (`tomorrow_data_available`), so the dashboard doesn't show an empty chart in the morning. It turns on only once all of tomorrow's prices are there.
 :::
 
 ---

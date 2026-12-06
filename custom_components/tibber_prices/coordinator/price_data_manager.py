@@ -214,8 +214,8 @@ class TibberPricesPriceDataManager:
 
         The decision logic:
         1. Before 13:00 local time → Don't fetch (data not available yet)
-        2. After 13:00 AND tomorrow data already present → Don't fetch (already have it)
-        3. After 13:00 AND tomorrow data missing → Fetch (data should be available)
+        2. After 13:00 AND tomorrow complete → Don't fetch (already have it)
+        3. After 13:00 AND tomorrow missing or incomplete → Fetch (data should be available)
 
         Args:
             current_price_info: List of price intervals from current coordinator data.
@@ -241,13 +241,13 @@ class TibberPricesPriceDataManager:
 
         # After TOMORROW_DATA_CHECK_HOUR - check if we already have tomorrow data
         if current_price_info:
-            has_tomorrow = self.has_tomorrow_data(current_price_info)
-            if has_tomorrow:
+            status = helpers.get_tomorrow_status({"priceInfo": current_price_info}, time=self.time)
+            if status == "full":
                 self._log(
                     "debug", "After %d:00 but already have tomorrow data - not requesting", TOMORROW_DATA_CHECK_HOUR
                 )
                 return False
-            self._log("debug", "After %d:00 and tomorrow data missing - will request", TOMORROW_DATA_CHECK_HOUR)
+            self._log("debug", "After %d:00 and tomorrow data %s - will request", TOMORROW_DATA_CHECK_HOUR, status)
             return True
 
         # No current data - request tomorrow data if after TOMORROW_DATA_CHECK_HOUR
@@ -769,37 +769,3 @@ class TibberPricesPriceDataManager:
     def last_user_update(self) -> datetime | None:
         """Return when user data was last fetched or restored."""
         return self._last_user_update
-
-    def has_tomorrow_data(self, price_info: list[dict[str, Any]]) -> bool:
-        """
-        Check if tomorrow's price data is available.
-
-        Args:
-            price_info: List of price intervals from coordinator data.
-
-        Returns:
-            True if at least one interval from tomorrow is present.
-
-        """
-        if not price_info:
-            return False
-
-        # Get tomorrow's date
-        now = self.time.now()
-        tomorrow = (self.time.as_local(now) + timedelta(days=1)).date()
-
-        # Check if any interval is from tomorrow
-        for interval in price_info:
-            if "startsAt" not in interval:
-                continue
-
-            # startsAt is already a datetime object after _transform_data()
-            interval_time = interval["startsAt"]
-            if isinstance(interval_time, str):
-                # Fallback: parse if still string (shouldn't happen with transformed data)
-                interval_time = self.time.parse_datetime(interval_time)
-
-            if interval_time and self.time.as_local(interval_time).date() == tomorrow:
-                return True
-
-        return False

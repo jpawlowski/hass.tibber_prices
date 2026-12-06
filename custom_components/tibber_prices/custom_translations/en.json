@@ -654,7 +654,7 @@
   "binary_sensor": {
     "tomorrow_data_available": {
       "description": "Whether price data for tomorrow is available",
-      "long_description": "Indicates if price data for the following day has been received from Tibber",
+      "long_description": "On once Tibber has delivered all of tomorrow's prices, every quarter hour of the day. Off while none or only part of them is there; the attribute data_status then says none or partial",
       "usage_tips": "Use this to check if tomorrow's prices are available for planning"
     },
     "peak_price_period": {
