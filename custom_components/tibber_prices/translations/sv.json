@@ -5893,7 +5893,7 @@
       }
     },
     "find_cheapest_block": {
-      "name": "Hitta billigaste blocket (Experimentell)",
+      "name": "Hitta billigaste blocket",
       "description": "Hittar det billigaste sammanhängande tidsfönstret med en given varaktighet. Designat för apparatschemaläggning: diskmaskin, tvättmaskin, torktumlare osv. Returnerar det billigaste fönstret med start-/sluttider och prisstatistik.",
       "sections": {
         "search_range": {
@@ -6017,7 +6017,7 @@
       }
     },
     "find_most_expensive_block": {
-      "name": "Hitta dyraste blocket (Experimentell)",
+      "name": "Hitta dyraste blocket",
       "description": "Hittar det dyraste sammanhängande tidsfönstret med en given varaktighet. Användbart för att identifiera topprisperioder som bör undvikas. Returnerar det dyraste fönstret med start-/sluttider och prisstatistik.",
       "sections": {
         "search_range": {
@@ -6141,7 +6141,7 @@
       }
     },
     "find_cheapest_hours": {
-      "name": "Hitta billigaste timmarna (Experimentell)",
+      "name": "Hitta billigaste timmarna",
       "description": "Hittar de billigaste intervallen för en given total varaktighet, inte nödvändigtvis sammanhängande. Designat för flexibla laster: batteriladdning, elbil, varmvattenberedare. Returnerar ett schema av intervaller grupperade i sammanhängande segment.",
       "sections": {
         "search_range": {
@@ -6269,7 +6269,7 @@
       }
     },
     "find_most_expensive_hours": {
-      "name": "Hitta dyraste timmarna (Experimentell)",
+      "name": "Hitta dyraste timmarna",
       "description": "Hittar de dyraste intervallen för en given total varaktighet, inte nödvändigtvis sammanhängande. Användbart för att identifiera topprisperioder som bör undvikas. Returnerar ett schema av intervaller grupperade i sammanhängande segment.",
       "sections": {
         "search_range": {
@@ -6397,7 +6397,7 @@
       }
     },
     "find_cheapest_schedule": {
-      "name": "Hitta billigaste schema (Experimentell)",
+      "name": "Hitta billigaste schema",
       "description": "Schemalaggar flera apparater optimalt utan tidsoeverlapp. Varje uppgift tilldelas det billigaste tillgaengliga sammanhangande tidsfoenster.",
       "sections": {
         "search_range": {

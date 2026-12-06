@@ -5893,7 +5893,7 @@
       }
     },
     "find_cheapest_block": {
-      "name": "Finn billigste blokk (Eksperimentell)",
+      "name": "Finn billigste blokk",
       "description": "Finner det billigste sammenhengende tidsvinduet med en gitt varighet. Designet for apparatplanlegging: oppvaskmaskin, vaskemaskin, tørketrommel osv. Returnerer det billigste vinduet med start-/sluttider og prisstatistikk.",
       "sections": {
         "search_range": {
@@ -6017,7 +6017,7 @@
       }
     },
     "find_most_expensive_block": {
-      "name": "Finn dyreste blokk (Eksperimentell)",
+      "name": "Finn dyreste blokk",
       "description": "Finner det dyreste sammenhengende tidsvinduet med en gitt varighet. Nyttig for å identifisere topprisperioder som bør unngås. Returnerer det dyreste vinduet med start-/sluttider og prisstatistikk.",
       "sections": {
         "search_range": {
@@ -6141,7 +6141,7 @@
       }
     },
     "find_cheapest_hours": {
-      "name": "Finn billigste timer (Eksperimentell)",
+      "name": "Finn billigste timer",
       "description": "Finner de billigste intervallene for en gitt total varighet, ikke nødvendigvis sammenhengende. Designet for fleksible laster: batterilading, elbil, varmtvannsbereder. Returnerer en tidsplan med intervaller gruppert i sammenhengende segmenter.",
       "sections": {
         "search_range": {
@@ -6269,7 +6269,7 @@
       }
     },
     "find_most_expensive_hours": {
-      "name": "Finn dyreste timer (Eksperimentell)",
+      "name": "Finn dyreste timer",
       "description": "Finner de dyreste intervallene for en gitt total varighet, ikke nødvendigvis sammenhengende. Nyttig for å identifisere topprisperioder som bør unngås. Returnerer en tidsplan med intervaller gruppert i sammenhengende segmenter.",
       "sections": {
         "search_range": {
@@ -6397,7 +6397,7 @@
       }
     },
     "find_cheapest_schedule": {
-      "name": "Finn billigste tidsplan (Eksperimentell)",
+      "name": "Finn billigste tidsplan",
       "description": "Planlegger flere apparater optimalt uten tidsoverlapp. Hver oppgave tildeles det billigste tilgjengelige sammenhengende tidsvinduet.",
       "sections": {
         "search_range": {
