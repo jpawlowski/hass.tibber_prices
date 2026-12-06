@@ -17,7 +17,7 @@ from pytest_homeassistant.common import MockConfigEntry
 import yaml
 
 from custom_components.tibber_prices.const import CONF_HEADLESS, DOMAIN, INTEGRATION_VERSION
-from custom_components.tibber_prices.device import (
+from custom_components.tibber_prices.entity_utils.device import (
     HEADLESS_VIEW_MODEL_ID,
     LIVE_MODEL_ID,
     VIEW_MODEL_ID,
@@ -29,6 +29,7 @@ from custom_components.tibber_prices.device import (
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.entity import EntityDescription
 
 HOME_ID = "c70dcbe5-4485-4821-933d-a8a86452737b"
 HOME_DEVICE_ID = "home-device-id"
@@ -39,7 +40,7 @@ _real_lookup = dr.async_get_device_id_by_identifier
 def home_device_lookup() -> Iterator[Mock]:
     """Answer the home device lookup a view device makes, without a device registry."""
     with patch(
-        "custom_components.tibber_prices.device.dr.async_get_device_id_by_identifier",
+        "custom_components.tibber_prices.entity_utils.device.dr.async_get_device_id_by_identifier",
         return_value=HOME_DEVICE_ID,
     ) as lookup:
         yield lookup
@@ -308,7 +309,9 @@ def test_all_platforms_share_one_device() -> None:
     """
     from custom_components.tibber_prices.entity import TibberPricesEntity  # noqa: PLC0415
     from custom_components.tibber_prices.number.core import TibberPricesConfigNumber  # noqa: PLC0415
+    from custom_components.tibber_prices.number.definitions import NUMBER_ENTITY_DESCRIPTIONS  # noqa: PLC0415
     from custom_components.tibber_prices.switch.core import TibberPricesConfigSwitch  # noqa: PLC0415
+    from custom_components.tibber_prices.switch.definitions import SWITCH_ENTITY_DESCRIPTIONS  # noqa: PLC0415
 
     coordinator = _make_coordinator(
         entry_data={
@@ -317,19 +320,13 @@ def test_all_platforms_share_one_device() -> None:
         }
     )
 
-    number = TibberPricesConfigNumber.__new__(TibberPricesConfigNumber)
-    switch = TibberPricesConfigSwitch.__new__(TibberPricesConfigSwitch)
-    number.coordinator = coordinator
-    switch.coordinator = coordinator
-    number.subentry = None
-    switch.subentry = None
-    number._setup_device_info()  # noqa: SLF001
-    switch._setup_device_info()  # noqa: SLF001
+    number = TibberPricesConfigNumber(coordinator, NUMBER_ENTITY_DESCRIPTIONS[0])
+    switch = TibberPricesConfigSwitch(coordinator, SWITCH_ENTITY_DESCRIPTIONS[0])
 
-    entity = TibberPricesEntity(coordinator)
+    entity = TibberPricesEntity(coordinator, EntityDescription(key="sensor_like"))
 
-    assert entity.device_info == number._attr_device_info  # noqa: SLF001
-    assert entity.device_info == switch._attr_device_info  # noqa: SLF001
+    assert entity.device_info == number.device_info
+    assert entity.device_info == switch.device_info
     assert entity.device_info == build_device_info(coordinator)
 
 
@@ -380,7 +377,9 @@ async def test_view_device_links_to_the_registered_home_device(hass: HomeAssista
     coordinator.config_entry = entry
     registry = dr.async_get(hass)
 
-    with patch("custom_components.tibber_prices.device.dr.async_get_device_id_by_identifier", wraps=_real_lookup):
+    with patch(
+        "custom_components.tibber_prices.entity_utils.device.dr.async_get_device_id_by_identifier", wraps=_real_lookup
+    ):
         home = registry.async_get_or_create_from_info(
             config_entry_id=entry.entry_id, device_info=build_device_info(coordinator)
         )

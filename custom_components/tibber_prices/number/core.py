@@ -9,9 +9,9 @@ options flow setting for period calculations.
 import logging
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import get_attribution, get_translation
-from custom_components.tibber_prices.device import build_device_info, entity_unique_id
-from homeassistant.components.number import NumberEntity, RestoreNumber
+from custom_components.tibber_prices.const import get_translation
+from custom_components.tibber_prices.entity import TibberPricesConfigEntity
+from homeassistant.components.number import RestoreNumber
 from homeassistant.core import callback
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class TibberPricesConfigNumber(RestoreNumber, NumberEntity):
+class TibberPricesConfigNumber(TibberPricesConfigEntity, RestoreNumber):
     """
     A number entity for configuring period calculation settings at runtime.
 
@@ -34,7 +34,6 @@ class TibberPricesConfigNumber(RestoreNumber, NumberEntity):
     The entity restores its value after Home Assistant restart.
     """
 
-    _attr_has_entity_name = True
     entity_description: TibberPricesNumberEntityDescription
 
     # Exclude all attributes from recorder history - config entities don't need history
@@ -59,28 +58,10 @@ class TibberPricesConfigNumber(RestoreNumber, NumberEntity):
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the config number entity."""
-        self.coordinator = coordinator
-        self.entity_description = entity_description
-        self.subentry = subentry
-
-        # Set unique ID
-        self._attr_unique_id = entity_unique_id(
-            coordinator.config_entry.unique_id or coordinator.config_entry.entry_id,
-            entity_description.key,
-            subentry,
-        )
+        super().__init__(coordinator, entity_description, subentry)
 
         # Initialize with None - will be set in async_added_to_hass
         self._attr_native_value: float | None = None
-
-        self._attr_attribution = get_attribution(coordinator.hass.config.language or "en")
-
-        # Setup device info
-        self._setup_device_info()
-
-    def _setup_device_info(self) -> None:
-        """Set up device information (shared across all platforms - see device.py)."""
-        self._attr_device_info = build_device_info(self.coordinator, self.subentry)
 
     async def async_added_to_hass(self) -> None:
         """Handle entity which was added to Home Assistant."""
@@ -162,6 +143,7 @@ class TibberPricesConfigNumber(RestoreNumber, NumberEntity):
 
         # Trigger period recalculation (same path as options update)
         await self.coordinator.async_handle_config_override_update()
+        self.async_write_ha_state()
 
         _LOGGER.debug(
             "Updated %s to %s, triggered period recalculation",

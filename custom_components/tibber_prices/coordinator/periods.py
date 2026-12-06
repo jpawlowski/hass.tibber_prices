@@ -127,6 +127,11 @@ class TibberPricesPeriodCalculator:
         prefixed_message = f"{self._log_prefix} {message}"
         getattr(_LOGGER, level)(prefixed_message, *args, **kwargs)
 
+    @property
+    def has_cached_periods(self) -> bool:
+        """Return True if a period calculation result is cached."""
+        return self._cached_periods is not None
+
     def invalidate_config_cache(self) -> None:
         """Invalidate config cache when options change."""
         self._config_cache_valid = False

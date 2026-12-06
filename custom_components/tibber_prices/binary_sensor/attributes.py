@@ -1,11 +1,12 @@
 """Attribute builders for binary sensors."""
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.const import get_display_unit_factor
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.entity_utils import add_icon_color_attribute
-from custom_components.tibber_prices.sensor.attributes.metadata import _find_current_segment_in_data
+from custom_components.tibber_prices.entity_utils import add_description_attributes, add_icon_color_attribute
+from custom_components.tibber_prices.entity_utils.helpers import find_current_segment_in_data
 
 # Constants for price display conversion
 _SUBUNIT_FACTOR = 100  # Conversion factor for subunit currency (ct/øre)
@@ -18,8 +19,6 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
     from homeassistant.core import HomeAssistant
 
@@ -40,7 +39,7 @@ def get_current_phase_type(coordinator_data: dict, *, time: TibberPricesTimeServ
     """
     if not coordinator_data:
         return None
-    current_index, segments = _find_current_segment_in_data(coordinator_data, time=time)
+    current_index, segments = find_current_segment_in_data(coordinator_data, time=time)
     if current_index is None or segments is None:
         return None
     return segments[current_index].get("type")
@@ -60,7 +59,7 @@ def get_phase_attributes(coordinator_data: dict, *, time: TibberPricesTimeServic
     """
     if not coordinator_data:
         return None
-    current_index, segments = _find_current_segment_in_data(coordinator_data, time=time)
+    current_index, segments = find_current_segment_in_data(coordinator_data, time=time)
     if current_index is None or segments is None:
         return None
 
@@ -376,8 +375,6 @@ def add_period_count_attributes(
         if hasattr(start, "date"):
             period_date = start.date()
         else:
-            from datetime import datetime  # noqa: PLC0415
-
             period_date = datetime.fromisoformat(str(start)).date()
 
         if period_date == today:
@@ -612,8 +609,6 @@ def build_sync_extra_state_attributes(
     add_icon_color_attribute(attributes, entity_key, is_on=is_on)
 
     # Add description attributes (always last, via central utility)
-    from custom_components.tibber_prices.entity_utils import add_description_attributes  # noqa: PLC0415
-
     add_description_attributes(
         attributes,
         "binary_sensor",

@@ -1,6 +1,8 @@
 """Calculator for home metadata, metering point, and subscription data."""
 
+from custom_components.tibber_prices.entity_utils.helpers import find_current_segment_in_data
 from custom_components.tibber_prices.sensor.helpers import normalize_enum_state
+from homeassistant.util.dt import parse_datetime
 
 from .base import TibberPricesBaseCalculator
 
@@ -183,44 +185,10 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
         return tomorrow_segments[0].get("type")
 
     def _find_current_segment(self) -> tuple[int, list[dict]] | tuple[None, None]:
-        """
-        Find the currently active segment in today's day pattern.
-
-        Returns:
-            Tuple of (current_index, segments) or (None, None) if unavailable.
-
-        """
+        """Find the currently active segment in today's day pattern, or (None, None)."""
         if not self.coordinator.data:
             return None, None
-
-        day_patterns = self.coordinator.data.get("dayPatterns")
-        if not day_patterns:
-            return None, None
-
-        today_data = day_patterns.get("today")
-        if not today_data:
-            return None, None
-
-        segments: list[dict] | None = today_data.get("segments")
-        if not segments:
-            return None, None
-
-        from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
-        now = self.coordinator.time.now()
-        current_index: int | None = None
-        for i, segment in enumerate(segments):
-            seg_start_str: str | None = segment.get("start")
-            if not seg_start_str:
-                continue
-            seg_start = parse_datetime(seg_start_str)
-            if seg_start is not None and now >= seg_start:
-                current_index = i
-
-        if current_index is None:
-            return None, None
-
-        return current_index, segments
+        return find_current_segment_in_data(self.coordinator.data, time=self.coordinator.time)
 
     def get_price_phase_timing_value(self, value_type: str) -> object:
         """
@@ -246,8 +214,6 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
             end_str: str | None = seg.get("end")
             if not end_str:
                 return None
-            from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
             return parse_datetime(end_str)
 
         if value_type == "remaining_minutes":
@@ -262,8 +228,6 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
             end_str = seg.get("end")
             if not start_str or not end_str:
                 return None
-            from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
             start_dt = parse_datetime(start_str)
             end_dt = parse_datetime(end_str)
             if start_dt is None or end_dt is None:
@@ -275,8 +239,6 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
             end_str = seg.get("end")
             if not start_str or not end_str:
                 return 0
-            from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
             start_dt = parse_datetime(start_str)
             end_dt = parse_datetime(end_str)
             if start_dt is None or end_dt is None:
@@ -332,8 +294,6 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
                 if not start_str:
                     continue
                 if value_type == "start_time":
-                    from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
                     return parse_datetime(start_str)
                 if value_type == "in_minutes":
                     return self.coordinator.time.minutes_until_rounded(start_str)

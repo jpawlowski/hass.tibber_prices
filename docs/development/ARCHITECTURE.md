@@ -19,9 +19,7 @@ custom_components/tibber_prices/
 ├── config_flow.py           # Discovery shim; the flow lives in config_flow_handler/
 ├── const.py                 # Constants, option keys, currency helpers, translation loading and cache
 ├── data.py                  # Runtime data types
-├── device.py                # build_device_info(), the one DeviceInfo every entity of an entry uses
 ├── diagnostics.py           # Redacted diagnostics
-├── entity.py                # TibberPricesEntity, base of every entity
 ├── migrations.py            # One-time upgrades: entity key renames, entry versions, confirmable notices
 ├── repairs.py               # Fix flows of the repair issues
 ├── time_travel.py           # Helpers for time-travel subentries
@@ -44,7 +42,8 @@ custom_components/tibber_prices/
 ├── sensor/                  # core.py, definitions.py, value_getters.py, calculators/, attributes/
 ├── binary_sensor/           # core.py, definitions.py, attributes.py
 ├── number/, switch/         # Runtime overrides of period settings
-├── entity_utils/            # Shared attribute, icon, colour and window helpers
+├── entity/                  # TibberPricesEntity (base.py), base of every entity
+├── entity_utils/            # device.py (the one DeviceInfo of an entry), attribute, icon, colour and window helpers
 ├── utils/                   # Pure functions: price.py, average.py, trend.py, day_outlook.py, subscription.py, …
 ├── service_actions/         # One module per action; charging/ holds the plan_charging solver
 ├── frontend/                # The bundled dashboard cards (frontend/cards/)
@@ -99,8 +98,8 @@ Prices are never used raw: entities, periods and actions all rely on the enriche
 
 ### API client
 
-`api/client.py` talks to Tibber's GraphQL API with Home Assistant's shared aiohttp session, retries transient errors
-and maps failures to the exceptions in `api/exceptions.py`. `api/queries.py` defines the query types:
+`api/client.py` talks to Tibber's GraphQL API with Home Assistant's shared aiohttp session and maps failures to the
+exceptions in `api/exceptions.py` without retrying; the coordinator's next update is the retry. `api/queries.py` defines the query types:
 `PRICE_INFO` for recent prices, `PRICE_INFO_RANGE` for anything older than the window that query covers, and `USER`.
 Which one a request needs is decided in `coordinator/interval_pool/routing.py` against real time, because the
 boundary belongs to Tibber's API, not to the clock of a view.

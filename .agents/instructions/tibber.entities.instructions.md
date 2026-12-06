@@ -1,13 +1,13 @@
 ---
 name: "Tibber Entities"
 description: "Attribute declarations, recorder exclusions, timestamp, sensor calculators, rolling hour, key renames"
-applyTo: "custom_components/tibber_prices/sensor/**, custom_components/tibber_prices/binary_sensor/**, custom_components/tibber_prices/number/**, custom_components/tibber_prices/switch/**, custom_components/tibber_prices/entity.py, custom_components/tibber_prices/entity_utils/**, custom_components/tibber_prices/utils/attribute_specs.py"
+applyTo: "custom_components/tibber_prices/sensor/**, custom_components/tibber_prices/binary_sensor/**, custom_components/tibber_prices/number/**, custom_components/tibber_prices/switch/**, custom_components/tibber_prices/entity/**, custom_components/tibber_prices/entity_utils/**, custom_components/tibber_prices/utils/attribute_specs.py"
 paths:
   - "custom_components/tibber_prices/sensor/**"
   - "custom_components/tibber_prices/binary_sensor/**"
   - "custom_components/tibber_prices/number/**"
   - "custom_components/tibber_prices/switch/**"
-  - "custom_components/tibber_prices/entity.py"
+  - "custom_components/tibber_prices/entity/**"
   - "custom_components/tibber_prices/entity_utils/**"
   - "custom_components/tibber_prices/utils/attribute_specs.py"
 ---

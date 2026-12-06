@@ -615,7 +615,7 @@ def get_best_price_schema(
     # Build section schemas with optional override warnings
     period_warning = get_section_override_warning("best_price", "period_settings", overrides, translations) or {}
     period_fields: dict[probatio.Optional | probatio.Required, Any] = {
-        **period_warning,  # type: ignore[misc]
+        **period_warning,
         probatio.Optional(
             CONF_BEST_PRICE_MIN_PERIOD_LENGTH,
             default=min_period_length,
@@ -658,7 +658,7 @@ def get_best_price_schema(
         get_section_override_warning("best_price", "flexibility_settings", overrides, translations) or {}
     )
     flexibility_fields: dict[probatio.Optional | probatio.Required, Any] = {
-        **flexibility_warning,  # type: ignore[misc]
+        **flexibility_warning,
         probatio.Optional(
             CONF_BEST_PRICE_FLEX,
             default=best_price_flex,
@@ -689,7 +689,7 @@ def get_best_price_schema(
         get_section_override_warning("best_price", "relaxation_and_target_periods", overrides, translations) or {}
     )
     relaxation_fields: dict[probatio.Optional | probatio.Required, Any] = {
-        **relaxation_warning,  # type: ignore[misc]
+        **relaxation_warning,
         probatio.Optional(
             CONF_ENABLE_MIN_PERIODS_BEST,
             default=enable_min_periods,
@@ -839,7 +839,7 @@ def get_peak_price_schema(
     # Build section schemas with optional override warnings
     period_warning = get_section_override_warning("peak_price", "period_settings", overrides, translations) or {}
     period_fields: dict[probatio.Optional | probatio.Required, Any] = {
-        **period_warning,  # type: ignore[misc]
+        **period_warning,
         probatio.Optional(
             CONF_PEAK_PRICE_MIN_PERIOD_LENGTH,
             default=min_period_length,
@@ -882,7 +882,7 @@ def get_peak_price_schema(
         get_section_override_warning("peak_price", "flexibility_settings", overrides, translations) or {}
     )
     flexibility_fields: dict[probatio.Optional | probatio.Required, Any] = {
-        **flexibility_warning,  # type: ignore[misc]
+        **flexibility_warning,
         probatio.Optional(
             CONF_PEAK_PRICE_FLEX,
             default=peak_price_flex,
@@ -913,7 +913,7 @@ def get_peak_price_schema(
         get_section_override_warning("peak_price", "relaxation_and_target_periods", overrides, translations) or {}
     )
     relaxation_fields: dict[probatio.Optional | probatio.Required, Any] = {
-        **relaxation_warning,  # type: ignore[misc]
+        **relaxation_warning,
         probatio.Optional(
             CONF_ENABLE_MIN_PERIODS_PEAK,
             default=enable_min_periods,

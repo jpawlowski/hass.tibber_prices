@@ -120,7 +120,7 @@ def _auto_migrate_entity_keys(
 
     for entity_entry in entry_entities:
         # Entities of a time-travel view carry the subentry in their unique_id
-        # (see device.entity_unique_id) - strip that too, so key renames reach
+        # (see entity_unique_id in entity_utils/device.py) - strip that too, so key renames reach
         # the views as well and not just the live entities.
         prefix = f"{entry.entry_id}_"
         if entity_entry.config_subentry_id:

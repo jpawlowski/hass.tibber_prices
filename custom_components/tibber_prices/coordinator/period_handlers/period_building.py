@@ -5,6 +5,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.const import PRICE_LEVEL_CHEAP, PRICE_LEVEL_MAPPING, PRICE_LEVEL_VERY_CHEAP
+from custom_components.tibber_prices.utils.price import calculate_coefficient_of_variation
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
@@ -16,7 +17,16 @@ from .level_filtering import (
     check_interval_criteria,
     compute_geometric_flex_bonus,
 )
-from .types import CROSS_DAY_OVERNIGHT_VALIDATION_HOUR, TibberPricesIntervalCriteria
+from .types import (
+    CROSS_DAY_EARLY_MORNING_HOUR,
+    CROSS_DAY_MAX_BRIDGE_GAP_INTERVALS,
+    CROSS_DAY_OVERNIGHT_VALIDATION_HOUR,
+    CROSS_DAY_SUPERSESSION_START_HOUR,
+    PEAK_MIN_PREMIUM_ABOVE_AVG_PCT,
+    PERIOD_MAX_CV,
+    SUPERSESSION_PRICE_IMPROVEMENT_PCT,
+    TibberPricesIntervalCriteria,
+)
 
 _LOGGER = logging.getLogger(__name__)
 _LOGGER_DETAILS = logging.getLogger(__name__ + ".details")
@@ -738,12 +748,6 @@ def filter_superseded_periods(
     genuine high-price windows when viewed across the day boundary.
 
     """
-    from .types import (  # noqa: PLC0415
-        CROSS_DAY_EARLY_MORNING_HOUR,
-        CROSS_DAY_SUPERSESSION_START_HOUR,
-        SUPERSESSION_PRICE_IMPROVEMENT_PCT,
-    )
-
     _LOGGER.debug(
         "filter_superseded_periods called: %d periods, reverse_sort=%s",
         len(period_summaries) if period_summaries else 0,
@@ -814,8 +818,6 @@ def filter_weak_peak_periods(
     cheap periods near the daily average are still useful for scheduling.
 
     """
-    from .types import CROSS_DAY_OVERNIGHT_VALIDATION_HOUR, PEAK_MIN_PREMIUM_ABOVE_AVG_PCT  # noqa: PLC0415
-
     if not period_summaries:
         return period_summaries
 
@@ -1005,10 +1007,6 @@ def extend_periods_across_midnight(
         Updated list of period summaries with bridges applied
 
     """
-    from custom_components.tibber_prices.utils.price import calculate_coefficient_of_variation  # noqa: PLC0415
-
-    from .types import CROSS_DAY_MAX_BRIDGE_GAP_INTERVALS, PERIOD_MAX_CV  # noqa: PLC0415
-
     if not period_summaries or len(period_summaries) < 2 or not all_prices:
         return period_summaries
 

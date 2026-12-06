@@ -27,7 +27,7 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, needs_tomorrow_data
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
-from custom_components.tibber_prices.device import entity_unique_id
+from custom_components.tibber_prices.entity_utils.device import entity_unique_id
 from custom_components.tibber_prices.time_travel import (
     MODE_DAYS,
     MODE_YEARLY,
@@ -324,33 +324,6 @@ def test_needs_tomorrow_data_uses_reference_time() -> None:
 
     assert on_31st is False
     assert on_1st is True
-
-
-@pytest.mark.unit
-def test_shared_api_client_keeps_real_time() -> None:
-    """
-    Test a view never puts its shifted clock on the shared API client.
-
-    Scenario: A time-travel coordinator propagates its TimeService.
-    Expected: The API client is left alone. It is shared with the live entry and
-        uses its clock only for request spacing - a clock days in the past would
-        make "time since last request" negative and stall the client for days.
-    """
-    from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator  # noqa: PLC0415
-
-    coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
-    coordinator.api = Mock(time="real-time-service")
-    coordinator._price_data_manager = Mock()  # noqa: SLF001
-    coordinator._data_transformer = Mock()  # noqa: SLF001
-    coordinator._period_calculator = Mock()  # noqa: SLF001
-    coordinator.interval_pool = Mock()
-    coordinator.is_time_travel = True
-
-    shifted = TibberPricesTimeService(reference_time=datetime(2026, 7, 31, 12, 0, tzinfo=TZ))
-    TibberPricesDataUpdateCoordinator._propagate_time_service(coordinator, shifted)  # noqa: SLF001
-
-    assert coordinator.api.time == "real-time-service"
-    coordinator.interval_pool.set_time_service.assert_called_once_with(shifted)
 
 
 @pytest.mark.unit
@@ -728,7 +701,7 @@ def test_view_title_is_built_on_the_home_device_name() -> None:
     from unittest.mock import MagicMock  # noqa: PLC0415
 
     from custom_components.tibber_prices.config_flow_handler.subentry_flow import TibberPricesSubentryFlowHandler  # noqa: PLC0415
-    from custom_components.tibber_prices.device import build_device_info  # noqa: PLC0415
+    from custom_components.tibber_prices.entity_utils.device import build_device_info  # noqa: PLC0415
 
     entry_data = {
         "home_id": "home-1",
@@ -780,7 +753,7 @@ def test_create_time_service_resolves_against_the_shifted_clock() -> None:
 
     Scenario: A view with a -3h fine-tuning offset, real time just after real
         midnight (00:30).
-    Expected: `_create_time_service()` returns a clock that is still on the
+    Expected: `_time_service_for()` returns a clock that is still on the
         previous shifted day - it has not caught up to its own midnight yet,
         because the -3h offset delays that by three hours. This is the exact
         link between `dt_util.now()` and the "now" that midnight-turnover
@@ -791,12 +764,11 @@ def test_create_time_service_resolves_against_the_shifted_clock() -> None:
 
     coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
     coordinator._time_shift = TimeShift(days=-7, hours=-3)  # noqa: SLF001
-    coordinator._cached_user_data = None  # noqa: SLF001
     coordinator._home_id = ""  # noqa: SLF001
 
     real_now = datetime(2026, 8, 23, 0, 30, tzinfo=UTC)
     with patch("custom_components.tibber_prices.coordinator.core.dt_util.now", return_value=real_now):
-        time_service = TibberPricesDataUpdateCoordinator._create_time_service(coordinator)  # noqa: SLF001
+        time_service = TibberPricesDataUpdateCoordinator._time_service_for(coordinator, None)  # noqa: SLF001
 
     assert time_service.now() == datetime(2026, 8, 15, 21, 30, tzinfo=UTC)
 
@@ -819,11 +791,12 @@ def test_view_midnight_arrives_late_when_shifted_by_hours() -> None:
 
     coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
     coordinator._time_shift = TimeShift(days=-7, hours=-3)  # noqa: SLF001
-    coordinator._cached_user_data = None  # noqa: SLF001
     coordinator._home_id = ""  # noqa: SLF001
     coordinator._midnight_handler = TibberPricesMidnightHandler()  # noqa: SLF001
 
-    create_time_service = TibberPricesDataUpdateCoordinator._create_time_service.__get__(coordinator)  # noqa: SLF001
+    def create_time_service() -> Any:
+        return TibberPricesDataUpdateCoordinator._time_service_for(coordinator, None)  # noqa: SLF001
+
     check_turnover_needed = TibberPricesDataUpdateCoordinator._check_midnight_turnover_needed.__get__(coordinator)  # noqa: SLF001
 
     def _turnover_needed_at(real_time: datetime) -> bool:
@@ -852,7 +825,7 @@ def test_view_title_keeps_a_parenthesis_in_the_home_name() -> None:
         the first " (" onwards to trim a suffix off the entry title, which cut such
         a nickname down to "Haus".
     """
-    from custom_components.tibber_prices.device import home_display_name  # noqa: PLC0415
+    from custom_components.tibber_prices.entity_utils.device import home_display_name  # noqa: PLC0415
 
     parent_entry = Mock()
     parent_entry.data = {"home_id": "home-1", "home_data": {"appNickname": "Haus (Ferien)"}}

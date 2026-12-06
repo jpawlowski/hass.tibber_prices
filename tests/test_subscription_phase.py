@@ -9,6 +9,7 @@ After ``validTo`` the entities stay on the last day of the contract.
 """
 
 from datetime import datetime, timedelta
+from types import MethodType
 from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
 
@@ -297,7 +298,8 @@ def _coordinator_stub(subscription: dict | None) -> Mock:
     stub = Mock()
     stub._time_shift = TimeShift()  # noqa: SLF001
     stub._home_id = HOME_ID  # noqa: SLF001
-    stub._cached_user_data = _user_data(subscription)  # noqa: SLF001
+    stub.cached_user_data = _user_data(subscription)
+    stub._time_service_for = MethodType(TibberPricesDataUpdateCoordinator._time_service_for, stub)  # noqa: SLF001
     stub._price_data_manager.subscription = subscription  # noqa: SLF001
     return stub
 
@@ -361,9 +363,9 @@ def _lifecycle_coordinator(phase: str) -> Mock:
     coordinator.time = Mock()
     coordinator.time.now.return_value = NOW
     coordinator.time.as_local.side_effect = lambda dt: dt
-    coordinator._is_fetching = False  # noqa: SLF001
+    coordinator.is_fetching = False
     coordinator.last_exception = None
-    coordinator._last_price_update = None  # noqa: SLF001
+    coordinator.last_successful_update = None
     coordinator.subscription_phase = phase
     return coordinator
 
@@ -436,3 +438,18 @@ def test_config_flow_accepts_future_subscription_without_status() -> None:
     home = {"currentSubscription": {"status": None, "validFrom": "2099-01-01T00:00:00+01:00"}}
     assert TibberPricesConfigFlowHandler._get_subscription_status(home) == "future"  # noqa: SLF001
     assert TibberPricesConfigFlowHandler._get_subscription_status({"currentSubscription": {"status": None}}) == "none"  # noqa: SLF001
+
+
+@pytest.mark.unit
+async def test_rate_limit_without_cache_reaches_the_coordinator_unchanged() -> None:
+    """Without a cached copy a rate limit keeps its type and retry_after, so the repair issue counts it."""
+    from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientRateLimitError  # noqa: PLC0415 - matches this module's other review follow-ups
+
+    manager = _manager()
+    error = TibberPricesApiClientRateLimitError(retry_after=60)
+    manager.api.async_get_viewer_details = AsyncMock(side_effect=error)
+
+    with pytest.raises(TibberPricesApiClientRateLimitError) as raised:
+        await manager._ensure_user_data(NOW)  # noqa: SLF001
+
+    assert raised.value is error

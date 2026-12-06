@@ -14,7 +14,7 @@ Every sensor and binary sensor description lists its attributes with `attribute(
 the declarations live in `sensor/attribute_sets.py` and `binary_sensor/definitions.py`. An attribute is left out of
 the recorder unless it is declared `history=True`, so a new attribute cannot fill the database by accident.
 
-The set is applied per entity, not per class: `TibberPricesEntity._apply_recorder_exclusions()` in `entity.py` adds
+The set is applied per entity, not per class: `TibberPricesEntity._apply_recorder_exclusions()` in `entity/base.py` adds
 `excluded_keys(description)` to Home Assistant's `_state_info["unrecorded_attributes"]`, called from the entities'
 `async_added_to_hass` in `sensor/core.py` and `binary_sensor/core.py`. That lets one key mean different things on
 different entities of the same class — the price phase binary sensors leave out `start` and `end`, the best and peak
@@ -23,7 +23,7 @@ out the attribute of that average. Why the private attribute and not the documen
 `_unrecorded_attributes`: [the decision record](decisions/20261123-recorder-exclusions-per-entity.md).
 
 An attribute an entity exposes without declaring it is reported by `report_undeclared()` and excluded from then on
-(`_screen_attributes()` in `entity.py`); in tests it raises. The chart export's service result (`open_attributes`)
+(`_screen_attributes()` in `entity/base.py`); in tests it raises. The chart export's service result (`open_attributes`)
 is excluded the same way, without a report.
 
 Numbers and switches expose only `description` and Home Assistant's own capability attributes, and keep a class-level

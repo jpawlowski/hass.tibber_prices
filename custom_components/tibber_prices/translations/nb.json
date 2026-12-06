@@ -113,7 +113,6 @@
       "initiate_flow": {
         "user": "Opprett tidsreisevisning"
       },
-      "title": "Opprett tidsreisevisning",
       "step": {
         "user": {
           "title": "Velg forskyvningsmodus",
@@ -5505,9 +5504,6 @@
     "end_before_start": {
       "message": "Sluttidspunktet ({search_end}) må være etter starttidspunktet ({search_start}). Sjekk tid-parameterne og eventuelle day-offsets."
     },
-    "price_fetch_failed": {
-      "message": "Kunne ikke hente prisdata for det forespurte søkeområdet."
-    },
     "invalid_search_scope": {
       "message": "Ugyldig søkeområde. Gyldige verdier er: today, tomorrow, remaining_today, next_24h, next_48h."
     },
@@ -5638,7 +5634,7 @@
   "services": {
     "get_price": {
       "name": "Hent prisdata",
-      "description": "Hent prisdata for et spesifikt tidsrom med automatisk ruting. Utviklings- og testtjeneste for price_info_for_range API-funksjonen. Bruker automatisk PRICE_INFO, PRICE_INFO_RANGE eller begge basert på tidsromgrensen.",
+      "description": "Hent prisdata for et spesifikt tidsrom med automatisk ruting. Tjeneste for utvikling og testing. Bruker automatisk PRICE_INFO, PRICE_INFO_RANGE eller begge basert på tidsromgrensen.",
       "fields": {
         "entry_id": {
           "name": "Oppførings-ID",

@@ -20,10 +20,10 @@ import probatio
 from custom_components.tibber_prices.const import DOMAIN
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
-from homeassistant.util import dt as dt_util
+from homeassistant.helpers.redact import partial_redact
 
 from .entity_resolver import or_entity_ref, resolve_entity_references
-from .helpers import async_fetch_service_intervals, resolve_service_target
+from .helpers import async_fetch_service_intervals, localize_to_home_tz, resolve_home_timezone, resolve_service_target
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
@@ -45,15 +45,6 @@ GET_PRICE_SERVICE_SCHEMA = probatio.Schema(
         probatio.Required("end_time"): or_entity_ref(cv.datetime),
     }
 )
-
-
-def _raise_user_data_error() -> None:
-    """Raise user data not available error."""
-    msg = "User data not available"
-    raise ServiceValidationError(
-        translation_domain=DOMAIN,
-        translation_key="user_data_not_available",
-    ) from ValueError(msg)
 
 
 async def handle_get_price(call: ServiceCall) -> ServiceResponse:
@@ -96,46 +87,9 @@ async def handle_get_price(call: ServiceCall) -> ServiceResponse:
             translation_key="missing_home_id",
         )
 
-    # Get API client from coordinator
-    api_client = coordinator.api
-
-    # Get user data (needed for timezone) - coordinator doesn't expose this publicly yet
-    user_data = coordinator._cached_user_data  # noqa: SLF001
-
-    if not user_data:
-        _raise_user_data_error()
-
-    # Extract home timezone from user_data
-    home_timezone = None
-    if user_data and "viewer" in user_data:
-        for home in user_data["viewer"].get("homes", []):
-            if home.get("id") == home_id:
-                home_timezone = home.get("timeZone")
-                break
-
-    if not home_timezone:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="timezone_not_found",
-        )
-
-    # Ensure times are timezone-aware using HOME timezone (not HA server timezone!)
-    # CRITICAL TWO-STEP PROCESS:
-    # 1. GUI gives us naive datetime in HA SERVER timezone → localize to HA timezone
-    # 2. Convert from HA timezone to HOME timezone (Tibber home location)
-    home_tz = ZoneInfo(home_timezone)
-
-    if start_time.tzinfo is None:
-        # Step 1: Localize to HA server timezone
-        start_time = dt_util.as_local(start_time)
-    # Step 2: Convert to home timezone
-    start_time = start_time.astimezone(home_tz)
-
-    if end_time.tzinfo is None:
-        # Step 1: Localize to HA server timezone
-        end_time = dt_util.as_local(end_time)
-    # Step 2: Convert to home timezone
-    end_time = end_time.astimezone(home_tz)
+    home_tz = ZoneInfo(resolve_home_timezone(coordinator, home_id))
+    start_time = localize_to_home_tz(start_time, home_tz)
+    end_time = localize_to_home_tz(end_time, home_tz)
 
     # Validate: end must be after start
     if end_time <= start_time:
@@ -144,10 +98,10 @@ async def handle_get_price(call: ServiceCall) -> ServiceResponse:
             translation_key="end_before_start",
         )
 
-    _LOGGER.info(
+    _LOGGER.debug(
         "get_price service called: entry_id=%s, home_id=%s, range=%s to %s",
         entry_id,
-        home_id,
+        partial_redact(home_id),
         start_time,
         end_time,
     )
@@ -159,8 +113,8 @@ async def handle_get_price(call: ServiceCall) -> ServiceResponse:
     # instead of raising. Single-home architecture: pool knows its home_id.
     price_info, fetch_ok = await async_fetch_service_intervals(
         pool,
-        api_client=api_client,
-        user_data=user_data,
+        api_client=coordinator.api,
+        user_data=coordinator.cached_user_data,
         start_time=start_time,
         end_time=end_time,
         service_label="get_price",

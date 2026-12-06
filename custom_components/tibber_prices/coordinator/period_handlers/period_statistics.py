@@ -17,7 +17,12 @@ from custom_components.tibber_prices.utils.price import (
     calculate_volatility_level,
 )
 
-from .types import LOW_PRICE_QUALITY_BYPASS_THRESHOLD, PERIOD_MAX_CV
+from .types import (
+    LOW_PRICE_QUALITY_BYPASS_THRESHOLD,
+    PERIOD_MAX_CV,
+    TibberPricesPeriodData,
+    TibberPricesPeriodStatistics,
+)
 
 
 def calculate_period_price_diff(
@@ -298,8 +303,6 @@ def extract_period_summaries(
         time: TibberPricesTimeService instance (required).
 
     """
-    from .types import TibberPricesPeriodData, TibberPricesPeriodStatistics  # noqa: PLC0415 - Avoid circular import
-
     # Build lookup dictionary for full price data by timestamp
     price_lookup: dict[str, dict] = {}
     for price_data in all_prices:

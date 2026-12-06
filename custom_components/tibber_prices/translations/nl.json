@@ -113,7 +113,6 @@
       "initiate_flow": {
         "user": "Tijdreisweergave Aanmaken"
       },
-      "title": "Tijdreisweergave Aanmaken",
       "step": {
         "user": {
           "title": "Kies verschuivingsmodus",
@@ -5505,9 +5504,6 @@
     "end_before_start": {
       "message": "Het eindtijdstip ({search_end}) moet na het starttijdstip ({search_start}) liggen. Controleer je tijdparameters en eventuele day-offsets."
     },
-    "price_fetch_failed": {
-      "message": "Kan geen prijsgegevens ophalen voor het gevraagde zoekbereik."
-    },
     "invalid_search_scope": {
       "message": "Ongeldig zoekbereik. Geldige waarden zijn: today, tomorrow, remaining_today, next_24h, next_48h."
     },
@@ -5638,7 +5634,7 @@
   "services": {
     "get_price": {
       "name": "Prijsgegevens Ophalen",
-      "description": "Haal prijsgegevens op voor een specifiek tijdsbereik met automatische routing. Ontwikkelings- en testservice voor de price_info_for_range API-functie. Gebruikt automatisch PRICE_INFO, PRICE_INFO_RANGE of beide op basis van de tijdsbereikgrens.",
+      "description": "Haal prijsgegevens op voor een specifiek tijdsbereik met automatische routing. Service voor ontwikkeling en testen. Gebruikt automatisch PRICE_INFO, PRICE_INFO_RANGE of beide op basis van de tijdsbereikgrens.",
       "fields": {
         "entry_id": {
           "name": "Item-ID",

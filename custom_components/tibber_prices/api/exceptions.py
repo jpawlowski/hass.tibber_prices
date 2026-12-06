@@ -8,8 +8,6 @@ class TibberPricesApiClientError(Exception):
     MALFORMED_ERROR = "Malformed GraphQL error: {error}"
     GRAPHQL_ERROR = "GraphQL error: {message}"
     EMPTY_DATA_ERROR = "Empty data received for {query_type}"
-    GENERIC_ERROR = "Something went wrong! {exception}"
-    RATE_LIMIT_ERROR = "Rate limit exceeded. Please wait {retry_after} seconds before retrying"
     INVALID_QUERY_ERROR = "Invalid GraphQL query: {message}"
 
 
@@ -18,6 +16,19 @@ class TibberPricesApiClientCommunicationError(TibberPricesApiClientError):
 
     TIMEOUT_ERROR = "Timeout error fetching information - {exception}"
     CONNECTION_ERROR = "Error fetching information - {exception}"
+
+
+class TibberPricesApiClientRateLimitError(TibberPricesApiClientCommunicationError):
+    """Exception to indicate that Tibber rate-limited the request."""
+
+    RATE_LIMIT_ERROR = "Rate limit exceeded. Please wait {retry_after} seconds before retrying"
+
+    def __init__(self, retry_after: int | None = None) -> None:
+        """Store the seconds Tibber asked to wait, or None when it did not say."""
+        super().__init__(
+            self.RATE_LIMIT_ERROR.format(retry_after=retry_after if retry_after is not None else "unknown")
+        )
+        self.retry_after = retry_after
 
 
 class TibberPricesApiClientAuthenticationError(TibberPricesApiClientError):

@@ -238,10 +238,9 @@ class TibberPricesDataTransformer:
             has_cache,
         )
 
-        if not should_retransform and has_cache:
+        if not should_retransform and self._cached_transformed_data is not None:
             self._log("debug", "Using cached transformed data (no transformation needed)")
-            # has_cache ensures _cached_transformed_data is not None
-            return self._cached_transformed_data  # type: ignore[return-value]
+            return self._cached_transformed_data
 
         self._log("debug", "Transforming price data (enrichment + period calculation)")
 
@@ -319,6 +318,11 @@ class TibberPricesDataTransformer:
     def invalidate_cache(self) -> None:
         """Invalidate transformation cache."""
         self._cached_transformed_data = None
+
+    @property
+    def has_cached_data(self) -> bool:
+        """Return True if a transformed result is cached."""
+        return self._cached_transformed_data is not None
 
     @property
     def last_midnight_check(self) -> datetime | None:

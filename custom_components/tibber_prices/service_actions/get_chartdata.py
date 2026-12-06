@@ -57,7 +57,9 @@ from .formatters import aggregate_to_hourly, get_period_data, normalize_level_fi
 from .helpers import has_tomorrow_data, resolve_service_target
 
 if TYPE_CHECKING:
-    from homeassistant.core import ServiceCall
+    from collections.abc import Mapping
+
+    from homeassistant.core import HomeAssistant, ServiceCall
 
 
 def _is_transition_to_more_expensive(
@@ -333,7 +335,23 @@ CHARTDATA_SERVICE_SCHEMA: Final = probatio.Schema(
 )
 
 
-async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
+async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:
+    """Return price data in chart-friendly format for a get_chartdata call."""
+    return build_chartdata_response(call.hass, call.data)
+
+
+def validate_chartdata_params(params: Mapping[str, Any]) -> dict[str, Any]:
+    """
+    Validate get_chartdata parameters with the action's own schema.
+
+    Raises:
+        probatio.Invalid: If a parameter is unknown or out of range.
+
+    """
+    return CHARTDATA_SERVICE_SCHEMA(dict(params))
+
+
+def build_chartdata_response(hass: HomeAssistant, data: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 - one branch per output format and null mode; splitting it is a refactor of its own
     """
     Return price data in chart-friendly format.
 
@@ -349,19 +367,19 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
     See services.yaml for detailed parameter documentation.
 
     Args:
-        call: Service call with parameters
+        hass: Home Assistant instance.
+        data: Parameters already validated by CHARTDATA_SERVICE_SCHEMA.
 
     Returns:
         Dictionary with chart data in requested format
 
     Raises:
-        ServiceValidationError: If entry_id is missing or invalid
+        ServiceValidationError: If entry_id is missing or invalid, or the parameters
+            contradict each other
 
     """
-    hass = call.hass
-
     # Resolve entity references
-    data, resolved_refs = resolve_entity_references(hass, call.data, _CHARTDATA_ENTITY_PARAMS)
+    data, resolved_refs = resolve_entity_references(hass, data, _CHARTDATA_ENTITY_PARAMS)
 
     entry_id: str = data.get(ATTR_ENTRY_ID, "")
     view_device_id: str = data.get(ATTR_VIEW, "")
@@ -798,7 +816,7 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
             # Mode 'segments': Add NULL points at segment boundaries for clean gaps
             # Process ALL intervals as one continuous list - no special midnight handling needed
             filter_field = "rating_level" if rating_level_filter else "level"
-            filter_values = rating_level_filter or level_filter
+            filter_values = rating_level_filter or level_filter or []
             use_rating = rating_level_filter is not None
 
             for i in range(len(all_prices) - 1):
@@ -819,7 +837,7 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
                 prev_price = all_prices[i - 1].get(price_source) if i > 0 else None
 
                 # Check if current interval matches filter
-                if interval_value in filter_values:  # type: ignore[operator]
+                if interval_value in filter_values:
                     # Convert price
                     converted_price = round(price * 100, 2) if subunit_currency else round(price, 4)
                     if round_decimals is not None:
@@ -827,7 +845,7 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
 
                     # Check if this is the START of a new segment (previous interval had different level)
                     # and the transition was from a CHEAPER level (price increase)
-                    is_segment_start = prev_value != interval_value and prev_value not in filter_values  # type: ignore[operator]
+                    is_segment_start = prev_value != interval_value and prev_value not in filter_values
                     is_from_cheaper = (
                         _is_transition_to_more_expensive(prev_value, interval_value, use_rating=use_rating)
                         if prev_value
@@ -970,7 +988,7 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
                 last_price = last_interval.get(price_source)
                 last_value = last_interval.get(filter_field)
 
-                if last_start_time and last_price is not None and last_value in filter_values:  # type: ignore[operator]
+                if last_start_time and last_price is not None and last_value in filter_values:
                     # Add the last interval as a data point
                     converted_last_price = round(last_price * 100, 2) if subunit_currency else round(last_price, 4)
                     if round_decimals is not None:
@@ -1117,7 +1135,7 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
             points.append(null_row)
 
         # Calculate metadata (before adding trailing null to chart_data)
-        result = {data_key: points}
+        result: dict[str, Any] = {data_key: points}
         if metadata in ("include", "only"):
             metadata_obj = _calculate_metadata(
                 chart_data=chart_data,
@@ -1128,9 +1146,9 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
                 subunit_currency=subunit_currency,
             )
             if metadata_obj:
-                result["metadata"] = metadata_obj  # type: ignore[index]
+                result["metadata"] = metadata_obj
         if resolved_refs:
-            result["_resolved"] = resolved_refs  # type: ignore[index]
+            result["_resolved"] = resolved_refs
         return result
 
     # Calculate metadata (before adding trailing null)
@@ -1145,7 +1163,7 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
             subunit_currency=subunit_currency,
         )
         if metadata_obj:
-            result["metadata"] = metadata_obj  # type: ignore[index]
+            result["metadata"] = metadata_obj
 
     # Add trailing null point for array_of_objects format if requested
     if add_trailing_null and chart_data:
@@ -1159,7 +1177,7 @@ async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:  # noqa: C901
         chart_data.append(null_point)
 
     if resolved_refs:
-        result["_resolved"] = resolved_refs  # type: ignore[index]
+        result["_resolved"] = resolved_refs
 
     return result
 

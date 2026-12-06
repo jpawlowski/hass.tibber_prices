@@ -1,52 +1,23 @@
 """Chart metadata export functionality for Tibber Prices sensors."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_SUBUNIT, DOMAIN
+from custom_components.tibber_prices.const import CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_SUBUNIT
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
-    from homeassistant.core import HomeAssistant
 
 
-async def call_chartdata_service_for_metadata_async(
-    hass: HomeAssistant,
-    coordinator: TibberPricesDataUpdateCoordinator,
-    config_entry: TibberPricesConfigEntry,
-) -> tuple[dict | None, str | None]:
-    """
-    Call the get_chartdata service for the chart metadata (async).
-
-    Returns:
-        Tuple of (response, error_message).
-        If successful: (response_dict, None)
-        If failed: (None, error_string)
-
-    """
+def chart_metadata_params(config_entry: TibberPricesConfigEntry) -> dict[str, Any]:
+    """Return the get_chartdata parameters of the chart_metadata sensor: metadata only, in the display unit."""
     display_mode = config_entry.options.get(CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_SUBUNIT)
-    service_params = {
+    return {
         "entry_id": config_entry.entry_id,
         "metadata": "only",
         "subunit_currency": display_mode == DISPLAY_MODE_SUBUNIT,
     }
-
-    # Call get_chartdata service using official HA service system
-    try:
-        response = await hass.services.async_call(
-            DOMAIN,
-            "get_chartdata",
-            service_params,
-            blocking=True,
-            return_response=True,
-        )
-    except Exception as ex:
-        coordinator.logger.exception("Chart metadata service call failed")
-        return None, str(ex)
-    else:
-        return response, None
 
 
 def get_chart_metadata_state(

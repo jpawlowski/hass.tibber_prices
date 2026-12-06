@@ -30,7 +30,7 @@ def create_mock_coordinator() -> Mock:
     coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
     coordinator.data = None
     coordinator.last_exception = None
-    coordinator._is_fetching = False  # noqa: SLF001
+    coordinator.is_fetching = False
 
     # Mock hass for language configuration
     coordinator.hass = Mock()
@@ -162,7 +162,7 @@ def test_sensor_consistency_auth_error() -> None:
     coordinator.data = create_coordinator_data(today=True, tomorrow=False)
     coordinator.last_exception = ConfigEntryAuthFailed("Invalid token")
     coordinator.time = Mock()
-    coordinator._is_fetching = False  # noqa: SLF001
+    coordinator.is_fetching = False
 
     # Connection: Should be False (disconnected)
     connection_state = get_connection_state(coordinator)
@@ -180,8 +180,8 @@ def test_sensor_consistency_api_error_with_cache() -> None:
     coordinator.data = create_coordinator_data(today=True, tomorrow=True)
     coordinator.last_exception = UpdateFailed("API timeout")
     coordinator.time = Mock()
-    coordinator._is_fetching = False  # noqa: SLF001
-    coordinator._last_price_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)  # noqa: SLF001
+    coordinator.is_fetching = False
+    coordinator.last_successful_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)
 
     # Connection: Should be True (using cache)
     connection_state = get_connection_state(coordinator)
@@ -199,8 +199,8 @@ def test_sensor_consistency_normal_operation() -> None:
     coordinator.data = create_coordinator_data(today=True, tomorrow=False)
     coordinator.last_exception = None
     coordinator.time = Mock()
-    coordinator._is_fetching = False  # noqa: SLF001
-    coordinator._last_price_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)  # noqa: SLF001
+    coordinator.is_fetching = False
+    coordinator.last_successful_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)
 
     # Mock time methods for lifecycle calculator
     now = datetime(2025, 11, 22, 10, 15, 0, tzinfo=UTC)
@@ -223,8 +223,8 @@ def test_sensor_consistency_refreshing() -> None:
     coordinator.data = create_coordinator_data(today=True, tomorrow=False)
     coordinator.last_exception = None
     coordinator.time = Mock()
-    coordinator._is_fetching = True  # noqa: SLF001 - Currently fetching
-    coordinator._last_price_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)  # noqa: SLF001
+    coordinator.is_fetching = True  # Currently fetching
+    coordinator.last_successful_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)
 
     # Connection: Should be True (has data, no error)
     connection_state = get_connection_state(coordinator)
@@ -343,7 +343,7 @@ def test_combined_states_auth_error_scenario() -> None:
     coordinator = create_mock_coordinator()
     coordinator.data = create_coordinator_data(today=True, tomorrow=True)
     coordinator.last_exception = ConfigEntryAuthFailed("Invalid access token")
-    coordinator._is_fetching = False  # noqa: SLF001
+    coordinator.is_fetching = False
 
     time_service = Mock()
     time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd
@@ -383,8 +383,8 @@ def test_combined_states_api_error_with_cache_scenario() -> None:
     coordinator = create_mock_coordinator()
     coordinator.data = create_coordinator_data(today=True, tomorrow=True)
     coordinator.last_exception = UpdateFailed("API timeout after 30s")
-    coordinator._is_fetching = False  # noqa: SLF001
-    coordinator._last_price_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)  # noqa: SLF001
+    coordinator.is_fetching = False
+    coordinator.last_successful_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)
 
     time_service = Mock()
     time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd
@@ -424,8 +424,8 @@ def test_combined_states_normal_operation_scenario() -> None:
     coordinator = create_mock_coordinator()
     coordinator.data = create_coordinator_data(today=True, tomorrow=True)
     coordinator.last_exception = None
-    coordinator._is_fetching = False  # noqa: SLF001
-    coordinator._last_price_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)  # noqa: SLF001 - 10 minutes ago
+    coordinator.is_fetching = False
+    coordinator.last_successful_update = datetime(2025, 11, 22, 10, 0, 0, tzinfo=UTC)  # 10 minutes ago
 
     # Mock time (10 minutes after last update = "cached" state)
     now = datetime(2025, 11, 22, 10, 10, 0, tzinfo=UTC)

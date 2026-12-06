@@ -113,7 +113,6 @@
       "initiate_flow": {
         "user": "Skapa tidsresevy"
       },
-      "title": "Skapa tidsresevy",
       "step": {
         "user": {
           "title": "Välj förskjutningsläge",
@@ -5505,9 +5504,6 @@
     "end_before_start": {
       "message": "Sluttidpunkten ({search_end}) måste vara efter starttidpunkten ({search_start}). Kontrollera tidsparametrarna och eventuella day-offsets."
     },
-    "price_fetch_failed": {
-      "message": "Det gick inte att hämta prisdata för det begärda sökintervallet."
-    },
     "invalid_search_scope": {
       "message": "Ogiltigt sökområde. Giltiga värden är: today, tomorrow, remaining_today, next_24h, next_48h."
     },
@@ -5638,7 +5634,7 @@
   "services": {
     "get_price": {
       "name": "Hämta prisdata",
-      "description": "Hämta prisdata för ett specifikt tidsintervall med automatisk routing. Utvecklings- och testservice för price_info_for_range API-funktionen. Använder automatiskt PRICE_INFO, PRICE_INFO_RANGE eller båda baserat på tidsintervallets gränser.",
+      "description": "Hämta prisdata för ett specifikt tidsintervall med automatisk routing. Tjänst för utveckling och testning. Använder automatiskt PRICE_INFO, PRICE_INFO_RANGE eller båda baserat på tidsintervallets gränser.",
       "fields": {
         "entry_id": {
           "name": "Entry-ID",

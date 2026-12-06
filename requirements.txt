@@ -1,2 +1,1 @@
 # Runtime dependencies of the integration; keep in sync with manifest.json → requirements
-aiofiles>=23.2.1

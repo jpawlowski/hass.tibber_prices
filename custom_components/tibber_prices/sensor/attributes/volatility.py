@@ -184,8 +184,6 @@ def add_percentile_rank_attributes(
         time: TibberPricesTimeService instance (required)
 
     """
-    from datetime import timedelta  # noqa: PLC0415 - local import to avoid circular
-
     rank_attrs = cached_data.get("percentile_rank_attributes")
     if rank_attrs:
         attributes.update(rank_attrs)
@@ -195,8 +193,6 @@ def add_percentile_rank_attributes(
     coordinator_data = cached_data.get("coordinator_data")
 
     if coordinator_data:
-        from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets  # noqa: PLC0415
-
         all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
         now = time.now()
         today_date = now.date()

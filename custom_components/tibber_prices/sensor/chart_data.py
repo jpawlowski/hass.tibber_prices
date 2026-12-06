@@ -1,8 +1,15 @@
 """Chart data export functionality for Tibber Prices sensors."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+import probatio
 
 from custom_components.tibber_prices.const import DATA_CHART_CONFIG, DOMAIN
+from custom_components.tibber_prices.service_actions.get_chartdata import (
+    build_chartdata_response,
+    validate_chartdata_params,
+)
+from homeassistant.exceptions import HomeAssistantError
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -12,38 +19,33 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 
-async def call_chartdata_service_async(
-    hass: HomeAssistant,
-    coordinator: TibberPricesDataUpdateCoordinator,
-    config_entry: TibberPricesConfigEntry,
-) -> tuple[dict | None, str | None]:
-    """
-    Call the get_chartdata service, with the deprecated chart_export settings if there are any (async).
-
-    Returns:
-        Tuple of (response, error_message).
-        If successful: (response_dict, None)
-        If failed: (None, error_string)
-
-    """
-    service_params = {
+def chart_data_params(hass: HomeAssistant, config_entry: TibberPricesConfigEntry) -> dict[str, Any]:
+    """Return the get_chartdata parameters of the chart_data_export sensor, with any deprecated chart_export settings."""
+    return {
         **hass.data.get(DOMAIN, {}).get(DATA_CHART_CONFIG, {}),
         "entry_id": config_entry.entry_id,
         "metadata": "none",
     }
 
-    # Call get_chartdata service using official HA service system
+
+def build_chart_response(
+    hass: HomeAssistant,
+    coordinator: TibberPricesDataUpdateCoordinator,
+    params: dict[str, Any],
+) -> tuple[dict | None, str | None]:
+    """
+    Build the get_chartdata response a chart sensor shows.
+
+    Returns:
+        (response, None) on success, (None, error_message) when the parameters are invalid, the
+        coordinator data has an unexpected shape, or the response cannot be built.
+
+    """
     try:
-        response = await hass.services.async_call(
-            DOMAIN,
-            "get_chartdata",
-            service_params,
-            blocking=True,
-            return_response=True,
-        )
-    except Exception as ex:
-        coordinator.logger.exception("Chart data service call failed")
-        return None, str(ex)
+        response = build_chartdata_response(hass, validate_chartdata_params(params))
+    except (HomeAssistantError, probatio.Invalid, KeyError, TypeError, ValueError) as err:
+        coordinator.logger.error("Chart sensor could not build its data: %s", err)
+        return None, str(err)
     else:
         return response, None
 

@@ -41,6 +41,7 @@ from custom_components.tibber_prices.api.exceptions import (
 )
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, service
@@ -547,7 +548,7 @@ def resolve_home_timezone(
     home_id: str,
 ) -> str:
     """Extract home timezone from coordinator's cached user data."""
-    user_data = coordinator._cached_user_data  # noqa: SLF001
+    user_data = coordinator.cached_user_data
     if not user_data:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
@@ -903,8 +904,6 @@ def smooth_service_intervals(
         Smoothed intervals have '_original_total' preserving the real price.
 
     """
-    from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers  # noqa: PLC0415
-
     return filter_price_outliers(intervals)
 
 

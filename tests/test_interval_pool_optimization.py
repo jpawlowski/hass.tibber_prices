@@ -7,10 +7,9 @@ These tests demonstrate how the interval pool minimizes API calls by:
 3. Reusing cached intervals whenever possible
 
 NOTE: These tests are currently skipped due to the single-home architecture refactoring.
-The tests need to be rewritten to properly mock the TibberPricesApiClient with all
-required methods (_extract_home_timezones, _calculate_day_before_yesterday_midnight,
-async_get_price_info, async_get_price_info_range). The mocking strategy needs to be
-updated to match the new API routing logic in coordinator/interval_pool/routing.py.
+The tests need to be rewritten to mock the TibberPricesApiClient the way
+coordinator/interval_pool/routing.py calls it (async_get_price_info for recent days,
+async_get_price_info_range for older ones).
 
 TODO: Rewrite these tests with proper API client fixtures.
 """
@@ -55,11 +54,8 @@ async def test_no_cache_single_api_call() -> None:
     # Mock API client
     api_client = MagicMock(
         spec=[
-            "async_get_price_info_for_range",
             "async_get_price_info",
             "async_get_price_info_range",
-            "_extract_home_timezones",
-            "_calculate_day_before_yesterday_midnight",
         ]
     )
     pool = _create_pool(api_client)
@@ -68,14 +64,8 @@ async def test_no_cache_single_api_call() -> None:
 
     # Create mock response
     mock_intervals = _create_intervals(start, 8)
-    api_client.async_get_price_info_for_range = AsyncMock(return_value=mock_intervals)
-    api_client._extract_home_timezones = MagicMock(return_value={"home123": "Europe/Berlin"})  # noqa: SLF001
-    # Mock boundary calculation (returns day before yesterday midnight)
-    dby_midnight = (dt_util.now() - timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
-    api_client._calculate_day_before_yesterday_midnight = MagicMock(return_value=dby_midnight)  # noqa: SLF001
-    # Mock the actual price info fetching methods (they call async_get_price_info_for_range internally)
-    api_client.async_get_price_info = AsyncMock(return_value={"priceInfo": mock_intervals})
     api_client.async_get_price_info_range = AsyncMock(return_value=mock_intervals)
+    api_client.async_get_price_info = AsyncMock(return_value={"priceInfo": mock_intervals})
 
     user_data = {"timeZone": "Europe/Berlin"}
 
@@ -83,7 +73,7 @@ async def test_no_cache_single_api_call() -> None:
     intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
 
     # Assert: Exactly 1 API call
-    assert api_client.async_get_price_info_for_range.call_count == 1
+    assert api_client.async_get_price_info_range.call_count == 1
     assert len(intervals) == 8
 
 
@@ -94,11 +84,8 @@ async def test_full_cache_zero_api_calls() -> None:
     # Mock API client
     api_client = MagicMock(
         spec=[
-            "async_get_price_info_for_range",
             "async_get_price_info",
             "async_get_price_info_range",
-            "_extract_home_timezones",
-            "_calculate_day_before_yesterday_midnight",
         ]
     )
     pool = _create_pool(api_client)
@@ -107,25 +94,19 @@ async def test_full_cache_zero_api_calls() -> None:
 
     # Pre-populate cache
     mock_intervals = _create_intervals(start, 8)
-    api_client.async_get_price_info_for_range = AsyncMock(return_value=mock_intervals)
-    api_client._extract_home_timezones = MagicMock(return_value={"home123": "Europe/Berlin"})  # noqa: SLF001
-    # Mock boundary calculation (returns day before yesterday midnight)
-    dby_midnight = (dt_util.now() - timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
-    api_client._calculate_day_before_yesterday_midnight = MagicMock(return_value=dby_midnight)  # noqa: SLF001
-    # Mock the actual price info fetching methods (they call async_get_price_info_for_range internally)
-    api_client.async_get_price_info = AsyncMock(return_value={"priceInfo": mock_intervals})
     api_client.async_get_price_info_range = AsyncMock(return_value=mock_intervals)
+    api_client.async_get_price_info = AsyncMock(return_value={"priceInfo": mock_intervals})
     user_data = {"timeZone": "Europe/Berlin"}
 
     # First call: populate cache
     await pool.get_intervals(api_client, user_data, start, end)
-    assert api_client.async_get_price_info_for_range.call_count == 1
+    assert api_client.async_get_price_info_range.call_count == 1
 
     # Second call: should use cache
     intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
 
     # Assert: Still only 1 API call (from first request)
-    assert api_client.async_get_price_info_for_range.call_count == 1
+    assert api_client.async_get_price_info_range.call_count == 1
     assert len(intervals) == 8
 
 
@@ -136,11 +117,8 @@ async def test_single_gap_single_api_call() -> None:
     # Mock API client
     api_client = MagicMock(
         spec=[
-            "async_get_price_info_for_range",
             "async_get_price_info",
             "async_get_price_info_range",
-            "_extract_home_timezones",
-            "_calculate_day_before_yesterday_midnight",
         ]
     )
     pool = _create_pool(api_client)
@@ -154,11 +132,11 @@ async def test_single_gap_single_api_call() -> None:
     last_batch = _create_intervals(start + timedelta(hours=2), 4)
 
     # First call: cache first batch
-    api_client.async_get_price_info_for_range = AsyncMock(return_value=first_batch)
+    api_client.async_get_price_info_range = AsyncMock(return_value=first_batch)
     await pool.get_intervals(api_client, user_data, start, start + timedelta(hours=1))
 
     # Second call: cache last batch
-    api_client.async_get_price_info_for_range = AsyncMock(return_value=last_batch)
+    api_client.async_get_price_info_range = AsyncMock(return_value=last_batch)
     await pool.get_intervals(
         api_client,
         user_data,
@@ -167,16 +145,16 @@ async def test_single_gap_single_api_call() -> None:
     )
 
     # Now we have: [10:00-11:00] <GAP> [12:00-13:00]
-    call_count_before = api_client.async_get_price_info_for_range.call_count
+    call_count_before = api_client.async_get_price_info_range.call_count
 
     # Third call: request entire range (should only fetch the gap)
     gap_intervals = _create_intervals(start + timedelta(hours=1), 4)
-    api_client.async_get_price_info_for_range = AsyncMock(return_value=gap_intervals)
+    api_client.async_get_price_info_range = AsyncMock(return_value=gap_intervals)
 
     intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
 
     # Assert: Exactly 1 additional API call (for the gap)
-    assert api_client.async_get_price_info_for_range.call_count == call_count_before + 1
+    assert api_client.async_get_price_info_range.call_count == call_count_before + 1
     assert len(intervals) == 12  # All intervals now available
 
 
@@ -187,11 +165,8 @@ async def test_multiple_gaps_multiple_api_calls() -> None:
     # Mock API client
     api_client = MagicMock(
         spec=[
-            "async_get_price_info_for_range",
             "async_get_price_info",
             "async_get_price_info_range",
-            "_extract_home_timezones",
-            "_calculate_day_before_yesterday_midnight",
         ]
     )
     pool = _create_pool(api_client)
@@ -214,7 +189,7 @@ async def test_multiple_gaps_multiple_api_calls() -> None:
         (batch3, 2),
         (batch4, 3),
     ]:
-        api_client.async_get_price_info_for_range = AsyncMock(return_value=batch)
+        api_client.async_get_price_info_range = AsyncMock(return_value=batch)
         await pool.get_intervals(
             api_client,
             user_data,
@@ -222,7 +197,7 @@ async def test_multiple_gaps_multiple_api_calls() -> None:
             start + timedelta(hours=offset, minutes=30),
         )
 
-    call_count_before = api_client.async_get_price_info_for_range.call_count
+    call_count_before = api_client.async_get_price_info_range.call_count
 
     # Now request entire range (should fetch 3 gaps)
     gap1 = _create_intervals(start + timedelta(minutes=30), 2)  # 10:30-11:00
@@ -242,12 +217,12 @@ async def test_multiple_gaps_multiple_api_calls() -> None:
             return gap2
         return gap3
 
-    api_client.async_get_price_info_for_range = AsyncMock(side_effect=mock_fetch)
+    api_client.async_get_price_info_range = AsyncMock(side_effect=mock_fetch)
 
     intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
 
     # Assert: Exactly 3 additional API calls (one per gap)
-    assert api_client.async_get_price_info_for_range.call_count == call_count_before + 3
+    assert api_client.async_get_price_info_range.call_count == call_count_before + 3
     assert len(intervals) == 16  # All intervals now available
 
 
@@ -258,11 +233,8 @@ async def test_partial_overlap_minimal_fetch() -> None:
     # Mock API client
     api_client = MagicMock(
         spec=[
-            "async_get_price_info_for_range",
             "async_get_price_info",
             "async_get_price_info_range",
-            "_extract_home_timezones",
-            "_calculate_day_before_yesterday_midnight",
         ]
     )
     pool = _create_pool(api_client)
@@ -272,14 +244,14 @@ async def test_partial_overlap_minimal_fetch() -> None:
 
     # First request: 10:00-12:00 (8 intervals)
     batch1 = _create_intervals(start, 8)
-    api_client.async_get_price_info_for_range = AsyncMock(return_value=batch1)
+    api_client.async_get_price_info_range = AsyncMock(return_value=batch1)
     await pool.get_intervals(api_client, user_data, start, start + timedelta(hours=2))
 
-    assert api_client.async_get_price_info_for_range.call_count == 1
+    assert api_client.async_get_price_info_range.call_count == 1
 
     # Second request: 11:00-13:00 (8 intervals, 4 cached, 4 new)
     batch2 = _create_intervals(start + timedelta(hours=2), 4)  # Only new ones
-    api_client.async_get_price_info_for_range = AsyncMock(return_value=batch2)
+    api_client.async_get_price_info_range = AsyncMock(return_value=batch2)
 
     intervals, _api_called = await pool.get_intervals(
         api_client,
@@ -289,7 +261,7 @@ async def test_partial_overlap_minimal_fetch() -> None:
     )
 
     # Assert: 1 additional API call (for 12:00-13:00 only)
-    assert api_client.async_get_price_info_for_range.call_count == 2
+    assert api_client.async_get_price_info_range.call_count == 2
     assert len(intervals) == 8  # 11:00-13:00
 
 
@@ -300,11 +272,8 @@ async def test_detect_missing_ranges_optimization() -> None:
     # Mock API client that tracks calls
     api_client = MagicMock(
         spec=[
-            "async_get_price_info_for_range",
             "async_get_price_info",
             "async_get_price_info_range",
-            "_extract_home_timezones",
-            "_calculate_day_before_yesterday_midnight",
         ]
     )
     pool = _create_pool(api_client)
@@ -358,13 +327,13 @@ async def test_detect_missing_ranges_optimization() -> None:
             return gap2
         return gap3
 
-    api_client.async_get_price_info_for_range = AsyncMock(side_effect=mock_fetch)
+    api_client.async_get_price_info_range = AsyncMock(side_effect=mock_fetch)
 
     # Request entire range - should detect exactly 3 gaps
     intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
 
     # Assert: Exactly 3 API calls (one per gap)
-    assert api_client.async_get_price_info_for_range.call_count == 3
+    assert api_client.async_get_price_info_range.call_count == 3
 
     # Verify all intervals are now available
     assert len(intervals) == 16  # 2 + 2 + 2 + 2 + 1 + 7 = 16 intervals

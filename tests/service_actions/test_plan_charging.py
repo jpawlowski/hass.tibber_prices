@@ -54,7 +54,7 @@ def _build_fake_entry_and_coordinator(
     )
     coordinator = SimpleNamespace(
         api=object(),
-        _cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
+        cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
         time=SimpleNamespace(now=lambda: datetime(2026, 1, 1, 0, 0, tzinfo=UTC)),
         headless=False,
     )

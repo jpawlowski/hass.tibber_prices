@@ -30,8 +30,8 @@ from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.api import (
     TibberPricesApiClientAuthenticationError,
-    TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
+    TibberPricesApiClientRateLimitError,
 )
 from custom_components.tibber_prices.const import DOMAIN, get_default_currency_for_home
 from custom_components.tibber_prices.utils.subscription import (
@@ -47,6 +47,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from . import cache, helpers
+from .constants import RATE_LIMIT_MIN_RETRY_AFTER, UPDATE_INTERVAL
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -66,6 +67,18 @@ PENDING_USER_UPDATE_INTERVAL = timedelta(hours=1)
 # Hour when Tibber publishes tomorrow's prices (around 13:00 local time)
 # Before this hour, requesting tomorrow data will always fail → wasted API call
 TOMORROW_DATA_AVAILABLE_HOUR = 13
+
+
+def bounded_retry_after(error: Exception) -> float | None:
+    """
+    Return the seconds the coordinator waits after a rate limit, or None for the usual interval.
+
+    Tibber's own value is kept between RATE_LIMIT_MIN_RETRY_AFTER and the update
+    interval, so a zero does not poll in a loop and a huge value does not stop polling.
+    """
+    if not isinstance(error, TibberPricesApiClientRateLimitError) or error.retry_after is None:
+        return None
+    return float(min(max(error.retry_after, RATE_LIMIT_MIN_RETRY_AFTER), UPDATE_INTERVAL.total_seconds()))
 
 
 class TibberPricesPriceDataManager:
@@ -166,6 +179,27 @@ class TibberPricesPriceDataManager:
 
         self._cached_user_data = cache_data.user_data
         self._last_user_update = cache_data.last_user_update
+
+    def clear_user_data(self) -> None:
+        """Forget the cached user data in memory."""
+        self._cached_user_data = None
+        self._last_user_update = None
+
+    async def refresh_user_data(self, current_time: datetime) -> dict[str, Any]:
+        """
+        Fetch user data now, whatever its age, and cache it.
+
+        Returns:
+            The fetched user data.
+
+        Raises:
+            TibberPricesApiClientError: If the user data cannot be fetched.
+
+        """
+        user_data = await self.api.async_get_viewer_details()
+        self._cached_user_data = user_data
+        self._last_user_update = current_time
+        return user_data
 
     def should_fetch_tomorrow_data(
         self,
@@ -380,10 +414,7 @@ class TibberPricesPriceDataManager:
                 self._cached_user_data = user_data
                 self._last_user_update = current_time
                 self._log("debug", "User data updated successfully")
-            except (
-                TibberPricesApiClientError,
-                TibberPricesApiClientCommunicationError,
-            ) as ex:
+            except TibberPricesApiClientError as ex:
                 self._log("warning", "Failed to update user data: %s", ex)
                 return False  # Update failed
             else:
@@ -413,27 +444,38 @@ class TibberPricesPriceDataManager:
         self._log("info", "User data not cached or outdated, fetching before price data")
         try:
             user_data = await self.api.async_get_viewer_details()
+        except TibberPricesApiClientError as ex:
+            return self._keep_cached_user_data(ex)
 
-            # Validate data before accepting it (especially on initial setup)
-            if not self._validate_user_data(user_data, self.home_id):
-                msg = "Received incomplete user data from API - cannot proceed with price fetching"
-                self._log("error", msg)
-                raise TibberPricesApiClientError(msg)  # noqa: TRY301
+        # Validate data before accepting it (especially on initial setup)
+        if not self._validate_user_data(user_data, self.home_id):
+            return self._keep_cached_user_data(TibberPricesApiClientError("Received incomplete user data from API"))
 
-            self._cached_user_data = user_data
-            self._last_user_update = current_time
-        except (
-            TibberPricesApiClientError,
-            TibberPricesApiClientCommunicationError,
-        ) as ex:
-            if self._cached_user_data:
-                # An outdated copy still beats failing every cycle; the next update tries again
-                self._log("warning", "Could not refresh outdated user data, keeping the cached copy: %s", ex)
-                return False
-            msg = f"Failed to fetch user data (required for price fetching): {ex}"
-            self._log("error", msg)
-            raise TibberPricesApiClientError(msg) from ex
+        self._cached_user_data = user_data
+        self._last_user_update = current_time
         return True
+
+    def _keep_cached_user_data(self, ex: Exception) -> bool:
+        """
+        Fall back to the cached user data after a failed refresh.
+
+        Returns:
+            False, when a cached copy exists to keep using.
+
+        Raises:
+            TibberPricesApiClientRateLimitError: If Tibber rate-limited the request and there is no cached copy.
+            TibberPricesApiClientError: If there is no cached copy to fall back to.
+
+        """
+        if self._cached_user_data:
+            # An outdated copy still beats failing every cycle; the next update tries again
+            self._log("warning", "Could not refresh outdated user data, keeping the cached copy: %s", ex)
+            return False
+        if isinstance(ex, TibberPricesApiClientRateLimitError):
+            # The coordinator reads the type and retry_after for the repair issue and the next refresh.
+            raise ex
+        msg = f"Failed to fetch user data (required for price fetching): {ex}"
+        raise TibberPricesApiClientError(msg) from ex
 
     async def fetch_home_data(
         self,
@@ -727,12 +769,18 @@ class TibberPricesPriceDataManager:
             translation_domain=DOMAIN,
             translation_key="api_request_failed",
             translation_placeholders={"error": str(error)},
+            retry_after=bounded_retry_after(error),
         ) from error
 
     @property
     def cached_user_data(self) -> dict[str, Any] | None:
         """Get cached user data."""
         return self._cached_user_data
+
+    @property
+    def last_user_update(self) -> datetime | None:
+        """Return when user data was last fetched or restored."""
+        return self._last_user_update
 
     def has_tomorrow_data(self, price_info: list[dict[str, Any]]) -> bool:
         """

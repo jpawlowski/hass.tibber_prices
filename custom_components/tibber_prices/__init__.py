@@ -46,7 +46,7 @@ from .coordinator.interval_pool import (
     async_save_pool_state,
 )
 from .data import TibberPricesData, TibberPricesSubentryData
-from .device import build_device_info
+from .entity_utils.device import build_device_info
 from .frontend import async_register_frontend
 from .migrations import async_migrate_entry_version, check_entity_migrations
 from .service_actions import async_setup_services
@@ -392,6 +392,7 @@ async def _async_create_interval_pool(
             api=api_client,
             hass=hass,
             entry_id=storage_id,
+            config_entry=entry,
         )
         if restored is not None:
             LOGGER.debug("[%s] Interval pool restored from storage (auto-save enabled)", label)
@@ -410,6 +411,7 @@ async def _async_create_interval_pool(
         api=api_client,
         hass=hass,
         entry_id=storage_id,
+        config_entry=entry,
     )
 
 

@@ -29,6 +29,8 @@ import logging
 import math
 from typing import TYPE_CHECKING, Any
 
+from .period_building import split_intervals_by_day
+
 if TYPE_CHECKING:
     from datetime import date, datetime
 
@@ -82,7 +84,7 @@ def detect_day_patterns(
     all_prices: list[dict[str, Any]],
     *,
     time: TibberPricesTimeService,
-) -> dict[str, dict[str, Any]]:
+) -> dict[str, dict[str, Any] | None]:
     """
     Detect price patterns for yesterday, today, and tomorrow.
 
@@ -101,8 +103,6 @@ def detect_day_patterns(
 
     """
     # ── group intervals by calendar day ────────────────────────────────────────
-    from .period_building import split_intervals_by_day  # avoid circular at import time  # noqa: PLC0415
-
     intervals_by_day, _ = split_intervals_by_day(all_prices, time=time)
 
     now = time.now()
@@ -128,13 +128,13 @@ def detect_day_patterns(
         if intervals and len(intervals) >= MIN_DAY_INTERVALS:
             try:
                 result[label] = _detect_single_day_pattern(intervals, time=time)
-            except Exception:
+            except ArithmeticError, IndexError, KeyError, TypeError, ValueError:
                 _LOGGER.exception("Day pattern detection failed for %s (%s)", label, date_key)
                 result[label] = None
         else:
             result[label] = None
 
-    return result  # type: ignore[return-value]
+    return result
 
 
 # ─── single-day detection ─────────────────────────────────────────────────────
@@ -151,8 +151,9 @@ def _detect_single_day_pattern(
     The returned dict has the shape of DayPatternDict.
     """
     # Extract prices and datetimes (already tz-aware from enrichment)
-    prices_raw: list[float] = [float(iv["total"]) for iv in intervals]
-    times: list[datetime] = [time.get_interval_time(iv) for iv in intervals]  # type: ignore[misc]
+    timed = [(start, float(iv["total"])) for iv in intervals if (start := time.get_interval_time(iv)) is not None]
+    times = [start for start, _ in timed]
+    prices_raw = [price for _, price in timed]
 
     # ── coefficient of variation ────────────────────────────────────────────────
     n = len(prices_raw)

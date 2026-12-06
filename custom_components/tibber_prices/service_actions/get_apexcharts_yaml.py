@@ -345,7 +345,7 @@ async def _async_notify_issues(hass: HomeAssistant, entry_id: str, language: str
         )
 
 
-async def async_build_apexcharts_card(  # noqa: C901
+async def async_build_apexcharts_card(  # noqa: C901 - one card assembled from many independent options; splitting it is a refactor of its own
     hass: HomeAssistant, data: Mapping[str, Any], *, notify: bool = True, target: ServiceTarget | None = None
 ) -> dict[str, Any]:
     """

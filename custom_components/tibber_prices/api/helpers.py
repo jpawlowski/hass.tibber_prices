@@ -14,6 +14,7 @@ from .exceptions import (
     TibberPricesApiClientAuthenticationError,
     TibberPricesApiClientError,
     TibberPricesApiClientPermissionError,
+    TibberPricesApiClientRateLimitError,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -23,10 +24,17 @@ HTTP_BAD_REQUEST = 400
 HTTP_UNAUTHORIZED = 401
 HTTP_FORBIDDEN = 403
 HTTP_TOO_MANY_REQUESTS = 429
-HTTP_INTERNAL_SERVER_ERROR = 500
-HTTP_BAD_GATEWAY = 502
-HTTP_SERVICE_UNAVAILABLE = 503
-HTTP_GATEWAY_TIMEOUT = 504
+
+
+def parse_retry_after(value: object) -> int | None:
+    """Return the seconds a Retry-After value asks to wait, or None when it is missing or not a number."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        seconds = int(float(str(value).strip()))
+    except OverflowError, ValueError:
+        return None
+    return max(seconds, 0)
 
 
 def verify_response_or_raise(response: aiohttp.ClientResponse) -> None:
@@ -34,53 +42,26 @@ def verify_response_or_raise(response: aiohttp.ClientResponse) -> None:
     Verify HTTP response and map to appropriate exceptions.
 
     Error Mapping:
-    - 401 Unauthorized → AuthenticationError (non-retryable)
-    - 403 Forbidden → PermissionError (non-retryable)
-    - 429 Rate Limit → ApiClientError with retry support
-    - 400 Bad Request → ApiClientError (non-retryable, invalid query)
-    - 5xx Server Errors → CommunicationError (retryable)
-    - Other errors → Let aiohttp.raise_for_status() handle
+    - 401 Unauthorized → AuthenticationError (the coordinator starts reauth)
+    - 403 Forbidden → PermissionError (the coordinator retries on its next update)
+    - 429 Too Many Requests → RateLimitError with the Retry-After seconds
+    - 400 Bad Request → ApiClientError (invalid query)
+    - Other errors → aiohttp.ClientResponseError, mapped to CommunicationError by the client
     """
-    # Authentication failures - non-retryable
     if response.status == HTTP_UNAUTHORIZED:
-        _LOGGER.error("Tibber API authentication failed - check access token")
         raise TibberPricesApiClientAuthenticationError(TibberPricesApiClientAuthenticationError.INVALID_CREDENTIALS)
 
-    # Permission denied - non-retryable
     if response.status == HTTP_FORBIDDEN:
-        _LOGGER.error("Tibber API access forbidden - insufficient permissions")
         raise TibberPricesApiClientPermissionError(TibberPricesApiClientPermissionError.INSUFFICIENT_PERMISSIONS)
 
-    # Rate limiting - retryable with explicit delay
     if response.status == HTTP_TOO_MANY_REQUESTS:
-        # Check for Retry-After header that Tibber might send
-        retry_after = response.headers.get("Retry-After", "unknown")
-        _LOGGER.warning("Tibber API rate limit exceeded - retry after %s seconds", retry_after)
-        raise TibberPricesApiClientError(TibberPricesApiClientError.RATE_LIMIT_ERROR.format(retry_after=retry_after))
+        raise TibberPricesApiClientRateLimitError(parse_retry_after(response.headers.get("Retry-After")))
 
-    # Bad request - non-retryable (invalid query)
     if response.status == HTTP_BAD_REQUEST:
-        _LOGGER.error("Tibber API rejected request - likely invalid GraphQL query")
         raise TibberPricesApiClientError(
             TibberPricesApiClientError.INVALID_QUERY_ERROR.format(message="Bad request - likely invalid GraphQL query")
         )
 
-    # Server errors 5xx - retryable (temporary server issues)
-    if response.status in (
-        HTTP_INTERNAL_SERVER_ERROR,
-        HTTP_BAD_GATEWAY,
-        HTTP_SERVICE_UNAVAILABLE,
-        HTTP_GATEWAY_TIMEOUT,
-    ):
-        _LOGGER.warning(
-            "Tibber API server error %d - temporary issue, will retry",
-            response.status,
-        )
-        # Let this be caught as aiohttp.ClientResponseError in _api_wrapper
-        # where it's converted to CommunicationError with retry logic
-        response.raise_for_status()
-
-    # All other HTTP errors - let aiohttp handle
     response.raise_for_status()
 
 
@@ -89,61 +70,43 @@ async def verify_graphql_response(response_json: dict, query_type: TibberPricesQ
     Verify GraphQL response and map error codes to appropriate exceptions.
 
     GraphQL Error Code Mapping:
-    - UNAUTHENTICATED → AuthenticationError (triggers reauth flow)
-    - FORBIDDEN → PermissionError (non-retryable)
-    - RATE_LIMITED/TOO_MANY_REQUESTS → ApiClientError (retryable)
-    - VALIDATION_ERROR/GRAPHQL_VALIDATION_FAILED → ApiClientError (non-retryable)
-    - Other codes → Generic ApiClientError (with code in message)
-    - Empty data → ApiClientError (non-retryable, API has no data)
+    - UNAUTHENTICATED → AuthenticationError (the coordinator starts reauth)
+    - FORBIDDEN → PermissionError (the coordinator retries on its next update)
+    - RATE_LIMITED/TOO_MANY_REQUESTS → RateLimitError with extensions.retryAfter
+    - VALIDATION_ERROR/GRAPHQL_VALIDATION_FAILED → ApiClientError (invalid query)
+    - Other codes → Generic ApiClientError (with the message)
+    - Empty data → ApiClientError (API has no data)
     """
     if "errors" in response_json:
         errors = response_json["errors"]
         if not errors:
-            _LOGGER.error("Tibber API returned empty errors array")
             raise TibberPricesApiClientError(TibberPricesApiClientError.UNKNOWN_ERROR)
 
-        error = errors[0]  # Take first error
+        error = errors[0]
         if not isinstance(error, dict):
-            _LOGGER.error("Tibber API returned malformed error: %s", error)
             raise TibberPricesApiClientError(TibberPricesApiClientError.MALFORMED_ERROR.format(error=error))
 
         message = error.get("message", "Unknown error")
-        extensions = error.get("extensions", {})
+        extensions = error.get("extensions") or {}
         error_code = extensions.get("code")
 
-        # Handle specific Tibber API error codes
         if error_code == "UNAUTHENTICATED":
-            _LOGGER.error("Tibber API authentication error: %s", message)
             raise TibberPricesApiClientAuthenticationError(TibberPricesApiClientAuthenticationError.INVALID_CREDENTIALS)
         if error_code == "FORBIDDEN":
-            _LOGGER.error("Tibber API permission error: %s", message)
             raise TibberPricesApiClientPermissionError(TibberPricesApiClientPermissionError.INSUFFICIENT_PERMISSIONS)
-        if error_code in ["RATE_LIMITED", "TOO_MANY_REQUESTS"]:
-            # Some GraphQL APIs return rate limit info in extensions
-            retry_after = extensions.get("retryAfter", "unknown")
-            _LOGGER.warning(
-                "Tibber API rate limited via GraphQL: %s (retry after %s)",
-                message,
-                retry_after,
-            )
-            raise TibberPricesApiClientError(
-                TibberPricesApiClientError.RATE_LIMIT_ERROR.format(retry_after=retry_after)
-            )
-        if error_code in ["VALIDATION_ERROR", "GRAPHQL_VALIDATION_FAILED"]:
-            _LOGGER.error("Tibber API validation error: %s", message)
+        if error_code in ("RATE_LIMITED", "TOO_MANY_REQUESTS"):
+            raise TibberPricesApiClientRateLimitError(parse_retry_after(extensions.get("retryAfter")))
+        if error_code in ("VALIDATION_ERROR", "GRAPHQL_VALIDATION_FAILED"):
             raise TibberPricesApiClientError(TibberPricesApiClientError.INVALID_QUERY_ERROR.format(message=message))
 
-        _LOGGER.error("Tibber API GraphQL error (code: %s): %s", error_code or "unknown", message)
+        _LOGGER_DETAILS.debug("Tibber API GraphQL error code: %s", error_code or "unknown")
         raise TibberPricesApiClientError(TibberPricesApiClientError.GRAPHQL_ERROR.format(message=message))
 
     if "data" not in response_json or response_json["data"] is None:
-        _LOGGER.error("Tibber API response missing data object")
         raise TibberPricesApiClientError(
             TibberPricesApiClientError.GRAPHQL_ERROR.format(message="Response missing data object")
         )
 
-    # Empty data check - validate response completeness
-    # This is NOT a retryable error - API simply has no data for the requested range
     if is_data_empty(response_json["data"], query_type.value):
         _LOGGER_DETAILS.debug("Empty data detected for query_type: %s - API has no data available", query_type)
         raise TibberPricesApiClientError(

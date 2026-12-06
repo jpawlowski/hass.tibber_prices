@@ -55,3 +55,7 @@ components and the data flow: [`ARCHITECTURE.md`](../../docs/development/ARCHITE
   resets the user's "ignore". `TibberPricesRepairManager` decides from the registry, not from flags of its own: an
   issue a restart left inactive is created again while its problem lasts, which keeps the "ignore". `is_persistent=True`
   only where the problem was counted in memory (outage, rate limit) and would take hours to report again.
+- **Only a 401 from Tibber raises `ConfigEntryAuthFailed`; a 403 stays a `TibberPricesApiClientPermissionError` that
+  the coordinator retries as `UpdateFailed`.** Home Assistant's guidance maps both to reauth, but a 403 from Tibber has
+  been a passing hiccup.
+  Source: docs/development/decisions/20261206-http-403-retries.md

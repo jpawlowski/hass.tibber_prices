@@ -10,6 +10,7 @@ from custom_components.tibber_prices.number.core import TibberPricesConfigNumber
 from custom_components.tibber_prices.number.definitions import NUMBER_ENTITY_DESCRIPTIONS
 from custom_components.tibber_prices.switch.core import TibberPricesConfigSwitch
 from custom_components.tibber_prices.switch.definitions import SWITCH_ENTITY_DESCRIPTIONS
+from homeassistant.helpers.entity import EntityDescription
 
 
 def _coordinator() -> Mock:
@@ -29,7 +30,7 @@ def test_number_and_switch_carry_the_same_attribution_as_the_sensors() -> None:
 
     number = TibberPricesConfigNumber(coordinator, NUMBER_ENTITY_DESCRIPTIONS[0])
     switch = TibberPricesConfigSwitch(coordinator, SWITCH_ENTITY_DESCRIPTIONS[0])
-    sensor_like = TibberPricesEntity(coordinator)
+    sensor_like = TibberPricesEntity(coordinator, EntityDescription(key="sensor_like"))
 
     assert number.attribution == sensor_like.attribution == ATTRIBUTION
     assert switch.attribution == sensor_like.attribution

@@ -55,7 +55,7 @@ if TYPE_CHECKING:
 # =============================================================================
 #
 # Other modules may import dt_util ONLY in these cases:
-# 1. api/client.py - Rate limiting (non-critical, cosmetic)
+# 1. api/client.py - Tibber's API boundaries run on real time
 # 2. entity_utils/icons.py - Icon updates (cosmetic, independent)
 #
 # All business logic MUST use TimeService instead.
@@ -694,37 +694,6 @@ class TibberPricesTimeService:
         """
         target_date = day_date if day_date is not None else self._reference_time.date()
 
-        # Get midnight of target day and next day in local timezone
-        #
-        # IMPORTANT: We cannot use dt_util.start_of_local_day() here due to TWO issues:
-        #
-        # Issue 1 - pytz LMT Bug:
-        #   dt_util.start_of_local_day() uses: datetime.combine(date, time(), tzinfo=tz)
-        #   With pytz, this triggers the "Local Mean Time" bug - using historical timezone
-        #   offsets from before standard timezones were established (e.g., +00:53 for Berlin
-        #   instead of +01:00/+02:00). Both timestamps get the same wrong offset, making
-        #   duration calculations incorrect for DST transitions.
-        #
-        # Issue 2 - Python datetime Subtraction Ignores Timezone Offsets:
-        #   Even with correct offsets (e.g., via zoneinfo):
-        #     start = 2025-03-30 00:00+01:00  (= 2025-03-29 23:00 UTC)
-        #     end   = 2025-03-31 00:00+02:00  (= 2025-03-30 22:00 UTC)
-        #     end - start = 1 day = 24 hours  (WRONG!)
-        #
-        #   Python's datetime subtraction uses naive date/time difference, ignoring that
-        #   timezone offsets changed between the two timestamps. The real UTC duration is
-        #   23 hours (Spring Forward) or 25 hours (Fall Back).
-        #
-        # Solution:
-        #   1. Use timezone.localize() (pytz) or replace(tzinfo=tz) (zoneinfo) to get
-        #      correct timezone-aware datetimes with proper offsets
-        #   2. Convert to UTC before calculating duration to account for offset changes
-        #
-        #   This ensures DST transitions are correctly handled:
-        #     - Spring Forward: 23 hours (92 intervals)
-        #     - Fall Back: 25 hours (100 intervals)
-        #     - Normal day: 24 hours (96 intervals)
-        #
         tz = self._reference_time.tzinfo  # Get timezone from reference time
         if tz is None:
             # Should never happen - dt_util.now() always returns timezone-aware datetime
@@ -736,16 +705,9 @@ class TibberPricesTimeService:
         next_day = target_date + timedelta(days=1)
         end_naive = datetime.combine(next_day, datetime.min.time())
 
-        # Localize to get correct DST offset for each date
-        if hasattr(tz, "localize"):
-            # pytz timezone - use localize() to handle DST correctly
-            # Type checker doesn't understand hasattr runtime check, but this is safe
-            start_midnight_local = tz.localize(start_naive)  # type: ignore[attr-defined]
-            end_midnight_local = tz.localize(end_naive)  # type: ignore[attr-defined]
-        else:
-            # zoneinfo or other timezone - can use replace directly
-            start_midnight_local = start_naive.replace(tzinfo=tz)
-            end_midnight_local = end_naive.replace(tzinfo=tz)
+        # Home Assistant hands out zoneinfo timezones, which resolve the DST offset on replace()
+        start_midnight_local = start_naive.replace(tzinfo=tz)
+        end_midnight_local = end_naive.replace(tzinfo=tz)
 
         # Calculate actual duration via UTC to handle timezone offset changes correctly
         # Direct subtraction (end - start) would ignore DST offset changes and always

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, time as dt_time, timedelta
 import logging
 from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
 
 import probatio
 
@@ -46,6 +47,7 @@ from .helpers import (
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
+    smooth_service_intervals,
     validate_price_level_range,
     validate_search_params,
 )
@@ -56,8 +58,6 @@ from .relaxation import (
 )
 
 if TYPE_CHECKING:
-    from zoneinfo import ZoneInfo
-
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
 _LOGGER = logging.getLogger(__name__)
@@ -319,8 +319,6 @@ def _build_candidate_intervals(
     candidates = [dict(interval) for interval in filtered_by_level]
 
     if smooth_outliers and candidates:
-        from .helpers import smooth_service_intervals  # noqa: PLC0415
-
         smoothed = smooth_service_intervals([dict(interval) for interval in candidates])
         smoothed_map = {interval["startsAt"]: float(interval["total"]) for interval in smoothed}
         for candidate in candidates:
@@ -716,8 +714,6 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
     validate_price_level_range(min_price_level, max_price_level)
     validate_search_params(data)
     home_timezone = resolve_home_timezone(coordinator, home_id)
-    from zoneinfo import ZoneInfo  # noqa: PLC0415
-
     home_tz: ZoneInfo = ZoneInfo(home_timezone)
     effective_data, must_finish_by_dt = apply_must_finish_by(data, home_tz)
     now = target.now(home_tz)
@@ -762,7 +758,7 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
         )
 
     api_client = coordinator.api
-    user_data = coordinator._cached_user_data  # noqa: SLF001
+    user_data = coordinator.cached_user_data
     pool = target.interval_pool
     price_info, fetch_ok = await async_fetch_service_intervals(
         pool,

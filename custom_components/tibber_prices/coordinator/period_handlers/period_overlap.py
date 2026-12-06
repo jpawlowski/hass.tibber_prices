@@ -3,6 +3,28 @@
 import logging
 from typing import TYPE_CHECKING, Any
 
+from custom_components.tibber_prices.utils.price import (
+    aggregate_period_levels,
+    aggregate_period_ratings,
+    calculate_coefficient_of_variation,
+    calculate_volatility_level,
+)
+
+from .period_building import calculate_reference_prices, split_intervals_by_day
+from .period_statistics import (
+    build_period_summary_dict,
+    calculate_aggregated_rating_difference,
+    calculate_period_price_diff,
+    calculate_period_price_statistics,
+)
+from .types import (
+    LOW_PRICE_QUALITY_BYPASS_THRESHOLD,
+    PERIOD_MAX_CV,
+    TibberPricesPeriodData,
+    TibberPricesPeriodStatistics,
+    TibberPricesThresholdConfig,
+)
+
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 
@@ -34,12 +56,11 @@ def _estimate_merged_cv(period1: dict, period2: dict) -> float | None:
     p2_min = period2.get("price_min")
     p2_max = period2.get("price_max")
 
-    if None in (p1_min, p1_max, p2_min, p2_max):
+    if p1_min is None or p1_max is None or p2_min is None or p2_max is None:
         return None
 
-    # Cast to float - None case handled above
-    combined_min = min(float(p1_min), float(p2_min))  # type: ignore[arg-type]
-    combined_max = max(float(p1_max), float(p2_max))  # type: ignore[arg-type]
+    combined_min = min(float(p1_min), float(p2_min))
+    combined_max = max(float(p1_max), float(p2_max))
 
     if combined_min <= 0:
         return None
@@ -204,9 +225,6 @@ def _build_raw_merge_context(
     time: TibberPricesTimeService,
 ) -> dict[str, Any] | None:
     """Build reusable context for raw-interval merge recomputation."""
-    from .period_building import calculate_reference_prices, split_intervals_by_day  # noqa: PLC0415
-    from .types import TibberPricesThresholdConfig  # noqa: PLC0415
-
     sorted_prices = sorted(
         all_prices,
         key=lambda price_data: time.get_interval_time(price_data) or time.now(),
@@ -270,21 +288,6 @@ def _rebuild_merged_period_from_raw(
     merge_context: dict[str, Any],
 ) -> dict | None:
     """Rebuild merged period statistics from the raw interval union."""
-    from custom_components.tibber_prices.utils.price import (  # noqa: PLC0415
-        aggregate_period_levels,
-        aggregate_period_ratings,
-        calculate_coefficient_of_variation,
-        calculate_volatility_level,
-    )
-
-    from .period_statistics import (  # noqa: PLC0415
-        build_period_summary_dict,
-        calculate_aggregated_rating_difference,
-        calculate_period_price_diff,
-        calculate_period_price_statistics,
-    )
-    from .types import TibberPricesPeriodData, TibberPricesPeriodStatistics  # noqa: PLC0415
-
     merged_start = min(period1["start"], period2["start"])
     merged_end = max(period1["end"], period2["end"])
     period_price_data = _collect_period_price_data(merged_start, merged_end, merge_context)
@@ -433,9 +436,6 @@ def _check_merge_quality_gate(periods_to_merge: list[tuple[int, dict]], relaxed:
 
     Returns True if merge is allowed, False if blocked by Quality Gate.
     """
-    from .relaxation import LOW_PRICE_QUALITY_BYPASS_THRESHOLD  # noqa: PLC0415
-    from .types import PERIOD_MAX_CV  # noqa: PLC0415
-
     relaxed_start = relaxed["start"]
     relaxed_end = relaxed["end"]
 
@@ -447,9 +447,9 @@ def _check_merge_quality_gate(periods_to_merge: list[tuple[int, dict]], relaxed:
         r_max = relaxed.get("price_max")
         e_min = existing.get("price_min")
         e_max = existing.get("price_max")
-        if None not in (r_min, r_max, e_min, e_max):
-            combined_min = min(float(r_min), float(e_min))  # type: ignore[arg-type]
-            combined_max = max(float(r_max), float(e_max))  # type: ignore[arg-type]
+        if r_min is not None and r_max is not None and e_min is not None and e_max is not None:
+            combined_min = min(float(r_min), float(e_min))
+            combined_max = max(float(r_max), float(e_max))
             combined_mean = (combined_min + combined_max) / 2
             if combined_mean < LOW_PRICE_QUALITY_BYPASS_THRESHOLD:
                 continue  # Very low absolute price → allow merge, check next pair

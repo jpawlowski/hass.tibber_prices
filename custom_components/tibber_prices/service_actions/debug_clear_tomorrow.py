@@ -65,7 +65,7 @@ async def handle_debug_clear_tomorrow(call: ServiceCall) -> ServiceResponse:
     coordinator: TibberPricesDataUpdateCoordinator = entry.runtime_data.coordinator
 
     # Get pool manager from coordinator
-    pool = coordinator._price_data_manager._interval_pool  # noqa: SLF001
+    pool = coordinator.interval_pool
 
     # Get stats before
     stats_before = pool.get_pool_stats()
@@ -83,7 +83,7 @@ async def handle_debug_clear_tomorrow(call: ServiceCall) -> ServiceResponse:
     )
 
     # Remove tomorrow's intervals from the pool index
-    removed_count = await _clear_intervals_in_range(pool, tomorrow_start.isoformat(), tomorrow_end.isoformat())
+    removed_count = await pool.async_forget_range(tomorrow_start, tomorrow_end)
 
     # Also remove tomorrow's intervals from coordinator.data["priceInfo"]
     # This ensures sensors show "unknown" for tomorrow data
@@ -171,59 +171,5 @@ def _clear_intervals_from_coordinator(
         original_count,
         len(filtered),
     )
-
-    return removed_count
-
-
-async def _clear_intervals_in_range(
-    pool: Any,
-    start_iso: str,
-    end_iso: str,
-) -> int:
-    """
-    Remove intervals in the given time range from the pool.
-
-    This manipulates the pool's internal cache to remove specific intervals.
-    Used only for debug/testing purposes.
-
-    Args:
-        pool: IntervalPoolManager instance.
-        start_iso: ISO timestamp string (inclusive).
-        end_iso: ISO timestamp string (exclusive).
-
-    Returns:
-        Number of intervals removed.
-
-    """
-    # Access internal index
-    index = pool._index  # noqa: SLF001
-
-    # Parse range
-    start_dt = datetime.fromisoformat(start_iso)
-    end_dt = datetime.fromisoformat(end_iso)
-
-    # Find all timestamps in range
-    removed_count = 0
-    current_dt = start_dt
-
-    while current_dt < end_dt:
-        current_key = current_dt.isoformat()[:19]
-
-        # Check if this timestamp exists in index
-        location = index.get(current_key)
-        if location is not None:
-            # Remove from index
-            index.remove(current_key)
-            removed_count += 1
-
-        # Move to next 15-min interval
-        current_dt += timedelta(minutes=15)
-
-    # Note: We only remove from the index, not from the fetch_groups.
-    # The intervals will remain in fetch_groups but won't be found via index lookup.
-    # This is simpler and safe - GC will clean up orphaned intervals eventually.
-
-    # Persist the updated pool state via manager's save method
-    await pool._auto_save_pool_state()  # noqa: SLF001
 
     return removed_count

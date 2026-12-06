@@ -10,48 +10,13 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.util import dt as dt_util
 
+from .api.redaction import REDACT_KEYS
 from .time_travel import tomorrow_arrival_hour, uses_realistic_tomorrow
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .data import TibberPricesConfigEntry, TibberPricesSubentryData
-
-
-# Diagnostics files get attached to public issues. Titles are built from the home's address
-# (see user_flow `_get_entry_title`), so they go too, as do the home id and anything that
-# identifies a person, a place or a credential. Matching is by key name at any depth.
-TO_REDACT = {
-    "title",
-    "home_id",
-    "homeId",
-    "id",
-    "address",
-    "address1",
-    "address2",
-    "address3",
-    "postalCode",
-    "city",
-    "latitude",
-    "longitude",
-    "firstName",
-    "lastName",
-    "name",
-    "email",
-    "login",
-    "userId",
-    "appAvatar",
-    "mobile",
-    "appNickname",
-    "gridCompany",
-    "gridAreaCode",
-    "consumptionEan",
-    "productionEan",
-    "access_token",
-    "token",
-    "api_token",
-    "password",
-}
 
 
 def _view_diagnostics(subentry_id: str, view: TibberPricesSubentryData) -> dict[str, Any]:
@@ -113,7 +78,7 @@ async def async_get_config_entry_diagnostics(
     # Key-based redaction can't see a home id or an address inside a message (e.g. an exception text)
     secrets = {str(entry.data.get("home_id", "")), entry.title}
     secrets.update(view.subentry.title for view in entry.runtime_data.subentries.values())
-    return _scrub_strings(async_redact_data(data, TO_REDACT), {value for value in secrets if value})
+    return _scrub_strings(async_redact_data(data, REDACT_KEYS), {value for value in secrets if value})
 
 
 def _scrub_strings(value: Any, secrets: set[str]) -> Any:
@@ -151,18 +116,18 @@ def _collect_entry_diagnostics(entry: TibberPricesConfigEntry) -> dict[str, Any]
             "update_interval": str(coordinator.update_interval),
             "data": coordinator.data,
             "update_timestamps": {
-                "price": coordinator._last_price_update.isoformat() if coordinator._last_price_update else None,  # noqa: SLF001
-                "user": coordinator._last_user_update.isoformat() if coordinator._last_user_update else None,  # noqa: SLF001
-                "last_coordinator_update": coordinator._last_coordinator_update.isoformat()  # noqa: SLF001
-                if coordinator._last_coordinator_update  # noqa: SLF001
+                "price": coordinator.last_successful_update.isoformat() if coordinator.last_successful_update else None,
+                "user": coordinator.last_user_update.isoformat() if coordinator.last_user_update else None,
+                "last_coordinator_update": coordinator.last_coordinator_update.isoformat()
+                if coordinator.last_coordinator_update
                 else None,
             },
             "lifecycle": {
-                "state": coordinator._lifecycle_state,  # noqa: SLF001
-                "is_fetching": coordinator._is_fetching,  # noqa: SLF001
-                "api_calls_today": coordinator._api_calls_today,  # noqa: SLF001
-                "last_api_call_date": coordinator._last_api_call_date.isoformat()  # noqa: SLF001
-                if coordinator._last_api_call_date  # noqa: SLF001
+                "state": coordinator.lifecycle_state,
+                "is_fetching": coordinator.is_fetching,
+                "api_calls_today": coordinator.api_calls_today,
+                "last_api_call_date": coordinator.last_api_call_date.isoformat()
+                if coordinator.last_api_call_date
                 else None,
             },
         },
@@ -183,10 +148,10 @@ def _collect_entry_diagnostics(entry: TibberPricesConfigEntry) -> dict[str, Any]
             _view_diagnostics(subentry_id, view) for subentry_id, view in entry.runtime_data.subentries.items()
         ],
         "cache_status": {
-            "user_data_cached": coordinator._cached_user_data is not None,  # noqa: SLF001
+            "user_data_cached": coordinator.cached_user_data is not None,
             "has_price_data": coordinator.data is not None and "priceInfo" in (coordinator.data or {}),
-            "transformer_cache_valid": coordinator._data_transformer._cached_transformed_data is not None,  # noqa: SLF001
-            "period_calculator_cache_valid": coordinator._period_calculator._cached_periods is not None,  # noqa: SLF001
+            "transformer_cache_valid": coordinator.transformed_data_cached,
+            "period_calculator_cache_valid": coordinator.periods_cached,
         },
         "error": {
             "last_exception": str(coordinator.last_exception) if coordinator.last_exception else None,

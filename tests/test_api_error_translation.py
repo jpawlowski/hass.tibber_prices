@@ -45,7 +45,7 @@ async def test_authentication_error_raises_translated_auth_failed() -> None:
     [
         pytest.param(TibberPricesApiClientCommunicationError("timeout"), id="communication"),
         pytest.param(TibberPricesApiClientPermissionError("forbidden"), id="permission"),
-        pytest.param(TibberPricesApiClientError("Rate limit exceeded"), id="generic"),
+        pytest.param(TibberPricesApiClientError("Unknown GraphQL error"), id="generic"),
     ],
 )
 async def test_other_errors_raise_translated_update_failed(error: TibberPricesApiClientError) -> None:

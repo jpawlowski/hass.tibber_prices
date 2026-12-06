@@ -257,7 +257,10 @@ async def test_removed_view_purges_its_storage() -> None:
 
 
 @pytest.mark.unit
-@patch("custom_components.tibber_prices.device.dr.async_get_device_id_by_identifier", return_value="home-device-id")
+@patch(
+    "custom_components.tibber_prices.entity_utils.device.dr.async_get_device_id_by_identifier",
+    return_value="home-device-id",
+)
 async def test_headless_view_gets_diagnostic_sensors_only(home_device_lookup: Mock) -> None:
     """
     Test a headless view creates no price entities.
