@@ -5,13 +5,8 @@ from typing import TYPE_CHECKING, Any
 import probatio
 
 from custom_components.tibber_prices.const import DATA_CHART_CONFIG, DOMAIN
-from custom_components.tibber_prices.utils.chart_data import (
-    ATTR_ENTRY_ID,
-    build_chartdata_response,
-    validate_chartdata_params,
-)
+from custom_components.tibber_prices.utils.chart_data import build_chartdata_response, validate_chartdata_params
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import service
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -31,12 +26,14 @@ def chart_data_params(hass: HomeAssistant, config_entry: TibberPricesConfigEntry
 
 
 def build_chart_response(
-    hass: HomeAssistant,
     coordinator: TibberPricesDataUpdateCoordinator,
     params: dict[str, Any],
 ) -> tuple[dict | None, str | None]:
     """
-    Build the get_chartdata response a chart sensor shows.
+    Build the get_chartdata response a chart sensor shows, from the sensor's own coordinator.
+
+    The coordinator decides whose data is shown, not the entry_id in the parameters: a time-travel view's
+    chart sensor shows the view, and the entry does not have to be loaded yet.
 
     Returns:
         (response, None) on success, (None, error_message) when the parameters are invalid, the
@@ -44,9 +41,7 @@ def build_chart_response(
 
     """
     try:
-        data = validate_chartdata_params(params)
-        entry = service.async_get_config_entry(hass, DOMAIN, data[ATTR_ENTRY_ID])
-        response = build_chartdata_response(entry.runtime_data.coordinator, data)
+        response = build_chartdata_response(coordinator, validate_chartdata_params(params))
     except (HomeAssistantError, probatio.Invalid, KeyError, TypeError, ValueError) as err:
         coordinator.logger.error("Chart sensor could not build its data: %s", err)
         return None, str(err)

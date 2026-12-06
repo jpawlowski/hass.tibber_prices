@@ -84,13 +84,6 @@ async def test_setup_creates_the_home_device_and_its_entities(
 
 
 @pytest.mark.integration
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Bug: the chart metadata sensor calls tibber_prices.get_chartdata while the entry is still being set up; "
-        "the action refuses an entry that is not loaded yet, so the sensor starts in 'error' and logs a traceback"
-    ),
-)
 async def test_chart_metadata_is_ready_after_setup(
     hass: HomeAssistant, init_integration: MockConfigEntry, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -100,7 +93,7 @@ async def test_chart_metadata_is_ready_after_setup(
     state = hass.states.get(CHART_METADATA)
     assert state is not None
     assert state.state == "ready"
-    assert "Chart metadata service call failed" not in caplog.text
+    assert "Chart sensor could not build its data" not in caplog.text
 
 
 @pytest.mark.integration

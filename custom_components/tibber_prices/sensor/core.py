@@ -1027,9 +1027,9 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         )
 
     async def _refresh_chart_data(self) -> None:
-        """Refresh chart data by calling get_chartdata service."""
+        """Rebuild the chart data from this sensor's own coordinator."""
         response, error = build_chart_response(
-            self.hass, self.coordinator, chart_data_params(self.hass, self.coordinator.config_entry)
+            self.coordinator, chart_data_params(self.hass, self.coordinator.config_entry)
         )
         self._chart_data_response = response
         time = self.coordinator.time
@@ -1059,10 +1059,8 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         )
 
     async def _refresh_chart_metadata(self) -> None:
-        """Refresh chart metadata by calling get_chartdata service with metadata=only."""
-        response, error = build_chart_response(
-            self.hass, self.coordinator, chart_metadata_params(self.coordinator.config_entry)
-        )
+        """Rebuild the chart metadata from this sensor's own coordinator."""
+        response, error = build_chart_response(self.coordinator, chart_metadata_params(self.coordinator.config_entry))
         self._chart_metadata_response = response
         time = self.coordinator.time
         self._chart_metadata_last_update = time.now()
