@@ -4,7 +4,6 @@ from datetime import UTC, datetime, timedelta
 import logging
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.time_travel import build_log_prefix
 from homeassistant.util import dt as dt_util
 
 from .routing import get_price_intervals_for_range
@@ -50,7 +49,7 @@ class TibberPricesIntervalPoolFetcher:
         index: TibberPricesIntervalPoolTimestampIndex,
         home_id: str,
         *,
-        log_prefix: str | None = None,
+        log_prefix: str,
     ) -> None:
         """
         Initialize fetcher.
@@ -60,14 +59,14 @@ class TibberPricesIntervalPoolFetcher:
             cache: Fetch group cache for storage operations.
             index: Timestamp index for gap detection.
             home_id: Tibber home ID for API calls.
-            log_prefix: Prefix identifying the home and view in log lines; the masked home ID if None.
+            log_prefix: Prefix identifying the home and view in log lines.
 
         """
         self._api = api
         self._cache = cache
         self._index = index
         self._home_id = home_id
-        self._log_prefix = log_prefix or build_log_prefix(home_id, None)
+        self._log_prefix = log_prefix
 
     def check_coverage(
         self,

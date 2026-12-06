@@ -139,6 +139,7 @@ class TestLeadingGapDetection:
             cache=MagicMock(),
             index=MagicMock(),
             home_id="test_home_id",
+            log_prefix="[test]",
         )
 
     def test_sub_interval_leading_slack_is_not_a_gap(self) -> None:

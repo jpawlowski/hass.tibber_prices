@@ -35,7 +35,9 @@ def test_re_adding_fall_back_intervals_keeps_one_extra_per_timestamp() -> None:
 
 
 def _fetcher() -> TibberPricesIntervalPoolFetcher:
-    return TibberPricesIntervalPoolFetcher(api=MagicMock(), cache=MagicMock(), index=MagicMock(), home_id="h")
+    return TibberPricesIntervalPoolFetcher(
+        api=MagicMock(), cache=MagicMock(), index=MagicMock(), home_id="h", log_prefix="[test]"
+    )
 
 
 def _day(date: tuple[int, int, int]) -> list[dict]:

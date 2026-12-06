@@ -291,6 +291,11 @@ def build_log_prefix(home_id: str, subentry: ConfigSubentry | None) -> str:
     return f"[{label}]"
 
 
+def entry_log_prefix(entry: ConfigEntry) -> str:
+    """Return the log prefix of a config entry's live home, for code that runs without its coordinator."""
+    return build_log_prefix(entry.data.get("home_id", ""), None)
+
+
 def subentry_storage_id(entry_id: str, subentry: ConfigSubentry | None) -> str:
     """
     Return the storage identifier for a coordinator's interval pool.

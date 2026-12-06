@@ -48,7 +48,7 @@ from .entity_utils.device import build_device_info
 from .frontend import async_register_frontend
 from .migrations import async_migrate_entry_version, check_entity_migrations
 from .service_actions import async_setup_services
-from .time_travel import build_log_prefix, iter_time_travel_subentries, subentry_storage_id
+from .time_travel import build_log_prefix, entry_log_prefix, iter_time_travel_subentries, subentry_storage_id
 from .utils.translations import async_load_translations
 
 if TYPE_CHECKING:
@@ -189,7 +189,7 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
     This ensures existing configs get sensible defaults when new options are added.
     Runs automatically on integration startup.
     """
-    log_prefix = build_log_prefix(entry.data.get("home_id", ""), None)
+    log_prefix = entry_log_prefix(entry)
     migration_performed = False
     migrated = dict(entry.options)
 
@@ -377,7 +377,7 @@ async def _async_create_interval_pool(
 
     """
     storage_id = subentry_storage_id(entry.entry_id, subentry)
-    label = build_log_prefix(home_id, subentry)
+    log_prefix = build_log_prefix(home_id, subentry)
 
     pool_state = await async_load_pool_state(hass, storage_id)
     if pool_state:
@@ -387,19 +387,19 @@ async def _async_create_interval_pool(
             hass=hass,
             entry_id=storage_id,
             config_entry=entry,
-            log_prefix=label,
+            log_prefix=log_prefix,
         )
         if restored is not None:
-            LOGGER.debug("%s Interval pool restored from storage (auto-save enabled)", label)
+            LOGGER.debug("%s Interval pool restored from storage (auto-save enabled)", log_prefix)
             return restored
 
         # Old multi-home format or corrupted → create new pool
         LOGGER.info(
             "%s Interval pool storage invalid/corrupted, creating new pool (will rebuild from API)",
-            label,
+            log_prefix,
         )
     else:
-        LOGGER.debug("%s Created new interval pool (auto-save enabled)", label)
+        LOGGER.debug("%s Created new interval pool (auto-save enabled)", log_prefix)
 
     return TibberPricesIntervalPool(
         home_id=home_id,
@@ -407,7 +407,7 @@ async def _async_create_interval_pool(
         hass=hass,
         entry_id=storage_id,
         config_entry=entry,
-        log_prefix=label,
+        log_prefix=log_prefix,
     )
 
 
@@ -446,7 +446,7 @@ async def _async_setup_subentries(
         )
         LOGGER.debug(
             "%s Time-travel view set up: %s, headless=%s, showing %s",
-            build_log_prefix(home_id, subentry),
+            coordinator.log_prefix,
             coordinator.time_shift.describe(),
             coordinator.headless,
             coordinator.time.now().isoformat(),
@@ -470,7 +470,7 @@ async def _async_handle_subentry_change(
     if entry.runtime_data is None:
         return
 
-    log_prefix = build_log_prefix(entry.data.get("home_id", ""), None)
+    log_prefix = entry.runtime_data.coordinator.log_prefix
     current = {subentry.subentry_id: dict(subentry.data) for subentry in iter_time_travel_subentries(entry)}
     active = {subentry_id: view.config for subentry_id, view in entry.runtime_data.subentries.items()}
 
@@ -528,7 +528,7 @@ async def async_unload_entry(
     # lets us tell the two apart. Reload/restart keep the cache - that is what
     # the persistent store exists for.
     being_disabled = entry.disabled_by is not None
-    log_prefix = build_log_prefix(entry.data.get("home_id", ""), None)
+    log_prefix = entry_log_prefix(entry)
 
     # Save interval pool state before unloading
     if entry.runtime_data is not None and entry.runtime_data.interval_pool is not None:

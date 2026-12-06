@@ -78,7 +78,7 @@ from custom_components.tibber_prices.const import (
     get_display_unit_factor,
     get_display_unit_string,
 )
-from custom_components.tibber_prices.time_travel import build_log_prefix
+from custom_components.tibber_prices.time_travel import entry_log_prefix
 from custom_components.tibber_prices.utils.currency import get_entry_currency
 from custom_components.tibber_prices.utils.translations import async_get_translation
 from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
@@ -447,7 +447,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
 
                 _LOGGER.info(
                     "%s Factory reset performed - all settings restored to defaults",
-                    build_log_prefix(self.config_entry.data.get("home_id", ""), None),
+                    entry_log_prefix(self.config_entry),
                 )
 
                 # Show success message and return to menu

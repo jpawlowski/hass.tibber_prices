@@ -349,6 +349,11 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.interval_pool.set_time_service(time_service)
 
     @property
+    def log_prefix(self) -> str:
+        """Return the prefix that identifies this coordinator's home and view in log lines."""
+        return self._log_prefix
+
+    @property
     def subscription_phase(self) -> str:
         """Return the phase of the home's subscription: pending, active or ended."""
         return self._price_data_manager.subscription_phase
