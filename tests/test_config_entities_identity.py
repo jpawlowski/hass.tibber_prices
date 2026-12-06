@@ -1,4 +1,4 @@
-"""The runtime setting entities keep their unique IDs and sit on the home's device."""
+"""The runtime setting entities build their unique IDs on the entry ID and sit on the home's device."""
 
 from collections.abc import Iterator
 from unittest.mock import Mock, patch
@@ -77,14 +77,14 @@ def _entities(
 @pytest.mark.parametrize(
     ("unique_id", "with_subentry", "prefix"),
     [
-        (ENTRY_UNIQUE_ID, False, "user-123_"),
-        (ENTRY_UNIQUE_ID, True, "user-123_01JSUBENTRY_"),
+        (ENTRY_UNIQUE_ID, False, "01JENTRYID_"),
+        (ENTRY_UNIQUE_ID, True, "01JENTRYID_01JSUBENTRY_"),
         (None, False, "01JENTRYID_"),
         (None, True, "01JENTRYID_01JSUBENTRY_"),
     ],
 )
-def test_unique_ids_are_built_on_the_entry_unique_id(unique_id: str | None, with_subentry: bool, prefix: str) -> None:
-    """Number and switch unique IDs start with the entry's unique ID, not its entry ID like the sensors."""
+def test_unique_ids_are_built_on_the_entry_id(unique_id: str | None, with_subentry: bool, prefix: str) -> None:
+    """Number and switch unique IDs start with the entry ID like every other platform, whatever the entry's unique ID."""
     entities = _entities(_coordinator(unique_id), _subentry() if with_subentry else None)
 
     assert [entity.unique_id for entity in entities] == [f"{prefix}{key}" for key in KEYS]

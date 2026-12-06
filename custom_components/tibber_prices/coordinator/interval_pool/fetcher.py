@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from custom_components.tibber_prices.api import TibberPricesApiClient
+    from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 
     from .cache import TibberPricesIntervalPoolFetchGroupCache
     from .index import TibberPricesIntervalPoolTimestampIndex
@@ -48,6 +49,8 @@ class TibberPricesIntervalPoolFetcher:
         cache: TibberPricesIntervalPoolFetchGroupCache,
         index: TibberPricesIntervalPoolTimestampIndex,
         home_id: str,
+        *,
+        log: TibberPricesLogAdapter,
     ) -> None:
         """
         Initialize fetcher.
@@ -57,12 +60,15 @@ class TibberPricesIntervalPoolFetcher:
             cache: Fetch group cache for storage operations.
             index: Timestamp index for gap detection.
             home_id: Tibber home ID for API calls.
+            log: Logger carrying the prefix of the home and view.
 
         """
         self._api = api
         self._cache = cache
         self._index = index
         self._home_id = home_id
+        self._log = log.for_logger(_LOGGER)
+        self._log_details = log.for_logger(_LOGGER_DETAILS)
 
     def check_coverage(
         self,
@@ -143,7 +149,7 @@ class TibberPricesIntervalPoolFetcher:
         time_diff_before_first = (first_cached_dt - start_time_dt).total_seconds()
         if time_diff_before_first >= min_leading_gap_seconds:
             missing_ranges.append((start_time_iso, sorted_intervals[0]["startsAt"]))
-            _LOGGER_DETAILS.debug(
+            self._log_details.debug(
                 "Missing range before first cached interval: %s to %s (%.1f seconds, need >= %d)",
                 start_time_iso,
                 sorted_intervals[0]["startsAt"],
@@ -173,7 +179,7 @@ class TibberPricesIntervalPoolFetcher:
                 # Missing range starts AFTER current interval ends
                 current_interval_end = current_dt + timedelta(minutes=expected_interval_minutes)
                 missing_ranges.append((current_interval_end.isoformat(), next_start))
-                _LOGGER_DETAILS.debug(
+                self._log_details.debug(
                     "Missing range between cached intervals: %s (ends at %s) to %s (%.1f min, expected %d min)",
                     current_start,
                     current_interval_end.isoformat(),
@@ -200,7 +206,7 @@ class TibberPricesIntervalPoolFetcher:
         if time_diff_after_last >= min_gap_seconds:
             # Missing range starts AFTER the last cached interval ends
             missing_ranges.append((last_interval_end_dt.isoformat(), end_time_iso))
-            _LOGGER_DETAILS.debug(
+            self._log_details.debug(
                 "Missing range after last cached interval: %s (ends at %s) to %s (%.1f seconds, need >= %d)",
                 sorted_intervals[-1]["startsAt"],
                 last_interval_end_dt.isoformat(),
@@ -210,7 +216,7 @@ class TibberPricesIntervalPoolFetcher:
             )
 
         if not missing_ranges:
-            _LOGGER.debug(
+            self._log.debug(
                 "Full coverage - all intervals cached for range %s to %s",
                 start_time_iso,
                 end_time_iso,
@@ -255,7 +261,7 @@ class TibberPricesIntervalPoolFetcher:
                 # Split into two ranges: before and after boundary
                 split_ranges.append((start_iso, boundary_iso))
                 split_ranges.append((boundary_iso, end_iso))
-                _LOGGER_DETAILS.debug(
+                self._log_details.debug(
                     "Split range at resolution boundary: (%s, %s) -> (%s, %s) + (%s, %s)",
                     start_iso,
                     end_iso,
@@ -272,7 +278,6 @@ class TibberPricesIntervalPoolFetcher:
 
     async def fetch_missing_ranges(
         self,
-        api_client: TibberPricesApiClient,
         user_data: dict[str, Any],
         missing_ranges: list[tuple[str, str]],
         *,
@@ -287,7 +292,6 @@ class TibberPricesIntervalPoolFetcher:
         intervals (~384) regardless of the requested range.
 
         Args:
-            api_client: TibberPricesApiClient instance for API calls.
             user_data: User data dict containing home metadata.
             missing_ranges: List of (start_iso, end_iso) tuples to fetch.
             on_intervals_fetched: Optional callback for each fetch result.
@@ -312,21 +316,19 @@ class TibberPricesIntervalPoolFetcher:
             if fetched_starts_at and self._range_covered_by_fetched(
                 missing_start_iso, missing_end_iso, fetched_starts_at
             ):
-                _LOGGER_DETAILS.debug(
-                    "Range %s to %s already covered by previous fetch for home %s, skipping API call (%d/%d)",
+                self._log_details.debug(
+                    "Range %s to %s already covered by previous fetch, skipping API call (%d/%d)",
                     missing_start_iso,
                     missing_end_iso,
-                    self._home_id,
                     idx,
                     len(missing_ranges),
                 )
                 continue
 
-            _LOGGER_DETAILS.debug(
-                "Fetching from Tibber API (%d/%d) for home %s: range %s to %s",
+            self._log_details.debug(
+                "Fetching from Tibber API (%d/%d): range %s to %s",
                 idx,
                 len(missing_ranges),
-                self._home_id,
                 missing_start_iso,
                 missing_end_iso,
             )
@@ -337,7 +339,7 @@ class TibberPricesIntervalPoolFetcher:
 
             # Fetch intervals from API - routing returns ALL intervals (unfiltered)
             fetched_intervals = await get_price_intervals_for_range(
-                api_client=api_client,
+                api_client=self._api,
                 home_id=self._home_id,
                 user_data=user_data,
                 start_time=missing_start_dt,
@@ -350,10 +352,9 @@ class TibberPricesIntervalPoolFetcher:
             for interval in fetched_intervals:
                 fetched_starts_at.add(interval["startsAt"][:19])
 
-            _LOGGER_DETAILS.debug(
-                "Received %d intervals from Tibber API for home %s",
+            self._log_details.debug(
+                "Received %d intervals from Tibber API",
                 len(fetched_intervals),
-                self._home_id,
             )
 
             # Notify callback if provided (for immediate caching)

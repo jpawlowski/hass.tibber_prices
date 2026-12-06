@@ -19,6 +19,7 @@ The fix implements data validation that:
 """
 
 from datetime import datetime, timedelta
+import logging
 from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
@@ -27,6 +28,9 @@ import pytest
 from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientError
 from custom_components.tibber_prices.api.helpers import flatten_price_info
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 
 
 @pytest.fixture
@@ -62,7 +66,7 @@ def test_validate_user_data_complete(mock_api_client, mock_time_service, mock_st
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",
@@ -105,7 +109,7 @@ def test_validate_user_data_none_subscription(
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",
@@ -136,7 +140,7 @@ def test_validate_user_data_missing_timezone(
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",
@@ -172,7 +176,7 @@ def test_validate_user_data_subscription_without_currency(
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",
@@ -204,7 +208,7 @@ def test_validate_user_data_home_not_found(mock_api_client, mock_time_service, m
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",
@@ -233,7 +237,7 @@ def test_validate_user_data_rejects_missing_subscription(
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",
@@ -265,7 +269,7 @@ def test_validate_user_data_rejects_missing_price_info(
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",
@@ -297,7 +301,7 @@ def test_get_currency_raises_on_no_cached_data(
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",
@@ -317,7 +321,7 @@ def test_get_currency_raises_on_no_subscription(
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",
@@ -347,7 +351,7 @@ def test_get_currency_extracts_valid_currency(
     price_data_manager = TibberPricesPriceDataManager(
         api=mock_api_client,
         store=mock_store,
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=mock_time_service,
         home_id="home-123",

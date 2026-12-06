@@ -6,9 +6,8 @@ such as entry validation, data extraction, timezone resolution, and search range
 
 Functions:
     resolve_service_target: Resolve what a call operates on - a home or one of its
-        time-travel views - bundling its clock, interval pool and coordinator data
+        time-travel views - bundling its clock, coordinator and coordinator data
     get_entry_and_data: Validate config entry and extract coordinator data
-    has_tomorrow_data: Check if tomorrow's price data is available
     resolve_home_timezone: Extract home timezone from coordinator
     localize_to_home_tz: Localize datetime to Tibber home timezone
     calculate_end_of_tomorrow: Calculate end of tomorrow in home timezone
@@ -19,31 +18,21 @@ Functions:
     VALID_SEARCH_SCOPES: Set of valid search_scope shorthand values
     PRICE_LEVEL_ORDER: Ordered tuple of price levels (lowest to highest)
 
-Used by:
-    - service_actions/chartdata.py: Chart data export service
-    - service_actions/apexcharts.py: ApexCharts YAML generation
-    - service_actions/refresh_user_data.py: User data refresh
-    - service_actions/find_cheapest_block.py: Block service (cheapest + most expensive)
-    - service_actions/find_cheapest_hours.py: Hours service (cheapest + most expensive)
-    - service_actions/find_most_expensive_block.py: Most expensive block wrapper
-    - service_actions/find_most_expensive_hours.py: Most expensive hours wrapper
-
 """
 
 from dataclasses import dataclass
 from datetime import datetime, time as dt_time, timedelta
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NoReturn
 
 from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientAuthenticationError,
-    TibberPricesApiClientError,
+    TibberPricesApiClientTransientError,
 )
 from custom_components.tibber_prices.const import DOMAIN
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, service
 from homeassistant.util import dt as dt_util
 
@@ -51,7 +40,6 @@ if TYPE_CHECKING:
     from zoneinfo import ZoneInfo
 
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
-    from custom_components.tibber_prices.coordinator.interval_pool import TibberPricesIntervalPool
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
@@ -245,7 +233,7 @@ class ServiceTarget:
     interval pool (see data.TibberPricesSubentryData). Everything a service needs to
     answer against a view rather than live differs: the clock that defines "now", the
     pool the prices come from, and the coordinator data the periods were built from.
-    Bundling them means a service reads its inputs from one place and cannot
+    All three are reached through the target's coordinator, so a service cannot
     accidentally mix a view's clock with the live pool.
     """
 
@@ -256,8 +244,11 @@ class ServiceTarget:
     """The targeted view's subentry, or None when targeting the home itself."""
 
     coordinator: Any
-    interval_pool: TibberPricesIntervalPool
-    data: dict
+
+    @property
+    def data(self) -> dict:
+        """Return the coordinator data of the target, empty before its first update."""
+        return self.coordinator.data or {}
 
     @property
     def is_view(self) -> bool:
@@ -276,13 +267,6 @@ class ServiceTarget:
     def now(self, home_tz: ZoneInfo) -> datetime:
         """Return the current moment for this target, in the home timezone."""
         return self.time.now().astimezone(home_tz)
-
-    @property
-    def label(self) -> str:
-        """Return a short human-readable name for logs and error messages."""
-        if self.subentry is None:
-            return self.entry.title
-        return f"{self.entry.title} / {self.subentry.title}"
 
 
 def _resolve_entry(hass: HomeAssistant, entry_id: str) -> ConfigEntry:
@@ -350,7 +334,8 @@ def resolve_service_target(
 
     Without view_device_id this is the home itself, selected by entry_id (or the only
     entry, when there is just one). With it, the call is answered against that
-    time-travel view: its clock, its interval pool, its coordinator data.
+    time-travel view: its clock, its coordinator (and with it its interval pool), its
+    coordinator data.
 
     The view's device determines the entry as well, so a caller that picks a view does
     not have to also pass the matching entry_id. Passing a mismatched pair is rejected
@@ -376,8 +361,6 @@ def resolve_service_target(
             entry=entry,
             subentry=None,
             coordinator=coordinator,
-            interval_pool=entry.runtime_data.interval_pool,
-            data=coordinator.data or {},
         )
 
     view_entry_id, subentry_id = _resolve_view_device(hass, view_device_id)
@@ -404,8 +387,6 @@ def resolve_service_target(
             entry=entry,
             subentry=None,
             coordinator=coordinator,
-            interval_pool=entry.runtime_data.interval_pool,
-            data=coordinator.data or {},
         )
 
     view = entry.runtime_data.subentries.get(subentry_id)
@@ -418,8 +399,6 @@ def resolve_service_target(
         entry=entry,
         subentry=view.subentry,
         coordinator=view.coordinator,
-        interval_pool=view.interval_pool,
-        data=view.coordinator.data or {},
     )
 
 
@@ -447,11 +426,15 @@ def get_entry_and_data(hass: HomeAssistant, entry_id: str) -> tuple[Any, Any, di
     return entry, coordinator, coordinator.data or {}
 
 
+def raise_token_rejected(hass: HomeAssistant, entry: ConfigEntry, err: Exception) -> NoReturn:
+    """Start reauth for the entry and tell the caller of the action that Tibber rejected the token."""
+    entry.async_start_reauth(hass)
+    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_access_token") from err
+
+
 async def async_fetch_service_intervals(
-    pool: TibberPricesIntervalPool,
+    coordinator: TibberPricesDataUpdateCoordinator,
     *,
-    api_client: Any,
-    user_data: dict[str, Any] | None,
     start_time: datetime,
     end_time: datetime,
     service_label: str,
@@ -459,23 +442,20 @@ async def async_fetch_service_intervals(
     """
     Fetch price intervals for a service request resiliently.
 
-    Shared, resilient wrapper around the interval pool used by every price-query
-    service. It guarantees two things the raw pool call does not:
+    Shared, resilient wrapper around the coordinator's interval pool used by every
+    price-query service. It guarantees two things the raw pool call does not:
 
-    1. Sensor isolation: passes track_degraded=False so a service request can never
-       flip the pool's degraded-state flags (which govern sensor availability). A
-       failing or succeeding service fetch therefore has zero effect on sensor health.
+    1. Sensor isolation: the coordinator's service fetch never flips the pool's
+       degraded-state flags (which govern sensor availability). A failing or
+       succeeding service fetch therefore has zero effect on sensor health.
     2. Graceful failure: on a transient API/data error the helper returns
        ([], False) instead of raising, so the service can still return a well-formed
        response (possibly with empty contents) for automations to consume.
 
-    Authentication errors are re-raised unchanged so the coordinator can trigger the
-    reauth flow.
+    A rejected token starts the entry's reauth flow and fails the call.
 
     Args:
-        pool: The config entry's interval pool.
-        api_client: TibberPricesApiClient instance.
-        user_data: Cached user data dict (may be None during early setup).
+        coordinator: The coordinator of the target - the home's or a time-travel view's.
         start_time: Start of range (inclusive, timezone-aware).
         end_time: End of range (exclusive, timezone-aware).
         service_label: Human-readable service name for logging.
@@ -487,7 +467,7 @@ async def async_fetch_service_intervals(
           prevented fetching the requested (uncached) range.
 
     Raises:
-        TibberPricesApiClientAuthenticationError: If authentication failed.
+        HomeAssistantError: If Tibber rejected the access token; a reauth flow is started.
 
     """
     if start_time >= end_time:
@@ -505,16 +485,10 @@ async def async_fetch_service_intervals(
         return [], True
 
     try:
-        intervals, _api_called = await pool.get_intervals(
-            api_client=api_client,
-            user_data=user_data or {},
-            start_time=start_time,
-            end_time=end_time,
-            track_degraded=False,
-        )
-    except TibberPricesApiClientAuthenticationError:
-        raise
-    except TibberPricesApiClientError as err:
+        intervals, _api_called = await coordinator.async_get_intervals(start_time, end_time)
+    except TibberPricesApiClientAuthenticationError as err:
+        raise_token_rejected(coordinator.hass, coordinator.config_entry, err)
+    except TibberPricesApiClientTransientError as err:
         _LOGGER.warning(
             "%s: price data unavailable (%s) - returning empty result so sensors stay unaffected",
             service_label,
@@ -522,25 +496,6 @@ async def async_fetch_service_intervals(
         )
         return [], False
     return intervals, True
-
-
-def has_tomorrow_data(coordinator: TibberPricesDataUpdateCoordinator) -> bool:
-    """
-    Check if tomorrow's price data is available in coordinator.
-
-    Uses get_intervals_for_day_offsets() to automatically determine tomorrow
-    based on current date.
-
-    Args:
-        coordinator: TibberPricesDataUpdateCoordinator instance
-
-    Returns:
-        True if tomorrow's data exists (at least one interval), False otherwise
-
-    """
-    coordinator_data = coordinator.data or {}
-    tomorrow_intervals = get_intervals_for_day_offsets(coordinator_data, [1])
-    return len(tomorrow_intervals) > 0
 
 
 def resolve_home_timezone(

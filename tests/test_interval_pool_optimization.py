@@ -26,6 +26,9 @@ from homeassistant.util import dt as dt_util
 pytestmark = pytest.mark.skip(reason="Tests need rewrite for single-home architecture + API routing mocks")
 
 
+USER_DATA = {"timeZone": "Europe/Berlin"}
+
+
 def _create_test_interval(start_time: datetime) -> dict:
     """Create a test price interval dict."""
     return {
@@ -44,7 +47,9 @@ def _create_intervals(start: datetime, count: int) -> list[dict]:
 
 def _create_pool(api_client: MagicMock) -> TibberPricesIntervalPool:
     """Create an interval pool using the current constructor signature."""
-    return TibberPricesIntervalPool(home_id="home123", api=api_client)
+    pool = TibberPricesIntervalPool(home_id="home123", api=api_client)
+    pool.set_user_data_source(lambda: USER_DATA)
+    return pool
 
 
 @pytest.mark.asyncio
@@ -67,10 +72,8 @@ async def test_no_cache_single_api_call() -> None:
     api_client.async_get_price_info_range = AsyncMock(return_value=mock_intervals)
     api_client.async_get_price_info = AsyncMock(return_value={"priceInfo": mock_intervals})
 
-    user_data = {"timeZone": "Europe/Berlin"}
-
     # Act
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(start, end, track_degraded=True)
 
     # Assert: Exactly 1 API call
     assert api_client.async_get_price_info_range.call_count == 1
@@ -96,14 +99,13 @@ async def test_full_cache_zero_api_calls() -> None:
     mock_intervals = _create_intervals(start, 8)
     api_client.async_get_price_info_range = AsyncMock(return_value=mock_intervals)
     api_client.async_get_price_info = AsyncMock(return_value={"priceInfo": mock_intervals})
-    user_data = {"timeZone": "Europe/Berlin"}
 
     # First call: populate cache
-    await pool.get_intervals(api_client, user_data, start, end)
+    await pool.get_intervals(start, end, track_degraded=True)
     assert api_client.async_get_price_info_range.call_count == 1
 
     # Second call: should use cache
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(start, end, track_degraded=True)
 
     # Assert: Still only 1 API call (from first request)
     assert api_client.async_get_price_info_range.call_count == 1
@@ -125,23 +127,20 @@ async def test_single_gap_single_api_call() -> None:
     start = dt_util.now().replace(hour=10, minute=0, second=0, microsecond=0)
     end = start + timedelta(hours=3)  # 12 intervals total
 
-    user_data = {"timeZone": "Europe/Berlin"}
-
     # Pre-populate cache with first 4 and last 4 intervals (gap in middle)
     first_batch = _create_intervals(start, 4)
     last_batch = _create_intervals(start + timedelta(hours=2), 4)
 
     # First call: cache first batch
     api_client.async_get_price_info_range = AsyncMock(return_value=first_batch)
-    await pool.get_intervals(api_client, user_data, start, start + timedelta(hours=1))
+    await pool.get_intervals(start, start + timedelta(hours=1), track_degraded=True)
 
     # Second call: cache last batch
     api_client.async_get_price_info_range = AsyncMock(return_value=last_batch)
     await pool.get_intervals(
-        api_client,
-        user_data,
         start + timedelta(hours=2),
         start + timedelta(hours=3),
+        track_degraded=True,
     )
 
     # Now we have: [10:00-11:00] <GAP> [12:00-13:00]
@@ -151,7 +150,7 @@ async def test_single_gap_single_api_call() -> None:
     gap_intervals = _create_intervals(start + timedelta(hours=1), 4)
     api_client.async_get_price_info_range = AsyncMock(return_value=gap_intervals)
 
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(start, end, track_degraded=True)
 
     # Assert: Exactly 1 additional API call (for the gap)
     assert api_client.async_get_price_info_range.call_count == call_count_before + 1
@@ -173,8 +172,6 @@ async def test_multiple_gaps_multiple_api_calls() -> None:
     start = dt_util.now().replace(hour=10, minute=0, second=0, microsecond=0)
     end = start + timedelta(hours=4)  # 16 intervals total
 
-    user_data = {"timeZone": "Europe/Berlin"}
-
     # Pre-populate cache with scattered intervals
     # Cache: [10:00-10:30] <GAP1> [11:00-11:30] <GAP2> [12:00-12:30] <GAP3> [13:00-13:30]
     batch1 = _create_intervals(start, 2)  # 10:00-10:30
@@ -191,10 +188,9 @@ async def test_multiple_gaps_multiple_api_calls() -> None:
     ]:
         api_client.async_get_price_info_range = AsyncMock(return_value=batch)
         await pool.get_intervals(
-            api_client,
-            user_data,
             start + timedelta(hours=offset),
             start + timedelta(hours=offset, minutes=30),
+            track_degraded=True,
         )
 
     call_count_before = api_client.async_get_price_info_range.call_count
@@ -219,7 +215,7 @@ async def test_multiple_gaps_multiple_api_calls() -> None:
 
     api_client.async_get_price_info_range = AsyncMock(side_effect=mock_fetch)
 
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(start, end, track_degraded=True)
 
     # Assert: Exactly 3 additional API calls (one per gap)
     assert api_client.async_get_price_info_range.call_count == call_count_before + 3
@@ -240,12 +236,10 @@ async def test_partial_overlap_minimal_fetch() -> None:
     pool = _create_pool(api_client)
     start = dt_util.now().replace(hour=10, minute=0, second=0, microsecond=0)
 
-    user_data = {"timeZone": "Europe/Berlin"}
-
     # First request: 10:00-12:00 (8 intervals)
     batch1 = _create_intervals(start, 8)
     api_client.async_get_price_info_range = AsyncMock(return_value=batch1)
-    await pool.get_intervals(api_client, user_data, start, start + timedelta(hours=2))
+    await pool.get_intervals(start, start + timedelta(hours=2), track_degraded=True)
 
     assert api_client.async_get_price_info_range.call_count == 1
 
@@ -254,10 +248,9 @@ async def test_partial_overlap_minimal_fetch() -> None:
     api_client.async_get_price_info_range = AsyncMock(return_value=batch2)
 
     intervals, _api_called = await pool.get_intervals(
-        api_client,
-        user_data,
         start + timedelta(hours=1),
         start + timedelta(hours=3),
+        track_degraded=True,
     )
 
     # Assert: 1 additional API call (for 12:00-13:00 only)
@@ -280,8 +273,6 @@ async def test_detect_missing_ranges_optimization() -> None:
 
     start = dt_util.now().replace(hour=10, minute=0, second=0, microsecond=0)
     end = start + timedelta(hours=4)
-
-    user_data = {"timeZone": "Europe/Berlin"}
 
     # Pre-populate cache with scattered intervals
     cached = [
@@ -330,7 +321,7 @@ async def test_detect_missing_ranges_optimization() -> None:
     api_client.async_get_price_info_range = AsyncMock(side_effect=mock_fetch)
 
     # Request entire range - should detect exactly 3 gaps
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(start, end, track_degraded=True)
 
     # Assert: Exactly 3 API calls (one per gap)
     assert api_client.async_get_price_info_range.call_count == 3

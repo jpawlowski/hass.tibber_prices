@@ -97,6 +97,7 @@ def _scrub_strings(value: Any, secrets: set[str]) -> Any:
 def _collect_entry_diagnostics(entry: TibberPricesConfigEntry) -> dict[str, Any]:
     """Collect the raw diagnostics of a config entry, before redaction."""
     coordinator = entry.runtime_data.coordinator
+    lifecycle = coordinator.lifecycle
 
     # Get period metadata from coordinator data
     price_periods = coordinator.data.get("pricePeriods", {}) if coordinator.data else {}
@@ -118,17 +119,15 @@ def _collect_entry_diagnostics(entry: TibberPricesConfigEntry) -> dict[str, Any]
             "update_timestamps": {
                 "price": coordinator.last_successful_update.isoformat() if coordinator.last_successful_update else None,
                 "user": coordinator.last_user_update.isoformat() if coordinator.last_user_update else None,
-                "last_coordinator_update": coordinator.last_coordinator_update.isoformat()
-                if coordinator.last_coordinator_update
+                "last_coordinator_update": lifecycle.last_coordinator_update.isoformat()
+                if lifecycle.last_coordinator_update
                 else None,
             },
             "lifecycle": {
-                "state": coordinator.lifecycle_state,
-                "is_fetching": coordinator.is_fetching,
-                "api_calls_today": coordinator.api_calls_today,
-                "last_api_call_date": coordinator.last_api_call_date.isoformat()
-                if coordinator.last_api_call_date
-                else None,
+                "state": lifecycle.state,
+                "is_fetching": lifecycle.is_fetching,
+                "api_calls_today": lifecycle.api_calls_today,
+                "last_api_call_date": lifecycle.api_call_date.isoformat() if lifecycle.api_call_date else None,
             },
         },
         "periods": {

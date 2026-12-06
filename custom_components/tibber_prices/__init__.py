@@ -35,8 +35,6 @@ from .const import (
     LOGGER,
     MAX_PRICE_TREND_MIN_PRICE_CHANGE,
     MAX_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY,
-    async_load_standard_translations,
-    async_load_translations,
 )
 from .coordinator import STORAGE_VERSION, TibberPricesDataUpdateCoordinator
 from .coordinator.interval_pool import (
@@ -50,7 +48,9 @@ from .entity_utils.device import build_device_info
 from .frontend import async_register_frontend
 from .migrations import async_migrate_entry_version, check_entity_migrations
 from .service_actions import async_setup_services
-from .time_travel import iter_time_travel_subentries, subentry_storage_id
+from .time_travel import build_log_prefix, entry_log, iter_time_travel_subentries, subentry_storage_id
+from .utils.log_adapter import TibberPricesLogAdapter
+from .utils.translations import async_load_translations
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
@@ -190,6 +190,7 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
     This ensures existing configs get sensible defaults when new options are added.
     Runs automatically on integration startup.
     """
+    log = entry_log(entry, LOGGER)
     migration_performed = False
     migrated = dict(entry.options)
 
@@ -200,9 +201,8 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
     if CONF_CURRENCY_DISPLAY_MODE not in migrated:
         migrated[CONF_CURRENCY_DISPLAY_MODE] = DISPLAY_MODE_SUBUNIT
         migration_performed = True
-        LOGGER.info(
-            "[%s] Migrated legacy config: Set currency_display_mode=%s (preserves pre-v1.1.0 behavior)",
-            entry.title,
+        log.info(
+            "Migrated legacy config: Set currency_display_mode=%s (preserves pre-v1.1.0 behavior)",
             DISPLAY_MODE_SUBUNIT,
         )
 
@@ -221,9 +221,8 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
                 old_val = migrated[key]
                 migrated[key] = round(old_val / 100, 6)
                 migration_performed = True
-                LOGGER.info(
-                    "[%s] Migrated config: %s = %s -> %s (converted to base currency)",
-                    entry.title,
+                log.info(
+                    "Migrated config: %s = %s -> %s (converted to base currency)",
                     key,
                     old_val,
                     migrated[key],
@@ -232,7 +231,7 @@ async def _migrate_config_options(hass: HomeAssistant, entry: ConfigEntry) -> No
     # Save migrated options if any changes were made
     if migration_performed:
         hass.config_entries.async_update_entry(entry, options=migrated)
-        LOGGER.debug("[%s] Config migration completed", entry.title)
+        log.debug("Config migration completed")
 
 
 def _get_access_token(entry: ConfigEntry) -> str:
@@ -269,14 +268,8 @@ async def async_setup_entry(
     # Check for entity migrations (renames, breaking changes) and create repairs
     check_entity_migrations(hass, entry)
 
-    # Preload translations to populate the cache
-    await async_load_translations(hass, "en")
-    await async_load_standard_translations(hass, "en")
-
-    # Try to load translations for the user's configured language if not English
-    if hass.config.language and hass.config.language != "en":
-        await async_load_translations(hass, hass.config.language)
-        await async_load_standard_translations(hass, hass.config.language)
+    # Entities read their descriptions and the attribution synchronously from this cache
+    await async_load_translations(hass, hass.config.language or "en")
 
     integration = async_get_loaded_integration(hass, entry.domain)
 
@@ -383,7 +376,7 @@ async def _async_create_interval_pool(
 
     """
     storage_id = subentry_storage_id(entry.entry_id, subentry)
-    label = f"{entry.title} / {subentry.title}" if subentry is not None else entry.title
+    log = TibberPricesLogAdapter(LOGGER, build_log_prefix(home_id, subentry))
 
     pool_state = await async_load_pool_state(hass, storage_id)
     if pool_state:
@@ -393,18 +386,18 @@ async def _async_create_interval_pool(
             hass=hass,
             entry_id=storage_id,
             config_entry=entry,
+            log=log,
         )
         if restored is not None:
-            LOGGER.debug("[%s] Interval pool restored from storage (auto-save enabled)", label)
+            log.debug("Interval pool restored from storage (auto-save enabled)")
             return restored
 
         # Old multi-home format or corrupted → create new pool
-        LOGGER.info(
-            "[%s] Interval pool storage invalid/corrupted, creating new pool (will rebuild from API)",
-            label,
+        log.info(
+            "Interval pool storage invalid/corrupted, creating new pool (will rebuild from API)",
         )
     else:
-        LOGGER.debug("[%s] Created new interval pool (auto-save enabled)", label)
+        log.debug("Created new interval pool (auto-save enabled)")
 
     return TibberPricesIntervalPool(
         home_id=home_id,
@@ -412,6 +405,7 @@ async def _async_create_interval_pool(
         hass=hass,
         entry_id=storage_id,
         config_entry=entry,
+        log=log,
     )
 
 
@@ -448,10 +442,8 @@ async def _async_setup_subentries(
             interval_pool=pool,
             config=dict(subentry.data),
         )
-        LOGGER.debug(
-            "[%s] Time-travel view '%s' set up: %s, headless=%s, showing %s",
-            entry.title,
-            subentry.title,
+        coordinator.log.for_logger(LOGGER).debug(
+            "Time-travel view set up: %s, headless=%s, showing %s",
             coordinator.time_shift.describe(),
             coordinator.headless,
             coordinator.time.now().isoformat(),
@@ -475,6 +467,7 @@ async def _async_handle_subentry_change(
     if entry.runtime_data is None:
         return
 
+    log = entry.runtime_data.coordinator.log.for_logger(LOGGER)
     current = {subentry.subentry_id: dict(subentry.data) for subentry in iter_time_travel_subentries(entry)}
     active = {subentry_id: view.config for subentry_id, view in entry.runtime_data.subentries.items()}
 
@@ -499,9 +492,9 @@ async def _async_handle_subentry_change(
         view = entry.runtime_data.subentries[subentry_id]
         await Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}.{subentry_id}").async_remove()
         await async_remove_pool_storage(hass, subentry_storage_id(entry.entry_id, view.subentry))
-        LOGGER.debug("[%s] Dropped cached data of time-travel view %s", entry.title, subentry_id)
+        log.debug("Dropped cached data of time-travel view %s", subentry_id)
 
-    LOGGER.debug("[%s] Time-travel subentries changed, reloading entry", entry.title)
+    log.debug("Time-travel subentries changed, reloading entry")
     hass.config_entries.async_schedule_reload(entry.entry_id)
 
 
@@ -532,16 +525,17 @@ async def async_unload_entry(
     # lets us tell the two apart. Reload/restart keep the cache - that is what
     # the persistent store exists for.
     being_disabled = entry.disabled_by is not None
+    log = entry_log(entry, LOGGER)
 
     # Save interval pool state before unloading
     if entry.runtime_data is not None and entry.runtime_data.interval_pool is not None:
         if being_disabled:
             await async_remove_pool_storage(hass, entry.entry_id)
-            LOGGER.debug("[%s] Entry disabled, interval pool storage dropped", entry.title)
+            log.debug("Entry disabled, interval pool storage dropped")
         else:
             pool_state = entry.runtime_data.interval_pool.to_dict()
             await async_save_pool_state(hass, entry.entry_id, pool_state)
-            LOGGER.debug("[%s] Interval pool state saved on unload", entry.title)
+            log.debug("Interval pool state saved on unload")
 
         # Shutdown interval pool (cancels background tasks)
         await entry.runtime_data.interval_pool.async_shutdown()
@@ -554,7 +548,7 @@ async def async_unload_entry(
                 await async_remove_pool_storage(hass, storage_id)
             else:
                 await async_save_pool_state(hass, storage_id, view.interval_pool.to_dict())
-                LOGGER.debug("[%s] Time-travel view %s pool state saved on unload", entry.title, subentry_id)
+                log.debug("Time-travel view %s pool state saved on unload", subentry_id)
             await view.interval_pool.async_shutdown()
 
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

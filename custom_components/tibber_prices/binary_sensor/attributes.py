@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.const import get_display_unit_factor
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from custom_components.tibber_prices.coordinator.helpers import get_tomorrow_coverage
 from custom_components.tibber_prices.entity_utils import add_description_attributes, add_icon_color_attribute
 from custom_components.tibber_prices.entity_utils.helpers import find_current_segment_in_data
 
@@ -95,25 +95,8 @@ def get_tomorrow_data_available_attributes(
     if not coordinator_data:
         return None
 
-    # Use helper to get tomorrow's intervals
-    tomorrow_prices = get_intervals_for_day_offsets(coordinator_data, [1])
-    tomorrow_date = time.get_local_date(offset_days=1)
-    interval_count = len(tomorrow_prices)
-
-    # Get expected intervals for tomorrow (handles DST)
-    expected_intervals = time.get_expected_intervals_for_day(tomorrow_date)
-
-    if interval_count == 0:
-        status = "none"
-    elif interval_count == expected_intervals:
-        status = "full"
-    else:
-        status = "partial"
-
-    return {
-        "intervals_available": interval_count,
-        "data_status": status,
-    }
+    count, status = get_tomorrow_coverage(coordinator_data, time=time)
+    return {"intervals_available": count, "data_status": status}
 
 
 def get_price_intervals_attributes(

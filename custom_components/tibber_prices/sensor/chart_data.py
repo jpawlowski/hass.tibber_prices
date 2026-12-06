@@ -1,40 +1,40 @@
 """Chart data export functionality for Tibber Prices sensors."""
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 import probatio
 
 from custom_components.tibber_prices.const import DATA_CHART_CONFIG, DOMAIN
-from custom_components.tibber_prices.service_actions.get_chartdata import (
-    build_chartdata_response,
-    validate_chartdata_params,
-)
+from custom_components.tibber_prices.utils.chart_data import build_chartdata_response, validate_chartdata_params
 from homeassistant.exceptions import HomeAssistantError
 
 if TYPE_CHECKING:
     from datetime import datetime
 
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
-    from custom_components.tibber_prices.data import TibberPricesConfigEntry
     from homeassistant.core import HomeAssistant
 
+_LOGGER = logging.getLogger(__name__)
 
-def chart_data_params(hass: HomeAssistant, config_entry: TibberPricesConfigEntry) -> dict[str, Any]:
+
+def chart_data_params(hass: HomeAssistant) -> dict[str, Any]:
     """Return the get_chartdata parameters of the chart_data_export sensor, with any deprecated chart_export settings."""
     return {
         **hass.data.get(DOMAIN, {}).get(DATA_CHART_CONFIG, {}),
-        "entry_id": config_entry.entry_id,
         "metadata": "none",
     }
 
 
 def build_chart_response(
-    hass: HomeAssistant,
     coordinator: TibberPricesDataUpdateCoordinator,
     params: dict[str, Any],
 ) -> tuple[dict | None, str | None]:
     """
-    Build the get_chartdata response a chart sensor shows.
+    Build the get_chartdata response a chart sensor shows, from the sensor's own coordinator.
+
+    The coordinator decides whose data is shown: a time-travel view's chart sensor shows the view, and the
+    entry does not have to be loaded yet.
 
     Returns:
         (response, None) on success, (None, error_message) when the parameters are invalid, the
@@ -42,9 +42,9 @@ def build_chart_response(
 
     """
     try:
-        response = build_chartdata_response(hass, validate_chartdata_params(params))
+        response = build_chartdata_response(coordinator, validate_chartdata_params(params))
     except (HomeAssistantError, probatio.Invalid, KeyError, TypeError, ValueError) as err:
-        coordinator.logger.error("Chart sensor could not build its data: %s", err)
+        coordinator.log.for_logger(_LOGGER).error("Chart sensor could not build its data: %s", err)
         return None, str(err)
     else:
         return response, None

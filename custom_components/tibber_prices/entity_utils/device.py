@@ -37,13 +37,14 @@ device belongs there and always will. Only a *view* device showing up under it
 points at a missing ``config_subentry_id``.
 
 Entity ``unique_id``s of subentry entities must likewise be scoped with
-:func:`device_identifier`, or they collide with the parent entry's entities.
+:func:`entity_unique_id`, or they collide with the parent entry's entities.
 """
 
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import DOMAIN, INTEGRATION_VERSION, get_home_type_translation
+from custom_components.tibber_prices.const import DOMAIN, INTEGRATION_VERSION
 from custom_components.tibber_prices.time_travel import is_headless
+from custom_components.tibber_prices.utils.translations import get_home_type_translation
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 
@@ -109,12 +110,8 @@ def entity_unique_id(base: str, key: str, subentry: ConfigSubentry | None = None
     """
     Compose an entity unique ID, scoped to a subentry when there is one.
 
-    Platforms differ in what they use as base (entry ID vs. the entry's unique
-    ID); this only inserts the subentry scope, so unique IDs of existing
-    entities stay byte-identical as long as no subentry is involved.
-
     Args:
-        base: Platform-specific prefix, usually the config entry ID.
+        base: Prefix of the unique ID, the config entry ID.
         key: Entity description key.
         subentry: Time-travel subentry, or None for the live entry.
 

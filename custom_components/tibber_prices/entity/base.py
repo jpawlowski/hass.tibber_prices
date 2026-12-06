@@ -3,10 +3,10 @@
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import get_attribution
 from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.entity_utils.device import build_device_info, entity_unique_id
 from custom_components.tibber_prices.utils.attribute_specs import declared_keys, excluded_keys, report_undeclared
+from custom_components.tibber_prices.utils.translations import get_attribution
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 if TYPE_CHECKING:
@@ -34,7 +34,7 @@ class TibberPricesEntity(CoordinatorEntity[TibberPricesDataUpdateCoordinator]):
         Args:
             coordinator: Coordinator feeding this entity.
             entity_description: Description of this entity. The unique ID is
-                built from its key, on `_unique_id_base()`.
+                built from its key, on the config entry ID.
             subentry: Time-travel subentry this entity belongs to, if any. It
                 gets its own device; the platform must additionally pass
                 `config_subentry_id` to async_add_entities so Home Assistant
@@ -46,16 +46,12 @@ class TibberPricesEntity(CoordinatorEntity[TibberPricesDataUpdateCoordinator]):
         self.subentry = subentry
 
         self.entity_description = entity_description
-        self._attr_unique_id = entity_unique_id(self._unique_id_base(), entity_description.key, subentry)
+        self._attr_unique_id = entity_unique_id(coordinator.config_entry.entry_id, entity_description.key, subentry)
 
         self._attr_attribution = get_attribution(coordinator.hass.config.language or "en")
 
         # Device info is shared across all platforms - see entity_utils/device.py
         self._attr_device_info = build_device_info(coordinator, subentry)
-
-    def _unique_id_base(self) -> str:
-        """Return the prefix of this entity's unique ID: the config entry ID."""
-        return self.coordinator.config_entry.entry_id
 
     @cached_property
     def _declared_attribute_keys(self) -> frozenset[str]:

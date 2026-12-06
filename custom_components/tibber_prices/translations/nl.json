@@ -5893,7 +5893,7 @@
       }
     },
     "find_cheapest_block": {
-      "name": "Goedkoopste blok vinden (Experimenteel)",
+      "name": "Goedkoopste blok vinden",
       "description": "Vindt het goedkoopste aaneengesloten tijdvenster van een bepaalde duur. Ontworpen voor apparaatplanning: vaatwasser, wasmachine, droger enz. Retourneert het goedkoopste venster met start-/eindtijden en prijsstatistieken.",
       "sections": {
         "search_range": {
@@ -6017,7 +6017,7 @@
       }
     },
     "find_most_expensive_block": {
-      "name": "Duurste blok vinden (Experimenteel)",
+      "name": "Duurste blok vinden",
       "description": "Vindt het duurste aaneengesloten tijdvenster van een bepaalde duur. Nuttig voor het identificeren van piekprijsperioden die vermeden moeten worden. Retourneert het duurste venster met start-/eindtijden en prijsstatistieken.",
       "sections": {
         "search_range": {
@@ -6141,7 +6141,7 @@
       }
     },
     "find_cheapest_hours": {
-      "name": "Goedkoopste uren vinden (Experimenteel)",
+      "name": "Goedkoopste uren vinden",
       "description": "Vindt de goedkoopste intervallen voor een bepaalde totale duur, niet noodzakelijk aaneengesloten. Ontworpen voor flexibele belastingen: batterijladen, elektrisch voertuig, warmwaterboiler. Retourneert een schema van intervallen gegroepeerd in aaneengesloten segmenten.",
       "sections": {
         "search_range": {
@@ -6269,7 +6269,7 @@
       }
     },
     "find_most_expensive_hours": {
-      "name": "Duurste uren vinden (Experimenteel)",
+      "name": "Duurste uren vinden",
       "description": "Vindt de duurste intervallen voor een bepaalde totale duur, niet noodzakelijk aaneengesloten. Nuttig voor het identificeren van piekprijsperioden die vermeden moeten worden. Retourneert een schema van intervallen gegroepeerd in aaneengesloten segmenten.",
       "sections": {
         "search_range": {
@@ -6397,7 +6397,7 @@
       }
     },
     "find_cheapest_schedule": {
-      "name": "Goedkoopste schema vinden (Experimenteel)",
+      "name": "Goedkoopste schema vinden",
       "description": "Plant meerdere apparaten optimaal zonder tijdoverlap. Elke taak krijgt het goedkoopste beschikbare aaneengesloten tijdvenster.",
       "sections": {
         "search_range": {

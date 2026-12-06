@@ -20,7 +20,7 @@ This integration uses three distinct timer mechanisms:
 1. **Timer #1: API Polling (DataUpdateCoordinator)**
    - Runs every 15 minutes at a RANDOM offset (e.g., 10:04:37, 10:19:37, 10:34:37)
    - Offset determined by when last API call completed
-   - Tracked via _last_coordinator_update for next poll prediction
+   - Tracked by the coordinator's lifecycle (record_timer_run) for next poll prediction
    - NO tolerance needed - offset variation is INTENTIONAL
    - Purpose: Spread API load, avoid thundering herd problem
 

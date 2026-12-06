@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
 
+    from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
     from homeassistant.config_entries import ConfigEntry
 
     from .time_service import TibberPricesTimeService
@@ -43,13 +44,13 @@ class TibberPricesDataTransformer:
     def __init__(
         self,
         config_entry: ConfigEntry,
-        log_prefix: str,
+        log: TibberPricesLogAdapter,
         calculate_periods_fn: Callable[[list[dict[str, Any]], dict[str, Any] | None], dict[str, Any]],
         time: TibberPricesTimeService,
     ) -> None:
         """Initialize the data transformer."""
         self.config_entry = config_entry
-        self._log_prefix = log_prefix
+        self._log = log.for_logger(_LOGGER)
         self._calculate_periods_fn = calculate_periods_fn
         self.time: TibberPricesTimeService = time
 
@@ -60,11 +61,6 @@ class TibberPricesDataTransformer:
         self._last_source_data_timestamp: datetime | None = None  # Track when source data changed
         self._config_cache: dict[str, Any] | None = None
         self._config_cache_valid = False
-
-    def _log(self, level: str, message: str, *args: object, **kwargs: object) -> None:
-        """Log with coordinator-specific prefix."""
-        prefixed_message = f"{self._log_prefix} {message}"
-        getattr(_LOGGER, level)(prefixed_message, *args, **kwargs)
 
     def get_threshold_percentages(self) -> dict[str, int | float]:
         """
@@ -196,7 +192,7 @@ class TibberPricesDataTransformer:
         # Source data changed - must retransform
         # This detects when new API data was fetched (e.g., tomorrow data arrival)
         if source_data_timestamp is not None and source_data_timestamp != self._last_source_data_timestamp:
-            self._log("debug", "Source data changed, retransforming data")
+            self._log.debug("Source data changed, retransforming data")
             return True
 
         # Configuration changed - must retransform
@@ -217,7 +213,7 @@ class TibberPricesDataTransformer:
         last_check_date = last_check_local.date()
 
         if current_date != last_check_date:
-            self._log("debug", "Midnight turnover detected, retransforming data")
+            self._log.debug("Midnight turnover detected, retransforming data")
             return True
 
         return False
@@ -231,18 +227,17 @@ class TibberPricesDataTransformer:
         should_retransform = self._should_retransform_data(current_time, source_data_timestamp)
         has_cache = self._cached_transformed_data is not None
 
-        self._log(
-            "info",
+        self._log.info(
             "transform_data: should_retransform=%s, has_cache=%s",
             should_retransform,
             has_cache,
         )
 
         if not should_retransform and self._cached_transformed_data is not None:
-            self._log("debug", "Using cached transformed data (no transformation needed)")
+            self._log.debug("Using cached transformed data (no transformation needed)")
             return self._cached_transformed_data
 
-        self._log("debug", "Transforming price data (enrichment + period calculation)")
+        self._log.debug("Transforming price data (enrichment + period calculation)")
 
         # Extract data from single-home structure
         home_id = raw_data.get("home_id", "")

@@ -12,9 +12,9 @@ if TYPE_CHECKING:
 
 from .exceptions import (
     TibberPricesApiClientAuthenticationError,
-    TibberPricesApiClientError,
     TibberPricesApiClientPermissionError,
     TibberPricesApiClientRateLimitError,
+    TibberPricesApiClientTransientError,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ def verify_response_or_raise(response: aiohttp.ClientResponse) -> None:
     - 401 Unauthorized → AuthenticationError (the coordinator starts reauth)
     - 403 Forbidden → PermissionError (the coordinator retries on its next update)
     - 429 Too Many Requests → RateLimitError with the Retry-After seconds
-    - 400 Bad Request → ApiClientError (invalid query)
+    - 400 Bad Request → TransientError (invalid query)
     - Other errors → aiohttp.ClientResponseError, mapped to CommunicationError by the client
     """
     if response.status == HTTP_UNAUTHORIZED:
@@ -58,8 +58,10 @@ def verify_response_or_raise(response: aiohttp.ClientResponse) -> None:
         raise TibberPricesApiClientRateLimitError(parse_retry_after(response.headers.get("Retry-After")))
 
     if response.status == HTTP_BAD_REQUEST:
-        raise TibberPricesApiClientError(
-            TibberPricesApiClientError.INVALID_QUERY_ERROR.format(message="Bad request - likely invalid GraphQL query")
+        raise TibberPricesApiClientTransientError(
+            TibberPricesApiClientTransientError.INVALID_QUERY_ERROR.format(
+                message="Bad request - likely invalid GraphQL query"
+            )
         )
 
     response.raise_for_status()
@@ -73,18 +75,20 @@ async def verify_graphql_response(response_json: dict, query_type: TibberPricesQ
     - UNAUTHENTICATED → AuthenticationError (the coordinator starts reauth)
     - FORBIDDEN → PermissionError (the coordinator retries on its next update)
     - RATE_LIMITED/TOO_MANY_REQUESTS → RateLimitError with extensions.retryAfter
-    - VALIDATION_ERROR/GRAPHQL_VALIDATION_FAILED → ApiClientError (invalid query)
-    - Other codes → Generic ApiClientError (with the message)
-    - Empty data → ApiClientError (API has no data)
+    - VALIDATION_ERROR/GRAPHQL_VALIDATION_FAILED → TransientError (invalid query)
+    - Other codes → TransientError (with the message)
+    - Empty data → TransientError (API has no data)
     """
     if "errors" in response_json:
         errors = response_json["errors"]
         if not errors:
-            raise TibberPricesApiClientError(TibberPricesApiClientError.UNKNOWN_ERROR)
+            raise TibberPricesApiClientTransientError(TibberPricesApiClientTransientError.UNKNOWN_ERROR)
 
         error = errors[0]
         if not isinstance(error, dict):
-            raise TibberPricesApiClientError(TibberPricesApiClientError.MALFORMED_ERROR.format(error=error))
+            raise TibberPricesApiClientTransientError(
+                TibberPricesApiClientTransientError.MALFORMED_ERROR.format(error=error)
+            )
 
         message = error.get("message", "Unknown error")
         extensions = error.get("extensions") or {}
@@ -97,20 +101,24 @@ async def verify_graphql_response(response_json: dict, query_type: TibberPricesQ
         if error_code in ("RATE_LIMITED", "TOO_MANY_REQUESTS"):
             raise TibberPricesApiClientRateLimitError(parse_retry_after(extensions.get("retryAfter")))
         if error_code in ("VALIDATION_ERROR", "GRAPHQL_VALIDATION_FAILED"):
-            raise TibberPricesApiClientError(TibberPricesApiClientError.INVALID_QUERY_ERROR.format(message=message))
+            raise TibberPricesApiClientTransientError(
+                TibberPricesApiClientTransientError.INVALID_QUERY_ERROR.format(message=message)
+            )
 
         _LOGGER_DETAILS.debug("Tibber API GraphQL error code: %s", error_code or "unknown")
-        raise TibberPricesApiClientError(TibberPricesApiClientError.GRAPHQL_ERROR.format(message=message))
+        raise TibberPricesApiClientTransientError(
+            TibberPricesApiClientTransientError.GRAPHQL_ERROR.format(message=message)
+        )
 
     if "data" not in response_json or response_json["data"] is None:
-        raise TibberPricesApiClientError(
-            TibberPricesApiClientError.GRAPHQL_ERROR.format(message="Response missing data object")
+        raise TibberPricesApiClientTransientError(
+            TibberPricesApiClientTransientError.GRAPHQL_ERROR.format(message="Response missing data object")
         )
 
     if is_data_empty(response_json["data"], query_type.value):
         _LOGGER_DETAILS.debug("Empty data detected for query_type: %s - API has no data available", query_type)
-        raise TibberPricesApiClientError(
-            TibberPricesApiClientError.EMPTY_DATA_ERROR.format(query_type=query_type.value)
+        raise TibberPricesApiClientTransientError(
+            TibberPricesApiClientTransientError.EMPTY_DATA_ERROR.format(query_type=query_type.value)
         )
 
 

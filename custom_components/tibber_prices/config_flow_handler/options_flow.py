@@ -74,12 +74,13 @@ from custom_components.tibber_prices.const import (
     DEFAULT_VOLATILITY_THRESHOLD_MODERATE,
     DEFAULT_VOLATILITY_THRESHOLD_VERY_HIGH,
     DOMAIN,
-    async_get_translation,
     get_default_options,
     get_display_unit_factor,
     get_display_unit_string,
 )
+from custom_components.tibber_prices.time_travel import entry_log
 from custom_components.tibber_prices.utils.currency import get_entry_currency
+from custom_components.tibber_prices.utils.translations import async_load_translations, get_translation
 from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
@@ -280,7 +281,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
                 ):
                     _LOGGER.debug(
                         "Found enabled config override entity: %s -> config_key=%s",
-                        entity_entry.entity_id,
+                        entity_id_suffix,
                         config_key,
                     )
                     enabled_keys.add(config_key)
@@ -373,13 +374,14 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
         language = self.hass.config.language or "en"
         _LOGGER.debug("Loading override translations for language: %s", language)
         translations: dict[str, Any] = {}
+        await async_load_translations(self.hass, language)
 
         # Load template and connector from common section
-        template = await async_get_translation(self.hass, ["common", "override_warning_template"], language)
+        template = get_translation(["common", "override_warning_template"], language)
         if template:
             translations["override_warning_template"] = template
 
-        and_connector = await async_get_translation(self.hass, ["common", "override_warning_and"], language)
+        and_connector = get_translation(["common", "override_warning_and"], language)
         if and_connector:
             translations["override_warning_and"] = and_connector
 
@@ -402,7 +404,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
         ]
         for field_key in field_keys:
             translation_key = f"override_field_label_{field_key}"
-            label = await async_get_translation(self.hass, ["common", translation_key], language)
+            label = get_translation(["common", translation_key], language)
             if label:
                 translations[translation_key] = label
 
@@ -444,9 +446,8 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
                 # Force save the new options
                 self._save_options_if_changed()
 
-                _LOGGER.info(
-                    "Factory reset performed for config entry '%s' - all settings restored to defaults",
-                    self.config_entry.title,
+                entry_log(self.config_entry, _LOGGER).info(
+                    "Factory reset performed - all settings restored to defaults"
                 )
 
                 # Show success message and return to menu
@@ -846,7 +847,8 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
         """Get the status info block for chart data export sensor."""
         key = "chart_data_export_status_enabled" if is_enabled else "chart_data_export_status_disabled"
         language = self.hass.config.language or "en"
-        return await async_get_translation(self.hass, ["common", key], language) or ""
+        await async_load_translations(self.hass, language)
+        return get_translation(["common", key], language) or ""
 
     async def async_step_volatility(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Configure volatility thresholds and period filtering."""

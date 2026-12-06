@@ -18,11 +18,11 @@ from zoneinfo import ZoneInfo
 import probatio
 
 from custom_components.tibber_prices.const import DOMAIN
+from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.redact import partial_redact
 
-from .entity_resolver import or_entity_ref, resolve_entity_references
 from .helpers import async_fetch_service_intervals, localize_to_home_tz, resolve_home_timezone, resolve_service_target
 
 if TYPE_CHECKING:
@@ -106,15 +106,8 @@ async def handle_get_price(call: ServiceCall) -> ServiceResponse:
         end_time,
     )
 
-    # Get interval pool from entry runtime_data (one pool per config entry)
-    pool = target.interval_pool
-
-    # Resilient fetch: never impairs sensors, returns empty result on API failure
-    # instead of raising. Single-home architecture: pool knows its home_id.
     price_info, fetch_ok = await async_fetch_service_intervals(
-        pool,
-        api_client=coordinator.api,
-        user_data=coordinator.cached_user_data,
+        coordinator,
         start_time=start_time,
         end_time=end_time,
         service_label="get_price",

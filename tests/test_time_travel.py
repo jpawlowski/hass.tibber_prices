@@ -25,7 +25,7 @@ from custom_components.tibber_prices.const import (
     CONF_VIRTUAL_TIME_OFFSET_MODE,
     CONF_VIRTUAL_TIME_OFFSET_YEARS,
 )
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, needs_tomorrow_data
+from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, get_tomorrow_status
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from custom_components.tibber_prices.entity_utils.device import entity_unique_id
 from custom_components.tibber_prices.time_travel import (
@@ -300,30 +300,27 @@ def test_explicit_reference_time_wins() -> None:
 
 
 @pytest.mark.unit
-def test_needs_tomorrow_data_uses_reference_time() -> None:
+def test_tomorrow_status_uses_the_time_service_clock() -> None:
     """
     Test the tomorrow check follows the shifted clock.
 
-    Scenario: Data covers the 31st and the 1st; the view sits on the 31st.
-    Expected: Tomorrow (the 1st) is present, so no fetch is needed - while a
+    Scenario: Data covers the 31st and the whole 1st; the view sits on the 31st.
+    Expected: Tomorrow (the 1st) is complete, so no fetch is needed - while a
         reference on the 1st would find nothing for the 2nd.
     """
-    price_info = [
-        _interval(datetime(2026, 7, 31, 8, 0, tzinfo=TZ)),
-        _interval(datetime(2026, 8, 1, 8, 0, tzinfo=TZ)),
-    ]
+    first = datetime(2026, 8, 1, 0, 0, tzinfo=TZ)
+    data = {
+        "priceInfo": [
+            _interval(datetime(2026, 7, 31, 8, 0, tzinfo=TZ)),
+            *(_interval(first + timedelta(minutes=15 * i)) for i in range(96)),
+        ],
+    }
 
-    on_31st = needs_tomorrow_data(
-        {"price_info": price_info},
-        reference_time=datetime(2026, 7, 31, 12, 0, tzinfo=TZ),
-    )
-    on_1st = needs_tomorrow_data(
-        {"price_info": price_info},
-        reference_time=datetime(2026, 8, 1, 12, 0, tzinfo=TZ),
-    )
+    on_31st = get_tomorrow_status(data, time=TibberPricesTimeService(datetime(2026, 7, 31, 12, 0, tzinfo=TZ)))
+    on_1st = get_tomorrow_status(data, time=TibberPricesTimeService(datetime(2026, 8, 1, 12, 0, tzinfo=TZ)))
 
-    assert on_31st is False
-    assert on_1st is True
+    assert on_31st == "full"
+    assert on_1st == "none"
 
 
 @pytest.mark.unit

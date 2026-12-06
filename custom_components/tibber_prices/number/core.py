@@ -9,8 +9,8 @@ options flow setting for period calculations.
 import logging
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import get_translation
 from custom_components.tibber_prices.entity import TibberPricesConfigEntity
+from custom_components.tibber_prices.utils.translations import get_translation
 from homeassistant.components.number import RestoreNumber
 from homeassistant.core import callback
 

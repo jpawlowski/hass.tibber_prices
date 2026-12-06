@@ -16,7 +16,6 @@ from custom_components.tibber_prices.const import (
     DEFAULT_HEADLESS,
     DEFAULT_REALISTIC_TOMORROW,
     DEFAULT_TOMORROW_ARRIVAL_HOUR,
-    get_custom_translation,
 )
 from custom_components.tibber_prices.entity_utils.device import home_display_name
 from custom_components.tibber_prices.time_travel import (
@@ -28,6 +27,7 @@ from custom_components.tibber_prices.time_travel import (
     max_selectable_days,
     max_selectable_years,
 )
+from custom_components.tibber_prices.utils.translations import get_custom_translation
 from homeassistant.config_entries import ConfigSubentryFlow, SubentryFlowResult
 from homeassistant.helpers.selector import (
     BooleanSelector,

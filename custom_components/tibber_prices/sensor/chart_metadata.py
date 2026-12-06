@@ -14,7 +14,6 @@ def chart_metadata_params(config_entry: TibberPricesConfigEntry) -> dict[str, An
     """Return the get_chartdata parameters of the chart_metadata sensor: metadata only, in the display unit."""
     display_mode = config_entry.options.get(CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_SUBUNIT)
     return {
-        "entry_id": config_entry.entry_id,
         "metadata": "only",
         "subunit_currency": display_mode == DISPLAY_MODE_SUBUNIT,
     }

@@ -11,6 +11,12 @@ These functions operate on raw data structures (dicts, lists) and do NOT depend 
 - Configuration entries or coordinators
 - Translation systems or UI-specific logic
 
+The exceptions sit below both the service actions and the entities that share them:
+chart_data.py builds the get_chartdata response from a coordinator,
+chart_formatters.py formats its intervals and periods with translated labels,
+entity_resolver.py reads entity states to resolve a parameter given as an entity reference, and
+translations.py loads and reads the integration's translated strings.
+
 For entity-specific utilities (icons, colors, attributes), see entity_utils/ package.
 """
 

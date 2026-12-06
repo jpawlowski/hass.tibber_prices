@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from homeassistant.util import dt as dt_util
 
@@ -116,40 +116,41 @@ def get_intervals_for_day_offsets(
     return result
 
 
-def needs_tomorrow_data(
-    cached_price_data: dict[str, Any] | None,
+def get_tomorrow_status(
+    coordinator_data: dict[str, Any] | None,
     *,
-    reference_time: datetime | None = None,
-) -> bool:
+    time: TibberPricesTimeService,
+) -> Literal["none", "partial", "full"]:
     """
-    Check if tomorrow data is missing or invalid in cached price data.
+    Tell how much of tomorrow's prices the data holds.
 
-    Expects single-home cache format: {"price_info": [...], "home_id": "xxx"}
-
-    Old multi-home format (v0.14.0) is automatically invalidated by is_cache_valid()
-    in cache.py, so we only need to handle the current format here.
-
-    Uses get_intervals_for_day_offsets() to automatically determine tomorrow
-    based on current date.
+    Tomorrow counts as available only when every interval of the local day is
+    there; the expected count follows DST (92, 96 or 100 quarter hours). "Today"
+    is taken from `time`, so a time-travel view checks its own tomorrow.
 
     Args:
-        cached_price_data: Cached price data in single-home structure
-        reference_time: Reference for "today" - shifted for time-travel subentries.
+        coordinator_data: Coordinator data dict holding `priceInfo`.
+        time: The coordinator's TibberPricesTimeService.
 
     Returns:
-        True if tomorrow's data is missing, False otherwise
+        "none" without a single interval of tomorrow, "full" with the whole day,
+        "partial" in between.
 
     """
-    if not cached_price_data or "price_info" not in cached_price_data:
-        return False
+    return get_tomorrow_coverage(coordinator_data, time=time)[1]
 
-    # Single-home format: {"price_info": [...], "home_id": "xxx"}
-    # Use helper to get tomorrow's intervals (offset +1 from current date)
-    coordinator_data = {"priceInfo": cached_price_data.get("price_info", [])}
-    tomorrow_intervals = get_intervals_for_day_offsets(coordinator_data, [1], reference_time=reference_time)
 
-    # If no intervals for tomorrow found, we need tomorrow data
-    return len(tomorrow_intervals) == 0
+def get_tomorrow_coverage(
+    coordinator_data: dict[str, Any] | None,
+    *,
+    time: TibberPricesTimeService,
+) -> tuple[int, Literal["none", "partial", "full"]]:
+    """Count tomorrow's intervals and tell what share of the day they cover, as `get_tomorrow_status` does."""
+    count = len(get_intervals_for_day_offsets(coordinator_data, [1], reference_time=time.now()))
+    if not count:
+        return 0, "none"
+    expected = time.get_expected_intervals_for_day(time.get_local_date(offset_days=1))
+    return count, "full" if count >= expected else "partial"
 
 
 def parse_all_timestamps(price_data: dict[str, Any], *, time: TibberPricesTimeService) -> dict[str, Any]:

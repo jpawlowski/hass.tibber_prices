@@ -17,7 +17,7 @@ Tibber's API to an entity, and where the deeper topics are documented.
 custom_components/tibber_prices/
 ├── __init__.py              # async_setup (service actions), setup and unload of an entry, PLATFORMS
 ├── config_flow.py           # Discovery shim; the flow lives in config_flow_handler/
-├── const.py                 # Constants, option keys, currency helpers, translation loading and cache
+├── const.py                 # Constants, option keys, currency helpers
 ├── data.py                  # Runtime data types
 ├── diagnostics.py           # Redacted diagnostics
 ├── migrations.py            # One-time upgrades: entity key renames, entry versions, confirmable notices
@@ -44,7 +44,7 @@ custom_components/tibber_prices/
 ├── number/, switch/         # Runtime overrides of period settings
 ├── entity/                  # TibberPricesEntity (base.py), base of every entity
 ├── entity_utils/            # device.py (the one DeviceInfo of an entry), attribute, icon, colour and window helpers
-├── utils/                   # Pure functions: price.py, average.py, trend.py, day_outlook.py, subscription.py, …
+├── utils/                   # Pure functions: price.py, average.py, trend.py, day_outlook.py, subscription.py, translations.py, …
 ├── service_actions/         # One module per action; charging/ holds the plan_charging solver
 ├── frontend/                # The bundled dashboard cards (frontend/cards/)
 ├── blueprints/              # Automation and script blueprints shipped with the integration
@@ -108,15 +108,17 @@ boundary belongs to Tibber's API, not to the clock of a view.
 
 `TibberPricesDataUpdateCoordinator` (`coordinator/core.py`) owns the update cycle and composes the helpers beside it:
 `TibberPricesPriceDataManager` (user data, subscription phase, price fetching), `TibberPricesDataTransformer`,
-`TibberPricesPeriodCalculator`, `TibberPricesListenerManager`, `TibberPricesMidnightHandler` and
-`TibberPricesRepairManager`. Failures follow the shared contract in [`AGENTS.md`](../../AGENTS.md).
+`TibberPricesPeriodCalculator`, `TibberPricesListenerManager`, `TibberPricesMidnightHandler`,
+`TibberPricesRepairManager` and `TibberPricesLifecycle` (fetch tracking and the data lifecycle state). Failures follow the shared contract in [`AGENTS.md`](../../AGENTS.md).
 
 ### Interval pool
 
 `coordinator/interval_pool/` keeps every fetched interval in its own store file per entry: `fetcher.py` checks
 coverage and fetches the gaps, `index.py` looks intervals up by timestamp, `garbage_collector.py` evicts what lies
 outside the protected window, `storage.py` persists the pool, and `manager.py` ties it together. Prices live only
-here; [`CACHING.md`](CACHING.md) has the storage layout.
+here; [`CACHING.md`](CACHING.md) has the storage layout. The pool fetches with the API client it was built with and
+gets the user data from the price data manager; a service action asks for a range through
+`coordinator.async_get_intervals()` and never touches the client.
 
 ### Time service
 
@@ -157,7 +159,8 @@ The sensor platform splits calculation from presentation:
   declared attributes (`attributes=`, shared sets in `sensor/attribute_sets.py`).
 - `sensor/value_getters.py` maps every key to the calculator method that produces its value.
 - `sensor/calculators/` holds one calculator per kind — interval, rolling hour, daily statistics, 24-hour window,
-  trend, volatility, timing, lifecycle, metadata, time travel — all based on `TibberPricesBaseCalculator`.
+  trend, volatility, timing, metadata, time travel — all based on `TibberPricesBaseCalculator`. The data lifecycle
+  status comes from `coordinator.lifecycle` instead, which diagnostics read as well.
 - `sensor/attributes/` builds the attribute dicts. The trend and volatility calculators are the exception: they build
   their attributes in the same pass as the value
   ([decision](decisions/20261123-trend-volatility-calculators-build-attributes.md)).
@@ -168,7 +171,7 @@ Attribute names, recorder exclusions and a runtime check all derive from the dec
 (`utils/attribute_specs.py`, [`RECORDER.md`](RECORDER.md)).
 
 "Hour" means two windows: rolling-hour sensors use a centred window of five intervals that moves every quarter hour,
-charts group by clock hour (`aggregate_to_hourly()` in `service_actions/formatters.py`).
+charts group by clock hour (`aggregate_to_hourly()` in `utils/chart_formatters.py`).
 
 ## Service actions
 

@@ -654,7 +654,7 @@
   "binary_sensor": {
     "tomorrow_data_available": {
       "description": "Om prisdata för morgondagen är tillgänglig",
-      "long_description": "Indikerar om prisdata för följande dag har mottagits från Tibber",
+      "long_description": "På när Tibber har levererat alla morgondagens priser, varje kvart av dagen. Av så länge inga eller bara en del av dem finns; attributet data_status säger då none eller partial",
       "usage_tips": "Använd detta för att kontrollera om morgondagens priser är tillgängliga för planering"
     },
     "peak_price_period": {

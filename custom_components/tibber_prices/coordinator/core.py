@@ -10,7 +10,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 if TYPE_CHECKING:
-    from datetime import date, datetime
+    from datetime import datetime
 
     from custom_components.tibber_prices.coordinator.interval_pool import TibberPricesIntervalPool
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
@@ -20,20 +20,21 @@ if TYPE_CHECKING:
 
 from custom_components.tibber_prices.api import (
     TibberPricesApiClient,
-    TibberPricesApiClientAuthenticationError,
-    TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
     TibberPricesApiClientRateLimitError,
+    TibberPricesApiClientTransientError,
 )
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.time_travel import (
     QUARTER_HOURLY_SINCE,
     TimeShift,
+    build_log_prefix,
     get_time_shift,
     is_headless,
     tomorrow_arrival_hour,
     uses_realistic_tomorrow,
 )
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from custom_components.tibber_prices.utils.price import find_price_data_for_interval
 from custom_components.tibber_prices.utils.subscription import (
     PHASE_ACTIVE,
@@ -50,6 +51,7 @@ from homeassistant.util import dt as dt_util
 from . import helpers
 from .constants import STORAGE_VERSION, UPDATE_INTERVAL
 from .data_transformation import TibberPricesDataTransformer
+from .lifecycle import TibberPricesLifecycle
 from .listeners import TibberPricesListenerManager
 from .midnight_handler import TibberPricesMidnightHandler
 from .periods import TibberPricesPeriodCalculator
@@ -208,8 +210,9 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # Get home_id from config entry
         self._home_id = config_entry.data.get("home_id", "")
+        self._log = TibberPricesLogAdapter(_LOGGER, build_log_prefix(self._home_id, subentry))
         if not self._home_id:
-            _LOGGER.error("No home_id found in config entry %s", config_entry.entry_id)
+            self._log.error("No home_id found in config entry %s", config_entry.entry_id)
 
         # Use the API client from runtime_data (created in __init__.py with proper TOKEN handling)
         self.api = api_client
@@ -225,22 +228,18 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             storage_key = f"{storage_key}.{subentry.subentry_id}"
         self._store = Store(hass, STORAGE_VERSION, storage_key)
 
-        # Log prefix for identifying this coordinator instance
-        title = f"{config_entry.title} / {subentry.title}" if subentry is not None else config_entry.title
-        self._log_prefix = f"[{title}]"
-
         # Initialize time service (single source of truth for all time operations).
         # Always create through _time_service_for() so the time-travel offset is
         # applied consistently everywhere; no user data is loaded yet.
         self.time = self._time_service_for(None)
 
         # Initialize helper modules
-        self._listener_manager = TibberPricesListenerManager(hass, self._log_prefix)
+        self._listener_manager = TibberPricesListenerManager(hass, self._log)
         self._midnight_handler = TibberPricesMidnightHandler()
         self._price_data_manager = TibberPricesPriceDataManager(
             api=self.api,
             store=self._store,
-            log_prefix=self._log_prefix,
+            log=self._log,
             user_update_interval=timedelta(days=1),
             time=self.time,
             home_id=self._home_id,
@@ -250,12 +249,12 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Create period calculator BEFORE data transformer (transformer needs it in lambda)
         self._period_calculator = TibberPricesPeriodCalculator(
             config_entry=config_entry,
-            log_prefix=self._log_prefix,
+            log=self._log,
             get_config_override_fn=self.get_config_override,
         )
         self._data_transformer = TibberPricesDataTransformer(
             config_entry=config_entry,
-            log_prefix=self._log_prefix,
+            log=self._log,
             calculate_periods_fn=self._period_calculator.calculate_periods_for_price_info,
             time=self.time,
         )
@@ -263,6 +262,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass=hass,
             entry_id=config_entry.entry_id,
             home_name=config_entry.title,
+            log=self._log,
             enabled=not self.is_time_travel,
         )
 
@@ -276,19 +276,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._created_pending: bool | None = None
         self._reload_scheduled = False
 
-        # Data lifecycle tracking
-        # Note: _lifecycle_state is used for DIAGNOSTICS only (diagnostics.py export).
-        # The lifecycle SENSOR calculates its state dynamically in get_lifecycle_state(),
-        # using: _is_fetching, last_exception, time calculations, needs_tomorrow_data(),
-        # and _last_price_update. It does NOT read _lifecycle_state!
-        self._lifecycle_state: str = (
-            "cached"  # For diagnostics: cached, fresh, refreshing, searching_tomorrow, turnover_pending, error
-        )
-        self._last_price_update: datetime | None = None  # When price data was last fetched from API
-        self._api_calls_today: int = 0  # Counter for API calls today
-        self._last_api_call_date: date | None = None  # Date of last API call (for daily reset)
-        self._is_fetching: bool = False  # Flag to track active API fetch (read by lifecycle sensor)
-        self._last_coordinator_update: datetime | None = None  # When Timer #1 last ran (_async_update_data)
+        self._lifecycle = TibberPricesLifecycle(self)
 
         # Degraded-mode tracking (cache fallback during API outage).
         # True when the last update served cached data because the API fetch failed
@@ -303,11 +291,6 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Start timers
         self._listener_manager.schedule_quarter_hour_refresh(self._handle_quarter_hour_refresh)
         self._listener_manager.schedule_minute_refresh(self._handle_minute_refresh)
-
-    def _log(self, level: str, message: str, *args: Any, **kwargs: Any) -> None:
-        """Log with coordinator-specific prefix."""
-        prefixed_message = f"{self._log_prefix} {message}"
-        getattr(_LOGGER, level)(prefixed_message, *args, **kwargs)
 
     def _create_time_service(self) -> TibberPricesTimeService:
         """Create a TimeService for a fresh update cycle, held at the end of the cached subscription."""
@@ -361,6 +344,11 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.interval_pool.set_time_service(time_service)
 
     @property
+    def log(self) -> TibberPricesLogAdapter:
+        """Return the logger that puts this coordinator's home and view in front of every line."""
+        return self._log
+
+    @property
     def subscription_phase(self) -> str:
         """Return the phase of the home's subscription: pending, active or ended."""
         return self._price_data_manager.subscription_phase
@@ -400,7 +388,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         phase = self.subscription_phase
         if phase == PHASE_PENDING:
             return
-        self._log("info", "Subscription started (now %s), reloading", phase)
+        self._log.info("Subscription started (now %s), reloading", phase)
         self._reload_scheduled = True
         self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
@@ -458,9 +446,14 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return self._using_cached_fallback
 
     @property
+    def lifecycle(self) -> TibberPricesLifecycle:
+        """Return the data lifecycle: fetch tracking and the lifecycle state derived from it."""
+        return self._lifecycle
+
+    @property
     def last_successful_update(self) -> datetime | None:
         """Return when price data was last successfully fetched from the API."""
-        return self._last_price_update
+        return self._lifecycle.last_price_update
 
     @property
     def last_user_update(self) -> datetime | None:
@@ -468,34 +461,29 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return self._price_data_manager.last_user_update
 
     @property
-    def last_coordinator_update(self) -> datetime | None:
-        """Return when the update timer last ran."""
-        return self._last_coordinator_update
-
-    @property
-    def lifecycle_state(self) -> str:
-        """Return the data lifecycle state recorded by the last update."""
-        return self._lifecycle_state
-
-    @property
-    def is_fetching(self) -> bool:
-        """Return True while price data is being fetched from the API."""
-        return self._is_fetching
-
-    @property
-    def api_calls_today(self) -> int:
-        """Return the number of API calls counted on last_api_call_date."""
-        return self._api_calls_today
-
-    @property
-    def last_api_call_date(self) -> date | None:
-        """Return the date the API call counter belongs to."""
-        return self._last_api_call_date
-
-    @property
     def cached_user_data(self) -> dict[str, Any] | None:
         """Return the cached user data, or None before it was first fetched."""
         return self._price_data_manager.cached_user_data
+
+    async def async_get_intervals(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """
+        Return the intervals of a range from this coordinator's interval pool, for a service action.
+
+        Fetches what the pool lacks with the pool's own client. The request never changes
+        the availability of sensors, whether it succeeds or fails.
+
+        Returns:
+            Tuple of (intervals, api_called), as TibberPricesIntervalPool.get_intervals().
+
+        Raises:
+            TibberPricesApiClientError: If the API call fails or the range is invalid.
+
+        """
+        return await self.interval_pool.get_intervals(start_time, end_time, track_degraded=False)
 
     @property
     def last_turnover_time(self) -> datetime | None:
@@ -514,7 +502,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _handle_options_update(self, _hass: HomeAssistant, _config_entry: TibberPricesConfigEntry) -> None:
         """Handle options update by invalidating config caches and re-transforming data."""
-        self._log("debug", "Options update triggered, re-transforming data")
+        self._log.debug("Options update triggered, re-transforming data")
         self._data_transformer.invalidate_config_cache()
         self._period_calculator.invalidate_config_cache()
 
@@ -533,7 +521,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.data = self._transform_data(raw_data)
             self.async_update_listeners()
         else:
-            self._log("debug", "No data to re-transform")
+            self._log.debug("No data to re-transform")
 
     # =========================================================================
     # Runtime Config Override Methods (for number/switch entities)
@@ -555,8 +543,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if config_section not in self._config_overrides:
             self._config_overrides[config_section] = {}
         self._config_overrides[config_section][config_key] = value
-        self._log(
-            "debug",
+        self._log.debug(
             "Config override set: %s.%s = %s",
             config_section,
             config_key,
@@ -579,8 +566,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # Clean up empty sections
             if not self._config_overrides[config_section]:
                 del self._config_overrides[config_section]
-        self._log(
-            "debug",
+        self._log.debug(
             "Config override removed: %s.%s",
             config_section,
             config_key,
@@ -631,7 +617,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         This is called by number/switch entities when their values change.
         Uses the same logic as options update to ensure consistent behavior.
         """
-        self._log("debug", "Config override update triggered, re-transforming data")
+        self._log.debug("Config override update triggered, re-transforming data")
         self._data_transformer.invalidate_config_cache()
         self._period_calculator.invalidate_config_cache()
 
@@ -646,7 +632,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.data = self._transform_data(raw_data)
             self.async_update_listeners()
         else:
-            self._log("debug", "No data to re-transform")
+            self._log.debug("No data to re-transform")
 
     @callback
     def async_add_time_sensitive_listener(self, update_callback: TimeServiceCallback) -> CALLBACK_TYPE:
@@ -727,7 +713,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Update helper modules with fresh TimeService instance
         self._propagate_time_service(time_service)
 
-        self._log("debug", "[Timer #2] Quarter-hour refresh triggered at %s", now.isoformat())
+        self._log.debug("[Timer #2] Quarter-hour refresh triggered at %s", now.isoformat())
 
         # The subscription may just have started
         self._check_subscription_phase_change()
@@ -737,7 +723,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         if midnight_turnover_performed:
             # Midnight turnover was performed by THIS call (Timer #1 didn't run yet)
-            self._log("info", "[Timer #2] Midnight turnover performed, entities updated")
+            self._log.info("[Timer #2] Midnight turnover performed, entities updated")
             # Schedule cache save asynchronously (we're in a callback)
             self.config_entry.async_create_task(self.hass, self._store_cache())
             # async_update_listeners() was already called in _check_and_handle_midnight_turnover
@@ -772,7 +758,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         time_service = self._create_time_service()
 
         # Only log at debug level to avoid log spam (this runs every 30 seconds)
-        self._log("debug", "[Timer #3] 30-second refresh for timing sensors")
+        self._log.debug("[Timer #3] 30-second refresh for timing sensors")
 
         # Update only minute-update entities (remaining_minutes, progress, etc.)
         # Pass local time_service to entities (not self.time which could be overwritten)
@@ -819,8 +805,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._midnight_handler.last_check_time.date() if self._midnight_handler.last_check_time else current_date
         )
 
-        self._log(
-            "debug",
+        self._log.debug(
             "Performing midnight turnover: last_check=%s, current=%s",
             last_check_date,
             current_date,
@@ -865,7 +850,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Turnover needed - perform it
         # Note: We need to schedule this as a task because _perform_midnight_data_rotation
         # is not a callback and may need async operations
-        self._log("info", "[Timer #2] Midnight turnover detected, performing data rotation")
+        self._log.info("[Timer #2] Midnight turnover detected, performing data rotation")
         self._perform_midnight_data_rotation(now)
 
         # CRITICAL: Notify BOTH listener groups after midnight turnover
@@ -900,10 +885,10 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # This ensures we don't lose data if HA is shutting down
         try:
             await self._store_cache()
-            self._log("debug", "Cache saved during shutdown")
+            self._log.debug("Cache saved during shutdown")
         except OSError as err:
             # Log but don't raise - shutdown should complete even if cache save fails
-            self._log("error", "Failed to save cache during shutdown: %s", err)
+            self._log.error("Failed to save cache during shutdown: %s", err)
 
     async def _async_update_data(self) -> dict[str, Any]:
         """
@@ -911,10 +896,9 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         This is Timer #1 (HA's built-in coordinator timer, every 15 min).
         """
-        self._log("debug", "[Timer #1] DataUpdateCoordinator check triggered")
+        self._log.debug("[Timer #1] DataUpdateCoordinator check triggered")
 
-        # Track when Timer #1 ran (for next_api_poll calculation)
-        self._last_coordinator_update = self.time.now()
+        self._lifecycle.record_timer_run(self.time.now())
 
         # Create TimeService with fresh reference time for this update cycle
         self.time = self._create_time_service()
@@ -923,15 +907,6 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # A time-travel view pointing at a date without usable data must go
         # unavailable before anything is fetched or transformed.
         self._check_time_travel_coverage()
-
-        # Transition lifecycle state from "fresh" to "cached" if enough time passed
-        # (5 minutes threshold defined in lifecycle calculator)
-        # Note: This updates _lifecycle_state for diagnostics only.
-        # The lifecycle sensor calculates its state dynamically in get_lifecycle_state(),
-        # checking _last_price_update timestamp directly.
-        if self._lifecycle_state == "fresh":
-            # After 5 minutes, data is considered "cached" (no longer "just fetched")
-            self._lifecycle_state = "cached"
 
         # Update helper modules with fresh TimeService instance
         self._propagate_time_service(self.time)
@@ -949,7 +924,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Whoever runs first (Timer #1 or Timer #2) performs turnover, the other skips
         midnight_turnover_needed = self._check_midnight_turnover_needed(current_time)
         if midnight_turnover_needed:
-            self._log("info", "[Timer #1] Midnight turnover detected, performing data rotation")
+            self._log.info("[Timer #1] Midnight turnover detected, performing data rotation")
             self._perform_midnight_data_rotation(current_time)
             # After rotation, save cache and notify entities
             await self._store_cache()
@@ -968,15 +943,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return self.data
 
         try:
-            # Reset API call counter if day changed
-            current_date = current_time.date()
-            if self._last_api_call_date != current_date:
-                self._api_calls_today = 0
-                self._last_api_call_date = current_date
-
-            # Set _is_fetching flag - lifecycle sensor shows "refreshing" during fetch
-            # Note: Lifecycle sensor reads this flag directly in get_lifecycle_state()
-            self._is_fetching = True
+            self._lifecycle.start_fetch(current_time)
 
             # Get current price info to check if tomorrow data already exists
             current_price_info = self.data.get("priceInfo", []) if self.data else []
@@ -988,36 +955,17 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 current_price_info=current_price_info,
             )
 
-            # CRITICAL: Reset fetching flag AFTER data fetch completes
-            self._is_fetching = False
-
-            # Update lifecycle tracking - ONLY if API was actually called
-            # (not when returning cached data)
-            if api_called and result and "priceInfo" in result and len(result["priceInfo"]) > 0:
-                self._last_price_update = current_time  # Track when data was fetched from API
-                self._api_calls_today += 1
-                self._lifecycle_state = "fresh"  # Data just fetched
-                _LOGGER.debug(
-                    "API call completed: Fetched %d intervals, updating lifecycle to 'fresh'",
-                    len(result["priceInfo"]),
-                )
-                # Note: _lifecycle_state is for diagnostics only.
-                # Lifecycle sensor calculates state dynamically from _last_price_update.
+            fetched = bool(api_called and result and "priceInfo" in result and len(result["priceInfo"]) > 0)
+            self._lifecycle.end_fetch(current_time, fetched=fetched)
+            if fetched:
+                self._log.debug("API call completed: Fetched %d intervals", len(result["priceInfo"]))
             elif not api_called:
-                # Using cached data - lifecycle stays as is (cached/searching_tomorrow/etc.)
-                _LOGGER.debug(
+                self._log.debug(
                     "Using cached data: %d intervals from pool, no API call made",
                     len(result.get("priceInfo", [])),
                 )
-        except (
-            TibberPricesApiClientAuthenticationError,
-            TibberPricesApiClientCommunicationError,
-            TibberPricesApiClientError,
-        ) as err:
-            # Reset lifecycle state on error
-            self._is_fetching = False
-            self._lifecycle_state = "error"  # For diagnostics
-            # Note: Lifecycle sensor detects errors via coordinator.last_exception
+        except TibberPricesApiClientError as err:
+            self._lifecycle.end_fetch(current_time, fetched=False)
 
             # Track rate limit errors for repair system
             await self._track_rate_limit_error(err)
@@ -1039,7 +987,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._check_subscription_phase_change()
 
             # Fire event when new data was fetched from API (not cached)
-            if api_called and result and "priceInfo" in result and len(result["priceInfo"]) > 0:
+            if fetched:
                 self.hass.bus.async_fire(
                     "tibber_prices_data_updated",
                     {
@@ -1075,9 +1023,8 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # 2. Tomorrow data availability (after 18:00). Not expected before the subscription
         # starts or after it ended.
         if result and "priceInfo" in result and self.subscription_phase == PHASE_ACTIVE:
-            has_tomorrow_data = self._price_data_manager.has_tomorrow_data(result["priceInfo"])
             await self._repair_manager.check_tomorrow_data_availability(
-                has_tomorrow_data=has_tomorrow_data,
+                has_tomorrow_data=helpers.get_tomorrow_status(result, time=self.time) == "full",
                 current_time=current_time,
             )
 
@@ -1121,10 +1068,10 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         keeping the cache across those is the whole point of the persistent
         store.
         """
-        self._log("info", "Clearing cache (reconfiguration or entry disabled)")
+        self._log.info("Clearing cache (reconfiguration or entry disabled)")
 
         self._price_data_manager.clear_user_data()
-        self._last_price_update = None
+        self._lifecycle.forget_price_update()
         self.data = {}
         self._data_transformer.invalidate_cache()
         self._data_transformer.invalidate_config_cache()
@@ -1133,18 +1080,8 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._store.async_remove()
 
     def needs_tomorrow_data(self) -> bool:
-        """Check if tomorrow data is missing or invalid."""
-        # Check self.data (from Pool) instead of _cached_price_data
-        if not self.data or "priceInfo" not in self.data:
-            return True
-        return helpers.needs_tomorrow_data(
-            {"price_info": self.data["priceInfo"]},
-            reference_time=self.time.now(),
-        )
-
-    def _has_valid_tomorrow_data(self) -> bool:
-        """Check if we have valid tomorrow data (inverse of needs_tomorrow_data)."""
-        return not self.needs_tomorrow_data()
+        """Return True until tomorrow's prices cover the whole day."""
+        return helpers.get_tomorrow_status(self.data, time=self.time) != "full"
 
     @callback
     def _merge_cached_data(self) -> dict[str, Any]:
@@ -1226,8 +1163,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ]
 
         if len(kept) != len(price_info):
-            self._log(
-                "debug",
+            self._log.debug(
                 "Realistic tomorrow: withholding %d interval(s) until %02d:00 (view time %s)",
                 len(price_info) - len(kept),
                 self._tomorrow_arrival_hour,
@@ -1270,14 +1206,19 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return find_price_data_for_interval(self.data, now, time=self.time)
 
     async def refresh_user_data(self) -> bool:
-        """Force refresh of user data and return True if data was updated."""
-        self._log("info", "Forcing user data refresh (bypassing cache)")
+        """
+        Force refresh of user data and return True if data was updated.
+
+        Raises:
+            TibberPricesApiClientAuthenticationError: If Tibber rejected the token.
+
+        """
+        self._log.info("Forcing user data refresh (bypassing cache)")
         try:
             user_data = await self._price_data_manager.refresh_user_data(self.time.now())
-        except TibberPricesApiClientError:
+        except TibberPricesApiClientTransientError:
             return False
-        self._log(
-            "info",
+        self._log.info(
             "User data refreshed successfully - found %d home(s)",
             len(user_data.get("viewer", {}).get("homes", [])),
         )

@@ -26,12 +26,8 @@ from typing import TYPE_CHECKING, Any, Final
 import probatio
 import yaml
 
-from custom_components.tibber_prices.const import (
-    DOMAIN,
-    TRANSLATION_LANGUAGES,
-    async_load_translations,
-    get_translation,
-)
+from custom_components.tibber_prices.const import DOMAIN, TRANSLATION_LANGUAGES
+from custom_components.tibber_prices.utils.translations import async_load_translations, get_translation
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 
@@ -318,7 +314,6 @@ async def handle_dashboard_yaml(call: ServiceCall) -> dict[str, Any]:
 
     # Labels in the requested language, else the system language (not the viewer's profile language)
     language = call.data.get("language") or hass.config.language or "en"
-    await async_load_translations(hass, "en")
     await async_load_translations(hass, language)
     # English fills whatever the language lacks, nested texts (the notification) included
     labels = _merged(get_translation(["dashboard"], "en") or {}, get_translation(["dashboard"], language) or {})

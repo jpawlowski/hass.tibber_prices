@@ -16,11 +16,11 @@ import probatio
 
 from custom_components.tibber_prices.const import DOMAIN, get_display_unit_factor, get_display_unit_string
 from custom_components.tibber_prices.utils.currency import get_entry_currency
+from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
 from custom_components.tibber_prices.utils.price_window import calculate_window_statistics, find_cheapest_n_intervals
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 
-from .entity_resolver import or_entity_ref, resolve_entity_references
 from .helpers import (
     INTERVAL_MINUTES,
     PRICE_LEVEL_ORDER,
@@ -381,15 +381,8 @@ async def _handle_find_hours(
         search_end,
     )
 
-    # Fetch intervals via pool
-    api_client = coordinator.api
-    user_data = coordinator.cached_user_data
-    pool = target.interval_pool
-
     price_info, fetch_ok = await async_fetch_service_intervals(
-        pool,
-        api_client=api_client,
-        user_data=user_data,
+        coordinator,
         start_time=search_start,
         end_time=search_end,
         service_label=service_label,

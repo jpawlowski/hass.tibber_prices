@@ -5893,7 +5893,7 @@
       }
     },
     "find_cheapest_block": {
-      "name": "Günstigsten Block finden (Experimentell)",
+      "name": "Günstigsten Block finden",
       "description": "Findet das günstigste zusammenhängende Zeitfenster einer bestimmten Dauer. Gedacht für Geräteplanung: Spülmaschine, Waschmaschine, Trockner usw. Gibt das günstigste Fenster mit Start-/Endzeiten und Preisstatistiken zurück.",
       "sections": {
         "search_range": {
@@ -6017,7 +6017,7 @@
       }
     },
     "find_most_expensive_block": {
-      "name": "Teuersten Block finden (Experimentell)",
+      "name": "Teuersten Block finden",
       "description": "Findet das teuerste zusammenhängende Zeitfenster einer bestimmten Dauer. Nützlich zur Erkennung von Spitzenpreiszeiträumen, die vermieden werden sollten. Gibt das teuerste Fenster mit Start-/Endzeiten und Preisstatistiken zurück.",
       "sections": {
         "search_range": {
@@ -6141,7 +6141,7 @@
       }
     },
     "find_cheapest_hours": {
-      "name": "Günstigste Stunden finden (Experimentell)",
+      "name": "Günstigste Stunden finden",
       "description": "Findet die günstigsten Intervalle für eine bestimmte Gesamtdauer, nicht unbedingt zusammenhängend. Gedacht für flexible Lasten: Batterieladung, E-Auto, Warmwasserspeicher. Gibt einen Zeitplan mit Intervallen gruppiert in zusammenhängende Segmente zurück.",
       "sections": {
         "search_range": {
@@ -6269,7 +6269,7 @@
       }
     },
     "find_most_expensive_hours": {
-      "name": "Teuerste Stunden finden (Experimentell)",
+      "name": "Teuerste Stunden finden",
       "description": "Findet die teuersten Intervalle für eine bestimmte Gesamtdauer, nicht unbedingt zusammenhängend. Nützlich zur Erkennung von Spitzenpreiszeiträumen, die vermieden werden sollten. Gibt einen Zeitplan mit Intervallen gruppiert in zusammenhängende Segmente zurück.",
       "sections": {
         "search_range": {
@@ -6397,7 +6397,7 @@
       }
     },
     "find_cheapest_schedule": {
-      "name": "Günstigstes Programm planen (Experimentell)",
+      "name": "Günstigstes Programm planen",
       "description": "Plant mehrere Geräte optimal ohne Zeitüberschneidung. Jede Aufgabe erhält das günstigste verfügbare zusammenhängende Zeitfenster.",
       "sections": {
         "search_range": {

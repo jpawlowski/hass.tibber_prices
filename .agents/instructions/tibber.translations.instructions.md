@@ -24,9 +24,9 @@ this integration's own rules to `haci.translations`, `blueprint.translations` an
   purpose — German "Sie wurde entfernt" or "ihr Zuhause" refer to a feminine noun, Dutch "u" can be "uur" — so
   rephrase a sentence that reads like formal address at a glance even when the test passes.
 - **`translations/` holds only what Home Assistant's schema allows; everything else — entity descriptions, usage
-  tips, store names, hints of the service actions — goes into `custom_translations/`.** Both are loaded once at setup
-  (`async_load_translations()`, `async_load_standard_translations()`) and read synchronously with `get_translation()`
-  from `const.py`; never open a translation file at runtime.
+  tips, store names, hints of the service actions — goes into `custom_translations/`.** Both are loaded at setup with
+  `async_load_translations()` — the standard strings through Home Assistant's translation helper — and read
+  synchronously with `get_translation()` from `utils/translations.py`; never open a translation file at runtime.
 - **Never edit `state_attributes` in `translations/*.json` by hand; change `script/i18n/attribute-names.json` and run
   `python3 script/i18n/generate-attribute-translations.py`.** The names derive from the attribute declarations, and
   the lint check fails on any difference.

@@ -91,8 +91,8 @@ response_variable: chart_data
 </details>
 
 **Behavior:**
--   **When tomorrow data available** (typically after ~13:00): Returns today + tomorrow
--   **When tomorrow data not available**: Returns yesterday + today
+-   **When tomorrow's prices are complete** (every quarter hour of tomorrow, typically after ~13:00): Returns today + tomorrow
+-   **Until then** (none or only part of tomorrow is there): Returns yesterday + today. Ask for `day: tomorrow` to get the part that is there
 
 This is useful for charts that should always show a 48-hour window without manual day selection.
 
@@ -265,7 +265,7 @@ response_variable: apexcharts_config
 **Day Parameter Options:**
 
 - **Fixed days** (`yesterday`, `today`, `tomorrow`): Static 24-hour views, no additional dependencies
-- **Rolling Window** (default when omitted or `rolling_window`): Dynamic 48-hour window that automatically shifts between yesterday+today and today+tomorrow based on data availability
+- **Rolling Window** (default when omitted or `rolling_window`): Dynamic 48-hour window that automatically shifts from yesterday+today to today+tomorrow once tomorrow's prices are complete
   - **Includes dynamic Y-axis scaling** via `chart_metadata` sensor
 - **Rolling Window (Auto-Zoom)** (`rolling_window_autozoom`): Same as rolling window, but additionally zooms in progressively (2h lookback + remaining time until midnight, graph span decreases every 15 minutes)
   - **Includes dynamic Y-axis scaling** via `chart_metadata` sensor

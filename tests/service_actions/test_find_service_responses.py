@@ -173,13 +173,13 @@ class TestScheduleReasonAndComparison:
 
 
 class _FakePool:
-    """Minimal async interval pool for service handler tests."""
+    """Minimal async interval source for service handler tests."""
 
     def __init__(self, intervals: list[dict]) -> None:
         """Store static interval list returned by get_intervals."""
         self._intervals = intervals
 
-    async def get_intervals(self, **_kwargs: object) -> tuple[list[dict], bool]:
+    async def get_intervals(self, *_args: object, **_kwargs: object) -> tuple[list[dict], bool]:
         """Return predefined intervals and no API-call marker."""
         return self._intervals, False
 
@@ -190,16 +190,16 @@ def _build_fake_entry_and_coordinator(intervals: list[dict], currency: str = "EU
     entry = SimpleNamespace(
         data={"home_id": "home_1"},
         state=ConfigEntryState.LOADED,
-        runtime_data=SimpleNamespace(interval_pool=pool, coordinator=SimpleNamespace(data={"currency": currency})),
+        runtime_data=SimpleNamespace(coordinator=SimpleNamespace(data={"currency": currency})),
     )
     coordinator = SimpleNamespace(
-        api=object(),
+        async_get_intervals=pool.get_intervals,
         cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
         time=SimpleNamespace(now=lambda: datetime(2026, 1, 1, 0, 0, tzinfo=UTC)),
         headless=False,
+        data={"priceInfo": intervals},
     )
-    data = {"priceInfo": intervals}
-    return ServiceTarget(entry=entry, subentry=None, coordinator=coordinator, interval_pool=pool, data=data)
+    return ServiceTarget(entry=entry, subentry=None, coordinator=coordinator)
 
 
 @pytest.mark.asyncio
@@ -232,6 +232,49 @@ async def test_block_handler_returns_level_filter_reason(monkeypatch: pytest.Mon
 
     assert response["window_found"] is False
     assert response["reason"] == "no_intervals_matching_level_filter"
+
+
+class _CoordinatorWithoutClient(SimpleNamespace):
+    """A coordinator whose API client must never be read by a service action."""
+
+    @property
+    def api(self) -> object:
+        """Fail the test on any access to the client."""
+        msg = "service actions fetch through coordinator.async_get_intervals(), not the client"
+        raise AssertionError(msg)
+
+
+@pytest.mark.asyncio
+async def test_block_handler_fetches_through_the_coordinator(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The handler asks the coordinator for the range, never its client."""
+    intervals = _make_intervals([10.0, 11.0, 12.0, 13.0])
+    fake_target = _build_fake_entry_and_coordinator(intervals)
+    requests: list[tuple[datetime, datetime]] = []
+
+    async def _get_intervals(start_time: datetime, end_time: datetime) -> tuple[list[dict], bool]:
+        requests.append((start_time, end_time))
+        return intervals, False
+
+    coordinator = _CoordinatorWithoutClient(**vars(fake_target.coordinator))
+    coordinator.async_get_intervals = _get_intervals
+    target = ServiceTarget(entry=fake_target.entry, subentry=None, coordinator=coordinator)
+    search_start = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    search_end = datetime(2026, 1, 1, 1, 0, tzinfo=UTC)
+
+    monkeypatch.setattr(block_module, "resolve_service_target", lambda _hass, _entry_id, _view="": target)
+    monkeypatch.setattr(block_module, "resolve_home_timezone", lambda _coord, _home_id: "UTC")
+    monkeypatch.setattr(
+        block_module, "resolve_search_range", lambda _call_data, _now, _home_tz: (search_start, search_end)
+    )
+
+    call = SimpleNamespace(
+        hass=object(),
+        data={"duration": timedelta(minutes=30), "use_base_unit": True, "allow_relaxation": False},
+    )
+    response = cast("dict[str, Any]", await handle_find_cheapest_block(cast("ServiceCall", call)))
+
+    assert response["window_found"] is True
+    assert requests == [(search_start, search_end)]
 
 
 @pytest.mark.asyncio
@@ -416,7 +459,7 @@ class _FakeRangeFilteringPool:
         self._intervals = intervals
 
     async def get_intervals(
-        self, *, start_time: datetime, end_time: datetime, **_kwargs: object
+        self, start_time: datetime, end_time: datetime, **_kwargs: object
     ) -> tuple[list[dict], bool]:
         """Return only intervals within [start_time, end_time)."""
         filtered = [iv for iv in self._intervals if start_time <= datetime.fromisoformat(iv["startsAt"]) < end_time]
@@ -456,21 +499,19 @@ async def test_block_handler_must_finish_by_end_to_end_regression(monkeypatch: p
         data={"home_id": "home_1"},
         options={},
         state=ConfigEntryState.LOADED,
-        runtime_data=SimpleNamespace(interval_pool=pool, coordinator=SimpleNamespace(data={"currency": "EUR"})),
+        runtime_data=SimpleNamespace(coordinator=SimpleNamespace(data={"currency": "EUR"})),
     )
     # Fix "now" so the default search_start (no search_start_time given) is deterministic.
     fixed_now = datetime(2026, 6, 28, 22, 0, tzinfo=UTC)
     coordinator = SimpleNamespace(
-        api=object(),
+        async_get_intervals=pool.get_intervals,
         cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
         time=SimpleNamespace(now=lambda: fixed_now),
         headless=False,
+        data={"priceInfo": intervals},
     )
-    coordinator_data = {"priceInfo": intervals}
 
-    target = ServiceTarget(
-        entry=entry, subentry=None, coordinator=coordinator, interval_pool=pool, data=coordinator_data
-    )
+    target = ServiceTarget(entry=entry, subentry=None, coordinator=coordinator)
     monkeypatch.setattr(block_module, "resolve_service_target", lambda _hass, _entry_id, _view="": target)
 
     # Matches what voluptuous' cv.datetime produces for the naive string

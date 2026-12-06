@@ -18,8 +18,11 @@ from custom_components.tibber_prices.api.helpers import parse_retry_after
 from custom_components.tibber_prices.coordinator.constants import RATE_LIMIT_MIN_RETRY_AFTER, UPDATE_INTERVAL
 from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 
 
 def _response(status: int = 200, headers: dict[str, str] | None = None, body: Any = None) -> Mock:
@@ -41,7 +44,7 @@ def _manager() -> TibberPricesPriceDataManager:
     return TibberPricesPriceDataManager(
         api=Mock(),
         store=Mock(),
-        log_prefix="[Test]",
+        log=_LOG,
         user_update_interval=timedelta(days=1),
         time=Mock(),
         home_id="home-123",

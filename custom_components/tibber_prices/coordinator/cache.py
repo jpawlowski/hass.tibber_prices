@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 if TYPE_CHECKING:
     from datetime import datetime
 
+    from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
     from homeassistant.helpers.storage import Store
 
     from .time_service import TibberPricesTimeService
@@ -47,11 +48,12 @@ class TibberPricesCacheData(NamedTuple):
 
 async def load_cache(
     store: Store,
-    log_prefix: str,
+    log: TibberPricesLogAdapter,
     *,
     time: TibberPricesTimeService,
 ) -> TibberPricesCacheData:
     """Load cached user data from storage (price data is in IntervalPool)."""
+    log = log.for_logger(_LOGGER)
     try:
         stored = await store.async_load()
         if stored:
@@ -66,16 +68,16 @@ async def load_cache(
             if last_midnight_check_str := stored.get("last_midnight_check"):
                 last_midnight_check = time.parse_datetime(last_midnight_check_str)
 
-            _LOGGER.debug("%s Cache loaded successfully", log_prefix)
+            log.debug("Cache loaded successfully")
             return TibberPricesCacheData(
                 user_data=cached_user_data,
                 last_user_update=last_user_update,
                 last_midnight_check=last_midnight_check,
             )
 
-        _LOGGER.debug("%s No cache found, will fetch fresh data", log_prefix)
+        log.debug("No cache found, will fetch fresh data")
     except OSError as ex:
-        _LOGGER.warning("%s Failed to load cache: %s", log_prefix, ex)
+        log.warning("Failed to load cache: %s", ex)
 
     return TibberPricesCacheData(
         user_data=None,
@@ -87,9 +89,10 @@ async def load_cache(
 async def save_cache(
     store: Store,
     cache_data: TibberPricesCacheData,
-    log_prefix: str,
+    log: TibberPricesLogAdapter,
 ) -> None:
     """Store cache data (user metadata only, price data is in IntervalPool)."""
+    log = log.for_logger(_LOGGER)
     data = {
         "user_data": cache_data.user_data,
         "last_user_update": (cache_data.last_user_update.isoformat() if cache_data.last_user_update else None),
@@ -98,6 +101,6 @@ async def save_cache(
 
     try:
         await store.async_save(data)
-        _LOGGER.debug("%s Cache stored successfully", log_prefix)
+        log.debug("Cache stored successfully")
     except OSError:
-        _LOGGER.exception("%s Failed to store cache", log_prefix)
+        log.exception("Failed to store cache")

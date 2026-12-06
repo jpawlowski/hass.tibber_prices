@@ -24,12 +24,10 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
-    from custom_components.tibber_prices.sensor.calculators.lifecycle import TibberPricesLifecycleCalculator
 
 
 def build_lifecycle_attributes(
     coordinator: TibberPricesDataUpdateCoordinator,
-    lifecycle_calculator: TibberPricesLifecycleCalculator,
 ) -> dict[str, Any]:
     """
     Build attributes for data_lifecycle_status sensor.
@@ -44,24 +42,25 @@ def build_lifecycle_attributes(
         Dict with lifecycle attributes
 
     """
+    lifecycle = coordinator.lifecycle
     attributes: dict[str, Any] = {}
 
     # === Tomorrow Data Status ===
     # Critical for understanding lifecycle state transitions
-    attributes["tomorrow_available"] = lifecycle_calculator.has_tomorrow_data()
+    attributes["tomorrow_available"] = not coordinator.needs_tomorrow_data()
 
     # === Next API Poll Time ===
     # Builds user trust: shows when the integration will check for tomorrow data
     # - Before 13:00: Shows today 13:00 (when tomorrow-search begins)
     # - After 13:00 without tomorrow data: Shows next Timer #1 execution (active polling)
     # - After 13:00 with tomorrow data: Shows tomorrow 13:00 (predictive)
-    next_poll = lifecycle_calculator.get_next_api_poll_time()
+    next_poll = lifecycle.next_api_poll
     if next_poll:
         attributes["next_api_poll"] = next_poll.isoformat()
 
     # === Update Statistics ===
     # Shows API activity - resets at midnight with turnover
-    api_calls = lifecycle_calculator.get_api_calls_today()
+    api_calls = lifecycle.api_calls_today
     attributes["updates_today"] = api_calls
 
     # === Midnight Turnover Info ===

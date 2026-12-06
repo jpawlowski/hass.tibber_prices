@@ -34,6 +34,8 @@ const HOME_ENTITIES = {
   trend: "current_price_trend",
   best: "best_price_period",
   peak: "peak_price_period",
+  // Whether tomorrow's prices are complete
+  tomorrow: "tomorrow_data_available",
 };
 
 // The first home with a price outlook (its device), for a card added from the card picker

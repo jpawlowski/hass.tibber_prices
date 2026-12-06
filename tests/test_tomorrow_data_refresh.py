@@ -7,6 +7,7 @@ due to cached transformation data.
 """
 
 from datetime import datetime, timedelta
+import logging
 from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
@@ -14,7 +15,10 @@ import pytest
 
 from custom_components.tibber_prices.coordinator.data_transformation import TibberPricesDataTransformer
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from homeassistant.util import dt as dt_util
+
+_LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 
 
 def create_price_intervals(day_offset: int = 0) -> list[dict]:
@@ -91,7 +95,7 @@ def test_transformation_cache_invalidation_on_new_timestamp() -> None:
     # Create transformer
     transformer = TibberPricesDataTransformer(
         config_entry=config_entry,
-        log_prefix="[Test]",
+        log=_LOG,
         calculate_periods_fn=mock_period_calc.calculate_periods_for_price_info,
         time=time_service,
     )
@@ -163,7 +167,7 @@ def test_cache_behavior_on_config_change() -> None:
 
     transformer = TibberPricesDataTransformer(
         config_entry=config_entry,
-        log_prefix="[Test]",
+        log=_LOG,
         calculate_periods_fn=mock_period_calc.calculate_periods_for_price_info,
         time=time_service,
     )
@@ -221,7 +225,7 @@ def test_cache_preserved_when_neither_timestamp_nor_config_changed() -> None:
 
     transformer = TibberPricesDataTransformer(
         config_entry=config_entry,
-        log_prefix="[Test]",
+        log=_LOG,
         calculate_periods_fn=mock_period_calc.calculate_periods_for_price_info,
         time=time_service,
     )
@@ -266,7 +270,7 @@ def test_transform_data_uses_raw_levels_for_period_calculation() -> None:
 
     transformer = TibberPricesDataTransformer(
         config_entry=config_entry,
-        log_prefix="[Test]",
+        log=_LOG,
         calculate_periods_fn=_capture_period_levels,
         time=time_service,
     )

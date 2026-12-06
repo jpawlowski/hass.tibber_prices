@@ -38,6 +38,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
+from homeassistant.helpers.redact import partial_redact
+
 from .const import (
     CONF_HEADLESS,
     CONF_REALISTIC_TOMORROW,
@@ -51,9 +53,11 @@ from .const import (
     DEFAULT_REALISTIC_TOMORROW,
     DEFAULT_TOMORROW_ARRIVAL_HOUR,
 )
+from .utils.log_adapter import TibberPricesLogAdapter
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
+    import logging
 
     from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 
@@ -164,6 +168,12 @@ class TimeShift:
             return "live"
         return f"time_travel_{self.mode}"
 
+    def short_label(self) -> str:
+        """Return the offset in compact form, such as "-7d" or "-1y-2h-30m"."""
+        primary = (self.years, "y") if self.mode == MODE_YEARLY else (self.days, "d")
+        parts = [f"{value}{unit}" for value, unit in (primary, (self.hours, "h"), (self.minutes, "m")) if value]
+        return "".join(parts) or f"0{primary[1]}"
+
 
 def get_time_shift(subentry: ConfigSubentry | None) -> TimeShift:
     """
@@ -267,6 +277,25 @@ def iter_time_travel_subentries(entry: ConfigEntry) -> Iterator[ConfigSubentry]:
     for subentry in sorted(entry.subentries.values(), key=lambda s: s.subentry_id):
         if is_time_travel_subentry(subentry):
             yield subentry
+
+
+def build_log_prefix(home_id: str, subentry: ConfigSubentry | None) -> str:
+    """
+    Return the prefix that identifies a coordinator's home and view in every log line.
+
+    Users attach debug logs to public issues, so the home ID is masked and the entry and
+    subentry titles, which carry the home's address, never appear. A view is told apart
+    by its offset, which together with the home is what makes a view unique.
+    """
+    label = f"home {partial_redact(home_id)}"
+    if subentry is not None:
+        label = f"{label} view {get_time_shift(subentry).short_label()}"
+    return f"[{label}]"
+
+
+def entry_log(entry: ConfigEntry, logger: logging.Logger) -> TibberPricesLogAdapter:
+    """Return a logger with the prefix of a config entry's live home, for code that runs without its coordinator."""
+    return TibberPricesLogAdapter(logger, build_log_prefix(entry.data.get("home_id", ""), None))
 
 
 def subentry_storage_id(entry_id: str, subentry: ConfigSubentry | None) -> str:

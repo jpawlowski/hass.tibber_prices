@@ -4,10 +4,17 @@ from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 from zoneinfo import ZoneInfo
 
+import pytest
+
+from custom_components.tibber_prices.api.exceptions import (
+    TibberPricesApiClientAuthenticationError,
+    TibberPricesApiClientPermissionError,
+)
 from custom_components.tibber_prices.service_actions.helpers import (
     async_fetch_service_intervals,
     check_min_distance_from_avg,
 )
+from homeassistant.exceptions import HomeAssistantError
 
 
 class TestCheckMinDistanceFromAvgPositiveAverage:
@@ -86,14 +93,12 @@ class TestAsyncFetchServiceIntervalsEmptyRange:
 
     async def test_empty_range_returns_success_with_no_intervals(self) -> None:
         """start == end short-circuits to ([], True) without calling the pool."""
-        pool = MagicMock()
-        pool.get_intervals = AsyncMock()
+        coordinator = MagicMock()
+        coordinator.async_get_intervals = AsyncMock()
         moment = datetime(2026, 4, 12, 0, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
         intervals, fetch_ok = await async_fetch_service_intervals(
-            pool,
-            api_client=MagicMock(),
-            user_data={"homes": []},
+            coordinator,
             start_time=moment,
             end_time=moment,
             service_label="test",
@@ -101,18 +106,16 @@ class TestAsyncFetchServiceIntervalsEmptyRange:
 
         assert intervals == []
         assert fetch_ok is True
-        pool.get_intervals.assert_not_called()
+        coordinator.async_get_intervals.assert_not_called()
 
     async def test_inverted_range_returns_success_with_no_intervals(self) -> None:
         """start > end is treated the same way as start == end."""
-        pool = MagicMock()
-        pool.get_intervals = AsyncMock()
+        coordinator = MagicMock()
+        coordinator.async_get_intervals = AsyncMock()
         start = datetime(2026, 4, 12, 1, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
         intervals, fetch_ok = await async_fetch_service_intervals(
-            pool,
-            api_client=MagicMock(),
-            user_data={"homes": []},
+            coordinator,
             start_time=start,
             end_time=start - timedelta(hours=1),
             service_label="test",
@@ -120,4 +123,37 @@ class TestAsyncFetchServiceIntervalsEmptyRange:
 
         assert intervals == []
         assert fetch_ok is True
-        pool.get_intervals.assert_not_called()
+        coordinator.async_get_intervals.assert_not_called()
+
+
+class TestAsyncFetchServiceIntervalsApiErrors:
+    """A passing API failure gives an empty answer; a rejected token is passed on."""
+
+    async def test_forbidden_request_returns_an_empty_result(self) -> None:
+        """A 403 is a passing hiccup: the action answers with no intervals and fetch_ok False."""
+        coordinator = MagicMock()
+        coordinator.async_get_intervals = AsyncMock(side_effect=TibberPricesApiClientPermissionError("Forbidden"))
+        start = datetime(2026, 4, 12, 0, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+
+        intervals, fetch_ok = await async_fetch_service_intervals(
+            coordinator, start_time=start, end_time=start + timedelta(hours=1), service_label="test"
+        )
+
+        assert intervals == []
+        assert fetch_ok is False
+
+    async def test_rejected_token_starts_reauth_and_fails_the_call(self) -> None:
+        """A 401 is not turned into an empty result: it starts reauth and raises a translated error."""
+        coordinator = MagicMock()
+        error = TibberPricesApiClientAuthenticationError("Invalid access token")
+        coordinator.async_get_intervals = AsyncMock(side_effect=error)
+        start = datetime(2026, 4, 12, 0, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+
+        with pytest.raises(HomeAssistantError) as raised:
+            await async_fetch_service_intervals(
+                coordinator, start_time=start, end_time=start + timedelta(hours=1), service_label="test"
+            )
+
+        assert raised.value.translation_key == "invalid_access_token"
+        assert raised.value.__cause__ is error
+        coordinator.config_entry.async_start_reauth.assert_called_once_with(coordinator.hass)
