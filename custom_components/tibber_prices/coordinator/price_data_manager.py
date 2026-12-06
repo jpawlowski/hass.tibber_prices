@@ -427,27 +427,40 @@ class TibberPricesPriceDataManager:
         self._log("info", "User data not cached or outdated, fetching before price data")
         try:
             user_data = await self.api.async_get_viewer_details()
-
-            # Validate data before accepting it (especially on initial setup)
-            if not self._validate_user_data(user_data, self.home_id):
-                msg = "Received incomplete user data from API - cannot proceed with price fetching"
-                self._log("error", msg)
-                raise TibberPricesApiClientError(msg)  # noqa: TRY301
-
-            self._cached_user_data = user_data
-            self._last_user_update = current_time
         except (
             TibberPricesApiClientError,
             TibberPricesApiClientCommunicationError,
         ) as ex:
-            if self._cached_user_data:
-                # An outdated copy still beats failing every cycle; the next update tries again
-                self._log("warning", "Could not refresh outdated user data, keeping the cached copy: %s", ex)
-                return False
-            msg = f"Failed to fetch user data (required for price fetching): {ex}"
+            return self._keep_cached_user_data(ex)
+
+        # Validate data before accepting it (especially on initial setup)
+        if not self._validate_user_data(user_data, self.home_id):
+            msg = "Received incomplete user data from API - cannot proceed with price fetching"
             self._log("error", msg)
-            raise TibberPricesApiClientError(msg) from ex
+            return self._keep_cached_user_data(TibberPricesApiClientError(msg))
+
+        self._cached_user_data = user_data
+        self._last_user_update = current_time
         return True
+
+    def _keep_cached_user_data(self, ex: Exception) -> bool:
+        """
+        Fall back to the cached user data after a failed refresh.
+
+        Returns:
+            False, when a cached copy exists to keep using.
+
+        Raises:
+            TibberPricesApiClientError: If there is no cached copy to fall back to.
+
+        """
+        if self._cached_user_data:
+            # An outdated copy still beats failing every cycle; the next update tries again
+            self._log("warning", "Could not refresh outdated user data, keeping the cached copy: %s", ex)
+            return False
+        msg = f"Failed to fetch user data (required for price fetching): {ex}"
+        self._log("error", msg)
+        raise TibberPricesApiClientError(msg) from ex
 
     async def fetch_home_data(
         self,

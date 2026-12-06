@@ -41,6 +41,73 @@ _RESPONSE_LOG_REDACT = {
 }
 
 
+def extract_home_timezones(user_data: dict[str, Any]) -> dict[str, str]:
+    """
+    Extract home_id -> timezone mapping from user_data.
+
+    Args:
+        user_data: User data dict from async_get_viewer_details() (required).
+
+    Returns:
+        Dict mapping home_id to timezone string (e.g., "Europe/Oslo").
+
+    """
+    home_timezones = {}
+    viewer = user_data.get("viewer", {})
+    homes = viewer.get("homes", [])
+
+    for home in homes:
+        home_id = home.get("id")
+        timezone = home.get("timeZone")
+
+        if home_id and timezone:
+            home_timezones[home_id] = timezone
+            _LOGGER_API_DETAILS.debug("Extracted timezone %s for home %s", timezone, partial_redact(home_id))
+        elif home_id:
+            _LOGGER.warning("Home %s has no timezone in user data, will use fallback", partial_redact(home_id))
+
+    return home_timezones
+
+
+def calculate_day_before_yesterday_midnight(home_timezone: str | None) -> datetime:
+    """
+    Calculate day before yesterday midnight in home's timezone.
+
+    CRITICAL: Uses REAL TIME (dt_util.now()), NOT TimeService.now().
+    This ensures API boundary calculations are based on actual current time,
+    not simulated time from TimeService.
+
+    Args:
+        home_timezone: Timezone string (e.g., "Europe/Oslo").
+                      If None, falls back to HA system timezone.
+
+    Returns:
+        Timezone-aware datetime for day before yesterday midnight.
+
+    """
+    # Get current REAL time (not TimeService)
+    now = dt_util.now()
+
+    # Convert to home's timezone or fallback to HA system timezone
+    if home_timezone:
+        try:
+            tz = ZoneInfo(home_timezone)
+            now_in_home_tz = now.astimezone(tz)
+        except (KeyError, ValueError, OSError) as error:
+            _LOGGER.warning(
+                "Invalid timezone %s (%s), falling back to HA system timezone",
+                home_timezone,
+                error,
+            )
+            now_in_home_tz = dt_util.as_local(now)
+    else:
+        # Fallback to HA system timezone
+        now_in_home_tz = dt_util.as_local(now)
+
+    # Calculate day before yesterday midnight
+    return (now_in_home_tz - timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 class TibberPricesApiClient:
     """Tibber API Client."""
 
@@ -162,8 +229,7 @@ class TibberPricesApiClient:
             TibberPricesApiClientError: If arguments invalid or requests fail.
 
         """
-        # Import here to avoid circular dependency (interval_pool imports TibberPricesApiClient)
-        from custom_components.tibber_prices.coordinator.interval_pool import get_price_intervals_for_range  # noqa: PLC0415
+        from custom_components.tibber_prices.coordinator.interval_pool import get_price_intervals_for_range  # noqa: PLC0415 - circular import with coordinator
 
         price_info = await get_price_intervals_for_range(
             api_client=self,
@@ -207,7 +273,7 @@ class TibberPricesApiClient:
             raise TibberPricesApiClientError(msg)
 
         # Build home_id -> timezone mapping from user_data
-        home_timezones = self._extract_home_timezones(user_data)
+        home_timezones = extract_home_timezones(user_data)
 
         # Get timezone for this home (fallback to HA system timezone)
         home_tz = home_timezones.get(home_id)
@@ -545,71 +611,6 @@ class TibberPricesApiClient:
             "has_next_page": page_info.get("hasNextPage", False),
         }
 
-    def _extract_home_timezones(self, user_data: dict[str, Any]) -> dict[str, str]:
-        """
-        Extract home_id -> timezone mapping from user_data.
-
-        Args:
-            user_data: User data dict from async_get_viewer_details() (required).
-
-        Returns:
-            Dict mapping home_id to timezone string (e.g., "Europe/Oslo").
-
-        """
-        home_timezones = {}
-        viewer = user_data.get("viewer", {})
-        homes = viewer.get("homes", [])
-
-        for home in homes:
-            home_id = home.get("id")
-            timezone = home.get("timeZone")
-
-            if home_id and timezone:
-                home_timezones[home_id] = timezone
-                _LOGGER_API_DETAILS.debug("Extracted timezone %s for home %s", timezone, partial_redact(home_id))
-            elif home_id:
-                _LOGGER.warning("Home %s has no timezone in user data, will use fallback", partial_redact(home_id))
-
-        return home_timezones
-
-    def _calculate_day_before_yesterday_midnight(self, home_timezone: str | None) -> datetime:
-        """
-        Calculate day before yesterday midnight in home's timezone.
-
-        CRITICAL: Uses REAL TIME (dt_util.now()), NOT TimeService.now().
-        This ensures API boundary calculations are based on actual current time,
-        not simulated time from TimeService.
-
-        Args:
-            home_timezone: Timezone string (e.g., "Europe/Oslo").
-                          If None, falls back to HA system timezone.
-
-        Returns:
-            Timezone-aware datetime for day before yesterday midnight.
-
-        """
-        # Get current REAL time (not TimeService)
-        now = dt_util.now()
-
-        # Convert to home's timezone or fallback to HA system timezone
-        if home_timezone:
-            try:
-                tz = ZoneInfo(home_timezone)
-                now_in_home_tz = now.astimezone(tz)
-            except (KeyError, ValueError, OSError) as error:
-                _LOGGER.warning(
-                    "Invalid timezone %s (%s), falling back to HA system timezone",
-                    home_timezone,
-                    error,
-                )
-                now_in_home_tz = dt_util.as_local(now)
-        else:
-            # Fallback to HA system timezone
-            now_in_home_tz = dt_util.as_local(now)
-
-        # Calculate day before yesterday midnight
-        return (now_in_home_tz - timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
-
     def _encode_cursor(self, timestamp: datetime) -> str:
         """
         Encode a timestamp as base64 cursor for GraphQL API.
@@ -641,7 +642,7 @@ class TibberPricesApiClient:
         """
         Calculate cursor (day before yesterday midnight) for a home's timezone.
 
-        Convenience wrapper around _calculate_day_before_yesterday_midnight()
+        Convenience wrapper around calculate_day_before_yesterday_midnight()
         and _encode_cursor() for backward compatibility with existing code.
 
         Args:
@@ -652,7 +653,7 @@ class TibberPricesApiClient:
             Base64-encoded ISO timestamp string for use as GraphQL cursor.
 
         """
-        day_before_yesterday_midnight = self._calculate_day_before_yesterday_midnight(home_timezone)
+        day_before_yesterday_midnight = calculate_day_before_yesterday_midnight(home_timezone)
         return self._encode_cursor(day_before_yesterday_midnight)
 
     async def _make_request(

@@ -1,5 +1,6 @@
 """Metadata attribute builders for Tibber Prices sensors."""
 
+from datetime import date, time as dt_time
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.entity_utils.helpers import find_current_segment_in_data
@@ -70,8 +71,8 @@ def get_day_pattern_attributes(
             return None
         if isinstance(val, str):
             return val
-        if hasattr(val, "isoformat"):
-            return val.isoformat()  # type: ignore[return-value]
+        if isinstance(val, date | dt_time):
+            return val.isoformat()
         return None
 
     attrs: dict[str, Any] = {

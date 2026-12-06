@@ -716,8 +716,8 @@ class TibberPricesTimeService:
         #   23 hours (Spring Forward) or 25 hours (Fall Back).
         #
         # Solution:
-        #   1. Use timezone.localize() (pytz) or replace(tzinfo=tz) (zoneinfo) to get
-        #      correct timezone-aware datetimes with proper offsets
+        #   1. Use replace(tzinfo=tz) (zoneinfo) to get correct timezone-aware
+        #      datetimes with proper offsets
         #   2. Convert to UTC before calculating duration to account for offset changes
         #
         #   This ensures DST transitions are correctly handled:
@@ -736,16 +736,9 @@ class TibberPricesTimeService:
         next_day = target_date + timedelta(days=1)
         end_naive = datetime.combine(next_day, datetime.min.time())
 
-        # Localize to get correct DST offset for each date
-        if hasattr(tz, "localize"):
-            # pytz timezone - use localize() to handle DST correctly
-            # Type checker doesn't understand hasattr runtime check, but this is safe
-            start_midnight_local = tz.localize(start_naive)  # type: ignore[attr-defined]
-            end_midnight_local = tz.localize(end_naive)  # type: ignore[attr-defined]
-        else:
-            # zoneinfo or other timezone - can use replace directly
-            start_midnight_local = start_naive.replace(tzinfo=tz)
-            end_midnight_local = end_naive.replace(tzinfo=tz)
+        # Home Assistant hands out zoneinfo timezones, which resolve the DST offset on replace()
+        start_midnight_local = start_naive.replace(tzinfo=tz)
+        end_midnight_local = end_naive.replace(tzinfo=tz)
 
         # Calculate actual duration via UTC to handle timezone offset changes correctly
         # Direct subtraction (end - start) would ignore DST offset changes and always

@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.util import dt as dt_util
 
+from .routing import get_price_intervals_for_range
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -299,9 +301,6 @@ class TibberPricesIntervalPoolFetcher:
             TibberPricesApiClientError: If API calls fail.
 
         """
-        # Import here to avoid circular dependency
-        from custom_components.tibber_prices.coordinator.interval_pool.routing import get_price_intervals_for_range  # noqa: PLC0415
-
         fetch_time_iso = dt_util.now().isoformat()
         all_fetched_intervals: list[list[dict[str, Any]]] = []
 

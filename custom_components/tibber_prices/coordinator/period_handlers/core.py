@@ -25,13 +25,27 @@ from .period_building import (
 )
 from .period_statistics import extract_period_summaries
 from .shape_extension import extend_periods_for_shape
-from .types import TibberPricesThresholdConfig
+from .types import (
+    DAY_PATTERN_DOUBLE_DIP,
+    DAY_PATTERN_DUCK_CURVE,
+    INDENT_L0,
+    INDENT_L1,
+    INDENT_L2,
+    TibberPricesThresholdConfig,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 # Flex limits to prevent degenerate behavior (see docs/development/PERIODS.md)
 MAX_SAFE_FLEX = 0.50  # 50% - hard cap: above this, period detection becomes unreliable
 MIN_SEGMENT_FORCING_INTERVALS = 8  # Minimum intervals per day half to attempt segment forcing (< 2 hours is too few)
+
+
+def _sorted_by_time(intervals: list[dict], time: TibberPricesTimeService) -> list[dict]:
+    """Return the intervals that have a start time, ordered by it."""
+    dated = [(start, iv) for iv in intervals if (start := time.get_interval_time(iv)) is not None]
+    dated.sort(key=lambda pair: pair[0])
+    return [iv for _, iv in dated]
 
 
 def calculate_periods(
@@ -74,8 +88,6 @@ def calculate_periods(
         - reference_data: Daily min/max/avg for on-demand annotation
 
     """
-    from .types import INDENT_L0  # noqa: PLC0415
-
     # Extract config values
     reverse_sort = config.reverse_sort
     flex_raw = config.flex  # Already normalized to positive by get_period_config()
@@ -330,9 +342,6 @@ def _apply_segment_forcing(
         Updated periods list with any new segment-forced periods appended.
 
     """
-    from .period_building import build_periods  # noqa: PLC0415
-    from .types import DAY_PATTERN_DOUBLE_DIP, DAY_PATTERN_DUCK_CURVE, INDENT_L1, INDENT_L2  # noqa: PLC0415
-
     reverse_sort = config.reverse_sort
     target_pattern = DAY_PATTERN_DUCK_CURVE if reverse_sort else DAY_PATTERN_DOUBLE_DIP
     segment_min_periods = config.segment_min_periods
@@ -344,13 +353,13 @@ def _apply_segment_forcing(
             continue
 
         # Collect and sort this day's intervals
-        day_intervals = sorted(
-            (
+        day_intervals = _sorted_by_time(
+            [
                 iv
                 for iv in all_prices_smoothed
                 if (t := time.get_interval_time(iv)) is not None and t.date() == day_date
-            ),
-            key=time.get_interval_time,  # type: ignore[arg-type]
+            ],
+            time,
         )
         if len(day_intervals) < MIN_SEGMENT_FORCING_INTERVALS:  # need at least a few intervals per segment
             continue
@@ -404,7 +413,7 @@ def _apply_segment_forcing(
             # The full all_prices_smoothed (including other days) is passed so that
             # reference price context remains day-wide; time_range restricts which
             # intervals are EVALUATED as period candidates to this side only.
-            sorted_side = sorted(side_intervals, key=time.get_interval_time)  # type: ignore[arg-type]
+            sorted_side = _sorted_by_time(side_intervals, time)
             side_start = time.get_interval_time(sorted_side[0])
             # end = one interval duration past the last interval's start
             side_end = time.get_interval_time(sorted_side[-1])

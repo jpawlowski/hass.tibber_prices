@@ -1,10 +1,11 @@
 """Attribute builders for binary sensors."""
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.const import get_display_unit_factor
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.entity_utils import add_icon_color_attribute
+from custom_components.tibber_prices.entity_utils import add_description_attributes, add_icon_color_attribute
 from custom_components.tibber_prices.entity_utils.helpers import find_current_segment_in_data
 
 # Constants for price display conversion
@@ -18,8 +19,6 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
     from homeassistant.core import HomeAssistant
 
@@ -376,8 +375,6 @@ def add_period_count_attributes(
         if hasattr(start, "date"):
             period_date = start.date()
         else:
-            from datetime import datetime  # noqa: PLC0415
-
             period_date = datetime.fromisoformat(str(start)).date()
 
         if period_date == today:
@@ -612,8 +609,6 @@ def build_sync_extra_state_attributes(
     add_icon_color_attribute(attributes, entity_key, is_on=is_on)
 
     # Add description attributes (always last, via central utility)
-    from custom_components.tibber_prices.entity_utils import add_description_attributes  # noqa: PLC0415
-
     add_description_attributes(
         attributes,
         "binary_sensor",

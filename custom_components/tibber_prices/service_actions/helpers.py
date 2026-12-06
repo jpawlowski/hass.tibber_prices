@@ -41,6 +41,7 @@ from custom_components.tibber_prices.api.exceptions import (
 )
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, service
@@ -903,8 +904,6 @@ def smooth_service_intervals(
         Smoothed intervals have '_original_total' preserving the real price.
 
     """
-    from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers  # noqa: PLC0415
-
     return filter_price_outliers(intervals)
 
 

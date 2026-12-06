@@ -2,6 +2,13 @@
 
 from typing import TYPE_CHECKING
 
+from custom_components.tibber_prices.const import (
+    CONF_EXTENDED_DESCRIPTIONS,
+    DEFAULT_EXTENDED_DESCRIPTIONS,
+    async_get_entity_description,
+    get_entity_description,
+)
+
 if TYPE_CHECKING:
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
     from homeassistant.core import HomeAssistant
@@ -45,12 +52,6 @@ def add_description_attributes(
     """
     if not translation_key or not hass:
         return
-
-    from custom_components.tibber_prices.const import (  # noqa: PLC0415 - circular import with const
-        CONF_EXTENDED_DESCRIPTIONS,
-        DEFAULT_EXTENDED_DESCRIPTIONS,
-        get_entity_description,
-    )
 
     language = hass.config.language or "en"
 
@@ -135,12 +136,6 @@ async def async_add_description_attributes(
     """
     if not translation_key or not hass:
         return
-
-    from custom_components.tibber_prices.const import (  # noqa: PLC0415 - circular import with const
-        CONF_EXTENDED_DESCRIPTIONS,
-        DEFAULT_EXTENDED_DESCRIPTIONS,
-        async_get_entity_description,
-    )
 
     language = hass.config.language or "en"
 

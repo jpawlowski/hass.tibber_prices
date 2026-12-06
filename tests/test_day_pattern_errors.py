@@ -23,8 +23,9 @@ def test_a_failing_day_gives_no_pattern(caplog: pytest.LogCaptureFixture, error:
         return {"pattern": "flat"}
 
     with (
-        patch(
-            "custom_components.tibber_prices.coordinator.period_handlers.period_building.split_intervals_by_day",
+        patch.object(
+            day_pattern,
+            "split_intervals_by_day",
             return_value=({date(2026, 3, 9): yesterday, date(2026, 3, 10): today}, None),
         ),
         patch.object(day_pattern, "_detect_single_day_pattern", side_effect=detect),

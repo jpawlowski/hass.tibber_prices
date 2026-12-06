@@ -14,6 +14,7 @@ NOT TimeService.now() which may be shifted for internal simulation.
 import logging
 from typing import TYPE_CHECKING, Any
 
+from custom_components.tibber_prices.api.client import calculate_day_before_yesterday_midnight, extract_home_timezones
 from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientError
 from homeassistant.util import dt as dt_util
 
@@ -80,7 +81,7 @@ async def get_price_intervals_for_range(
         raise TibberPricesApiClientError(msg)
 
     # Calculate boundary: day before yesterday midnight (REAL TIME, not TimeService)
-    boundary = _calculate_boundary(api_client, user_data, home_id)
+    boundary = _calculate_boundary(user_data, home_id)
 
     _LOGGER_DETAILS.debug(
         "Routing price interval request for home %s: range %s to %s, boundary %s",
@@ -131,17 +132,13 @@ async def get_price_intervals_for_range(
 
 
 def _calculate_boundary(
-    api_client: TibberPricesApiClient,
     user_data: dict[str, Any],
     home_id: str,
 ) -> datetime:
     """
     Calculate the API boundary (day before yesterday midnight).
 
-    Uses the API client's helper method to extract timezone and calculate boundary.
-
     Args:
-        api_client: TibberPricesApiClient instance.
         user_data: User data dict containing home metadata.
         home_id: Home ID to get timezone for.
 
@@ -150,11 +147,10 @@ def _calculate_boundary(
 
     """
     # Extract timezone for this home
-    home_timezones = api_client._extract_home_timezones(user_data)  # noqa: SLF001
+    home_timezones = extract_home_timezones(user_data)
     home_tz = home_timezones.get(home_id)
 
-    # Calculate boundary using API client's method
-    return api_client._calculate_day_before_yesterday_midnight(home_tz)  # noqa: SLF001
+    return calculate_day_before_yesterday_midnight(home_tz)
 
 
 def _parse_timestamp(timestamp_str: str) -> datetime:

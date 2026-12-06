@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 from custom_components.tibber_prices.utils.price import calculate_coefficient_of_variation, calculate_iqr_stats
 
+from .core import calculate_periods
+from .period_building import filter_superseded_periods
 from .period_overlap import recalculate_period_metadata, resolve_period_overlaps
 from .types import (
     INDENT_L0,
@@ -307,8 +309,6 @@ def _try_min_duration_fallback(
         Tuple of (result dict with periods, metadata dict) or (None, empty metadata)
 
     """
-    from .core import calculate_periods  # noqa: PLC0415 - Avoid circular import
-
     metadata: dict[str, Any] = {"phases_used": [], "fallback_active": False}
 
     # Only try fallback if current min_period_length > minimum
@@ -606,10 +606,6 @@ def calculate_periods_with_relaxation(
         - reference_data: Daily min/max/avg prices
 
     """
-    # Import here to avoid circular dependency
-    from .core import calculate_periods  # noqa: PLC0415
-    from .period_building import filter_superseded_periods  # noqa: PLC0415
-
     # Compact INFO-level summary
     period_type = "PEAK PRICE" if config.reverse_sort else "BEST PRICE"
     relaxation_status = "ON" if enable_relaxation else "OFF"
@@ -915,9 +911,6 @@ def relax_all_prices(
         Tuple of (result_dict, metadata_dict)
 
     """
-    # Import here to avoid circular dependency
-    from .core import calculate_periods  # noqa: PLC0415
-
     flex_increment = RELAXATION_FLEX_INCREMENT  # 3% per step (see types.py for rationale)
     base_flex = abs(config.flex)
     original_level_filter = config.level_filter

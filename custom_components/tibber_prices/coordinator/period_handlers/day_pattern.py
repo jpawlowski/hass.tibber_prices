@@ -29,6 +29,8 @@ import logging
 import math
 from typing import TYPE_CHECKING, Any
 
+from .period_building import split_intervals_by_day
+
 if TYPE_CHECKING:
     from datetime import date, datetime
 
@@ -82,7 +84,7 @@ def detect_day_patterns(
     all_prices: list[dict[str, Any]],
     *,
     time: TibberPricesTimeService,
-) -> dict[str, dict[str, Any]]:
+) -> dict[str, dict[str, Any] | None]:
     """
     Detect price patterns for yesterday, today, and tomorrow.
 
@@ -101,8 +103,6 @@ def detect_day_patterns(
 
     """
     # ── group intervals by calendar day ────────────────────────────────────────
-    from .period_building import split_intervals_by_day  # avoid circular at import time  # noqa: PLC0415
-
     intervals_by_day, _ = split_intervals_by_day(all_prices, time=time)
 
     now = time.now()
@@ -134,7 +134,7 @@ def detect_day_patterns(
         else:
             result[label] = None
 
-    return result  # type: ignore[return-value]
+    return result
 
 
 # ─── single-day detection ─────────────────────────────────────────────────────
@@ -152,7 +152,7 @@ def _detect_single_day_pattern(
     """
     # Extract prices and datetimes (already tz-aware from enrichment)
     prices_raw: list[float] = [float(iv["total"]) for iv in intervals]
-    times: list[datetime] = [time.get_interval_time(iv) for iv in intervals]  # type: ignore[misc]
+    times = [start for iv in intervals if (start := time.get_interval_time(iv)) is not None]
 
     # ── coefficient of variation ────────────────────────────────────────────────
     n = len(prices_raw)

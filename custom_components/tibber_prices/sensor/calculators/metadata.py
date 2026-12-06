@@ -1,6 +1,7 @@
 """Calculator for home metadata, metering point, and subscription data."""
 
 from custom_components.tibber_prices.sensor.helpers import normalize_enum_state
+from homeassistant.util.dt import parse_datetime
 
 from .base import TibberPricesBaseCalculator
 
@@ -205,8 +206,6 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
         if not segments:
             return None, None
 
-        from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
         now = self.coordinator.time.now()
         current_index: int | None = None
         for i, segment in enumerate(segments):
@@ -246,8 +245,6 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
             end_str: str | None = seg.get("end")
             if not end_str:
                 return None
-            from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
             return parse_datetime(end_str)
 
         if value_type == "remaining_minutes":
@@ -262,8 +259,6 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
             end_str = seg.get("end")
             if not start_str or not end_str:
                 return None
-            from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
             start_dt = parse_datetime(start_str)
             end_dt = parse_datetime(end_str)
             if start_dt is None or end_dt is None:
@@ -275,8 +270,6 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
             end_str = seg.get("end")
             if not start_str or not end_str:
                 return 0
-            from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
             start_dt = parse_datetime(start_str)
             end_dt = parse_datetime(end_str)
             if start_dt is None or end_dt is None:
@@ -332,8 +325,6 @@ class TibberPricesMetadataCalculator(TibberPricesBaseCalculator):
                 if not start_str:
                     continue
                 if value_type == "start_time":
-                    from homeassistant.util.dt import parse_datetime  # noqa: PLC0415
-
                     return parse_datetime(start_str)
                 if value_type == "in_minutes":
                     return self.coordinator.time.minutes_until_rounded(start_str)

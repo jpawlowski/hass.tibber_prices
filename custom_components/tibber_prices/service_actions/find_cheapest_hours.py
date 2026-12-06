@@ -10,6 +10,7 @@ from datetime import datetime, time as dt_time, timedelta
 import logging
 import math
 from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
 
 import probatio
 
@@ -47,8 +48,6 @@ from .relaxation import (
 )
 
 if TYPE_CHECKING:
-    from zoneinfo import ZoneInfo
-
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
 _LOGGER = logging.getLogger(__name__)
@@ -347,9 +346,6 @@ async def _handle_find_hours(
 
     # Resolve timezone
     home_timezone = resolve_home_timezone(coordinator, home_id)
-    home_tz: ZoneInfo
-    from zoneinfo import ZoneInfo  # noqa: PLC0415
-
     home_tz = ZoneInfo(home_timezone)
 
     # Handle must_finish_by: convert deadline to search_end

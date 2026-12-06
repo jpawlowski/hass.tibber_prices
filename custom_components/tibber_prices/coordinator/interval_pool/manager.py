@@ -1093,6 +1093,30 @@ class TibberPricesIntervalPool:
 
         _LOGGER.debug("Interval pool shutdown complete for home %s", self._home_id)
 
+    async def async_forget_range(self, start: datetime, end: datetime) -> int:
+        """
+        Drop the index entries of every quarter hour in [start, end) and persist the pool.
+
+        The intervals stay in their fetch groups, unreachable through the index, until
+        garbage collection removes them. Meant for the debug service that simulates
+        missing data.
+
+        Returns:
+            Number of index entries removed.
+
+        """
+        removed_count = 0
+        current = start
+        while current < end:
+            key = current.isoformat()[:19]
+            if self._index.get(key) is not None:
+                self._index.remove(key)
+                removed_count += 1
+            current += timedelta(minutes=15)
+
+        await self._auto_save_pool_state()
+        return removed_count
+
     async def _auto_save_pool_state(self) -> None:
         """Auto-save pool state to storage with lock protection."""
         if self._hass is None or self._entry_id is None:

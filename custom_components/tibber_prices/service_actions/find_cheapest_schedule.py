@@ -10,6 +10,7 @@ from datetime import datetime, time as dt_time, timedelta
 import logging
 import math
 from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
 
 import probatio
 
@@ -48,8 +49,6 @@ from .relaxation import (
 )
 
 if TYPE_CHECKING:
-    from zoneinfo import ZoneInfo
-
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
 _LOGGER = logging.getLogger(__name__)
@@ -431,9 +430,6 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
         )
 
     home_timezone = resolve_home_timezone(coordinator, home_id)
-    home_tz: ZoneInfo
-    from zoneinfo import ZoneInfo  # noqa: PLC0415
-
     home_tz = ZoneInfo(home_timezone)
 
     # Validate and handle must_finish_by
