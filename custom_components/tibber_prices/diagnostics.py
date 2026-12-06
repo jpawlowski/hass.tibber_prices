@@ -126,7 +126,7 @@ def _collect_entry_diagnostics(entry: TibberPricesConfigEntry) -> dict[str, Any]
             "lifecycle": {
                 "state": lifecycle.state,
                 "is_fetching": lifecycle.is_fetching,
-                "api_calls_today": lifecycle.api_calls,
+                "api_calls_today": lifecycle.api_calls_today,
                 "last_api_call_date": lifecycle.api_call_date.isoformat() if lifecycle.api_call_date else None,
             },
         },

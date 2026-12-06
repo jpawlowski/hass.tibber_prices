@@ -18,6 +18,15 @@ if TYPE_CHECKING:
     from unittest.mock import Mock as MockType
 
 
+def _time_mock() -> Mock:
+    """Mock the time service; its midnights follow whatever now() is set to return."""
+    time = Mock()
+    time.get_local_midnight.side_effect = lambda offset_days=0: (
+        time.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=offset_days)
+    )
+    return time
+
+
 def create_mock_coordinator() -> Mock:
     """
     Create a properly mocked coordinator for entity initialization.
@@ -160,7 +169,7 @@ def test_sensor_consistency_auth_error() -> None:
     coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
     coordinator.data = create_coordinator_data(today=True, tomorrow=False)
     coordinator.last_exception = ConfigEntryAuthFailed("Invalid token")
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # Connection: Should be False (disconnected)
     connection_state = get_connection_state(coordinator)
@@ -177,7 +186,7 @@ def test_sensor_consistency_api_error_with_cache() -> None:
     coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
     coordinator.data = create_coordinator_data(today=True, tomorrow=True)
     coordinator.last_exception = UpdateFailed("API timeout")
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # Connection: Should be True (using cache)
     connection_state = get_connection_state(coordinator)
@@ -195,7 +204,7 @@ def test_sensor_consistency_normal_operation() -> None:
     coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
     coordinator.data = create_coordinator_data(today=True, tomorrow=False)
     coordinator.last_exception = None
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # Mock time methods for the lifecycle
     now = datetime(2025, 11, 22, 10, 15, 0, tzinfo=UTC)
@@ -218,7 +227,7 @@ def test_sensor_consistency_refreshing() -> None:
     coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
     coordinator.data = create_coordinator_data(today=True, tomorrow=False)
     coordinator.last_exception = None
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # Connection: Should be True (has data, no error)
     connection_state = get_connection_state(coordinator)
@@ -242,7 +251,7 @@ def test_tomorrow_data_available_auth_error_returns_none() -> None:
     coordinator = create_mock_coordinator()
     coordinator.data = create_coordinator_data(today=False, tomorrow=True)
     coordinator.last_exception = ConfigEntryAuthFailed("Invalid token")
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     description = BinarySensorEntityDescription(
         key="tomorrow_data_available",
@@ -261,7 +270,7 @@ def test_tomorrow_data_available_no_data_returns_none() -> None:
     coordinator = create_mock_coordinator()
     coordinator.data = None  # No data
     coordinator.last_exception = None
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     description = BinarySensorEntityDescription(
         key="tomorrow_data_available",
@@ -421,7 +430,7 @@ def test_combined_states_normal_operation_scenario() -> None:
 
     # Mock time (10 minutes after last update = "cached" state)
     now = datetime(2025, 11, 22, 10, 10, 0, tzinfo=UTC)
-    time_service = Mock()
+    time_service = _time_mock()
     time_service.now.return_value = now
     time_service.as_local.return_value = now
     time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd

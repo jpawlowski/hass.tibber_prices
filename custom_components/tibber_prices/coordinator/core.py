@@ -1098,10 +1098,6 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             reference_time=self.time.now(),
         )
 
-    def _has_valid_tomorrow_data(self) -> bool:
-        """Check if we have valid tomorrow data (inverse of needs_tomorrow_data)."""
-        return not self.needs_tomorrow_data()
-
     @callback
     def _merge_cached_data(self) -> dict[str, Any]:
         """Return current data (from Pool)."""

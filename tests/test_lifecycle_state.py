@@ -14,6 +14,15 @@ import pytest
 from custom_components.tibber_prices.coordinator.lifecycle import FRESH_DATA_THRESHOLD_MINUTES, TibberPricesLifecycle
 
 
+def _time_mock() -> Mock:
+    """Mock the time service; its midnights follow whatever now() is set to return."""
+    time = Mock()
+    time.get_local_midnight.side_effect = lambda offset_days=0: (
+        time.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=offset_days)
+    )
+    return time
+
+
 @pytest.mark.unit
 def test_lifecycle_state_fresh() -> None:
     """
@@ -23,7 +32,7 @@ def test_lifecycle_state_fresh() -> None:
     Expected: State is 'fresh' (< 5 minutes threshold)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 10, 30, 0, tzinfo=ZoneInfo("Europe/Oslo"))  # 10:30 (before 13:00)
     last_update = current_time - timedelta(minutes=3)
@@ -48,7 +57,7 @@ def test_lifecycle_state_cached() -> None:
     Expected: State is 'cached' (normal operation)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 14, 30, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     last_update = current_time - timedelta(minutes=10)
@@ -81,7 +90,7 @@ def test_lifecycle_state_refreshing() -> None:
     Expected: State is 'refreshing' (highest priority)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 14, 30, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.now.return_value = current_time
@@ -103,7 +112,7 @@ def test_lifecycle_state_error() -> None:
     Expected: State is 'error' (high priority)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 14, 30, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.now.return_value = current_time
@@ -124,7 +133,7 @@ def test_lifecycle_state_searching_tomorrow() -> None:
     Expected: State is 'searching_tomorrow'
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # 15:00 (after 13:00 tomorrow check hour)
     current_time = datetime(2025, 11, 22, 15, 0, 0, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -158,7 +167,7 @@ def test_lifecycle_state_turnover_pending() -> None:
     Expected: State is 'turnover_pending' (< 5 minutes threshold)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # 23:57 (3 minutes before midnight)
     current_time = datetime(2025, 11, 22, 23, 57, 0, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -186,7 +195,7 @@ def test_lifecycle_state_priority_error_over_turnover() -> None:
     Priority: error (2) > turnover_pending (3)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # 23:58 (2 minutes before midnight) BUT error occurred
     current_time = datetime(2025, 11, 22, 23, 58, 0, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -211,7 +220,7 @@ def test_lifecycle_state_priority_turnover_over_searching() -> None:
     Priority: turnover_pending (3) > searching_tomorrow (4)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # 23:57 (3 minutes before midnight) + tomorrow missing
     current_time = datetime(2025, 11, 22, 23, 57, 0, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -248,7 +257,7 @@ def test_lifecycle_state_priority_searching_over_fresh() -> None:
     - With priority: searching_tomorrow (stable until tomorrow data arrives)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # 15:00 (after 13:00 tomorrow check hour)
     current_time = datetime(2025, 11, 22, 15, 0, 0, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -285,7 +294,7 @@ def test_lifecycle_state_priority_turnover_over_fresh() -> None:
     Priority: turnover_pending (3) > fresh (5)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # 23:57 (3 minutes before midnight)
     current_time = datetime(2025, 11, 22, 23, 57, 0, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -311,7 +320,7 @@ def test_lifecycle_state_priority_refreshing_over_all() -> None:
     Expected: State is 'refreshing' (checked first)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # 23:58 (approaching midnight) + error + refreshing
     current_time = datetime(2025, 11, 22, 23, 58, 0, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -335,7 +344,7 @@ def test_lifecycle_state_exact_threshold_boundaries() -> None:
     Scenario 2: Exactly 300 seconds to midnight → should be 'turnover_pending'
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # Test 1: Exactly 5 minutes old (boundary case)
     current_time = datetime(2025, 11, 22, 14, 30, 0, tzinfo=ZoneInfo("Europe/Oslo"))

@@ -11,13 +11,12 @@ from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.utils.subscription import PHASE_ENDED, PHASE_PENDING
 
-from .constants import UPDATE_INTERVAL
+from .constants import TOMORROW_DATA_CHECK_HOUR, UPDATE_INTERVAL
 
 if TYPE_CHECKING:
     from .core import TibberPricesDataUpdateCoordinator
 
 FRESH_DATA_THRESHOLD_MINUTES = 5
-TOMORROW_CHECK_HOUR = 13
 TURNOVER_WARNING_SECONDS = 900
 
 
@@ -71,11 +70,6 @@ class TibberPricesLifecycle:
         return self._last_coordinator_update
 
     @property
-    def api_calls(self) -> int:
-        """Return the number of API calls counted on `api_call_date`."""
-        return self._api_calls
-
-    @property
     def api_call_date(self) -> date | None:
         """Return the date the API call counter belongs to."""
         return self._api_call_date
@@ -93,7 +87,6 @@ class TibberPricesLifecycle:
         outranks `fresh` so the state does not flicker during the search.
         """
         coordinator = self._coordinator
-        current_time = coordinator.time.now()
 
         if self._is_fetching:
             return "refreshing"
@@ -107,19 +100,16 @@ class TibberPricesLifecycle:
         if phase == PHASE_ENDED:
             return "subscription_ended"
 
-        midnight = coordinator.time.as_local(current_time).replace(
-            hour=0, minute=0, second=0, microsecond=0
-        ) + timedelta(days=1)
-        time_to_midnight = (midnight - coordinator.time.as_local(current_time)).total_seconds()
+        now_local = coordinator.time.as_local(coordinator.time.now())
+        time_to_midnight = (coordinator.time.get_local_midnight(1) - now_local).total_seconds()
         if 0 < time_to_midnight <= TURNOVER_WARNING_SECONDS:
             return "turnover_pending"
 
-        now_local = coordinator.time.as_local(current_time)
-        if now_local.hour >= TOMORROW_CHECK_HOUR and coordinator.needs_tomorrow_data():
+        if now_local.hour >= TOMORROW_DATA_CHECK_HOUR and coordinator.needs_tomorrow_data():
             return "searching_tomorrow"
 
         if self._last_price_update:
-            age = current_time - self._last_price_update
+            age = now_local - self._last_price_update
             if age <= timedelta(minutes=FRESH_DATA_THRESHOLD_MINUTES):
                 return "fresh"
 
@@ -141,40 +131,26 @@ class TibberPricesLifecycle:
         if coordinator.subscription_phase in (PHASE_PENDING, PHASE_ENDED):
             return None
 
-        current_time = coordinator.time.now()
-        now_local = coordinator.time.as_local(current_time)
-        tomorrow_missing = coordinator.needs_tomorrow_data()
+        now_local = coordinator.time.as_local(coordinator.time.now())
         last_run = self._last_coordinator_update
 
-        if now_local.hour < TOMORROW_CHECK_HOUR:
-            if last_run is not None:
-                last_run_local = coordinator.time.as_local(last_run)
-                return now_local.replace(
-                    hour=TOMORROW_CHECK_HOUR,
-                    minute=last_run_local.minute % 15,
-                    second=last_run_local.second,
-                    microsecond=0,
-                )
-            return now_local.replace(hour=TOMORROW_CHECK_HOUR, minute=0, second=0, microsecond=0)
+        if now_local.hour < TOMORROW_DATA_CHECK_HOUR:
+            return self._first_run_at(coordinator.time.get_local_midnight(0), last_run)
 
-        if tomorrow_missing:
+        if coordinator.needs_tomorrow_data():
             if last_run is not None:
                 return coordinator.time.as_local(last_run + UPDATE_INTERVAL)
             return now_local + UPDATE_INTERVAL
 
-        tomorrow_midnight = now_local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
-        tomorrow_13 = tomorrow_midnight.replace(hour=TOMORROW_CHECK_HOUR, minute=0, second=0, microsecond=0)
+        return self._first_run_at(coordinator.time.get_local_midnight(1), last_run)
 
-        if last_run is not None:
-            last_run_local = coordinator.time.as_local(last_run)
-            candidate_time = tomorrow_13.replace(
-                minute=last_run_local.minute % 15, second=last_run_local.second, microsecond=0
-            )
-            if candidate_time < tomorrow_13:
-                candidate_time += UPDATE_INTERVAL
-            return candidate_time
-
-        return tomorrow_13
+    def _first_run_at(self, midnight: datetime, last_run: datetime | None) -> datetime:
+        """Return the first update timer run at or after 13:00 of the day starting at `midnight`."""
+        day_13 = midnight.replace(hour=TOMORROW_DATA_CHECK_HOUR)
+        if last_run is None:
+            return day_13
+        last_run_local = self._coordinator.time.as_local(last_run)
+        return day_13.replace(minute=last_run_local.minute % 15, second=last_run_local.second)
 
     @property
     def api_calls_today(self) -> int:
@@ -182,8 +158,3 @@ class TibberPricesLifecycle:
         if self._api_call_date != self._coordinator.time.now().date():
             return 0
         return self._api_calls
-
-    @property
-    def tomorrow_available(self) -> bool:
-        """Return True if tomorrow's prices are there."""
-        return not self._coordinator.needs_tomorrow_data()

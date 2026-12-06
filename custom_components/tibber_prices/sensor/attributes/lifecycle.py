@@ -47,7 +47,7 @@ def build_lifecycle_attributes(
 
     # === Tomorrow Data Status ===
     # Critical for understanding lifecycle state transitions
-    attributes["tomorrow_available"] = lifecycle.tomorrow_available
+    attributes["tomorrow_available"] = not coordinator.needs_tomorrow_data()
 
     # === Next API Poll Time ===
     # Builds user trust: shows when the integration will check for tomorrow data

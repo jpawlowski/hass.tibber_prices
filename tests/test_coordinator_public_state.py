@@ -19,12 +19,21 @@ TIMER_RUN = datetime(2026, 3, 1, 10, 4, 37, tzinfo=UTC)
 TURNOVER = datetime(2026, 3, 1, 0, 0, tzinfo=UTC)
 
 
+def _time_mock() -> Mock:
+    """Mock the time service; its midnights follow whatever now() is set to return."""
+    time = Mock()
+    time.get_local_midnight.side_effect = lambda offset_days=0: (
+        time.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=offset_days)
+    )
+    return time
+
+
 def _coordinator() -> TibberPricesDataUpdateCoordinator:
     coordinator = object.__new__(TibberPricesDataUpdateCoordinator)
     coordinator._price_data_manager = SimpleNamespace(
         last_user_update=USER_UPDATE, cached_user_data={"viewer": {}}, subscription_phase=PHASE_ACTIVE
     )
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
     coordinator.time.now.return_value = TIMER_RUN
     coordinator.time.as_local.side_effect = lambda dt: dt
     coordinator.last_exception = None
@@ -49,7 +58,7 @@ def test_public_properties_mirror_internal_state() -> None:
     assert coordinator.lifecycle.last_coordinator_update == TIMER_RUN
     assert coordinator.lifecycle.state == "fresh"
     assert coordinator.lifecycle.is_fetching is False
-    assert coordinator.lifecycle.api_calls == 3
+    assert coordinator.lifecycle.api_calls_today == 3
     assert coordinator.lifecycle.api_call_date == date(2026, 3, 1)
     assert coordinator.cached_user_data == {"viewer": {}}
     assert coordinator.last_turnover_time == TURNOVER

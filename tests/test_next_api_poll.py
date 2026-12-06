@@ -5,7 +5,7 @@ Tests the precise minute/second offset calculation for Timer #1 scheduling,
 ensuring accurate prediction of when the next API poll will occur.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
@@ -13,6 +13,15 @@ import pytest
 
 from custom_components.tibber_prices.coordinator.constants import UPDATE_INTERVAL
 from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
+
+
+def _time_mock() -> Mock:
+    """Mock the time service; its midnights follow whatever now() is set to return."""
+    time = Mock()
+    time.get_local_midnight.side_effect = lambda offset_days=0: (
+        time.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=offset_days)
+    )
+    return time
 
 
 @pytest.mark.unit
@@ -26,7 +35,7 @@ def test_next_api_poll_before_13_with_timer_offset() -> None:
     """
     # Mock coordinator with timer history
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     # Current time: 10:19:37 (Timer just ran)
     current_time = datetime(2025, 11, 22, 10, 19, 37, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -69,7 +78,7 @@ def test_next_api_poll_before_13_different_offset() -> None:
     Expected: Next poll at 13:11:22
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 9, 26, 22, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.now.return_value = current_time
@@ -104,7 +113,7 @@ def test_next_api_poll_before_13_offset_requires_14xx() -> None:
     Note: Even extreme offsets fit in 13:xx hour, 14:xx overflow is theoretical edge case
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 11, 58, 15, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.now.return_value = current_time
@@ -140,7 +149,7 @@ def test_next_api_poll_before_13_no_timer_history() -> None:
     Expected: Fallback to 13:00:00
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 10, 30, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.now.return_value = current_time
@@ -176,7 +185,7 @@ def test_next_api_poll_after_13_tomorrow_missing() -> None:
     Expected: Last update + UPDATE_INTERVAL (15 minutes) = 14:30:45
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 14, 30, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     last_update = datetime(2025, 11, 22, 14, 15, 45, tzinfo=ZoneInfo("Europe/Oslo"))
@@ -215,7 +224,7 @@ def test_next_api_poll_after_13_tomorrow_present() -> None:
     Expected: Tomorrow at 13:04:12
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 15, 34, 12, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.now.return_value = current_time
@@ -252,7 +261,7 @@ def test_next_api_poll_exact_13_00_boundary() -> None:
     Expected: 13:00:00 (current time matches first valid slot)
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 13, 0, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.now.return_value = current_time
@@ -288,7 +297,7 @@ def test_next_api_poll_offset_spans_multiple_quarters() -> None:
     Result: First valid is 13:02:33
     """
     coordinator = Mock()
-    coordinator.time = Mock()
+    coordinator.time = _time_mock()
 
     current_time = datetime(2025, 11, 22, 12, 47, 33, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.now.return_value = current_time

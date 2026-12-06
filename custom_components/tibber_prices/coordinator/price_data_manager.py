@@ -49,7 +49,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from . import cache, helpers
-from .constants import RATE_LIMIT_MIN_RETRY_AFTER, UPDATE_INTERVAL
+from .constants import RATE_LIMIT_MIN_RETRY_AFTER, TOMORROW_DATA_CHECK_HOUR, UPDATE_INTERVAL
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -65,10 +65,6 @@ _LOGGER = logging.getLogger(__name__)
 # While a contract awaits the market, its switch to "running" (and the prices that
 # come with it) is looked for hourly, not once a day
 PENDING_USER_UPDATE_INTERVAL = timedelta(hours=1)
-
-# Hour when Tibber publishes tomorrow's prices (around 13:00 local time)
-# Before this hour, requesting tomorrow data will always fail → wasted API call
-TOMORROW_DATA_AVAILABLE_HOUR = 13
 
 
 def bounded_retry_after(error: Exception) -> float | None:
@@ -238,26 +234,24 @@ class TibberPricesPriceDataManager:
         now_local = self.time.as_local(now)
         current_hour = now_local.hour
 
-        # Before TOMORROW_DATA_AVAILABLE_HOUR - tomorrow data not available yet
-        if current_hour < TOMORROW_DATA_AVAILABLE_HOUR:
-            self._log("debug", "Before %d:00 - not requesting tomorrow data", TOMORROW_DATA_AVAILABLE_HOUR)
+        # Before TOMORROW_DATA_CHECK_HOUR - tomorrow data not available yet
+        if current_hour < TOMORROW_DATA_CHECK_HOUR:
+            self._log("debug", "Before %d:00 - not requesting tomorrow data", TOMORROW_DATA_CHECK_HOUR)
             return False
 
-        # After TOMORROW_DATA_AVAILABLE_HOUR - check if we already have tomorrow data
+        # After TOMORROW_DATA_CHECK_HOUR - check if we already have tomorrow data
         if current_price_info:
             has_tomorrow = self.has_tomorrow_data(current_price_info)
             if has_tomorrow:
                 self._log(
-                    "debug", "After %d:00 but already have tomorrow data - not requesting", TOMORROW_DATA_AVAILABLE_HOUR
+                    "debug", "After %d:00 but already have tomorrow data - not requesting", TOMORROW_DATA_CHECK_HOUR
                 )
                 return False
-            self._log("debug", "After %d:00 and tomorrow data missing - will request", TOMORROW_DATA_AVAILABLE_HOUR)
+            self._log("debug", "After %d:00 and tomorrow data missing - will request", TOMORROW_DATA_CHECK_HOUR)
             return True
 
-        # No current data - request tomorrow data if after TOMORROW_DATA_AVAILABLE_HOUR
-        self._log(
-            "debug", "After %d:00 with no current data - will request tomorrow data", TOMORROW_DATA_AVAILABLE_HOUR
-        )
+        # No current data - request tomorrow data if after TOMORROW_DATA_CHECK_HOUR
+        self._log("debug", "After %d:00 with no current data - will request tomorrow data", TOMORROW_DATA_CHECK_HOUR)
         return True
 
     async def store_cache(self, last_midnight_check: datetime | None = None) -> None:
