@@ -757,13 +757,8 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
             translation_key="deadline_outside_search_range",
         )
 
-    api_client = coordinator.api
-    user_data = coordinator.cached_user_data
-    pool = target.interval_pool
     price_info, fetch_ok = await async_fetch_service_intervals(
-        pool,
-        api_client=api_client,
-        user_data=user_data,
+        coordinator,
         start_time=search_start,
         end_time=search_end,
         service_label=PLAN_CHARGING_SERVICE_NAME,

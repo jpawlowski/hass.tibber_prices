@@ -116,7 +116,9 @@ boundary belongs to Tibber's API, not to the clock of a view.
 `coordinator/interval_pool/` keeps every fetched interval in its own store file per entry: `fetcher.py` checks
 coverage and fetches the gaps, `index.py` looks intervals up by timestamp, `garbage_collector.py` evicts what lies
 outside the protected window, `storage.py` persists the pool, and `manager.py` ties it together. Prices live only
-here; [`CACHING.md`](CACHING.md) has the storage layout.
+here; [`CACHING.md`](CACHING.md) has the storage layout. The pool fetches with the API client it was built with and
+gets the user data from the price data manager; a service action asks for a range through
+`coordinator.async_get_intervals()` and never touches the client.
 
 ### Time service
 

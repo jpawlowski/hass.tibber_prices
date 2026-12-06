@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 import pytest
 
 from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
+from custom_components.tibber_prices.coordinator.interval_pool import TibberPricesIntervalPool
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
 from custom_components.tibber_prices.diagnostics import async_get_config_entry_diagnostics
 
@@ -131,3 +132,31 @@ async def test_refresh_user_data_updates_the_copy_the_manager_keeps() -> None:
     assert coordinator.cached_user_data is user_data
     assert coordinator.last_user_update == USER_UPDATE
     coordinator._store_cache.assert_awaited_once()
+
+
+@pytest.mark.unit
+async def test_get_intervals_fetches_with_the_pools_client_and_the_managers_user_data() -> None:
+    """A range request needs neither client nor user data from the caller: the pool and its owner hold both."""
+    user_data = {"viewer": {"homes": [{"id": "home1", "timeZone": "UTC"}]}}
+    start = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    fetched = [{"startsAt": (start + timedelta(minutes=15 * step)).isoformat(), "total": 0.2} for step in range(4)]
+    api = Mock()
+    api.async_get_price_info = AsyncMock(return_value={"price_info": fetched})
+    manager = TibberPricesPriceDataManager(
+        api=Mock(),
+        store=Mock(),
+        log_prefix="[Test]",
+        user_update_interval=timedelta(days=1),
+        time=Mock(),
+        home_id="home1",
+        interval_pool=TibberPricesIntervalPool(home_id="home1", api=api),
+    )
+    manager._cached_user_data = user_data  # noqa: SLF001 - The manager has no setter; a refresh would need the API.
+    coordinator = object.__new__(TibberPricesDataUpdateCoordinator)
+    coordinator._price_data_manager = manager
+
+    intervals, api_called = await coordinator.async_get_intervals(start, start + timedelta(hours=1))
+
+    assert api_called is True
+    assert [interval["startsAt"] for interval in intervals] == [interval["startsAt"] for interval in fetched]
+    api.async_get_price_info.assert_awaited_once_with("home1", user_data)

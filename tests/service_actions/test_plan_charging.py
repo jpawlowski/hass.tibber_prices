@@ -22,7 +22,7 @@ class _FakePool:
     def __init__(self, intervals: list[dict[str, Any]]) -> None:
         self._intervals = intervals
 
-    async def get_intervals(self, **_kwargs: object) -> tuple[list[dict[str, Any]], bool]:
+    async def get_intervals(self, *_args: object, **_kwargs: object) -> tuple[list[dict[str, Any]], bool]:
         return self._intervals, False
 
 
@@ -50,16 +50,16 @@ def _build_fake_entry_and_coordinator(
     entry = SimpleNamespace(
         data={"home_id": "home_1"},
         state=ConfigEntryState.LOADED,
-        runtime_data=SimpleNamespace(interval_pool=pool, coordinator=SimpleNamespace(data={"currency": currency})),
+        runtime_data=SimpleNamespace(coordinator=SimpleNamespace(data={"currency": currency})),
     )
     coordinator = SimpleNamespace(
-        api=object(),
+        async_get_intervals=pool.get_intervals,
         cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
         time=SimpleNamespace(now=lambda: datetime(2026, 1, 1, 0, 0, tzinfo=UTC)),
         headless=False,
     )
     data = {"priceInfo": intervals, "pricePeriods": price_periods or {}}
-    return ServiceTarget(entry=entry, subentry=None, coordinator=coordinator, interval_pool=pool, data=data)
+    return ServiceTarget(entry=entry, subentry=None, coordinator=coordinator, data=data)
 
 
 @pytest.mark.asyncio

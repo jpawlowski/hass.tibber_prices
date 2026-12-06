@@ -497,6 +497,28 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Return the cached user data, or None before it was first fetched."""
         return self._price_data_manager.cached_user_data
 
+    async def async_get_intervals(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+        *,
+        track_degraded: bool = True,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """
+        Return the intervals of a range from this coordinator's interval pool.
+
+        Fetches what the pool lacks with the pool's own client. A service request passes
+        track_degraded=False, so its outcome never changes the availability of sensors.
+
+        Returns:
+            Tuple of (intervals, api_called), as TibberPricesIntervalPool.get_intervals().
+
+        Raises:
+            TibberPricesApiClientError: If the API call fails or the range is invalid.
+
+        """
+        return await self._price_data_manager.async_get_intervals(start_time, end_time, track_degraded=track_degraded)
+
     @property
     def last_turnover_time(self) -> datetime | None:
         """Return when the last midnight turnover ran."""

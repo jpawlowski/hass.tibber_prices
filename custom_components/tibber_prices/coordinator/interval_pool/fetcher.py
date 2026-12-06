@@ -272,7 +272,6 @@ class TibberPricesIntervalPoolFetcher:
 
     async def fetch_missing_ranges(
         self,
-        api_client: TibberPricesApiClient,
         user_data: dict[str, Any],
         missing_ranges: list[tuple[str, str]],
         *,
@@ -287,7 +286,6 @@ class TibberPricesIntervalPoolFetcher:
         intervals (~384) regardless of the requested range.
 
         Args:
-            api_client: TibberPricesApiClient instance for API calls.
             user_data: User data dict containing home metadata.
             missing_ranges: List of (start_iso, end_iso) tuples to fetch.
             on_intervals_fetched: Optional callback for each fetch result.
@@ -337,7 +335,7 @@ class TibberPricesIntervalPoolFetcher:
 
             # Fetch intervals from API - routing returns ALL intervals (unfiltered)
             fetched_intervals = await get_price_intervals_for_range(
-                api_client=api_client,
+                api_client=self._api,
                 home_id=self._home_id,
                 user_data=user_data,
                 start_time=missing_start_dt,

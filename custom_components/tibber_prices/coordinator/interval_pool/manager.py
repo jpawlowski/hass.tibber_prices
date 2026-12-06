@@ -105,7 +105,6 @@ class TibberPricesIntervalPool:
     Example:
         manager = TibberPricesIntervalPool(home_id="abc123", hass=hass, entry_id=entry.entry_id, config_entry=entry)
         intervals = await manager.get_intervals(
-            api_client=client,
             user_data=data,
             start_time=datetime(...),
             end_time=datetime(...),
@@ -207,7 +206,6 @@ class TibberPricesIntervalPool:
 
     async def get_intervals(
         self,
-        api_client: TibberPricesApiClient,
         user_data: dict[str, Any],
         start_time: datetime,
         end_time: datetime,
@@ -228,7 +226,6 @@ class TibberPricesIntervalPool:
         Cache only keeps the most recent intervals (FIFO eviction).
 
         Args:
-            api_client: TibberPricesApiClient instance for API calls.
             user_data: User data dict containing home metadata.
             start_time: Start of range (inclusive, timezone-aware).
             end_time: End of range (exclusive, timezone-aware).
@@ -298,7 +295,6 @@ class TibberPricesIntervalPool:
             try:
                 # Fetch with callback for immediate caching
                 await self._fetcher.fetch_missing_ranges(
-                    api_client=api_client,
                     user_data=user_data,
                     missing_ranges=missing_ranges,
                     on_intervals_fetched=lambda intervals, _: self._add_intervals(intervals, fetch_time_iso),
@@ -429,7 +425,6 @@ class TibberPricesIntervalPool:
 
     async def get_sensor_data(
         self,
-        api_client: TibberPricesApiClient,
         user_data: dict[str, Any],
         home_timezone: str | None = None,
         *,
@@ -456,7 +451,6 @@ class TibberPricesIntervalPool:
           would be lost when include_tomorrow=False, causing infinite refresh loops.
 
         Args:
-            api_client: TibberPricesApiClient instance for API calls.
             user_data: User data dict containing home metadata.
             home_timezone: Optional timezone string (e.g., "Europe/Berlin").
             include_tomorrow: If True, fetch tomorrow's data from API. If False,
@@ -492,7 +486,6 @@ class TibberPricesIntervalPool:
 
         # Fetch data (may be partial if include_tomorrow=False)
         _intervals, api_called = await self.get_intervals(
-            api_client=api_client,
             user_data=user_data,
             start_time=day_before_yesterday,
             end_time=fetch_end_time,

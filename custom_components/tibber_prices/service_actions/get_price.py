@@ -106,15 +106,8 @@ async def handle_get_price(call: ServiceCall) -> ServiceResponse:
         end_time,
     )
 
-    # Get interval pool from entry runtime_data (one pool per config entry)
-    pool = target.interval_pool
-
-    # Resilient fetch: never impairs sensors, returns empty result on API failure
-    # instead of raising. Single-home architecture: pool knows its home_id.
     price_info, fetch_ok = await async_fetch_service_intervals(
-        pool,
-        api_client=coordinator.api,
-        user_data=coordinator.cached_user_data,
+        coordinator,
         start_time=start_time,
         end_time=end_time,
         service_label="get_price",

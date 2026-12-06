@@ -596,12 +596,31 @@ class TibberPricesPriceDataManager:
             include_tomorrow,
         )
         intervals, api_called = await self._interval_pool.get_sensor_data(
-            api_client=self.api,
             user_data=self._cached_user_data,
             include_tomorrow=include_tomorrow,
         )
 
         return intervals, api_called
+
+    async def async_get_intervals(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+        *,
+        track_degraded: bool = True,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """
+        Return the intervals of a range from the interval pool, fetching what it lacks.
+
+        Hands the pool the cached user data, which it needs for the home's time zone.
+        See TibberPricesIntervalPool.get_intervals() for the arguments and errors.
+        """
+        return await self._interval_pool.get_intervals(
+            user_data=self._cached_user_data or {},
+            start_time=start_time,
+            end_time=end_time,
+            track_degraded=track_degraded,
+        )
 
     def _get_currency_for_home(self, home_id: str) -> str:
         """

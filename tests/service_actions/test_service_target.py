@@ -51,7 +51,6 @@ def _entry(views: dict[str, Any] | None = None) -> SimpleNamespace:
         title="My House",
         runtime_data=SimpleNamespace(
             coordinator=live,
-            interval_pool="live-pool",
             subentries=views or {},
         ),
     )
@@ -61,7 +60,6 @@ def _view(subentry_id: str = "sub_1", *, headless: bool = False) -> SimpleNamesp
     return SimpleNamespace(
         subentry=SimpleNamespace(subentry_id=subentry_id, title="7 days ago"),
         coordinator=_coordinator(LIVE_NOW - VIEW_OFFSET, headless=headless),
-        interval_pool="view-pool",
     )
 
 
@@ -99,7 +97,6 @@ class TestTargetingTheHome:
 
         assert target.is_view is False
         assert target.subentry is None
-        assert target.interval_pool == "live-pool"
         assert target.coordinator is entry.runtime_data.coordinator
 
     def test_home_device_also_means_live(self) -> None:
@@ -112,7 +109,7 @@ class TestTargetingTheHome:
         target = _resolve(_hass(entry), view="device_home", device=_device(subentry_id=None))
 
         assert target.is_view is False
-        assert target.interval_pool == "live-pool"
+        assert target.coordinator is entry.runtime_data.coordinator
 
     def test_no_loaded_entry_names_the_unloaded_one(self) -> None:
         """An entry that exists but is not loaded is reported as not loaded, not as missing."""
@@ -152,7 +149,6 @@ class TestTargetingAView:
 
         assert target.is_view is True
         assert target.subentry is view.subentry
-        assert target.interval_pool == "view-pool"
         assert target.coordinator is view.coordinator
         assert target.entry is entry, "the entry stays the home, only the data source shifts"
 
@@ -291,7 +287,6 @@ class TestHeadlessViews:
         target = _resolve(_hass(entry), view="device_view")
 
         assert target.is_view is True
-        assert target.interval_pool == "view-pool"
         assert target.coordinator.headless is True
 
 
@@ -302,7 +297,6 @@ def test_service_target_time_is_the_targets_coordinator_clock() -> None:
         entry=SimpleNamespace(title="x"),
         subentry=None,
         coordinator=coordinator,
-        interval_pool="pool",
         data={},
     )
 

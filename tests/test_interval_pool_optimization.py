@@ -70,7 +70,7 @@ async def test_no_cache_single_api_call() -> None:
     user_data = {"timeZone": "Europe/Berlin"}
 
     # Act
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(user_data, start, end)
 
     # Assert: Exactly 1 API call
     assert api_client.async_get_price_info_range.call_count == 1
@@ -99,11 +99,11 @@ async def test_full_cache_zero_api_calls() -> None:
     user_data = {"timeZone": "Europe/Berlin"}
 
     # First call: populate cache
-    await pool.get_intervals(api_client, user_data, start, end)
+    await pool.get_intervals(user_data, start, end)
     assert api_client.async_get_price_info_range.call_count == 1
 
     # Second call: should use cache
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(user_data, start, end)
 
     # Assert: Still only 1 API call (from first request)
     assert api_client.async_get_price_info_range.call_count == 1
@@ -133,12 +133,11 @@ async def test_single_gap_single_api_call() -> None:
 
     # First call: cache first batch
     api_client.async_get_price_info_range = AsyncMock(return_value=first_batch)
-    await pool.get_intervals(api_client, user_data, start, start + timedelta(hours=1))
+    await pool.get_intervals(user_data, start, start + timedelta(hours=1))
 
     # Second call: cache last batch
     api_client.async_get_price_info_range = AsyncMock(return_value=last_batch)
     await pool.get_intervals(
-        api_client,
         user_data,
         start + timedelta(hours=2),
         start + timedelta(hours=3),
@@ -151,7 +150,7 @@ async def test_single_gap_single_api_call() -> None:
     gap_intervals = _create_intervals(start + timedelta(hours=1), 4)
     api_client.async_get_price_info_range = AsyncMock(return_value=gap_intervals)
 
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(user_data, start, end)
 
     # Assert: Exactly 1 additional API call (for the gap)
     assert api_client.async_get_price_info_range.call_count == call_count_before + 1
@@ -191,7 +190,6 @@ async def test_multiple_gaps_multiple_api_calls() -> None:
     ]:
         api_client.async_get_price_info_range = AsyncMock(return_value=batch)
         await pool.get_intervals(
-            api_client,
             user_data,
             start + timedelta(hours=offset),
             start + timedelta(hours=offset, minutes=30),
@@ -219,7 +217,7 @@ async def test_multiple_gaps_multiple_api_calls() -> None:
 
     api_client.async_get_price_info_range = AsyncMock(side_effect=mock_fetch)
 
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(user_data, start, end)
 
     # Assert: Exactly 3 additional API calls (one per gap)
     assert api_client.async_get_price_info_range.call_count == call_count_before + 3
@@ -245,7 +243,7 @@ async def test_partial_overlap_minimal_fetch() -> None:
     # First request: 10:00-12:00 (8 intervals)
     batch1 = _create_intervals(start, 8)
     api_client.async_get_price_info_range = AsyncMock(return_value=batch1)
-    await pool.get_intervals(api_client, user_data, start, start + timedelta(hours=2))
+    await pool.get_intervals(user_data, start, start + timedelta(hours=2))
 
     assert api_client.async_get_price_info_range.call_count == 1
 
@@ -254,7 +252,6 @@ async def test_partial_overlap_minimal_fetch() -> None:
     api_client.async_get_price_info_range = AsyncMock(return_value=batch2)
 
     intervals, _api_called = await pool.get_intervals(
-        api_client,
         user_data,
         start + timedelta(hours=1),
         start + timedelta(hours=3),
@@ -330,7 +327,7 @@ async def test_detect_missing_ranges_optimization() -> None:
     api_client.async_get_price_info_range = AsyncMock(side_effect=mock_fetch)
 
     # Request entire range - should detect exactly 3 gaps
-    intervals, _api_called = await pool.get_intervals(api_client, user_data, start, end)
+    intervals, _api_called = await pool.get_intervals(user_data, start, end)
 
     # Assert: Exactly 3 API calls (one per gap)
     assert api_client.async_get_price_info_range.call_count == 3

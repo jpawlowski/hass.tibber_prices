@@ -381,15 +381,8 @@ async def _handle_find_hours(
         search_end,
     )
 
-    # Fetch intervals via pool
-    api_client = coordinator.api
-    user_data = coordinator.cached_user_data
-    pool = target.interval_pool
-
     price_info, fetch_ok = await async_fetch_service_intervals(
-        pool,
-        api_client=api_client,
-        user_data=user_data,
+        coordinator,
         start_time=search_start,
         end_time=search_end,
         service_label=service_label,
