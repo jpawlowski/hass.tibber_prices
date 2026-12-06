@@ -132,7 +132,6 @@ This diagnostic sensor provides cached chart-friendly price data that can be con
 
 **Key Features:**
 
--   **Configurable via `configuration.yaml`**: Action parameters are set in the optional `chart_export` block (see below). Without it, sensible defaults apply
 -   **Automatic Updates**: Data refreshes on coordinator updates (every 15 minutes)
 -   **Attribute-Based Output**: Chart data is stored in sensor attributes for easy access
 -   **State Indicator**: Shows `pending` (before first call), `ready` (data available), or `error` (service call failed)
@@ -141,7 +140,6 @@ This diagnostic sensor provides cached chart-friendly price data that can be con
 
 -   ⚠️ Disabled by default - must be manually enabled in entity settings
 -   ⚠️ Consider using the action instead for better control and flexibility
--   ⚠️ Configuration updates require HA restart
 
 **Attributes:**
 
@@ -154,17 +152,7 @@ The sensor exposes chart data with metadata in attributes:
 
 **Configuration:**
 
-The sensor works without any configuration: it exports today and tomorrow (or yesterday and today while tomorrow's prices are not published yet) as `data`, with `start_time` and `price_per_kwh` per quarter-hour interval. To change the output, add a `chart_export` block to your `configuration.yaml` and restart Home Assistant:
-
-```yaml
-tibber_prices:
-    chart_export:
-        day: [today, tomorrow]
-        resolution: hourly
-        data_key: prices
-```
-
-See the `tibber_prices.get_chartdata` action documentation for the available parameters.
+The sensor needs no configuration: it exports today and tomorrow (or yesterday and today while tomorrow's prices are not published yet) as `data`, with `start_time` and `price_per_kwh` per quarter-hour interval. For another format, see [Adapting the format](chart-third-party.md#adapting-the-format); the `chart_export` block in `configuration.yaml` that used to do this is deprecated.
 
 **Example Usage:**
 

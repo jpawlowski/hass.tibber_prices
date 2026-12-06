@@ -23,7 +23,6 @@ INTEGRATION_VERSION: str = json.loads((Path(__file__).parent / "manifest.json").
 
 # Data storage keys
 DATA_CHART_CONFIG = "chart_config"  # Key for chart export config in hass.data
-DATA_CHART_METADATA_CONFIG = "chart_metadata_config"  # Key for chart metadata config in hass.data
 
 # Config entry data flag: set when user switches currency display mode.
 # Configuration keys

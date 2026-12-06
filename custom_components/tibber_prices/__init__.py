@@ -14,7 +14,7 @@ import probatio
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_ACCESS_TOKEN, Platform
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_loaded_integration
@@ -30,7 +30,6 @@ from .const import (
     CONF_VIRTUAL_TIME_OFFSET_MODE,
     CONF_VIRTUAL_TIME_OFFSET_YEARS,
     DATA_CHART_CONFIG,
-    DATA_CHART_METADATA_CONFIG,
     DISPLAY_MODE_SUBUNIT,
     DOMAIN,
     LOGGER,
@@ -59,6 +58,9 @@ if TYPE_CHECKING:
 
     from .data import TibberPricesConfigEntry
 
+CHART_EXPORT_DOCS_URL = "https://jpawlowski.github.io/hass.tibber_prices/user/chart-third-party#adapting-the-format"
+DEPRECATED_YAML_ISSUE_ID = "deprecated_yaml_chart_export"
+
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
     Platform.BINARY_SENSOR,
@@ -73,7 +75,7 @@ CONFIG_SCHEMA = probatio.Schema(
             {
                 probatio.Optional("chart_export"): probatio.Schema(
                     {
-                        probatio.Optional("day"): probatio.All(probatio.Any(str, list), probatio.Coerce(list)),
+                        probatio.Optional("day"): probatio.All(cv.ensure_list, [str]),
                         probatio.Optional("resolution"): str,
                         probatio.Optional("output_format"): str,
                         probatio.Optional("subunit_currency"): bool,
@@ -81,10 +83,8 @@ CONFIG_SCHEMA = probatio.Schema(
                         probatio.Optional("include_level"): bool,
                         probatio.Optional("include_rating_level"): bool,
                         probatio.Optional("include_average"): bool,
-                        probatio.Optional("level_filter"): probatio.All(probatio.Any(str, list), probatio.Coerce(list)),
-                        probatio.Optional("rating_level_filter"): probatio.All(
-                            probatio.Any(str, list), probatio.Coerce(list)
-                        ),
+                        probatio.Optional("level_filter"): probatio.All(cv.ensure_list, [str]),
+                        probatio.Optional("rating_level_filter"): probatio.All(cv.ensure_list, [str]),
                         probatio.Optional("period_filter"): str,
                         probatio.Optional("insert_nulls"): str,
                         probatio.Optional("add_trailing_null"): bool,
@@ -154,33 +154,23 @@ def _remove_blueprints(config_dir: str) -> None:
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the Tibber Prices component from configuration.yaml."""
-    # Store chart export configuration in hass.data for sensor access
-    if DOMAIN not in hass.data:
-        hass.data[DOMAIN] = {}
-
     await async_register_frontend(hass)
     async_setup_services(hass)
 
-    # Extract chart_export config if present
-    domain_config = config.get(DOMAIN, {})
-    chart_config = domain_config.get("chart_export", {})
-
+    chart_config = config.get(DOMAIN, {}).get("chart_export", {})
+    hass.data[DOMAIN] = {DATA_CHART_CONFIG: chart_config}
     if chart_config:
-        LOGGER.debug("Loaded chart_export configuration from configuration.yaml")
-        hass.data[DOMAIN][DATA_CHART_CONFIG] = chart_config
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            DEPRECATED_YAML_ISSUE_ID,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=DEPRECATED_YAML_ISSUE_ID,
+            learn_more_url=CHART_EXPORT_DOCS_URL,
+        )
     else:
-        LOGGER.debug("No chart_export configuration found in configuration.yaml")
-        hass.data[DOMAIN][DATA_CHART_CONFIG] = {}
-
-    # Extract chart_metadata config if present
-    chart_metadata_config = domain_config.get("chart_metadata", {})
-
-    if chart_metadata_config:
-        LOGGER.debug("Loaded chart_metadata configuration from configuration.yaml")
-        hass.data[DOMAIN][DATA_CHART_METADATA_CONFIG] = chart_metadata_config
-    else:
-        LOGGER.debug("No chart_metadata configuration found in configuration.yaml")
-        hass.data[DOMAIN][DATA_CHART_METADATA_CONFIG] = {}
+        ir.async_delete_issue(hass, DOMAIN, DEPRECATED_YAML_ISSUE_ID)
 
     # Blueprints are kept in the repo but not distributed yet.
     # await hass.async_add_executor_job(_install_blueprints, hass.config.config_dir)

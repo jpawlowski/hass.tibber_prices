@@ -103,7 +103,9 @@
     "override_field_label_peak_price_min_distance_from_avg": "Minimale afstand",
     "override_field_label_enable_min_periods_peak": "Minimum aantal bereiken",
     "override_field_label_min_periods_peak": "Minimale periodes",
-    "override_field_label_relaxation_attempts_peak": "Ontspanningspogingen"
+    "override_field_label_relaxation_attempts_peak": "Ontspanningspogingen",
+    "chart_data_export_status_enabled": "✅ **Status: sensor is ingeschakeld**\n\nDe sensor **Grafiekdata Export** is actief en levert zijn gegevens als attributen. Standaard exporteert hij vandaag en morgen in intervallen van 15 minuten, alleen prijzen.\n\n**Andere gegevens:** roep de actie `tibber_prices.get_chartdata` aan, die elke parameter per aanroep neemt. Het `chart_export`-blok in `configuration.yaml` is verouderd.",
+    "chart_data_export_status_disabled": "❌ **Status: sensor is uitgeschakeld**\n\n**Sensor inschakelen:**\n\n1. Open **Instellingen > Apparaten & diensten > Tibber Prices & Planning**\n2. Kies je woning en zoek **Grafiekdata Export** in het diagnosegedeelte\n3. Schakel de sensor in"
   },
   "config_subentries": {
     "time_travel": {
@@ -5466,6 +5468,10 @@
           }
         }
       }
+    },
+    "deprecated_yaml_chart_export": {
+      "title": "De chart_export-configuratie in configuration.yaml verdwijnt",
+      "description": "Je configuration.yaml bevat onder `tibber_prices` een `chart_export`-blok. Dat werkt voorlopig nog, maar een toekomstige release leest het niet meer.\n\nDezelfde gegevens krijg je door de actie `tibber_prices.get_chartdata` met dezelfde parameters aan te roepen, bijvoorbeeld vanuit een template-sensor of een kaart die acties ondersteunt. De actie neemt de parameters bij elke aanroep, dus een wijziging vraagt geen herstart.\n\nZodra je bent overgestapt, verwijder je het `chart_export`-blok en start je Home Assistant opnieuw. Dan verdwijnt deze melding."
     }
   },
   "exceptions": {

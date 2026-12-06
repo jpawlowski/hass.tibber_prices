@@ -12,6 +12,7 @@ import pytest
 from custom_components.tibber_prices.service_actions import plan_charging as charging_module
 from custom_components.tibber_prices.service_actions.helpers import ServiceTarget
 from custom_components.tibber_prices.service_actions.plan_charging import handle_plan_charging
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ServiceValidationError
 
 
@@ -42,12 +43,14 @@ def _build_fake_entry_and_coordinator(
     intervals: list[dict[str, Any]],
     *,
     price_periods: dict[str, Any] | None = None,
+    currency: str = "EUR",
 ) -> ServiceTarget:
     """Build a minimal ServiceTarget (live, real clock) used by service handlers."""
     pool = _FakePool(intervals)
     entry = SimpleNamespace(
-        data={"home_id": "home_1", "currency": "EUR"},
-        runtime_data=SimpleNamespace(interval_pool=pool),
+        data={"home_id": "home_1"},
+        state=ConfigEntryState.LOADED,
+        runtime_data=SimpleNamespace(interval_pool=pool, coordinator=SimpleNamespace(data={"currency": currency})),
     )
     coordinator = SimpleNamespace(
         api=object(),

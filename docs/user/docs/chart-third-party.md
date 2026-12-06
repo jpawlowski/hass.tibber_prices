@@ -12,7 +12,7 @@ Besides the integration's own [dashboard cards](dashboard-cards.md), you can fee
 |---|---|---|
 | How | `tibber_prices.get_chartdata` returns the data when called | **Chart Data Export** (`chart_data_export`) keeps the list in its attributes |
 | Data is produced | On demand, only when something asks | Every 15 minutes, for everyone |
-| Configuration | Parameters per call, no restart | `chart_export` block in `configuration.yaml`, restart needed |
+| Configuration | Parameters per call, no restart | Fixed default format |
 | Works with | Anything that can call an action and use the response | Anything that can read a list from a sensor attribute |
 
 ### Why the action is the better way
@@ -45,19 +45,34 @@ By default it contains today and tomorrow (or yesterday and today while tomorrow
 
 ### Adapting the Format
 
-Projects differ in the attribute and field names they expect. You can rename them in `configuration.yaml` (restart required). The same parameters exist for the [`get_chartdata` action](chart-actions.md):
+Projects differ in the attribute and field names they expect. When the defaults do not match, build your own sensor with a [template sensor](https://www.home-assistant.io/integrations/template/) that calls the [`get_chartdata` action](chart-actions.md) and names the fields the way the project expects. This one refreshes every 15 minutes and keeps the list in its `prices` attribute, with `start` and `price` per entry:
 
 ```yaml
-tibber_prices:
-    chart_export:
-        data_key: prices          # name of the attribute holding the list
-        start_time_field: start   # name of the start time in each entry
-        price_field: price        # name of the price in each entry
-        subunit_currency: false   # false = EUR/kWh, true = ct/kWh
-        resolution: interval      # interval (15 min) or hourly
+template:
+    - triggers:
+          - trigger: time_pattern
+            minutes: /15
+          - trigger: homeassistant
+            event: start
+      actions:
+          - action: tibber_prices.get_chartdata
+            data:
+                data_key: prices
+                start_time_field: start
+                price_field: price
+            response_variable: chart
+      sensor:
+          - name: Tibber prices for my card
+            state: "{{ now().isoformat() }}"
+            attributes:
+                prices: "{{ chart.prices }}"
 ```
 
-The configuration applies to all homes. If a project cannot be adapted by names alone, a [template sensor](https://www.home-assistant.io/integrations/template/) that calls `tibber_prices.get_chartdata` and reshapes the response works as well.
+Every parameter of the action works here, for example `subunit_currency: true` for ct/kWh or `resolution: hourly`. With more than one home, add `entry_id` to pick the home. Point the project at this sensor instead of **Chart Data Export**.
+
+:::caution Deprecated: `chart_export` in `configuration.yaml`
+Earlier versions renamed the fields with a `chart_export` block under `tibber_prices` in `configuration.yaml`. It still works, but a future release stops reading it, and Home Assistant shows a repair notice while it is there. Move to a template sensor as above, then remove the block.
+:::
 
 ## Known Projects
 

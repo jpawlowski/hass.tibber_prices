@@ -13,6 +13,7 @@
     "http"
   ],
   "documentation": "https://github.com/jpawlowski/hass.tibber_prices",
+  "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/jpawlowski/hass.tibber_prices/issues",
   "requirements": [

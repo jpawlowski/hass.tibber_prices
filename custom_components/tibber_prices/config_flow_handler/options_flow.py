@@ -75,11 +75,11 @@ from custom_components.tibber_prices.const import (
     DEFAULT_VOLATILITY_THRESHOLD_VERY_HIGH,
     DOMAIN,
     async_get_translation,
-    format_price_unit_base,
-    format_price_unit_subunit,
     get_default_options,
     get_display_unit_factor,
+    get_display_unit_string,
 )
+from custom_components.tibber_prices.utils.currency import get_entry_currency
 from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
@@ -437,12 +437,9 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
         if user_input is not None:
             # Check if user confirmed the reset
             if user_input.get("confirm_reset", False):
-                # Get currency from config_entry.data (this is immutable and safe)
-                currency_code = self.config_entry.data.get("currency", None)
-
                 # Completely replace options with fresh defaults (factory reset)
                 # This discards ALL old data including legacy structures
-                self._options = get_default_options(currency_code)
+                self._options = get_default_options(get_entry_currency(self.config_entry))
 
                 # Force save the new options
                 self._save_options_if_changed()
@@ -490,13 +487,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
 
     async def async_step_display_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Configure currency display settings."""
-        # Get currency from coordinator data (if available)
-        # During options flow setup, integration might not be fully loaded yet
-        currency_code = None
-        if DOMAIN in self.hass.data and self.config_entry.entry_id in self.hass.data[DOMAIN]:
-            tibber_data = self.hass.data[DOMAIN][self.config_entry.entry_id]
-            if tibber_data.coordinator.data:
-                currency_code = tibber_data.coordinator.data.get("currency")
+        currency_code = get_entry_currency(self.config_entry)
 
         if user_input is not None:
             # Detect currency display mode change before saving
@@ -820,12 +811,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
             # Return to menu for more changes
             return await self.async_step_init()
 
-        # Get currency code for unit label on sliders
-        currency_code = self.config_entry.data.get("currency", None)
-        if display_factor > 1:
-            price_unit = format_price_unit_subunit(currency_code)
-        else:
-            price_unit = format_price_unit_base(currency_code)
+        price_unit = get_display_unit_string(self.config_entry, get_entry_currency(self.config_entry))
 
         return self.async_show_form(
             step_id="price_trend",
@@ -852,37 +838,15 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
             step_id="chart_data_export",
             data_schema=get_chart_data_export_schema(self.config_entry.options),
             description_placeholders={
-                "sensor_status_info": self._get_chart_export_status_info(is_enabled=is_enabled),
+                "sensor_status_info": await self._get_chart_export_status_info(is_enabled=is_enabled),
             },
         )
 
-    def _get_chart_export_status_info(self, *, is_enabled: bool) -> str:
+    async def _get_chart_export_status_info(self, *, is_enabled: bool) -> str:
         """Get the status info block for chart data export sensor."""
-        if is_enabled:
-            return (
-                "✅ **Status: Sensor is enabled**\n\n"
-                "The Chart Data Export sensor is currently active and providing data as attributes.\n\n"
-                "**Configuration (optional):**\n\n"
-                "Default settings work out-of-the-box (today+tomorrow, 15-minute intervals, prices only).\n\n"
-                "For customization, add to **`configuration.yaml`**:\n\n"
-                "```yaml\n"
-                "tibber_prices:\n"
-                "  chart_export:\n"
-                "    day:\n"
-                "      - today\n"
-                "      - tomorrow\n"
-                "    include_level: true\n"
-                "    include_rating_level: true\n"
-                "```\n\n"
-                "**All parameters:** See `tibber_prices.get_chartdata` service documentation"
-            )
-        return (
-            "❌ **Status: Sensor is disabled**\n\n"
-            "**Enable the sensor:**\n\n"
-            "1. Open **Settings → Devices & Services → Tibber Prices**\n"
-            "2. Select your home → Find **'Chart Data Export'** (Diagnostic section)\n"
-            "3. **Enable the sensor** (disabled by default)"
-        )
+        key = "chart_data_export_status_enabled" if is_enabled else "chart_data_export_status_disabled"
+        language = self.hass.config.language or "en"
+        return await async_get_translation(self.hass, ["common", key], language) or ""
 
     async def async_step_volatility(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Configure volatility thresholds and period filtering."""
