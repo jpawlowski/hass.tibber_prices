@@ -1095,7 +1095,7 @@ class TibberPricesIntervalPool:
 
     async def async_forget_range(self, start: datetime, end: datetime) -> int:
         """
-        Drop the index entries of every quarter hour in [start, end) and persist the pool.
+        Drop the index entries of every interval starting in [start, end) and persist the pool.
 
         The intervals stay in their fetch groups, unreachable through the index, until
         garbage collection removes them. Meant for the debug service that simulates
@@ -1105,17 +1105,12 @@ class TibberPricesIntervalPool:
             Number of index entries removed.
 
         """
-        removed_count = 0
-        current = start
-        while current < end:
-            key = current.isoformat()[:19]
-            if self._index.get(key) is not None:
-                self._index.remove(key)
-                removed_count += 1
-            current += timedelta(minutes=15)
+        keys = self._index.keys_in_range(start.isoformat(), end.isoformat())
+        for key in keys:
+            self._index.remove(key)
 
         await self._auto_save_pool_state()
-        return removed_count
+        return len(keys)
 
     async def _auto_save_pool_state(self) -> None:
         """Auto-save pool state to storage with lock protection."""
