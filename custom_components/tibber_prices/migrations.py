@@ -48,6 +48,9 @@ ENTITY_KEY_RENAMES: dict[str, str] = {
     "trend_change_in_minutes": "next_price_trend_change_in",
 }
 
+# Platforms whose unique IDs were built on the config entry's unique ID (the home ID) before 0.41
+CONFIG_ENTITY_DOMAINS: frozenset[str] = frozenset({"number", "switch"})
+
 
 @callback
 def check_entity_migrations(
@@ -63,6 +66,7 @@ def check_entity_migrations(
     """
     ent_reg = er.async_get(hass)
     _tidy_notices(hass, entry)
+    _migrate_config_entity_unique_ids(ent_reg, entry)
 
     # Auto-migrate renamed entity keys
     migrated = _auto_migrate_entity_keys(ent_reg, entry)
@@ -163,6 +167,48 @@ def _auto_migrate_entity_keys(
         migrated.append((entity_key, new_key, entity_entry.entity_id))
 
     return migrated
+
+
+@callback
+def _migrate_config_entity_unique_ids(ent_reg: er.EntityRegistry, entry: ConfigEntry) -> None:
+    """
+    Move number and switch unique IDs from the entry's unique ID to its entry ID, like every other platform.
+
+    `{unique_id}_{key}` becomes `{entry_id}_{key}`, and `{unique_id}_{subentry_id}_{key}` of a
+    time-travel view becomes `{entry_id}_{subentry_id}_{key}`; entity ID, customisations and
+    history stay. An entity already on the new scheme no longer matches the old prefix, so a
+    second run changes nothing. Where the new unique ID is taken, the entity is left alone.
+    """
+    old_base = entry.unique_id
+    if not old_base or old_base == entry.entry_id:
+        return
+
+    for entity_entry in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        if entity_entry.domain not in CONFIG_ENTITY_DOMAINS:
+            continue
+        scope = f"{entity_entry.config_subentry_id}_" if entity_entry.config_subentry_id else ""
+        old_prefix = f"{old_base}_{scope}"
+        if not entity_entry.unique_id.startswith(old_prefix):
+            continue
+
+        new_unique_id = f"{entry.entry_id}_{scope}{entity_entry.unique_id[len(old_prefix) :]}"
+        existing = ent_reg.async_get_entity_id(entity_entry.domain, DOMAIN, new_unique_id)
+        if existing:
+            _LOGGER.debug(
+                "Not migrating entity '%s' to unique_id '%s': '%s' already has it",
+                entity_entry.entity_id,
+                new_unique_id,
+                existing,
+            )
+            continue
+
+        _LOGGER.debug(
+            "Migrating entity '%s': unique_id '%s' → '%s'",
+            entity_entry.entity_id,
+            entity_entry.unique_id,
+            new_unique_id,
+        )
+        ent_reg.async_update_entity(entity_entry.entity_id, new_unique_id=new_unique_id)
 
 
 def _notify(hass: HomeAssistant, entry: ConfigEntry, key: str) -> None:

@@ -37,7 +37,7 @@ device belongs there and always will. Only a *view* device showing up under it
 points at a missing ``config_subentry_id``.
 
 Entity ``unique_id``s of subentry entities must likewise be scoped with
-:func:`device_identifier`, or they collide with the parent entry's entities.
+:func:`entity_unique_id`, or they collide with the parent entry's entities.
 """
 
 from typing import TYPE_CHECKING, Any
@@ -109,12 +109,8 @@ def entity_unique_id(base: str, key: str, subentry: ConfigSubentry | None = None
     """
     Compose an entity unique ID, scoped to a subentry when there is one.
 
-    Platforms differ in what they use as base (entry ID vs. the entry's unique
-    ID); this only inserts the subentry scope, so unique IDs of existing
-    entities stay byte-identical as long as no subentry is involved.
-
     Args:
-        base: Platform-specific prefix, usually the config entry ID.
+        base: Prefix of the unique ID, the config entry ID.
         key: Entity description key.
         subentry: Time-travel subentry, or None for the live entry.
 

@@ -13,11 +13,6 @@ class TibberPricesConfigEntity(TibberPricesEntity):
     coordinator updates; it writes it itself when the value changes.
     """
 
-    def _unique_id_base(self) -> str:
-        """Return the prefix of this entity's unique ID: the config entry's unique ID, as these entities always had."""
-        entry = self.coordinator.config_entry
-        return entry.unique_id or entry.entry_id
-
     @property
     def available(self) -> bool:
         """Stay available without price data, so the setting can be changed while the Tibber API is down."""
