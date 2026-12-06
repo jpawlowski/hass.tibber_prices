@@ -9,6 +9,7 @@ How to write one: the `blueprint-decisions` skill, `references/decision-records.
 
 | Record                                                                                                              | Decision                                                                                                    | Rule                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| [20261206-http-403-retries](20261206-http-403-retries.md)                                                           | A 403 from Tibber is retried, not treated as an expired token                                               | `.agents/instructions/tibber.coordinator.instructions.md`                                                         |
 | [20261123-trend-volatility-calculators-build-attributes](20261123-trend-volatility-calculators-build-attributes.md) | Trend and volatility calculators build their own attributes                                                 | `.agents/instructions/tibber.entities.instructions.md`                                                            |
 | [20261123-time-travel-moved-clock](20261123-time-travel-moved-clock.md)                                             | A time-travel view is the live coordinator with a moved clock and its own interval pool                     | `.agents/instructions/tibber.coordinator.instructions.md`, `.agents/instructions/tibber.entities.instructions.md` |
 | [20261123-recorder-exclusions-per-entity](20261123-recorder-exclusions-per-entity.md)                               | Recorder exclusions are derived per entity from the attribute declarations                                  | `.agents/instructions/tibber.entities.instructions.md`                                                            |
@@ -22,4 +23,6 @@ How to write one: the `blueprint-decisions` skill, `references/decision-records.
 
 ## History
 
-None yet.
+| Record                                                          | Decision                              | Status   | Superseded by |
+| --------------------------------------------------------------- | ------------------------------------- | -------- | ------------- |
+| [20261206-no-reconfigure-flow](20261206-no-reconfigure-flow.md) | No reconfigure flow on a home's entry | rejected | —             |
