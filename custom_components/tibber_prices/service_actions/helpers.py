@@ -18,15 +18,6 @@ Functions:
     VALID_SEARCH_SCOPES: Set of valid search_scope shorthand values
     PRICE_LEVEL_ORDER: Ordered tuple of price levels (lowest to highest)
 
-Used by:
-    - service_actions/chartdata.py: Chart data export service
-    - service_actions/apexcharts.py: ApexCharts YAML generation
-    - service_actions/refresh_user_data.py: User data refresh
-    - service_actions/find_cheapest_block.py: Block service (cheapest + most expensive)
-    - service_actions/find_cheapest_hours.py: Hours service (cheapest + most expensive)
-    - service_actions/find_most_expensive_block.py: Most expensive block wrapper
-    - service_actions/find_most_expensive_hours.py: Most expensive hours wrapper
-
 """
 
 from dataclasses import dataclass
@@ -250,7 +241,11 @@ class ServiceTarget:
     """The targeted view's subentry, or None when targeting the home itself."""
 
     coordinator: Any
-    data: dict
+
+    @property
+    def data(self) -> dict:
+        """Return the coordinator data of the target, empty before its first update."""
+        return self.coordinator.data or {}
 
     @property
     def is_view(self) -> bool:
@@ -269,13 +264,6 @@ class ServiceTarget:
     def now(self, home_tz: ZoneInfo) -> datetime:
         """Return the current moment for this target, in the home timezone."""
         return self.time.now().astimezone(home_tz)
-
-    @property
-    def label(self) -> str:
-        """Return a short human-readable name for logs and error messages."""
-        if self.subentry is None:
-            return self.entry.title
-        return f"{self.entry.title} / {self.subentry.title}"
 
 
 def _resolve_entry(hass: HomeAssistant, entry_id: str) -> ConfigEntry:
@@ -370,7 +358,6 @@ def resolve_service_target(
             entry=entry,
             subentry=None,
             coordinator=coordinator,
-            data=coordinator.data or {},
         )
 
     view_entry_id, subentry_id = _resolve_view_device(hass, view_device_id)
@@ -397,7 +384,6 @@ def resolve_service_target(
             entry=entry,
             subentry=None,
             coordinator=coordinator,
-            data=coordinator.data or {},
         )
 
     view = entry.runtime_data.subentries.get(subentry_id)
@@ -410,7 +396,6 @@ def resolve_service_target(
         entry=entry,
         subentry=view.subentry,
         coordinator=view.coordinator,
-        data=view.coordinator.data or {},
     )
 
 
@@ -451,9 +436,9 @@ async def async_fetch_service_intervals(
     Shared, resilient wrapper around the coordinator's interval pool used by every
     price-query service. It guarantees two things the raw pool call does not:
 
-    1. Sensor isolation: passes track_degraded=False so a service request can never
-       flip the pool's degraded-state flags (which govern sensor availability). A
-       failing or succeeding service fetch therefore has zero effect on sensor health.
+    1. Sensor isolation: the coordinator's service fetch never flips the pool's
+       degraded-state flags (which govern sensor availability). A failing or
+       succeeding service fetch therefore has zero effect on sensor health.
     2. Graceful failure: on a transient API/data error the helper returns
        ([], False) instead of raising, so the service can still return a well-formed
        response (possibly with empty contents) for automations to consume.
@@ -491,7 +476,7 @@ async def async_fetch_service_intervals(
         return [], True
 
     try:
-        intervals, _api_called = await coordinator.async_get_intervals(start_time, end_time, track_degraded=False)
+        intervals, _api_called = await coordinator.async_get_intervals(start_time, end_time)
     except TibberPricesApiClientTransientError as err:
         _LOGGER.warning(
             "%s: price data unavailable (%s) - returning empty result so sensors stay unaffected",

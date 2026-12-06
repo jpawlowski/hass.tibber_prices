@@ -23,6 +23,7 @@ def _pool_covering_now(error: Exception) -> tuple[TibberPricesIntervalPool, Any,
     api.async_get_price_info = AsyncMock(side_effect=error)
     api.async_get_price_info_range = AsyncMock(side_effect=error)
     pool = TibberPricesIntervalPool(home_id=HOME_ID, api=api)
+    pool.set_user_data_source(lambda: USER_DATA)
     start = dt_util.now().replace(minute=0, second=0, microsecond=0)
     cached = [
         {"startsAt": (start + timedelta(minutes=15 * step)).isoformat(), "total": 0.2, "energy": 0.1, "tax": 0.1}
@@ -39,7 +40,7 @@ async def test_rejected_token_is_not_answered_from_the_cache() -> None:
     pool, start, end = _pool_covering_now(error)
 
     with pytest.raises(TibberPricesApiClientAuthenticationError) as raised:
-        await pool.get_intervals(USER_DATA, start, end)
+        await pool.get_intervals(start, end, track_degraded=True)
 
     assert raised.value is error
     assert pool.last_fetch_degraded is False
@@ -50,7 +51,7 @@ async def test_forbidden_request_is_answered_from_the_cache() -> None:
     """A 403 is a passing hiccup at Tibber: the cached intervals are served and the pool marks itself degraded."""
     pool, start, end = _pool_covering_now(TibberPricesApiClientPermissionError("Forbidden"))
 
-    intervals, api_called = await pool.get_intervals(USER_DATA, start, end)
+    intervals, api_called = await pool.get_intervals(start, end, track_degraded=True)
 
     assert len(intervals) == 4
     assert api_called is False

@@ -1,6 +1,7 @@
 """Interval pool manager - main coordinator for interval caching."""
 
 import asyncio
+from collections.abc import Callable
 import contextlib
 from datetime import UTC, datetime, timedelta
 import logging
@@ -105,10 +106,11 @@ class TibberPricesIntervalPool:
 
     Example:
         manager = TibberPricesIntervalPool(home_id="abc123", hass=hass, entry_id=entry.entry_id, config_entry=entry)
+        manager.set_user_data_source(lambda: user_data)
         intervals = await manager.get_intervals(
-            user_data=data,
             start_time=datetime(...),
             end_time=datetime(...),
+            track_degraded=True,
         )
 
     """
@@ -174,9 +176,20 @@ class TibberPricesIntervalPool:
         # Structure: {"2026-10-25T02:00:00": [{"startsAt": "...+01:00", ...}], ...}
         self._dst_extras: dict[str, list[dict[str, Any]]] = {}
 
+        self._user_data: Callable[[], dict[str, Any] | None] = lambda: None
+
         # The home's time zone (its name), kept with the pool: after a restart the protected
         # range counts the home's days before the first fetch already
         self._home_timezone: str | None = None
+
+    def set_user_data_source(self, user_data: Callable[[], dict[str, Any] | None]) -> None:
+        """
+        Read the account's user data, which carries the home's time zone, from ``user_data``.
+
+        The pool is created or restored before the price data manager that holds the user
+        data, so the manager binds itself here once it exists.
+        """
+        self._user_data = user_data
 
     def set_home_timezone(self, name: str | None) -> None:
         """Count the protected days in the home's time zone (None: Home Assistant's)."""
@@ -212,11 +225,10 @@ class TibberPricesIntervalPool:
 
     async def get_intervals(
         self,
-        user_data: dict[str, Any],
         start_time: datetime,
         end_time: datetime,
         *,
-        track_degraded: bool = True,
+        track_degraded: bool,
     ) -> tuple[list[dict[str, Any]], bool]:
         """
         Get price intervals for time range (cached + fetch missing).
@@ -232,10 +244,9 @@ class TibberPricesIntervalPool:
         Cache only keeps the most recent intervals (FIFO eviction).
 
         Args:
-            user_data: User data dict containing home metadata.
             start_time: Start of range (inclusive, timezone-aware).
             end_time: End of range (exclusive, timezone-aware).
-            track_degraded: When True (default), API failures update the pool's
+            track_degraded: When True, API failures update the pool's
                 degraded-state flags (last_fetch_degraded/last_fetch_error) which
                 govern sensor availability, and the cache-fallback path is used to
                 keep sensors alive. This is the SENSOR path (get_sensor_data).
@@ -255,6 +266,7 @@ class TibberPricesIntervalPool:
 
         """
         # Validate inputs
+        user_data = self._user_data()
         if not user_data:
             msg = "User data required for timezone-aware price fetching"
             raise TibberPricesApiClientTransientError(msg)
@@ -379,11 +391,7 @@ class TibberPricesIntervalPool:
 
         return final_result, api_called
 
-    def _sensor_window(
-        self,
-        user_data: dict[str, Any],
-        home_timezone: str | None = None,
-    ) -> tuple[datetime, datetime, datetime]:
+    def _sensor_window(self) -> tuple[datetime, datetime, datetime]:
         """
         Return the 4-day sensor window in the home's timezone.
 
@@ -391,9 +399,8 @@ class TibberPricesIntervalPool:
             Tuple of (day-before-yesterday 00:00, end of today, end of tomorrow).
 
         """
-        tz_str = home_timezone
-        if not tz_str and user_data:
-            tz_str = extract_home_timezones(user_data).get(self._home_id)
+        user_data = self._user_data()
+        tz_str = extract_home_timezones(user_data).get(self._home_id) if user_data else None
 
         # Calculate range in home's timezone
         tz = ZoneInfo(tz_str) if tz_str else None
@@ -408,24 +415,18 @@ class TibberPricesIntervalPool:
         end_of_tomorrow = (now_local + timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
         return day_before_yesterday, end_of_today, end_of_tomorrow
 
-    def get_cached_sensor_data(
-        self,
-        user_data: dict[str, Any],
-        home_timezone: str | None = None,
-    ) -> list[dict[str, Any]]:
+    def get_cached_sensor_data(self) -> list[dict[str, Any]]:
         """
         Return the 4-day sensor window from the cache alone, never calling the API.
 
         For a subscription that ended: Tibber has nothing more to add, so asking
         for what the cache lacks would only produce a failing request every cycle.
         """
-        day_before_yesterday, _, end_of_tomorrow = self._sensor_window(user_data, home_timezone)
+        day_before_yesterday, _, end_of_tomorrow = self._sensor_window()
         return self._get_cached_intervals(day_before_yesterday.isoformat(), end_of_tomorrow.isoformat())
 
     async def get_sensor_data(
         self,
-        user_data: dict[str, Any],
-        home_timezone: str | None = None,
         *,
         include_tomorrow: bool = True,
     ) -> tuple[list[dict[str, Any]], bool]:
@@ -450,8 +451,6 @@ class TibberPricesIntervalPool:
           would be lost when include_tomorrow=False, causing infinite refresh loops.
 
         Args:
-            user_data: User data dict containing home metadata.
-            home_timezone: Optional timezone string (e.g., "Europe/Berlin").
             include_tomorrow: If True, fetch tomorrow's data from API. If False,
                              only fetch up to end of today. Default True.
                              DOES NOT affect returned data - always returns full range.
@@ -463,7 +462,7 @@ class TibberPricesIntervalPool:
             - api_called: True if API was called to fetch missing data, False if all from cache.
 
         """
-        day_before_yesterday, end_of_today, end_of_tomorrow = self._sensor_window(user_data, home_timezone)
+        day_before_yesterday, end_of_today, end_of_tomorrow = self._sensor_window()
 
         # API fetch range depends on include_tomorrow flag
         if include_tomorrow:
@@ -485,9 +484,9 @@ class TibberPricesIntervalPool:
 
         # Fetch data (may be partial if include_tomorrow=False)
         _intervals, api_called = await self.get_intervals(
-            user_data=user_data,
             start_time=day_before_yesterday,
             end_time=fetch_end_time,
+            track_degraded=True,
         )
 
         # Return FULL protected range (including any cached tomorrow data)

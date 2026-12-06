@@ -474,14 +474,12 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self,
         start_time: datetime,
         end_time: datetime,
-        *,
-        track_degraded: bool = True,
     ) -> tuple[list[dict[str, Any]], bool]:
         """
-        Return the intervals of a range from this coordinator's interval pool.
+        Return the intervals of a range from this coordinator's interval pool, for a service action.
 
-        Fetches what the pool lacks with the pool's own client. A service request passes
-        track_degraded=False, so its outcome never changes the availability of sensors.
+        Fetches what the pool lacks with the pool's own client. The request never changes
+        the availability of sensors, whether it succeeds or fails.
 
         Returns:
             Tuple of (intervals, api_called), as TibberPricesIntervalPool.get_intervals().
@@ -490,7 +488,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             TibberPricesApiClientError: If the API call fails or the range is invalid.
 
         """
-        return await self._price_data_manager.async_get_intervals(start_time, end_time, track_degraded=track_degraded)
+        return await self.interval_pool.get_intervals(start_time, end_time, track_degraded=False)
 
     @property
     def last_turnover_time(self) -> datetime | None:

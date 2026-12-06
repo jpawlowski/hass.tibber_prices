@@ -145,6 +145,7 @@ async def test_get_intervals_fetches_with_the_pools_client_and_the_managers_user
     fetched = [{"startsAt": (start + timedelta(minutes=15 * step)).isoformat(), "total": 0.2} for step in range(4)]
     api = Mock()
     api.async_get_price_info = AsyncMock(return_value={"price_info": fetched})
+    pool = TibberPricesIntervalPool(home_id="home1", api=api)
     manager = TibberPricesPriceDataManager(
         api=Mock(),
         store=Mock(),
@@ -152,11 +153,11 @@ async def test_get_intervals_fetches_with_the_pools_client_and_the_managers_user
         user_update_interval=timedelta(days=1),
         time=Mock(),
         home_id="home1",
-        interval_pool=TibberPricesIntervalPool(home_id="home1", api=api),
+        interval_pool=pool,
     )
     manager._cached_user_data = user_data  # noqa: SLF001 - The manager has no setter; a refresh would need the API.
     coordinator = object.__new__(TibberPricesDataUpdateCoordinator)
-    coordinator._price_data_manager = manager
+    coordinator.interval_pool = pool
 
     intervals, api_called = await coordinator.async_get_intervals(start, start + timedelta(hours=1))
 

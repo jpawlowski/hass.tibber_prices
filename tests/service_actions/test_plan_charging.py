@@ -57,9 +57,9 @@ def _build_fake_entry_and_coordinator(
         cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
         time=SimpleNamespace(now=lambda: datetime(2026, 1, 1, 0, 0, tzinfo=UTC)),
         headless=False,
+        data={"priceInfo": intervals, "pricePeriods": price_periods or {}},
     )
-    data = {"priceInfo": intervals, "pricePeriods": price_periods or {}}
-    return ServiceTarget(entry=entry, subentry=None, coordinator=coordinator, data=data)
+    return ServiceTarget(entry=entry, subentry=None, coordinator=coordinator)
 
 
 @pytest.mark.asyncio

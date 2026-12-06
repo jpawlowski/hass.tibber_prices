@@ -182,13 +182,6 @@ class TestTargetingAView:
 
         assert target.coordinator is view.coordinator
 
-    def test_label_names_both_home_and_view(self) -> None:
-        """Logs and errors identify which view answered."""
-        entry = _entry({"sub_1": _view()})
-
-        assert _resolve(_hass(entry), view="device_view").label == "My House / 7 days ago"
-        assert _resolve(_hass(entry), device=None).label == "My House"
-
 
 class TestTargetingErrors:
     """Ambiguous or unusable targets are rejected rather than guessed at."""
@@ -297,7 +290,6 @@ def test_service_target_time_is_the_targets_coordinator_clock() -> None:
         entry=SimpleNamespace(title="x"),
         subentry=None,
         coordinator=coordinator,
-        data={},
     )
 
     assert target.time is coordinator.time

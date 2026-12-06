@@ -140,6 +140,7 @@ class TibberPricesPriceDataManager:
         self._last_user_update: datetime | None = None
         self._subscription_source: dict[str, Any] | None = None
         self._subscription: dict[str, Any] | None = None
+        interval_pool.set_user_data_source(lambda: self._cached_user_data)
 
     def _log(self, level: str, message: str, *args: object, **kwargs: object) -> None:
         """Log with coordinator-specific prefix."""
@@ -531,10 +532,10 @@ class TibberPricesPriceDataManager:
             price_info, api_called = [], False
         elif phase == PHASE_ENDED:
             self._log("debug", "Subscription has ended - serving cached price data only")
-            price_info = self._interval_pool.get_cached_sensor_data(self._cached_user_data)
+            price_info = self._interval_pool.get_cached_sensor_data()
             api_called = False
         else:
-            price_info, api_called = await self._fetch_via_pool(home_id, include_tomorrow=include_tomorrow)
+            price_info, api_called = await self._fetch_via_pool(include_tomorrow=include_tomorrow)
 
         # Extract currency for this home from user_data
         currency = self._get_currency_for_home(home_id)
@@ -558,7 +559,6 @@ class TibberPricesPriceDataManager:
 
     async def _fetch_via_pool(
         self,
-        home_id: str,
         *,
         include_tomorrow: bool = True,
     ) -> tuple[list[dict[str, Any]], bool]:
@@ -574,7 +574,6 @@ class TibberPricesPriceDataManager:
         all relevant intervals for sensor display.
 
         Args:
-            home_id: Home ID (currently unused, Pool knows its home).
             include_tomorrow: If True, request tomorrow's data too. If False,
                              only request up to end of today. This prevents
                              API spam before 13:00 when Tibber doesn't have
@@ -595,32 +594,9 @@ class TibberPricesPriceDataManager:
             "Retrieving price data via interval pool (include_tomorrow=%s)",
             include_tomorrow,
         )
-        intervals, api_called = await self._interval_pool.get_sensor_data(
-            user_data=self._cached_user_data,
-            include_tomorrow=include_tomorrow,
-        )
+        intervals, api_called = await self._interval_pool.get_sensor_data(include_tomorrow=include_tomorrow)
 
         return intervals, api_called
-
-    async def async_get_intervals(
-        self,
-        start_time: datetime,
-        end_time: datetime,
-        *,
-        track_degraded: bool = True,
-    ) -> tuple[list[dict[str, Any]], bool]:
-        """
-        Return the intervals of a range from the interval pool, fetching what it lacks.
-
-        Hands the pool the cached user data, which it needs for the home's time zone.
-        See TibberPricesIntervalPool.get_intervals() for the arguments and errors.
-        """
-        return await self._interval_pool.get_intervals(
-            user_data=self._cached_user_data or {},
-            start_time=start_time,
-            end_time=end_time,
-            track_degraded=track_degraded,
-        )
 
     def _get_currency_for_home(self, home_id: str) -> str:
         """

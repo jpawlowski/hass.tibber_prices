@@ -197,9 +197,9 @@ def _build_fake_entry_and_coordinator(intervals: list[dict], currency: str = "EU
         cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
         time=SimpleNamespace(now=lambda: datetime(2026, 1, 1, 0, 0, tzinfo=UTC)),
         headless=False,
+        data={"priceInfo": intervals},
     )
-    data = {"priceInfo": intervals}
-    return ServiceTarget(entry=entry, subentry=None, coordinator=coordinator, data=data)
+    return ServiceTarget(entry=entry, subentry=None, coordinator=coordinator)
 
 
 @pytest.mark.asyncio
@@ -246,20 +246,18 @@ class _CoordinatorWithoutClient(SimpleNamespace):
 
 @pytest.mark.asyncio
 async def test_block_handler_fetches_through_the_coordinator(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The handler asks the coordinator for the range, never its client, and leaves sensor health alone."""
+    """The handler asks the coordinator for the range, never its client."""
     intervals = _make_intervals([10.0, 11.0, 12.0, 13.0])
     fake_target = _build_fake_entry_and_coordinator(intervals)
-    requests: list[tuple[datetime, datetime, bool]] = []
+    requests: list[tuple[datetime, datetime]] = []
 
-    async def _get_intervals(
-        start_time: datetime, end_time: datetime, *, track_degraded: bool = True
-    ) -> tuple[list[dict], bool]:
-        requests.append((start_time, end_time, track_degraded))
+    async def _get_intervals(start_time: datetime, end_time: datetime) -> tuple[list[dict], bool]:
+        requests.append((start_time, end_time))
         return intervals, False
 
     coordinator = _CoordinatorWithoutClient(**vars(fake_target.coordinator))
     coordinator.async_get_intervals = _get_intervals
-    target = ServiceTarget(entry=fake_target.entry, subentry=None, coordinator=coordinator, data=fake_target.data)
+    target = ServiceTarget(entry=fake_target.entry, subentry=None, coordinator=coordinator)
     search_start = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
     search_end = datetime(2026, 1, 1, 1, 0, tzinfo=UTC)
 
@@ -276,7 +274,7 @@ async def test_block_handler_fetches_through_the_coordinator(monkeypatch: pytest
     response = cast("dict[str, Any]", await handle_find_cheapest_block(cast("ServiceCall", call)))
 
     assert response["window_found"] is True
-    assert requests == [(search_start, search_end, False)]
+    assert requests == [(search_start, search_end)]
 
 
 @pytest.mark.asyncio
@@ -510,10 +508,10 @@ async def test_block_handler_must_finish_by_end_to_end_regression(monkeypatch: p
         cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
         time=SimpleNamespace(now=lambda: fixed_now),
         headless=False,
+        data={"priceInfo": intervals},
     )
-    coordinator_data = {"priceInfo": intervals}
 
-    target = ServiceTarget(entry=entry, subentry=None, coordinator=coordinator, data=coordinator_data)
+    target = ServiceTarget(entry=entry, subentry=None, coordinator=coordinator)
     monkeypatch.setattr(block_module, "resolve_service_target", lambda _hass, _entry_id, _view="": target)
 
     # Matches what voluptuous' cv.datetime produces for the naive string
