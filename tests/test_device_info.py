@@ -29,6 +29,7 @@ from custom_components.tibber_prices.entity_utils.device import (
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.entity import EntityDescription
 
 HOME_ID = "c70dcbe5-4485-4821-933d-a8a86452737b"
 HOME_DEVICE_ID = "home-device-id"
@@ -322,7 +323,7 @@ def test_all_platforms_share_one_device() -> None:
     number = TibberPricesConfigNumber(coordinator, NUMBER_ENTITY_DESCRIPTIONS[0])
     switch = TibberPricesConfigSwitch(coordinator, SWITCH_ENTITY_DESCRIPTIONS[0])
 
-    entity = TibberPricesEntity(coordinator)
+    entity = TibberPricesEntity(coordinator, EntityDescription(key="sensor_like"))
 
     assert entity.device_info == number.device_info
     assert entity.device_info == switch.device_info

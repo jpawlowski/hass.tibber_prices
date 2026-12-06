@@ -25,30 +25,28 @@ class TibberPricesEntity(CoordinatorEntity[TibberPricesDataUpdateCoordinator]):
     def __init__(
         self,
         coordinator: TibberPricesDataUpdateCoordinator,
+        entity_description: EntityDescription,
         subentry: ConfigSubentry | None = None,
-        *,
-        entity_description: EntityDescription | None = None,
     ) -> None:
         """
         Initialize.
 
         Args:
             coordinator: Coordinator feeding this entity.
+            entity_description: Description of this entity. The unique ID is
+                built from its key, on `_unique_id_base()`.
             subentry: Time-travel subentry this entity belongs to, if any. It
                 gets its own device; the platform must additionally pass
                 `config_subentry_id` to async_add_entities so Home Assistant
                 files that device under the subentry.
-            entity_description: Description of this entity. When given, the
-                unique ID is built from its key, on `_unique_id_base()`.
 
         """
         super().__init__(coordinator)
 
         self.subentry = subentry
 
-        if entity_description is not None:
-            self.entity_description = entity_description
-            self._attr_unique_id = entity_unique_id(self._unique_id_base(), entity_description.key, subentry)
+        self.entity_description = entity_description
+        self._attr_unique_id = entity_unique_id(self._unique_id_base(), entity_description.key, subentry)
 
         self._attr_attribution = get_attribution(coordinator.hass.config.language or "en")
 

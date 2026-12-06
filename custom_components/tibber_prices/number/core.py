@@ -10,7 +10,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.const import get_translation
-from custom_components.tibber_prices.entity import TibberPricesEntity
+from custom_components.tibber_prices.entity import TibberPricesConfigEntity
 from homeassistant.components.number import RestoreNumber
 from homeassistant.core import callback
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class TibberPricesConfigNumber(TibberPricesEntity, RestoreNumber):
+class TibberPricesConfigNumber(TibberPricesConfigEntity, RestoreNumber):
     """
     A number entity for configuring period calculation settings at runtime.
 
@@ -58,20 +58,10 @@ class TibberPricesConfigNumber(TibberPricesEntity, RestoreNumber):
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the config number entity."""
-        super().__init__(coordinator, subentry, entity_description=entity_description)
+        super().__init__(coordinator, entity_description, subentry)
 
         # Initialize with None - will be set in async_added_to_hass
         self._attr_native_value: float | None = None
-
-    def _unique_id_base(self) -> str:
-        """Return the prefix of this entity's unique ID: the config entry's unique ID, as these entities always had."""
-        entry = self.coordinator.config_entry
-        return entry.unique_id or entry.entry_id
-
-    @property
-    def available(self) -> bool:
-        """Stay available without price data, so the setting can be changed while the Tibber API is down."""
-        return True
 
     async def async_added_to_hass(self) -> None:
         """Handle entity which was added to Home Assistant."""
@@ -153,6 +143,7 @@ class TibberPricesConfigNumber(TibberPricesEntity, RestoreNumber):
 
         # Trigger period recalculation (same path as options update)
         await self.coordinator.async_handle_config_override_update()
+        self.async_write_ha_state()
 
         _LOGGER.debug(
             "Updated %s to %s, triggered period recalculation",

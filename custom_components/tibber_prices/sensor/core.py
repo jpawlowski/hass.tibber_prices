@@ -108,7 +108,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the sensor class."""
-        super().__init__(coordinator, subentry, entity_description=entity_description)
+        super().__init__(coordinator, entity_description, subentry)
         # Cached data for attributes (e.g., median values)
         self.cached_data: dict[str, Any] = {}
         # Instantiate calculators

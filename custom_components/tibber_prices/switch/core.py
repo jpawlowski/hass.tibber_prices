@@ -10,7 +10,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.const import get_translation
-from custom_components.tibber_prices.entity import TibberPricesEntity
+from custom_components.tibber_prices.entity import TibberPricesConfigEntity
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import callback
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-class TibberPricesConfigSwitch(TibberPricesEntity, SwitchEntity, RestoreEntity):
+class TibberPricesConfigSwitch(TibberPricesConfigEntity, SwitchEntity, RestoreEntity):
     """
     A switch entity for configuring boolean period calculation settings at runtime.
 
@@ -54,20 +54,10 @@ class TibberPricesConfigSwitch(TibberPricesEntity, SwitchEntity, RestoreEntity):
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the config switch entity."""
-        super().__init__(coordinator, subentry, entity_description=entity_description)
+        super().__init__(coordinator, entity_description, subentry)
 
         # Initialize with None - will be set in async_added_to_hass
         self._attr_is_on: bool | None = None
-
-    def _unique_id_base(self) -> str:
-        """Return the prefix of this entity's unique ID: the config entry's unique ID, as these entities always had."""
-        entry = self.coordinator.config_entry
-        return entry.unique_id or entry.entry_id
-
-    @property
-    def available(self) -> bool:
-        """Stay available without price data, so the setting can be changed while the Tibber API is down."""
-        return True
 
     async def async_added_to_hass(self) -> None:
         """Handle entity which was added to Home Assistant."""
@@ -156,6 +146,7 @@ class TibberPricesConfigSwitch(TibberPricesEntity, SwitchEntity, RestoreEntity):
 
         # Trigger period recalculation (same path as options update)
         await self.coordinator.async_handle_config_override_update()
+        self.async_write_ha_state()
 
         _LOGGER.debug(
             "Updated %s to %s, triggered period recalculation",

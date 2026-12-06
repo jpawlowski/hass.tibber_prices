@@ -46,7 +46,7 @@ class TibberPricesBinarySensor(TibberPricesEntity, BinarySensorEntity, RestoreEn
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the binary_sensor class."""
-        super().__init__(coordinator, subentry, entity_description=entity_description)
+        super().__init__(coordinator, entity_description, subentry)
         self._state_getter: Callable | None = self._get_value_getter()
         self._time_sensitive_remove_listener: Callable | None = None
         # State change detection for call-avoidance optimization (see sensor/core.py for rationale)
