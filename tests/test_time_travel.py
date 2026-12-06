@@ -753,7 +753,7 @@ def test_create_time_service_resolves_against_the_shifted_clock() -> None:
 
     Scenario: A view with a -3h fine-tuning offset, real time just after real
         midnight (00:30).
-    Expected: `_create_time_service()` returns a clock that is still on the
+    Expected: `_time_service_for()` returns a clock that is still on the
         previous shifted day - it has not caught up to its own midnight yet,
         because the -3h offset delays that by three hours. This is the exact
         link between `dt_util.now()` and the "now" that midnight-turnover
@@ -764,12 +764,11 @@ def test_create_time_service_resolves_against_the_shifted_clock() -> None:
 
     coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
     coordinator._time_shift = TimeShift(days=-7, hours=-3)  # noqa: SLF001
-    coordinator._cached_user_data = None  # noqa: SLF001
     coordinator._home_id = ""  # noqa: SLF001
 
     real_now = datetime(2026, 8, 23, 0, 30, tzinfo=UTC)
     with patch("custom_components.tibber_prices.coordinator.core.dt_util.now", return_value=real_now):
-        time_service = TibberPricesDataUpdateCoordinator._create_time_service(coordinator)  # noqa: SLF001
+        time_service = TibberPricesDataUpdateCoordinator._time_service_for(coordinator, None)  # noqa: SLF001
 
     assert time_service.now() == datetime(2026, 8, 15, 21, 30, tzinfo=UTC)
 
@@ -792,11 +791,12 @@ def test_view_midnight_arrives_late_when_shifted_by_hours() -> None:
 
     coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
     coordinator._time_shift = TimeShift(days=-7, hours=-3)  # noqa: SLF001
-    coordinator._cached_user_data = None  # noqa: SLF001
     coordinator._home_id = ""  # noqa: SLF001
     coordinator._midnight_handler = TibberPricesMidnightHandler()  # noqa: SLF001
 
-    create_time_service = TibberPricesDataUpdateCoordinator._create_time_service.__get__(coordinator)  # noqa: SLF001
+    def create_time_service() -> Any:
+        return TibberPricesDataUpdateCoordinator._time_service_for(coordinator, None)  # noqa: SLF001
+
     check_turnover_needed = TibberPricesDataUpdateCoordinator._check_midnight_turnover_needed.__get__(coordinator)  # noqa: SLF001
 
     def _turnover_needed_at(real_time: datetime) -> bool:

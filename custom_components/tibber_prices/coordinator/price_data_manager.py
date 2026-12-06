@@ -30,7 +30,6 @@ from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.api import (
     TibberPricesApiClientAuthenticationError,
-    TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
     TibberPricesApiClientRateLimitError,
 )
@@ -180,6 +179,27 @@ class TibberPricesPriceDataManager:
 
         self._cached_user_data = cache_data.user_data
         self._last_user_update = cache_data.last_user_update
+
+    def clear_user_data(self) -> None:
+        """Forget the cached user data in memory."""
+        self._cached_user_data = None
+        self._last_user_update = None
+
+    async def refresh_user_data(self, current_time: datetime) -> dict[str, Any]:
+        """
+        Fetch user data now, whatever its age, and cache it.
+
+        Returns:
+            The fetched user data.
+
+        Raises:
+            TibberPricesApiClientError: If the user data cannot be fetched.
+
+        """
+        user_data = await self.api.async_get_viewer_details()
+        self._cached_user_data = user_data
+        self._last_user_update = current_time
+        return user_data
 
     def should_fetch_tomorrow_data(
         self,
@@ -394,10 +414,7 @@ class TibberPricesPriceDataManager:
                 self._cached_user_data = user_data
                 self._last_user_update = current_time
                 self._log("debug", "User data updated successfully")
-            except (
-                TibberPricesApiClientError,
-                TibberPricesApiClientCommunicationError,
-            ) as ex:
+            except TibberPricesApiClientError as ex:
                 self._log("warning", "Failed to update user data: %s", ex)
                 return False  # Update failed
             else:
@@ -427,17 +444,12 @@ class TibberPricesPriceDataManager:
         self._log("info", "User data not cached or outdated, fetching before price data")
         try:
             user_data = await self.api.async_get_viewer_details()
-        except (
-            TibberPricesApiClientError,
-            TibberPricesApiClientCommunicationError,
-        ) as ex:
+        except TibberPricesApiClientError as ex:
             return self._keep_cached_user_data(ex)
 
         # Validate data before accepting it (especially on initial setup)
         if not self._validate_user_data(user_data, self.home_id):
-            msg = "Received incomplete user data from API - cannot proceed with price fetching"
-            self._log("error", msg)
-            return self._keep_cached_user_data(TibberPricesApiClientError(msg))
+            return self._keep_cached_user_data(TibberPricesApiClientError("Received incomplete user data from API"))
 
         self._cached_user_data = user_data
         self._last_user_update = current_time

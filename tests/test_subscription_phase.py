@@ -9,6 +9,7 @@ After ``validTo`` the entities stay on the last day of the contract.
 """
 
 from datetime import datetime, timedelta
+from types import MethodType
 from unittest.mock import AsyncMock, Mock, patch
 from zoneinfo import ZoneInfo
 
@@ -297,7 +298,8 @@ def _coordinator_stub(subscription: dict | None) -> Mock:
     stub = Mock()
     stub._time_shift = TimeShift()  # noqa: SLF001
     stub._home_id = HOME_ID  # noqa: SLF001
-    stub._cached_user_data = _user_data(subscription)  # noqa: SLF001
+    stub.cached_user_data = _user_data(subscription)
+    stub._time_service_for = MethodType(TibberPricesDataUpdateCoordinator._time_service_for, stub)  # noqa: SLF001
     stub._price_data_manager.subscription = subscription  # noqa: SLF001
     return stub
 

@@ -229,16 +229,10 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         title = f"{config_entry.title} / {subentry.title}" if subentry is not None else config_entry.title
         self._log_prefix = f"[{title}]"
 
-        # User data cache (price data is in IntervalPool). Declared before the time
-        # service: the end of the subscription, which is read from it, holds the clock.
-        self._cached_user_data: dict[str, Any] | None = None
-        self._last_user_update: datetime | None = None
-        self._user_update_interval = timedelta(days=1)
-
         # Initialize time service (single source of truth for all time operations).
-        # Always create through _create_time_service() so the time-travel offset is
-        # applied consistently everywhere.
-        self.time = self._create_time_service()
+        # Always create through _time_service_for() so the time-travel offset is
+        # applied consistently everywhere; no user data is loaded yet.
+        self.time = self._time_service_for(None)
 
         # Initialize helper modules
         self._listener_manager = TibberPricesListenerManager(hass, self._log_prefix)
@@ -316,6 +310,10 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         getattr(_LOGGER, level)(prefixed_message, *args, **kwargs)
 
     def _create_time_service(self) -> TibberPricesTimeService:
+        """Create a TimeService for a fresh update cycle, held at the end of the cached subscription."""
+        return self._time_service_for(self.cached_user_data)
+
+    def _time_service_for(self, user_data: dict[str, Any] | None) -> TibberPricesTimeService:
         """
         Create a TimeService for a fresh update cycle.
 
@@ -337,7 +335,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # After the end of the subscription the clock stays on the last interval of
         # its last day: "today" remains that day, "yesterday" the one before and
         # there is no "tomorrow". Nothing else in the integration needs to know.
-        last_interval = get_subscription_last_interval_start(find_subscription(self._cached_user_data, self._home_id))
+        last_interval = get_subscription_last_interval_start(find_subscription(user_data, self._home_id))
         if last_interval is not None and reference > last_interval:
             reference = dt_util.as_local(last_interval)
 
@@ -467,7 +465,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def last_user_update(self) -> datetime | None:
         """Return when user data was last fetched from the API."""
-        return self._last_user_update
+        return self._price_data_manager.last_user_update
 
     @property
     def last_coordinator_update(self) -> datetime | None:
@@ -497,7 +495,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def cached_user_data(self) -> dict[str, Any] | None:
         """Return the cached user data, or None before it was first fetched."""
-        return self._cached_user_data
+        return self._price_data_manager.cached_user_data
 
     @property
     def last_turnover_time(self) -> datetime | None:
@@ -939,7 +937,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._propagate_time_service(self.time)
 
         # Load cache if not already loaded (user data only, price data is in Pool)
-        if self._cached_user_data is None:
+        if self.cached_user_data is None:
             await self.load_cache()
 
         # Initialize midnight handler on first run
@@ -992,9 +990,6 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             # CRITICAL: Reset fetching flag AFTER data fetch completes
             self._is_fetching = False
-
-            # Sync user_data cache (price data is in IntervalPool)
-            self._cached_user_data = self._price_data_manager.cached_user_data
 
             # Update lifecycle tracking - ONLY if API was actually called
             # (not when returning cached data)
@@ -1104,9 +1099,6 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def load_cache(self) -> None:
         """Load cached user data from storage (price data is in IntervalPool)."""
         await self._price_data_manager.load_cache()
-        # Sync user data reference
-        self._cached_user_data = self._price_data_manager.cached_user_data
-        self._last_user_update = self._price_data_manager.last_user_update
 
         # Note: Midnight handler state is now based on current date
         # Since price data is in IntervalPool (persistent), we just need to
@@ -1131,8 +1123,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         self._log("info", "Clearing cache (reconfiguration or entry disabled)")
 
-        self._cached_user_data = None
-        self._last_user_update = None
+        self._price_data_manager.clear_user_data()
         self._last_price_update = None
         self.data = {}
         self._data_transformer.invalidate_cache()
@@ -1280,36 +1271,26 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def refresh_user_data(self) -> bool:
         """Force refresh of user data and return True if data was updated."""
+        self._log("info", "Forcing user data refresh (bypassing cache)")
         try:
-            current_time = self.time.now()
-            self._log("info", "Forcing user data refresh (bypassing cache)")
-
-            # Force update by calling API directly (bypass cache check)
-            user_data = await self.api.async_get_viewer_details()
-            self._cached_user_data = user_data
-            self._last_user_update = current_time
-            self._log("info", "User data refreshed successfully - found %d home(s)", len(user_data.get("homes", [])))
-
-            await self._store_cache()
-        except (
-            TibberPricesApiClientAuthenticationError,
-            TibberPricesApiClientCommunicationError,
-            TibberPricesApiClientError,
-        ):
+            user_data = await self._price_data_manager.refresh_user_data(self.time.now())
+        except TibberPricesApiClientError:
             return False
-        else:
-            return True
+        self._log("info", "User data refreshed successfully - found %d home(s)", len(user_data.get("homes", [])))
+        await self._store_cache()
+        return True
 
     def get_user_profile(self) -> dict[str, Any]:
         """Get user profile information."""
         return {
-            "last_updated": self._last_user_update,
-            "cached_user_data": self._cached_user_data is not None,
+            "last_updated": self.last_user_update,
+            "cached_user_data": self.cached_user_data is not None,
         }
 
     def get_user_homes(self) -> list[dict[str, Any]]:
         """Get list of user homes."""
-        if not self._cached_user_data:
+        user_data = self.cached_user_data
+        if not user_data:
             return []
-        viewer = self._cached_user_data.get("viewer", {})
+        viewer = user_data.get("viewer", {})
         return viewer.get("homes", [])
