@@ -75,15 +75,17 @@ class TibberPricesRepairManager:
         # Set on the first failed/degraded update, cleared on a genuine success.
         self._outage_since: datetime | None = None
 
-        # An issue survives a restart, and is cleared when its problem is gone - which also
-        # resets the user's "ignore", so the problem shows again when it comes back
-        def reported(key: str) -> bool:
-            return enabled and ir.async_get(hass).async_get_issue(DOMAIN, f"{key}_{entry_id}") is not None
+    def _issue(self, key: str) -> ir.IssueEntry | None:
+        """Return the stored issue; a restart leaves it inactive until it is created again."""
+        return ir.async_get(self._hass).async_get_issue(DOMAIN, f"{key}_{self._entry_id}")
 
-        self._tomorrow_data_repair_active = reported("tomorrow_data_missing")
-        self._rate_limit_repair_active = reported("rate_limit_exceeded")
-        self._home_not_found_repair_active = reported("home_not_found")
-        self._outage_repair_active = reported("api_outage")
+    def _shown(self, key: str) -> bool:
+        """Return whether the issue was created since the last restart; creating it again keeps an "ignore"."""
+        return (issue := self._issue(key)) is not None and issue.active
+
+    def _stored(self, key: str) -> bool:
+        """Return whether there is an issue to delete, also one an earlier run left behind."""
+        return self._issue(key) is not None
 
     async def check_tomorrow_data_availability(
         self,
@@ -109,9 +111,9 @@ class TibberPricesRepairManager:
             return
         should_warn = current_time.hour >= TOMORROW_DATA_WARNING_HOUR and not has_tomorrow_data
 
-        if should_warn and not self._tomorrow_data_repair_active:
+        if should_warn and not self._shown("tomorrow_data_missing"):
             await self._create_tomorrow_data_repair()
-        elif not should_warn and self._tomorrow_data_repair_active:
+        elif not should_warn and self._stored("tomorrow_data_missing"):
             await self._clear_tomorrow_data_repair()
 
     async def track_rate_limit_error(self) -> None:
@@ -125,7 +127,7 @@ class TibberPricesRepairManager:
             return
         self._rate_limit_error_count += 1
 
-        if self._rate_limit_error_count >= RATE_LIMIT_WARNING_THRESHOLD and not self._rate_limit_repair_active:
+        if self._rate_limit_error_count >= RATE_LIMIT_WARNING_THRESHOLD and not self._shown("rate_limit_exceeded"):
             await self._create_rate_limit_repair()
 
     async def clear_rate_limit_tracking(self) -> None:
@@ -138,7 +140,7 @@ class TibberPricesRepairManager:
             return
         self._rate_limit_error_count = min(self._rate_limit_error_count, 0)
 
-        if self._rate_limit_repair_active:
+        if self._stored("rate_limit_exceeded"):
             await self._clear_rate_limit_repair()
 
     async def track_api_failure(self, current_time: datetime) -> None:
@@ -162,7 +164,7 @@ class TibberPricesRepairManager:
             self._outage_since = current_time
 
         outage_duration = current_time - self._outage_since
-        if outage_duration >= OUTAGE_REPAIR_DELAY and not self._outage_repair_active:
+        if outage_duration >= OUTAGE_REPAIR_DELAY and not self._shown("api_outage"):
             await self._create_outage_repair()
 
     async def clear_api_failure_tracking(self) -> None:
@@ -177,7 +179,7 @@ class TibberPricesRepairManager:
             return
         self._outage_since = None
 
-        if self._outage_repair_active:
+        if self._stored("api_outage"):
             await self._clear_outage_repair()
 
     async def create_home_not_found_repair(self) -> None:
@@ -189,7 +191,7 @@ class TibberPricesRepairManager:
         """
         if not self._enabled:
             return
-        if self._home_not_found_repair_active:
+        if self._shown("home_not_found"):
             return
 
         _LOGGER.warning(
@@ -212,13 +214,12 @@ class TibberPricesRepairManager:
             },
             data={"entry_id": self._entry_id},
         )
-        self._home_not_found_repair_active = True
 
     async def clear_home_not_found_repair(self) -> None:
         """Clear home not found repair (home is available again or entry removed)."""
         if not self._enabled:
             return
-        if not self._home_not_found_repair_active:
+        if not self._stored("home_not_found"):
             return
 
         _LOGGER.debug("Clearing home not found repair for '%s'", self._home_name)
@@ -228,7 +229,6 @@ class TibberPricesRepairManager:
             DOMAIN,
             f"home_not_found_{self._entry_id}",
         )
-        self._home_not_found_repair_active = False
 
     async def _create_tomorrow_data_repair(self) -> None:
         """Create repair issue for missing tomorrow data."""
@@ -251,7 +251,6 @@ class TibberPricesRepairManager:
                 "warning_hour": str(TOMORROW_DATA_WARNING_HOUR),
             },
         )
-        self._tomorrow_data_repair_active = True
 
     async def _clear_tomorrow_data_repair(self) -> None:
         """Clear tomorrow data repair issue."""
@@ -262,7 +261,6 @@ class TibberPricesRepairManager:
             DOMAIN,
             f"tomorrow_data_missing_{self._entry_id}",
         )
-        self._tomorrow_data_repair_active = False
 
     async def _create_rate_limit_repair(self) -> None:
         """Create repair issue for persistent rate limiting."""
@@ -278,6 +276,7 @@ class TibberPricesRepairManager:
             f"rate_limit_exceeded_{self._entry_id}",
             config_entry_id=self._entry_id,
             is_fixable=False,
+            is_persistent=True,
             severity=ir.IssueSeverity.WARNING,
             translation_key="rate_limit_exceeded",
             translation_placeholders={
@@ -285,7 +284,6 @@ class TibberPricesRepairManager:
                 "error_count": str(self._rate_limit_error_count),
             },
         )
-        self._rate_limit_repair_active = True
 
     async def _clear_rate_limit_repair(self) -> None:
         """Clear rate limit repair issue."""
@@ -296,7 +294,6 @@ class TibberPricesRepairManager:
             DOMAIN,
             f"rate_limit_exceeded_{self._entry_id}",
         )
-        self._rate_limit_repair_active = False
 
     async def _create_outage_repair(self) -> None:
         """Create repair issue for a prolonged API outage."""
@@ -313,6 +310,7 @@ class TibberPricesRepairManager:
             f"api_outage_{self._entry_id}",
             config_entry_id=self._entry_id,
             is_fixable=False,
+            is_persistent=True,
             severity=ir.IssueSeverity.WARNING,
             translation_key="api_outage",
             translation_placeholders={
@@ -320,7 +318,6 @@ class TibberPricesRepairManager:
                 "since": since,
             },
         )
-        self._outage_repair_active = True
 
     async def _clear_outage_repair(self) -> None:
         """Clear API outage repair issue."""
@@ -331,4 +328,3 @@ class TibberPricesRepairManager:
             DOMAIN,
             f"api_outage_{self._entry_id}",
         )
-        self._outage_repair_active = False
