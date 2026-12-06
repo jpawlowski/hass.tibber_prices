@@ -5634,7 +5634,7 @@
   "services": {
     "get_price": {
       "name": "Prijsgegevens Ophalen",
-      "description": "Haal prijsgegevens op voor een specifiek tijdsbereik met automatische routing. Ontwikkelings- en testservice voor de price_info_for_range API-functie. Gebruikt automatisch PRICE_INFO, PRICE_INFO_RANGE of beide op basis van de tijdsbereikgrens.",
+      "description": "Haal prijsgegevens op voor een specifiek tijdsbereik met automatische routing. Service voor ontwikkeling en testen. Gebruikt automatisch PRICE_INFO, PRICE_INFO_RANGE of beide op basis van de tijdsbereikgrens.",
       "fields": {
         "entry_id": {
           "name": "Item-ID",

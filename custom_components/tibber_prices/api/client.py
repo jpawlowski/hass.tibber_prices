@@ -16,29 +16,10 @@ from homeassistant.util import dt as dt_util
 from .exceptions import TibberPricesApiClientCommunicationError, TibberPricesApiClientError
 from .helpers import flatten_price_info, prepare_headers, verify_graphql_response, verify_response_or_raise
 from .queries import TibberPricesQueryType
+from .redaction import REDACT_KEYS
 
 _LOGGER = logging.getLogger(__name__)
 _LOGGER_API_DETAILS = logging.getLogger(__name__ + ".details")
-
-_RESPONSE_LOG_REDACT = {
-    "address1",
-    "address2",
-    "address3",
-    "city",
-    "consumptionEan",
-    "email",
-    "firstName",
-    "id",
-    "lastName",
-    "latitude",
-    "login",
-    "longitude",
-    "mobile",
-    "name",
-    "postalCode",
-    "productionEan",
-    "userId",
-}
 
 
 def extract_home_timezones(user_data: dict[str, Any]) -> dict[str, str]:
@@ -204,46 +185,6 @@ class TibberPricesApiClient:
             query_type=TibberPricesQueryType.USER,
         )
 
-    async def async_get_price_info_for_range(
-        self,
-        home_id: str,
-        user_data: dict[str, Any],
-        start_time: datetime,
-        end_time: datetime,
-    ) -> dict:
-        """
-        Get price info for a specific time range with automatic routing.
-
-        This is a convenience wrapper around interval_pool.get_price_intervals_for_range().
-
-        Args:
-            home_id: Home ID to fetch price data for.
-            user_data: User data dict containing home metadata (including timezone).
-            start_time: Start of the range (inclusive, timezone-aware).
-            end_time: End of the range (exclusive, timezone-aware).
-
-        Returns:
-            Dict with "home_id" and "price_info" (list of intervals).
-
-        Raises:
-            TibberPricesApiClientError: If arguments invalid or requests fail.
-
-        """
-        from custom_components.tibber_prices.coordinator.interval_pool import get_price_intervals_for_range  # noqa: PLC0415 - circular import with coordinator
-
-        price_info = await get_price_intervals_for_range(
-            api_client=self,
-            home_id=home_id,
-            user_data=user_data,
-            start_time=start_time,
-            end_time=end_time,
-        )
-
-        return {
-            "home_id": home_id,
-            "price_info": price_info,
-        }
-
     async def async_get_price_info(self, home_id: str, user_data: dict[str, Any]) -> dict:
         """
         Get price info for a single home.
@@ -279,7 +220,7 @@ class TibberPricesApiClient:
         home_tz = home_timezones.get(home_id)
 
         # Calculate cursor: day before yesterday midnight in home's timezone
-        cursor = self._calculate_cursor_for_home(home_tz)
+        cursor = self._encode_cursor(calculate_day_before_yesterday_midnight(home_tz))
 
         # Simple single-home query (no alias needed)
         query = f"""
@@ -638,24 +579,6 @@ class TibberPricesApiClient:
         """
         return dt_util.parse_datetime(timestamp_str) or dt_util.now()
 
-    def _calculate_cursor_for_home(self, home_timezone: str | None) -> str:
-        """
-        Calculate cursor (day before yesterday midnight) for a home's timezone.
-
-        Convenience wrapper around calculate_day_before_yesterday_midnight()
-        and _encode_cursor() for backward compatibility with existing code.
-
-        Args:
-            home_timezone: Timezone string (e.g., "Europe/Oslo", "America/New_York").
-                          If None, falls back to HA system timezone.
-
-        Returns:
-            Base64-encoded ISO timestamp string for use as GraphQL cursor.
-
-        """
-        day_before_yesterday_midnight = calculate_day_before_yesterday_midnight(home_timezone)
-        return self._encode_cursor(day_before_yesterday_midnight)
-
     async def _make_request(
         self,
         headers: dict[str, str],
@@ -684,9 +607,7 @@ class TibberPricesApiClient:
             verify_response_or_raise(response)
             response_json = await response.json()
             if _LOGGER_API_DETAILS.isEnabledFor(logging.DEBUG):
-                _LOGGER_API_DETAILS.debug(
-                    "Received API response: %s", async_redact_data(response_json, _RESPONSE_LOG_REDACT)
-                )
+                _LOGGER_API_DETAILS.debug("Received API response: %s", async_redact_data(response_json, REDACT_KEYS))
 
             await verify_graphql_response(response_json, query_type)
 

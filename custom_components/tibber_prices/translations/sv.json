@@ -5634,7 +5634,7 @@
   "services": {
     "get_price": {
       "name": "Hämta prisdata",
-      "description": "Hämta prisdata för ett specifikt tidsintervall med automatisk routing. Utvecklings- och testservice för price_info_for_range API-funktionen. Använder automatiskt PRICE_INFO, PRICE_INFO_RANGE eller båda baserat på tidsintervallets gränser.",
+      "description": "Hämta prisdata för ett specifikt tidsintervall med automatisk routing. Tjänst för utveckling och testning. Använder automatiskt PRICE_INFO, PRICE_INFO_RANGE eller båda baserat på tidsintervallets gränser.",
       "fields": {
         "entry_id": {
           "name": "Entry-ID",

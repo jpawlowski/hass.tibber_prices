@@ -98,8 +98,8 @@ Prices are never used raw: entities, periods and actions all rely on the enriche
 
 ### API client
 
-`api/client.py` talks to Tibber's GraphQL API with Home Assistant's shared aiohttp session, retries transient errors
-and maps failures to the exceptions in `api/exceptions.py`. `api/queries.py` defines the query types:
+`api/client.py` talks to Tibber's GraphQL API with Home Assistant's shared aiohttp session and maps failures to the
+exceptions in `api/exceptions.py` without retrying; the coordinator's next update is the retry. `api/queries.py` defines the query types:
 `PRICE_INFO` for recent prices, `PRICE_INFO_RANGE` for anything older than the window that query covers, and `USER`.
 Which one a request needs is decided in `coordinator/interval_pool/routing.py` against real time, because the
 boundary belongs to Tibber's API, not to the clock of a view.

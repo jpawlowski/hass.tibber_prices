@@ -5634,7 +5634,7 @@
   "services": {
     "get_price": {
       "name": "Preisdaten abrufen",
-      "description": "Preisdaten für einen bestimmten Zeitraum mit automatischem Routing abrufen. Entwicklungs- und Test-Service für die price_info_for_range API-Funktion. Verwendet automatisch PRICE_INFO, PRICE_INFO_RANGE oder beide basierend auf der Zeitraumgrenze.",
+      "description": "Preisdaten für einen bestimmten Zeitraum mit automatischem Routing abrufen. Service für Entwicklung und Tests. Verwendet automatisch PRICE_INFO, PRICE_INFO_RANGE oder beide basierend auf der Zeitraumgrenze.",
       "fields": {
         "entry_id": {
           "name": "Eintrag-ID",

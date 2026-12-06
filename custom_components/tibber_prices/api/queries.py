@@ -27,8 +27,8 @@ class TibberPricesQueryType(Enum):
         - Boundary: BEFORE "day before yesterday midnight" (real time)
 
     ROUTING:
-        - Use async_get_price_info_for_range() wrapper for automatic routing
-        - Wrapper intelligently splits requests spanning the boundary:
+        - get_price_intervals_for_range() in coordinator/interval_pool/routing.py routes a range
+        - It splits requests spanning the boundary:
           * Fully historical range (end < boundary) → PRICE_INFO_RANGE only
           * Fully recent range (start >= boundary) → PRICE_INFO only
           * Spanning range → Both queries, merged results
