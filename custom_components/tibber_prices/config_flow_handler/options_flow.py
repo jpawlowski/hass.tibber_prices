@@ -281,7 +281,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
                 ):
                     _LOGGER.debug(
                         "Found enabled config override entity: %s -> config_key=%s",
-                        entity_entry.entity_id,
+                        entity_id_suffix,
                         config_key,
                     )
                     enabled_keys.add(config_key)

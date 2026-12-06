@@ -147,19 +147,15 @@ def _auto_migrate_entity_keys(
         if new_entity_id:
             # New entity already exists — remove the obsolete old one
             _LOGGER.debug(
-                "Removing obsolete entity '%s' (new entity '%s' already exists)",
-                entity_entry.entity_id,
-                new_entity_id,
+                "Removing obsolete %s entity '%s' (an entity with key '%s' already exists)",
+                entity_entry.domain,
+                entity_key,
+                new_key,
             )
             ent_reg.async_remove(entity_entry.entity_id)
         else:
             # Migrate: update unique_id (preserves entity_id and history)
-            _LOGGER.debug(
-                "Migrating entity '%s': unique_id '%s' → '%s'",
-                entity_entry.entity_id,
-                entity_entry.unique_id,
-                new_unique_id,
-            )
+            _LOGGER.debug("Migrating %s entity key '%s' → '%s'", entity_entry.domain, entity_key, new_key)
             ent_reg.async_update_entity(
                 entity_entry.entity_id,
                 new_unique_id=new_unique_id,
@@ -192,23 +188,17 @@ def _migrate_config_entity_unique_ids(ent_reg: er.EntityRegistry, entry: ConfigE
         if not entity_entry.unique_id.startswith(old_prefix):
             continue
 
-        new_unique_id = f"{entry.entry_id}_{scope}{entity_entry.unique_id[len(old_prefix) :]}"
-        existing = ent_reg.async_get_entity_id(entity_entry.domain, DOMAIN, new_unique_id)
-        if existing:
+        entity_key = entity_entry.unique_id[len(old_prefix) :]
+        new_unique_id = f"{entry.entry_id}_{scope}{entity_key}"
+        if ent_reg.async_get_entity_id(entity_entry.domain, DOMAIN, new_unique_id):
             _LOGGER.debug(
-                "Not migrating entity '%s' to unique_id '%s': '%s' already has it",
-                entity_entry.entity_id,
-                new_unique_id,
-                existing,
+                "Not moving %s entity '%s' to the entry ID: another entity already has its unique ID",
+                entity_entry.domain,
+                entity_key,
             )
             continue
 
-        _LOGGER.debug(
-            "Migrating entity '%s': unique_id '%s' → '%s'",
-            entity_entry.entity_id,
-            entity_entry.unique_id,
-            new_unique_id,
-        )
+        _LOGGER.debug("Moving %s entity '%s' to the entry ID", entity_entry.domain, entity_key)
         ent_reg.async_update_entity(entity_entry.entity_id, new_unique_id=new_unique_id)
 
 

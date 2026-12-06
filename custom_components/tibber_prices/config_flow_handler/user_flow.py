@@ -239,7 +239,7 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                     LOGGER.error("No homes found in the viewer data")
                     return self.async_abort(reason="unknown")
 
-                LOGGER.debug("Viewer data received: %s", viewer)
+                LOGGER.debug("Viewer data received with %d home(s)", len(homes))
 
                 # Store viewer data in the flow for use in the next step
                 self._viewer = viewer

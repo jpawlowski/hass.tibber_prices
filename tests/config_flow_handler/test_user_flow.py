@@ -1,5 +1,6 @@
 """Adding a home and reauthenticating it, walked through Home Assistant's config flow interface."""
 
+import logging
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -51,6 +52,21 @@ async def test_user_flow_creates_an_entry_for_the_selected_home(
     assert result["data"] == dict(config_entry.data)
     assert result["options"] == dict(config_entry.options)
     assert result["result"].unique_id == config_entry.unique_id
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("mock_api")
+async def test_user_flow_keeps_the_account_out_of_the_debug_log(
+    hass: HomeAssistant, config_entry: MockConfigEntry, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Checking a token logs no address or login, even at debug level."""
+    caplog.set_level(logging.DEBUG, logger="custom_components.tibber_prices")
+
+    result = await _submit_token(hass, config_entry.data[CONF_ACCESS_TOKEN])
+
+    assert result["step_id"] == "select_home"
+    assert "Teststraße" not in caplog.text
+    assert config_entry.data["user_login"] not in caplog.text
 
 
 @pytest.mark.integration
