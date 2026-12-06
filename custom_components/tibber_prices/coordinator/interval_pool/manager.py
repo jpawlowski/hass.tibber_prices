@@ -12,6 +12,7 @@ from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientAuthenticationError,
     TibberPricesApiClientError,
 )
+from custom_components.tibber_prices.time_travel import build_log_prefix
 from homeassistant.util import dt as dt_util
 
 from .cache import TibberPricesIntervalPoolFetchGroupCache
@@ -121,6 +122,7 @@ class TibberPricesIntervalPool:
         entry_id: str | None = None,
         config_entry: ConfigEntry | None = None,
         time_service: TibberPricesTimeService | None = None,
+        log_prefix: str | None = None,
     ) -> None:
         """
         Initialize interval pool manager.
@@ -134,16 +136,20 @@ class TibberPricesIntervalPool:
                 needs all three of hass, entry_id and config_entry; without them the pool is never saved on change.
             time_service: TimeService for time-travel support (optional).
                          If None, uses real time (dt_util.now()).
+            log_prefix: Prefix identifying the home and view in log lines; the masked home ID if None.
 
         """
         self._home_id = home_id
+        self._log_prefix = log_prefix or build_log_prefix(home_id, None)
         self._time_service = time_service
 
         # Initialize components with dependency injection
         self._cache = TibberPricesIntervalPoolFetchGroupCache(time_service=time_service)
         self._index = TibberPricesIntervalPoolTimestampIndex()
-        self._gc = TibberPricesIntervalPoolGarbageCollector(self._cache, self._index, home_id)
-        self._fetcher = TibberPricesIntervalPoolFetcher(api, self._cache, self._index, home_id)
+        self._gc = TibberPricesIntervalPoolGarbageCollector(self._cache, self._index, self._log_prefix)
+        self._fetcher = TibberPricesIntervalPoolFetcher(
+            api, self._cache, self._index, home_id, log_prefix=self._log_prefix
+        )
 
         # Auto-save support
         self._hass = hass
@@ -262,8 +268,8 @@ class TibberPricesIntervalPool:
         end_time_iso = end_time.isoformat()
 
         _LOGGER_DETAILS.debug(
-            "Interval pool request for home %s: range %s to %s",
-            self._home_id,
+            "%s Interval pool request: range %s to %s",
+            self._log_prefix,
             start_time_iso,
             end_time_iso,
         )
@@ -276,14 +282,14 @@ class TibberPricesIntervalPool:
 
         if missing_ranges:
             _LOGGER_DETAILS.debug(
-                "Coverage check for home %s: %d range(s) missing - will fetch from API",
-                self._home_id,
+                "%s Coverage check: %d range(s) missing - will fetch from API",
+                self._log_prefix,
                 len(missing_ranges),
             )
         else:
             _LOGGER_DETAILS.debug(
-                "Coverage check for home %s: full coverage in cache - no API calls needed",
-                self._home_id,
+                "%s Coverage check: full coverage in cache - no API calls needed",
+                self._log_prefix,
             )
 
         # Fetch missing ranges from API
@@ -324,10 +330,10 @@ class TibberPricesIntervalPool:
                 available_intervals = self._get_cached_intervals(start_time_iso, end_time_iso)
                 if self._covers_current_interval(available_intervals):
                     _LOGGER.warning(
-                        "Tibber API temporarily unavailable for home %s (%s) - continuing with "
+                        "%s Tibber API temporarily unavailable (%s) - continuing with "
                         "%d cached intervals that still cover the current interval. "
                         "Will retry on next update cycle",
-                        self._home_id,
+                        self._log_prefix,
                         err,
                         len(available_intervals),
                     )
@@ -341,9 +347,9 @@ class TibberPricesIntervalPool:
                     # prices. Re-raise so the caller can mark the entry as not-ready
                     # (fresh setup) or raise UpdateFailed (running integration).
                     _LOGGER.error(
-                        "Tibber API unavailable for home %s (%s) and no cached data covers the "
+                        "%s Tibber API unavailable (%s) and no cached data covers the "
                         "current interval - cannot provide price data",
-                        self._home_id,
+                        self._log_prefix,
                         err,
                     )
                     raise
@@ -370,9 +376,9 @@ class TibberPricesIntervalPool:
         api_called = len(missing_ranges) > 0 and not api_fetch_failed
 
         _LOGGER_DETAILS.debug(
-            "Pool returning %d intervals for home %s (from cache: %d, fetched from API: %d ranges, api_called=%s)",
+            "%s Pool returning %d intervals (from cache: %d, fetched from API: %d ranges, api_called=%s)",
+            self._log_prefix,
             len(final_result),
-            self._home_id,
             len(cached_intervals),
             len(missing_ranges),
             api_called,
@@ -476,8 +482,8 @@ class TibberPricesIntervalPool:
             fetch_desc = "end-of-today"
 
         _LOGGER.debug(
-            "Sensor data request for home %s: fetch %s to %s (%s), return up to %s",
-            self._home_id,
+            "%s Sensor data request: fetch %s to %s (%s), return up to %s",
+            self._log_prefix,
             day_before_yesterday.isoformat(),
             fetch_end_time.isoformat(),
             fetch_desc,
@@ -801,9 +807,9 @@ class TibberPricesIntervalPool:
                 result.extend(dict(extra) for extra in self._dst_extras[timestamp_key])
 
         _LOGGER_DETAILS.debug(
-            "Retrieved %d intervals from cache for home %s (range %s to %s)",
+            "%s Retrieved %d intervals from cache (range %s to %s)",
+            self._log_prefix,
             len(result),
-            self._home_id,
             start_time_iso,
             end_time_iso,
         )
@@ -849,10 +855,10 @@ class TibberPricesIntervalPool:
                 return True
         extras.append(dict(interval))
         _LOGGER.debug(
-            "DST fall-back: stored extra interval %s alongside %s for home %s",
+            "%s DST fall-back: stored extra interval %s alongside %s",
+            self._log_prefix,
             interval["startsAt"],
             existing_interval["startsAt"],
-            self._home_id,
         )
         return True
 
@@ -903,9 +909,9 @@ class TibberPricesIntervalPool:
             else:
                 intervals_to_touch.append((starts_at_normalized, interval))
                 _LOGGER_DETAILS.debug(
-                    "Interval %s already cached for home %s, will touch (update fetch time)",
+                    "%s Interval %s already cached, will touch (update fetch time)",
+                    self._log_prefix,
                     interval["startsAt"],
-                    self._home_id,
                 )
 
         # Handle touched intervals: move to new fetch group
@@ -918,9 +924,9 @@ class TibberPricesIntervalPool:
             gc_changed_data = self._gc.run_gc()
 
             _LOGGER_DETAILS.debug(
-                "All %d intervals already cached for home %s (touched only, GC ran: %s)",
+                "%s All %d intervals already cached (touched only, GC ran: %s)",
+                self._log_prefix,
                 len(intervals),
-                self._home_id,
                 gc_changed_data,
             )
 
@@ -940,9 +946,9 @@ class TibberPricesIntervalPool:
             self._index.add(interval, fetch_group_index, interval_index)
 
         _LOGGER_DETAILS.debug(
-            "Added fetch group %d to home %s cache: %d new intervals (fetched at %s)",
+            "%s Added fetch group %d to cache: %d new intervals (fetched at %s)",
+            self._log_prefix,
             fetch_group_index,
-            self._home_id,
             len(new_intervals),
             fetch_time_iso,
         )
@@ -1002,9 +1008,9 @@ class TibberPricesIntervalPool:
         self._index.update_batch(index_updates)
 
         _LOGGER.debug(
-            "Touched %d cached intervals for home %s (moved to fetch group %d, fetched at %s)",
+            "%s Touched %d cached intervals (moved to fetch group %d, fetched at %s)",
+            self._log_prefix,
             len(intervals_to_touch),
-            self._home_id,
             touch_group_index,
             fetch_time_dt.isoformat(),
         )
@@ -1041,7 +1047,7 @@ class TibberPricesIntervalPool:
 
     async def async_shutdown(self) -> None:
         """Cancel a pending auto-save and wait for it to stop."""
-        _LOGGER.debug("Shutting down interval pool for home %s", self._home_id)
+        _LOGGER.debug("%s Shutting down interval pool", self._log_prefix)
 
         # Cancel debounce task if running
         if self._save_debounce_task is not None and not self._save_debounce_task.done():
@@ -1050,7 +1056,7 @@ class TibberPricesIntervalPool:
                 await self._save_debounce_task
             _LOGGER.debug("Cancelled pending auto-save task")
 
-        _LOGGER.debug("Interval pool shutdown complete for home %s", self._home_id)
+        _LOGGER.debug("%s Interval pool shutdown complete", self._log_prefix)
 
     async def async_forget_range(self, start: datetime, end: datetime) -> int:
         """
@@ -1144,6 +1150,7 @@ class TibberPricesIntervalPool:
         entry_id: str | None = None,
         config_entry: ConfigEntry | None = None,
         time_service: TibberPricesTimeService | None = None,
+        log_prefix: str | None = None,
     ) -> TibberPricesIntervalPool | None:
         """
         Restore interval pool manager from storage.
@@ -1158,6 +1165,7 @@ class TibberPricesIntervalPool:
             entry_id: Config entry ID for auto-save (optional).
             config_entry: Config entry that owns the auto-save task (optional, needed for auto-save).
             time_service: TimeService for time-travel support (optional).
+            log_prefix: Prefix identifying the home and view in log lines; the masked home ID if None.
 
         Returns:
             Restored TibberPricesIntervalPool instance, or None if format unknown/corrupted.
@@ -1184,6 +1192,7 @@ class TibberPricesIntervalPool:
             entry_id=entry_id,
             config_entry=config_entry,
             time_service=time_service,
+            log_prefix=log_prefix,
         )
 
         # Restore fetch groups to cache
@@ -1198,8 +1207,8 @@ class TibberPricesIntervalPool:
 
         total_intervals = sum(len(group["intervals"]) for group in manager._cache.get_fetch_groups())
         _LOGGER.debug(
-            "Interval pool restored from storage (home %s, %d intervals)",
-            home_id,
+            "%s Interval pool restored from storage (%d intervals)",
+            manager._log_prefix,
             total_intervals,
         )
 

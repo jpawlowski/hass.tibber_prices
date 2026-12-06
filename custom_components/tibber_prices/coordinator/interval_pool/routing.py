@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.api.client import calculate_day_before_yesterday_midnight, extract_home_timezones
 from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientError
+from homeassistant.helpers.redact import partial_redact
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
@@ -85,7 +86,7 @@ async def get_price_intervals_for_range(
 
     _LOGGER_DETAILS.debug(
         "Routing price interval request for home %s: range %s to %s, boundary %s",
-        home_id,
+        partial_redact(home_id),
         start_time,
         end_time,
         boundary,

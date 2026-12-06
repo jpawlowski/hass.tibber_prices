@@ -43,6 +43,7 @@ from custom_components.tibber_prices.utils.subscription import (
     has_no_price_yet,
 )
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.redact import partial_redact
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -310,7 +311,7 @@ class TibberPricesPriceDataManager:
 
                 # Validate home has timezone (required for cursor calculation)
                 if not home.get("timeZone"):
-                    self._log(level, "User data validation failed: Home %s missing timezone", home_id)
+                    self._log(level, "User data validation failed: Home missing timezone")
                     return False
 
                 # Currency is REQUIRED - we cannot function without it
@@ -319,8 +320,7 @@ class TibberPricesPriceDataManager:
                 if not subscription:
                     self._log(
                         level,
-                        "User data validation failed: Home %s has no active subscription",
-                        home_id,
+                        "User data validation failed: Home has no active subscription",
                     )
                     return False
 
@@ -332,8 +332,7 @@ class TibberPricesPriceDataManager:
                 if not price_info:
                     self._log(
                         level,
-                        "User data validation failed: Home %s subscription has no priceInfo",
-                        home_id,
+                        "User data validation failed: Home subscription has no priceInfo",
                     )
                     return False
 
@@ -341,8 +340,7 @@ class TibberPricesPriceDataManager:
                 if not current:
                     self._log(
                         level,
-                        "User data validation failed: Home %s priceInfo has no current data",
-                        home_id,
+                        "User data validation failed: Home priceInfo has no current data",
                     )
                     return False
 
@@ -350,18 +348,17 @@ class TibberPricesPriceDataManager:
                 if not currency:
                     self._log(
                         level,
-                        "User data validation failed: Home %s has no currency",
-                        home_id,
+                        "User data validation failed: Home has no currency",
                     )
                     return False
 
                 break
 
         if not home_found:
-            self._log(level, "User data validation failed: Home %s not found in homes list", home_id)
+            self._log(level, "User data validation failed: Home not found in homes list")
             return False
 
-        self._log("debug", "User data validation passed for home %s", home_id)
+        self._log("debug", "User data validation passed")
         return True
 
     async def update_user_data_if_needed(self, current_time: datetime) -> bool:
@@ -539,8 +536,7 @@ class TibberPricesPriceDataManager:
 
         self._log(
             "debug",
-            "Successfully fetched data for home %s (%d intervals, api_called=%s)",
-            home_id,
+            "Successfully fetched data (%d intervals, api_called=%s)",
             len(price_info),
             api_called,
         )
@@ -591,8 +587,7 @@ class TibberPricesPriceDataManager:
 
         self._log(
             "debug",
-            "Retrieving price data for home %s via interval pool (include_tomorrow=%s)",
-            home_id,
+            "Retrieving price data via interval pool (include_tomorrow=%s)",
             include_tomorrow,
         )
         intervals, api_called = await self._interval_pool.get_sensor_data(
@@ -662,15 +657,15 @@ class TibberPricesPriceDataManager:
 
                 if not currency:
                     # This should not happen if validation worked correctly
-                    msg = f"Home {home_id} has no active subscription - currency unavailable"
+                    msg = f"Home {partial_redact(home_id)} has no active subscription - currency unavailable"
                     self._log("error", msg)
                     raise TibberPricesApiClientError(msg)
 
-                self._log("debug", "Extracted currency %s for home %s", currency, home_id)
+                self._log("debug", "Extracted currency %s", currency)
                 return currency
 
         # Home not found in cached data - data validation should have caught this
-        msg = f"Home {home_id} not found in user data - data validation failed"
+        msg = f"Home {partial_redact(home_id)} not found in user data - data validation failed"
         self._log("error", msg)
         raise TibberPricesApiClientError(msg)
 
@@ -736,7 +731,7 @@ class TibberPricesPriceDataManager:
         # This detects when a home was removed from the Tibber account
         home_exists = self._check_home_exists(home_id)
         if not home_exists:
-            self._log("warning", "Home ID %s not found in Tibber account", home_id)
+            self._log("warning", "Home not found in Tibber account")
             # Return a special marker in the result that coordinator can check
             result = transform_fn({})
             result["_home_not_found"] = True  # Special marker for coordinator
@@ -751,8 +746,7 @@ class TibberPricesPriceDataManager:
         # Fetch price data via IntervalPool
         self._log(
             "debug",
-            "Fetching price data for home %s via interval pool (include_tomorrow=%s)",
-            home_id,
+            "Fetching price data via interval pool (include_tomorrow=%s)",
             include_tomorrow,
         )
         raw_data, api_called = await self.fetch_home_data(home_id, current_time, include_tomorrow=include_tomorrow)

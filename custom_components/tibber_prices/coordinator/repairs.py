@@ -46,6 +46,7 @@ class TibberPricesRepairManager:
         hass: HomeAssistant,
         entry_id: str,
         home_name: str,
+        log_prefix: str,
         *,
         enabled: bool = True,
     ) -> None:
@@ -56,6 +57,7 @@ class TibberPricesRepairManager:
             hass: Home Assistant instance
             entry_id: Config entry ID for this home
             home_name: Display name of the home (for user-friendly messages)
+            log_prefix: Prefix identifying the home in log lines, never its name
             enabled: When False every method is a no-op. Time-travel subentries
                 share their parent's entry_id, so letting them manage repairs
                 would mean two coordinators creating and clearing the same
@@ -66,6 +68,7 @@ class TibberPricesRepairManager:
         self._hass = hass
         self._entry_id = entry_id
         self._home_name = home_name
+        self._log_prefix = log_prefix
         self._enabled = enabled
 
         # Track consecutive rate limit errors
@@ -195,8 +198,8 @@ class TibberPricesRepairManager:
             return
 
         _LOGGER.warning(
-            "Home '%s' not found in Tibber account - creating repair issue",
-            self._home_name,
+            "%s Home not found in Tibber account - creating repair issue",
+            self._log_prefix,
         )
 
         ir.async_create_issue(
@@ -222,7 +225,7 @@ class TibberPricesRepairManager:
         if not self._stored("home_not_found"):
             return
 
-        _LOGGER.debug("Clearing home not found repair for '%s'", self._home_name)
+        _LOGGER.debug("%s Clearing home not found repair", self._log_prefix)
 
         ir.async_delete_issue(
             self._hass,
@@ -233,9 +236,9 @@ class TibberPricesRepairManager:
     async def _create_tomorrow_data_repair(self) -> None:
         """Create repair issue for missing tomorrow data."""
         _LOGGER.warning(
-            "Tomorrow's price data missing after %d:00 for home '%s' - creating repair issue",
+            "%s Tomorrow's price data missing after %d:00 - creating repair issue",
+            self._log_prefix,
             TOMORROW_DATA_WARNING_HOUR,
-            self._home_name,
         )
 
         ir.async_create_issue(
@@ -254,7 +257,7 @@ class TibberPricesRepairManager:
 
     async def _clear_tomorrow_data_repair(self) -> None:
         """Clear tomorrow data repair issue."""
-        _LOGGER.debug("Tomorrow's data now available for '%s' - clearing repair issue", self._home_name)
+        _LOGGER.debug("%s Tomorrow's data now available - clearing repair issue", self._log_prefix)
 
         ir.async_delete_issue(
             self._hass,
@@ -265,8 +268,8 @@ class TibberPricesRepairManager:
     async def _create_rate_limit_repair(self) -> None:
         """Create repair issue for persistent rate limiting."""
         _LOGGER.warning(
-            "Persistent API rate limiting detected for home '%s' (%d consecutive errors) - creating repair issue",
-            self._home_name,
+            "%s Persistent API rate limiting detected (%d consecutive errors) - creating repair issue",
+            self._log_prefix,
             self._rate_limit_error_count,
         )
 
@@ -287,7 +290,7 @@ class TibberPricesRepairManager:
 
     async def _clear_rate_limit_repair(self) -> None:
         """Clear rate limit repair issue."""
-        _LOGGER.debug("Rate limiting resolved for '%s' - clearing repair issue", self._home_name)
+        _LOGGER.debug("%s Rate limiting resolved - clearing repair issue", self._log_prefix)
 
         ir.async_delete_issue(
             self._hass,
@@ -299,8 +302,8 @@ class TibberPricesRepairManager:
         """Create repair issue for a prolonged API outage."""
         since = self._outage_since.isoformat(timespec="minutes") if self._outage_since else "unknown"
         _LOGGER.warning(
-            "Prolonged Tibber API outage for home '%s' (no fresh data since %s) - creating repair issue",
-            self._home_name,
+            "%s Prolonged Tibber API outage (no fresh data since %s) - creating repair issue",
+            self._log_prefix,
             since,
         )
 
@@ -321,7 +324,7 @@ class TibberPricesRepairManager:
 
     async def _clear_outage_repair(self) -> None:
         """Clear API outage repair issue."""
-        _LOGGER.debug("Tibber API reachable again for '%s' - clearing outage repair issue", self._home_name)
+        _LOGGER.debug("%s Tibber API reachable again - clearing outage repair issue", self._log_prefix)
 
         ir.async_delete_issue(
             self._hass,

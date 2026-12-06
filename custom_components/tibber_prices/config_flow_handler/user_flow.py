@@ -23,7 +23,7 @@ from custom_components.tibber_prices.const import (
     get_default_options,
     get_translation,
 )
-from custom_components.tibber_prices.time_travel import SUBENTRY_TYPE_TIME_TRAVEL
+from custom_components.tibber_prices.time_travel import SUBENTRY_TYPE_TIME_TRAVEL, build_log_prefix
 from custom_components.tibber_prices.utils.subscription import PHASE_ENDED, PHASE_PENDING, get_subscription_phase
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_ACCESS_TOKEN
@@ -99,7 +99,7 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                 home_id = reauth_entry.data.get("home_id")
                 accessible_home_ids = {home["id"] for home in viewer.get("homes", [])}
                 if home_id and home_id not in accessible_home_ids:
-                    LOGGER.error("New access token has no access to the home of %s", reauth_entry.title)
+                    LOGGER.error("%s New access token has no access to this home", build_log_prefix(home_id, None))
                     _errors["base"] = "missing_homes"
                 else:
                     # async_update_reload_and_abort reports entries with an update listener, which this one has.
@@ -231,11 +231,11 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                 homes = viewer.get("homes", [])
 
                 if not user_id:
-                    LOGGER.error("No user ID found: %s", viewer)
+                    LOGGER.error("No user ID found in the viewer data")
                     return self.async_abort(reason="unknown")
 
                 if not homes:
-                    LOGGER.error("No homes found: %s", viewer)
+                    LOGGER.error("No homes found in the viewer data")
                     return self.async_abort(reason="unknown")
 
                 LOGGER.debug("Viewer data received: %s", viewer)

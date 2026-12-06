@@ -29,6 +29,7 @@ from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.time_travel import (
     QUARTER_HOURLY_SINCE,
     TimeShift,
+    build_log_prefix,
     get_time_shift,
     is_headless,
     tomorrow_arrival_hour,
@@ -226,9 +227,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             storage_key = f"{storage_key}.{subentry.subentry_id}"
         self._store = Store(hass, STORAGE_VERSION, storage_key)
 
-        # Log prefix for identifying this coordinator instance
-        title = f"{config_entry.title} / {subentry.title}" if subentry is not None else config_entry.title
-        self._log_prefix = f"[{title}]"
+        self._log_prefix = build_log_prefix(self._home_id, subentry)
 
         # Initialize time service (single source of truth for all time operations).
         # Always create through _time_service_for() so the time-travel offset is
@@ -264,6 +263,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass=hass,
             entry_id=config_entry.entry_id,
             home_name=config_entry.title,
+            log_prefix=self._log_prefix,
             enabled=not self.is_time_travel,
         )
 
