@@ -33,15 +33,15 @@ from custom_components.tibber_prices.coordinator.interval_pool.manager import Ti
 
 
 @pytest.fixture
-def mock_api() -> MagicMock:
+def api_client() -> MagicMock:
     """Create a mock API client."""
     return MagicMock()
 
 
 @pytest.fixture
-def pool(mock_api: MagicMock) -> TibberPricesIntervalPool:
+def pool(api_client: MagicMock) -> TibberPricesIntervalPool:
     """Create an interval pool for testing (single-home architecture)."""
-    return TibberPricesIntervalPool(home_id="test_home_id", api=mock_api)
+    return TibberPricesIntervalPool(home_id="test_home_id", api=api_client)
 
 
 @pytest.fixture
