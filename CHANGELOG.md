@@ -1,5 +1,78 @@
 # Changelog
 
+## [1.0.0](https://github.com/jpawlowski/hass.tibber_prices/compare/v0.40.0...v1.0.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **binary_sensor:** relaxation_active, flat_days_detected and relaxation_incomplete are now always present, so a template that checks whether they are defined always finds them; check their value instead.
+
+### 🎉 What's new
+
+* **binary_sensor:** always show the period relaxation and flat-day attributes ([503737c](https://github.com/jpawlowski/hass.tibber_prices/commit/503737c1d931538090e007010befe20c7171bb54))
+* **cards:** add price_decimals to the chart card for the prices in its head and on its curve ([#298](https://github.com/jpawlowski/hass.tibber_prices/issues/298)) ([87037c1](https://github.com/jpawlowski/hass.tibber_prices/commit/87037c17764750d7f1593cca5fe96f1a1c928a57)), closes [#293](https://github.com/jpawlowski/hass.tibber_prices/issues/293)
+* **cards:** offer a reload when an update left a page with old cards ([#281](https://github.com/jpawlowski/hass.tibber_prices/issues/281)) ([0f00a56](https://github.com/jpawlowski/hass.tibber_prices/commit/0f00a56c1a531e567e6ec215e76c95031409f290))
+* deprecate the chart_export block in configuration.yaml in favor of the get_chartdata action ([00a6fd3](https://github.com/jpawlowski/hass.tibber_prices/commit/00a6fd30299a9e61bd1d8499ae958d19ec57735f))
+* **entity:** show time-travel views as reached through their home device ([#336](https://github.com/jpawlowski/hass.tibber_prices/issues/336)) ([d11fa36](https://github.com/jpawlowski/hass.tibber_prices/commit/d11fa36b8e17bb9bd350b23280a848771bc55b3a))
+* **manifest:** list the integration as a cloud service in Home Assistant ([00a6fd3](https://github.com/jpawlowski/hass.tibber_prices/commit/00a6fd30299a9e61bd1d8499ae958d19ec57735f))
+* require Home Assistant 2026.11 or newer ([#288](https://github.com/jpawlowski/hass.tibber_prices/issues/288)) ([cfb04dc](https://github.com/jpawlowski/hass.tibber_prices/commit/cfb04dca2bb78053fd2136a996d1d889156e2cf1))
+* **service-actions:** mark the scheduling actions as stable ([21c50ec](https://github.com/jpawlowski/hass.tibber_prices/commit/21c50ec91d1b917b7b8f076eb2558345444cb826))
+
+
+### 🐛 Fixed
+
+* **api:** keep home IDs, names and addresses out of debug logs ([bfee720](https://github.com/jpawlowski/hass.tibber_prices/commit/bfee720ac309bc8313b972fe9666e04656182b39))
+* **cards:** keep the cards usable in WebViews without container queries ([#348](https://github.com/jpawlowski/hass.tibber_prices/issues/348)) ([ea27060](https://github.com/jpawlowski/hass.tibber_prices/commit/ea2706065e893592c9c5e4e4f428b4fb34203fb6))
+* **config-flow:** pick the display unit of the home's currency when resetting the options ([00a6fd3](https://github.com/jpawlowski/hass.tibber_prices/commit/00a6fd30299a9e61bd1d8499ae958d19ec57735f))
+* **config-flow:** reauthenticate a home without asking for the homes of other accounts ([#342](https://github.com/jpawlowski/hass.tibber_prices/issues/342)) ([f7939b1](https://github.com/jpawlowski/hass.tibber_prices/commit/f7939b18ceefa87cd2a983da75ac597aca2cc0d4))
+* **config-flow:** show an error instead of failing on an unexpected problem ([21c50ec](https://github.com/jpawlowski/hass.tibber_prices/commit/21c50ec91d1b917b7b8f076eb2558345444cb826))
+* **coordinator:** ask for a new token when Tibber rejects it on the first setup ([21c50ec](https://github.com/jpawlowski/hass.tibber_prices/commit/21c50ec91d1b917b7b8f076eb2558345444cb826))
+* **coordinator:** keep the home's address, account data and full ID out of the logs ([21c50ec](https://github.com/jpawlowski/hass.tibber_prices/commit/21c50ec91d1b917b7b8f076eb2558345444cb826))
+* **coordinator:** treat tomorrow's prices as available only once the whole day is there ([21c50ec](https://github.com/jpawlowski/hass.tibber_prices/commit/21c50ec91d1b917b7b8f076eb2558345444cb826))
+* **number:** name the data source on the runtime setting entities too ([#337](https://github.com/jpawlowski/hass.tibber_prices/issues/337)) ([8b1bbe7](https://github.com/jpawlowski/hass.tibber_prices/commit/8b1bbe7219ad382b5b14997a48eb00adefe0ba69))
+* read a single value in the chart_export block as one value instead of single letters ([00a6fd3](https://github.com/jpawlowski/hass.tibber_prices/commit/00a6fd30299a9e61bd1d8499ae958d19ec57735f))
+* **repairs:** keep repair issues across restarts and reloads ([#339](https://github.com/jpawlowski/hass.tibber_prices/issues/339)) ([9925c77](https://github.com/jpawlowski/hass.tibber_prices/commit/9925c77fa24cc677a19be942210bf122e59e5cc6))
+* **sensor:** show a time-travel view's own data in its chart sensors ([21c50ec](https://github.com/jpawlowski/hass.tibber_prices/commit/21c50ec91d1b917b7b8f076eb2558345444cb826))
+* **service-actions:** answer the scheduling actions in the currency of the home instead of always EUR ([00a6fd3](https://github.com/jpawlowski/hass.tibber_prices/commit/00a6fd30299a9e61bd1d8499ae958d19ec57735f))
+* **service-actions:** keep the user data that refresh_user_data fetched instead of overwriting it with the older copy ([bfee720](https://github.com/jpawlowski/hass.tibber_prices/commit/bfee720ac309bc8313b972fe9666e04656182b39))
+* **service-actions:** pick the home among loaded entries only ([#341](https://github.com/jpawlowski/hass.tibber_prices/issues/341)) ([258b433](https://github.com/jpawlowski/hass.tibber_prices/commit/258b43347e5e2301e5b3b8b9167ede7df8883e82))
+* **service-actions:** reject devices of other integrations as a view ([#338](https://github.com/jpawlowski/hass.tibber_prices/issues/338)) ([365504d](https://github.com/jpawlowski/hass.tibber_prices/commit/365504dd44566cf8ce18517c53970cd728283129))
+* **service-actions:** start reauth when an action meets a rejected token ([21c50ec](https://github.com/jpawlowski/hass.tibber_prices/commit/21c50ec91d1b917b7b8f076eb2558345444cb826))
+* stop an entry without a home instead of asking for a new token ([#340](https://github.com/jpawlowski/hass.tibber_prices/issues/340)) ([87c93fd](https://github.com/jpawlowski/hass.tibber_prices/commit/87c93fda98b5d7548fe4d2a1f68478ee0be219e5))
+* **translations:** stop recommending the archived ApexCharts Card ([#334](https://github.com/jpawlowski/hass.tibber_prices/issues/334)) ([581f06a](https://github.com/jpawlowski/hass.tibber_prices/commit/581f06a5ab5b286e8afad010220f1ab172bf3a36)), closes [#332](https://github.com/jpawlowski/hass.tibber_prices/issues/332)
+* **translations:** translate token errors and explain every setup field ([#343](https://github.com/jpawlowski/hass.tibber_prices/issues/343)) ([bdd030f](https://github.com/jpawlowski/hass.tibber_prices/commit/bdd030fe4877d2440c1c908e1f507d709b56dad1))
+
+
+### ⚡ More reliable
+
+* **api:** wait as long as Tibber asks after a rate limit instead of retrying requests within one update ([bfee720](https://github.com/jpawlowski/hass.tibber_prices/commit/bfee720ac309bc8313b972fe9666e04656182b39))
+* **cards:** load the dashboard cards gzip-compressed ([#278](https://github.com/jpawlowski/hass.tibber_prices/issues/278)) ([4e1d93e](https://github.com/jpawlowski/hass.tibber_prices/commit/4e1d93ebeb27643db6539d6656f4063893f7d1e6))
+
+
+### 📦 Updated dependencies
+
+* **deps:** bump @swc/html from 1.15.43 to 1.16.22 in /docs/user ([#325](https://github.com/jpawlowski/hass.tibber_prices/issues/325)) ([0e6875f](https://github.com/jpawlowski/hass.tibber_prices/commit/0e6875f9c736a0504a10e7cb0e6da9dad638955a))
+* **deps:** bump baseline-browser-mapping from 2.10.42 to 2.11.41 in /docs/user ([#327](https://github.com/jpawlowski/hass.tibber_prices/issues/327)) ([05def2a](https://github.com/jpawlowski/hass.tibber_prices/commit/05def2ab2dedcaf6a9eca420cb4d69d4b82ede84))
+* **deps:** bump body-parser from 1.20.4 to 1.20.9 in /docs/user ([#313](https://github.com/jpawlowski/hass.tibber_prices/issues/313)) ([6931ab6](https://github.com/jpawlowski/hass.tibber_prices/commit/6931ab6b8f87ff05c4c9c3930dc9d44b626cbd17))
+* **deps:** bump brace-expansion from 1.1.12 to 1.1.22 in /docs/user ([#320](https://github.com/jpawlowski/hass.tibber_prices/issues/320)) ([6d7f85f](https://github.com/jpawlowski/hass.tibber_prices/commit/6d7f85f14883b5be12fb68d3a055b781bd64141a))
+* **deps:** bump browserslist from 4.28.5 to 4.29.6 in /docs/user ([#321](https://github.com/jpawlowski/hass.tibber_prices/issues/321)) ([29e5d26](https://github.com/jpawlowski/hass.tibber_prices/commit/29e5d26be98dacee3a45e96b6ff4125177fb706f))
+* **deps:** bump compression from 1.8.1 to 1.8.2 in /docs/user ([#317](https://github.com/jpawlowski/hass.tibber_prices/issues/317)) ([717c96a](https://github.com/jpawlowski/hass.tibber_prices/commit/717c96aae1b07246e8bbc644b3982db83213c25d))
+* **deps:** bump cross-spawn from 7.0.6 to 7.1.2 in /docs/user ([#331](https://github.com/jpawlowski/hass.tibber_prices/issues/331)) ([b44a968](https://github.com/jpawlowski/hass.tibber_prices/commit/b44a968d66967fbb56be99dab72bfb885788dcb0))
+* **deps:** bump dompurify from 3.3.0 to 3.5.0 in /docs/user ([#306](https://github.com/jpawlowski/hass.tibber_prices/issues/306)) ([8ed2f98](https://github.com/jpawlowski/hass.tibber_prices/commit/8ed2f989ac5dcd08bffdc9453bda59237679f620))
+* **deps:** bump fast-uri from 3.1.0 to 3.1.9 in /docs/user ([#315](https://github.com/jpawlowski/hass.tibber_prices/issues/315)) ([b3fd05f](https://github.com/jpawlowski/hass.tibber_prices/commit/b3fd05f16f973fd75314b986fecb25c891cdd39f))
+* **deps:** bump image-size from 2.0.2 to 2.3.0 in /docs/user ([#319](https://github.com/jpawlowski/hass.tibber_prices/issues/319)) ([8936bdb](https://github.com/jpawlowski/hass.tibber_prices/commit/8936bdba648de8748d6667801af06c3055ee6da2))
+* **deps:** bump joi from 17.13.3 to 17.13.9 in /docs/user ([#305](https://github.com/jpawlowski/hass.tibber_prices/issues/305)) ([c0135b2](https://github.com/jpawlowski/hass.tibber_prices/commit/c0135b23c7dc8c4b07095bf1835352b5ad39673d))
+* **deps:** bump js-yaml from 4.1.1 to 4.3.2 in /docs/user ([#323](https://github.com/jpawlowski/hass.tibber_prices/issues/323)) ([06be63f](https://github.com/jpawlowski/hass.tibber_prices/commit/06be63f1357f6fe9c6fa57d6341e67da251c3487))
+* **deps:** bump launch-editor from 2.12.0 to 2.14.2 in /docs/user ([#312](https://github.com/jpawlowski/hass.tibber_prices/issues/312)) ([f314a65](https://github.com/jpawlowski/hass.tibber_prices/commit/f314a65d90c460a476ac79da8bbaff72cb726fc4))
+* **deps:** bump nanoid from 3.3.11 to 3.3.20 in /docs/user ([#326](https://github.com/jpawlowski/hass.tibber_prices/issues/326)) ([fa20d56](https://github.com/jpawlowski/hass.tibber_prices/commit/fa20d56669e29e3ff3b11d44bab822fdfecc31a1))
+* **deps:** bump postcss from 8.5.8 to 8.5.34 in /docs/user ([#322](https://github.com/jpawlowski/hass.tibber_prices/issues/322)) ([94df8f3](https://github.com/jpawlowski/hass.tibber_prices/commit/94df8f3a171b2394f94e35244b946e423a4f5c19))
+* **deps:** bump postcss-selector-parser from 7.1.4 to 7.2.1 in /docs/user ([#310](https://github.com/jpawlowski/hass.tibber_prices/issues/310)) ([54a5d89](https://github.com/jpawlowski/hass.tibber_prices/commit/54a5d899061d072bd75abb66505d62be648bdd83))
+* **deps:** bump proxy-addr from 2.0.7 to 2.0.8 in /docs/user ([#318](https://github.com/jpawlowski/hass.tibber_prices/issues/318)) ([17a5185](https://github.com/jpawlowski/hass.tibber_prices/commit/17a51856dc731c72a73a888e32c04169ed19f664))
+* **deps:** bump source-map-js from 1.2.1 to 1.3.0 in /docs/user ([#316](https://github.com/jpawlowski/hass.tibber_prices/issues/316)) ([8e9c06d](https://github.com/jpawlowski/hass.tibber_prices/commit/8e9c06d0606e631c770cd1ee960c1bf05cb31ed8))
+* **deps:** bump svgo from 3.3.3 to 3.3.5 in /docs/user ([#309](https://github.com/jpawlowski/hass.tibber_prices/issues/309)) ([8c98d68](https://github.com/jpawlowski/hass.tibber_prices/commit/8c98d689a112a7cbe0255ca916e59041cad1b916))
+* **deps:** bump webpack-dev-middleware from 7.4.5 to 7.4.6 in /docs/user ([#307](https://github.com/jpawlowski/hass.tibber_prices/issues/307)) ([dd23289](https://github.com/jpawlowski/hass.tibber_prices/commit/dd23289f8dae9dba52dedcfc0ccd3f83ad9d4945))
+* **deps:** bump webpack-dev-server from 5.2.2 to 5.2.7 in /docs/user ([#324](https://github.com/jpawlowski/hass.tibber_prices/issues/324)) ([8b87010](https://github.com/jpawlowski/hass.tibber_prices/commit/8b87010f7afab97d544b44b71f9f977438b0c48f))
+
 ## [0.40.0](https://github.com/jpawlowski/hass.tibber_prices/compare/v0.39.1...v0.40.0) (2026-11-22)
 
 ### ⚠️ Before You Update: Some Attribute Names Change
