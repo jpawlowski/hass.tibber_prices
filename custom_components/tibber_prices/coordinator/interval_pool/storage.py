@@ -4,6 +4,7 @@ import errno
 import logging
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 if TYPE_CHECKING:
@@ -50,8 +51,7 @@ async def async_load_pool_state(
 
     try:
         stored = await store.async_load()
-    except Exception:
-        # Corrupted storage file, JSON parse error, or other exception
+    except HomeAssistantError, OSError:
         _LOGGER.exception(
             "Failed to load interval pool storage for entry %s (corrupted file?), starting with empty pool",
             entry_id,

@@ -22,6 +22,7 @@ from .storage import async_save_pool_state
 if TYPE_CHECKING:
     from custom_components.tibber_prices.api.client import TibberPricesApiClient
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+    from homeassistant.config_entries import ConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 _LOGGER_DETAILS = logging.getLogger(__name__ + ".details")
@@ -118,6 +119,7 @@ class TibberPricesIntervalPool:
         api: TibberPricesApiClient,
         hass: Any | None = None,
         entry_id: str | None = None,
+        config_entry: ConfigEntry | None = None,
         time_service: TibberPricesTimeService | None = None,
     ) -> None:
         """
@@ -128,6 +130,7 @@ class TibberPricesIntervalPool:
             api: API client for fetching intervals.
             hass: HomeAssistant instance for auto-save (optional).
             entry_id: Config entry ID for auto-save (optional).
+            config_entry: Config entry that owns the auto-save task, so unloading it cancels the task (optional).
             time_service: TimeService for time-travel support (optional).
                          If None, uses real time (dt_util.now()).
 
@@ -144,6 +147,7 @@ class TibberPricesIntervalPool:
         # Auto-save support
         self._hass = hass
         self._entry_id = entry_id
+        self._config_entry = config_entry
         self._background_tasks: set[asyncio.Task] = set()
         self._save_debounce_task: asyncio.Task | None = None
         self._save_lock = asyncio.Lock()
@@ -1038,11 +1042,14 @@ class TibberPricesIntervalPool:
             self._save_debounce_task.cancel()
             _LOGGER.debug("Cancelled pending auto-save (new changes detected, resetting timer)")
 
-        # Schedule new debounced save
-        task = asyncio.create_task(
-            self._debounced_save_worker(),
-            name=f"interval_pool_debounce_{self._entry_id}",
-        )
+        if TYPE_CHECKING:
+            assert self._hass is not None
+
+        name = f"interval_pool_debounce_{self._entry_id}"
+        if self._config_entry is not None:
+            task = self._config_entry.async_create_background_task(self._hass, self._debounced_save_worker(), name)
+        else:
+            task = self._hass.async_create_background_task(self._debounced_save_worker(), name)
         self._save_debounce_task = task
         self._background_tasks.add(task)
         task.add_done_callback(self._background_tasks.discard)
@@ -1096,7 +1103,7 @@ class TibberPricesIntervalPool:
                 pool_state = self.to_dict()
                 await async_save_pool_state(self._hass, self._entry_id, pool_state)
                 _LOGGER.debug("Auto-saved interval pool for entry %s", self._entry_id)
-            except Exception:
+            except KeyError, TypeError, ValueError:
                 _LOGGER.exception("Failed to auto-save interval pool for entry %s", self._entry_id)
 
     def to_dict(self) -> dict[str, Any]:
@@ -1157,6 +1164,7 @@ class TibberPricesIntervalPool:
         api: TibberPricesApiClient,
         hass: Any | None = None,
         entry_id: str | None = None,
+        config_entry: ConfigEntry | None = None,
         time_service: TibberPricesTimeService | None = None,
     ) -> TibberPricesIntervalPool | None:
         """
@@ -1170,6 +1178,7 @@ class TibberPricesIntervalPool:
             api: API client for fetching intervals.
             hass: HomeAssistant instance for auto-save (optional).
             entry_id: Config entry ID for auto-save (optional).
+            config_entry: Config entry that owns the auto-save task (optional).
             time_service: TimeService for time-travel support (optional).
 
         Returns:
@@ -1190,7 +1199,14 @@ class TibberPricesIntervalPool:
         home_id = data["home_id"]
 
         # Create manager with home_id from storage
-        manager = cls(home_id=home_id, api=api, hass=hass, entry_id=entry_id, time_service=time_service)
+        manager = cls(
+            home_id=home_id,
+            api=api,
+            hass=hass,
+            entry_id=entry_id,
+            config_entry=config_entry,
+            time_service=time_service,
+        )
 
         # Restore fetch groups to cache
         for serialized_group in data.get("fetch_groups", []):

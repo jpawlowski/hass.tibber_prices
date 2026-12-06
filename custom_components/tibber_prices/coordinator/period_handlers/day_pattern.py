@@ -128,7 +128,7 @@ def detect_day_patterns(
         if intervals and len(intervals) >= MIN_DAY_INTERVALS:
             try:
                 result[label] = _detect_single_day_pattern(intervals, time=time)
-            except Exception:
+            except ArithmeticError, IndexError, KeyError, TypeError, ValueError:
                 _LOGGER.exception("Day pattern detection failed for %s (%s)", label, date_key)
                 result[label] = None
         else:

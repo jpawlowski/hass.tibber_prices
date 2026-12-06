@@ -392,6 +392,7 @@ async def _async_create_interval_pool(
             api=api_client,
             hass=hass,
             entry_id=storage_id,
+            config_entry=entry,
         )
         if restored is not None:
             LOGGER.debug("[%s] Interval pool restored from storage (auto-save enabled)", label)
@@ -410,6 +411,7 @@ async def _async_create_interval_pool(
         api=api_client,
         hass=hass,
         entry_id=storage_id,
+        config_entry=entry,
     )
 
 
