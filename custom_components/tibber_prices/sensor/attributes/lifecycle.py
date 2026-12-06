@@ -66,8 +66,8 @@ def build_lifecycle_attributes(
 
     # === Midnight Turnover Info ===
     # When was the last successful data rotation
-    if coordinator._midnight_handler.last_turnover_time:  # noqa: SLF001
-        attributes["last_turnover"] = coordinator._midnight_handler.last_turnover_time.isoformat()  # noqa: SLF001
+    if coordinator.last_turnover_time:
+        attributes["last_turnover"] = coordinator.last_turnover_time.isoformat()
 
     # === Error Status ===
     # Present only when there's an active error

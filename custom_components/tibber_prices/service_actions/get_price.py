@@ -101,7 +101,7 @@ async def handle_get_price(call: ServiceCall) -> ServiceResponse:
     api_client = coordinator.api
 
     # Get user data (needed for timezone) - coordinator doesn't expose this publicly yet
-    user_data = coordinator._cached_user_data  # noqa: SLF001
+    user_data = coordinator.cached_user_data
 
     if not user_data:
         _raise_user_data_error()

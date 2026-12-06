@@ -749,6 +749,11 @@ class TibberPricesPriceDataManager:
         """Get cached user data."""
         return self._cached_user_data
 
+    @property
+    def last_user_update(self) -> datetime | None:
+        """Return when user data was last fetched or restored."""
+        return self._last_user_update
+
     def has_tomorrow_data(self, price_info: list[dict[str, Any]]) -> bool:
         """
         Check if tomorrow's price data is available.

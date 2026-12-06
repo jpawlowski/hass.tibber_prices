@@ -762,7 +762,7 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
         )
 
     api_client = coordinator.api
-    user_data = coordinator._cached_user_data  # noqa: SLF001
+    user_data = coordinator.cached_user_data
     pool = target.interval_pool
     price_info, fetch_ok = await async_fetch_service_intervals(
         pool,

@@ -194,7 +194,7 @@ def _build_fake_entry_and_coordinator(intervals: list[dict], currency: str = "EU
     )
     coordinator = SimpleNamespace(
         api=object(),
-        _cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
+        cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
         time=SimpleNamespace(now=lambda: datetime(2026, 1, 1, 0, 0, tzinfo=UTC)),
         headless=False,
     )
@@ -462,7 +462,7 @@ async def test_block_handler_must_finish_by_end_to_end_regression(monkeypatch: p
     fixed_now = datetime(2026, 6, 28, 22, 0, tzinfo=UTC)
     coordinator = SimpleNamespace(
         api=object(),
-        _cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
+        cached_user_data={"viewer": {"homes": [{"id": "home_1", "timeZone": "UTC"}]}},
         time=SimpleNamespace(now=lambda: fixed_now),
         headless=False,
     )

@@ -285,7 +285,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Data lifecycle tracking
         # Note: _lifecycle_state is used for DIAGNOSTICS only (diagnostics.py export).
         # The lifecycle SENSOR calculates its state dynamically in get_lifecycle_state(),
-        # using: _is_fetching, last_exception, time calculations, _needs_tomorrow_data(),
+        # using: _is_fetching, last_exception, time calculations, needs_tomorrow_data(),
         # and _last_price_update. It does NOT read _lifecycle_state!
         self._lifecycle_state: str = (
             "cached"  # For diagnostics: cached, fresh, refreshing, searching_tomorrow, turnover_pending, error
@@ -463,6 +463,56 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def last_successful_update(self) -> datetime | None:
         """Return when price data was last successfully fetched from the API."""
         return self._last_price_update
+
+    @property
+    def last_user_update(self) -> datetime | None:
+        """Return when user data was last fetched from the API."""
+        return self._last_user_update
+
+    @property
+    def last_coordinator_update(self) -> datetime | None:
+        """Return when the update timer last ran."""
+        return self._last_coordinator_update
+
+    @property
+    def lifecycle_state(self) -> str:
+        """Return the data lifecycle state recorded by the last update."""
+        return self._lifecycle_state
+
+    @property
+    def is_fetching(self) -> bool:
+        """Return True while price data is being fetched from the API."""
+        return self._is_fetching
+
+    @property
+    def api_calls_today(self) -> int:
+        """Return the number of API calls counted on last_api_call_date."""
+        return self._api_calls_today
+
+    @property
+    def last_api_call_date(self) -> date | None:
+        """Return the date the API call counter belongs to."""
+        return self._last_api_call_date
+
+    @property
+    def cached_user_data(self) -> dict[str, Any] | None:
+        """Return the cached user data, or None before it was first fetched."""
+        return self._cached_user_data
+
+    @property
+    def last_turnover_time(self) -> datetime | None:
+        """Return when the last midnight turnover ran."""
+        return self._midnight_handler.last_turnover_time
+
+    @property
+    def transformed_data_cached(self) -> bool:
+        """Return True if the data transformer holds a cached result."""
+        return self._data_transformer.has_cached_data
+
+    @property
+    def periods_cached(self) -> bool:
+        """Return True if the period calculator holds cached periods."""
+        return self._period_calculator.has_cached_periods
 
     async def _handle_options_update(self, _hass: HomeAssistant, _config_entry: TibberPricesConfigEntry) -> None:
         """Handle options update by invalidating config caches and re-transforming data."""
@@ -1056,7 +1106,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._price_data_manager.load_cache()
         # Sync user data reference
         self._cached_user_data = self._price_data_manager.cached_user_data
-        self._last_user_update = self._price_data_manager._last_user_update  # noqa: SLF001 - Sync for lifecycle tracking
+        self._last_user_update = self._price_data_manager.last_user_update
 
         # Note: Midnight handler state is now based on current date
         # Since price data is in IntervalPool (persistent), we just need to
@@ -1091,7 +1141,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         await self._store.async_remove()
 
-    def _needs_tomorrow_data(self) -> bool:
+    def needs_tomorrow_data(self) -> bool:
         """Check if tomorrow data is missing or invalid."""
         # Check self.data (from Pool) instead of _cached_price_data
         if not self.data or "priceInfo" not in self.data:
@@ -1102,8 +1152,8 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     def _has_valid_tomorrow_data(self) -> bool:
-        """Check if we have valid tomorrow data (inverse of _needs_tomorrow_data)."""
-        return not self._needs_tomorrow_data()
+        """Check if we have valid tomorrow data (inverse of needs_tomorrow_data)."""
+        return not self.needs_tomorrow_data()
 
     @callback
     def _merge_cached_data(self) -> dict[str, Any]:

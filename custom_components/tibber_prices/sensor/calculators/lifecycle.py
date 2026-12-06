@@ -45,7 +45,7 @@ class TibberPricesLifecycleCalculator(TibberPricesBaseCalculator):
         current_time = coordinator.time.now()
 
         # Priority 1: Check if actively fetching (highest priority)
-        if coordinator._is_fetching:  # noqa: SLF001 - Internal state access for lifecycle tracking
+        if coordinator.is_fetching:
             return "refreshing"
 
         # Priority 2: Check if last update failed
@@ -71,13 +71,13 @@ class TibberPricesLifecycleCalculator(TibberPricesBaseCalculator):
         # Priority 5: Check if we're in tomorrow data search mode (after 13:00 and tomorrow missing)
         # This should remain stable during the search phase, not flicker with "fresh" every 15 minutes
         now_local = coordinator.time.as_local(current_time)
-        if now_local.hour >= TOMORROW_CHECK_HOUR and coordinator._needs_tomorrow_data():  # noqa: SLF001 - Internal state access
+        if now_local.hour >= TOMORROW_CHECK_HOUR and coordinator.needs_tomorrow_data():
             return "searching_tomorrow"
 
         # Priority 6: Check if data is fresh (within 5 minutes of last API fetch)
         # Lower priority than searching_tomorrow to avoid state flickering during search phase
-        if coordinator._last_price_update:  # noqa: SLF001 - Internal state access for lifecycle tracking
-            age = current_time - coordinator._last_price_update  # noqa: SLF001
+        if coordinator.last_successful_update:
+            age = current_time - coordinator.last_successful_update
             if age <= timedelta(minutes=FRESH_DATA_THRESHOLD_MINUTES):
                 return "fresh"
 
@@ -111,7 +111,7 @@ class TibberPricesLifecycleCalculator(TibberPricesBaseCalculator):
         now_local = coordinator.time.as_local(current_time)
 
         # Check if tomorrow data is missing
-        tomorrow_missing = coordinator._needs_tomorrow_data()  # noqa: SLF001
+        tomorrow_missing = coordinator.needs_tomorrow_data()
 
         # Get tomorrow date for time calculations
         _, tomorrow_midnight = coordinator.time.get_day_boundaries("today")
@@ -119,8 +119,8 @@ class TibberPricesLifecycleCalculator(TibberPricesBaseCalculator):
         # Case 1: Before 13:00 today - next poll is today at 13:xx:xx (when tomorrow-search begins)
         if now_local.hour < TOMORROW_CHECK_HOUR:
             # Calculate exact time based on Timer #1 offset (minute and second precision)
-            if coordinator._last_coordinator_update is not None:  # noqa: SLF001
-                last_update_local = coordinator.time.as_local(coordinator._last_coordinator_update)  # noqa: SLF001
+            if coordinator.last_coordinator_update is not None:
+                last_update_local = coordinator.time.as_local(coordinator.last_coordinator_update)
                 # Timer offset: minutes + seconds past the quarter-hour
                 minutes_past_quarter = last_update_local.minute % 15
                 seconds_offset = last_update_local.second
@@ -141,8 +141,8 @@ class TibberPricesLifecycleCalculator(TibberPricesBaseCalculator):
         # Case 2: After 13:00 today AND tomorrow data missing - actively polling now
         if tomorrow_missing:
             # Calculate next Timer #1 execution based on last coordinator update
-            if coordinator._last_coordinator_update is not None:  # noqa: SLF001
-                next_timer = coordinator._last_coordinator_update + UPDATE_INTERVAL  # noqa: SLF001
+            if coordinator.last_coordinator_update is not None:
+                next_timer = coordinator.last_coordinator_update + UPDATE_INTERVAL
                 return coordinator.time.as_local(next_timer)
 
             # Fallback: If we don't know when last update was, estimate from now
@@ -156,8 +156,8 @@ class TibberPricesLifecycleCalculator(TibberPricesBaseCalculator):
         tomorrow_13 = tomorrow_midnight.replace(hour=TOMORROW_CHECK_HOUR, minute=0, second=0, microsecond=0)
 
         # If we know the last coordinator update, calculate the timer offset
-        if coordinator._last_coordinator_update is not None:  # noqa: SLF001
-            last_update_local = coordinator.time.as_local(coordinator._last_coordinator_update)  # noqa: SLF001
+        if coordinator.last_coordinator_update is not None:
+            last_update_local = coordinator.time.as_local(coordinator.last_coordinator_update)
 
             # Calculate offset: minutes + seconds past the quarter-hour boundary
             # Example: Timer runs at 13:04:37 → offset is 4 minutes 37 seconds from 13:00:00
@@ -184,10 +184,10 @@ class TibberPricesLifecycleCalculator(TibberPricesBaseCalculator):
 
         # Reset counter if day changed
         current_date = coordinator.time.now().date()
-        if coordinator._last_api_call_date != current_date:  # noqa: SLF001 - Internal state access
+        if coordinator.last_api_call_date != current_date:
             return 0
 
-        return coordinator._api_calls_today  # noqa: SLF001
+        return coordinator.api_calls_today
 
     def has_tomorrow_data(self) -> bool:
         """
@@ -197,4 +197,4 @@ class TibberPricesLifecycleCalculator(TibberPricesBaseCalculator):
             True if tomorrow data exists in the pool.
 
         """
-        return not self.coordinator._needs_tomorrow_data()  # noqa: SLF001
+        return not self.coordinator.needs_tomorrow_data()

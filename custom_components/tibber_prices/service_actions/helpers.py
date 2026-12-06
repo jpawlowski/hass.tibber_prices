@@ -547,7 +547,7 @@ def resolve_home_timezone(
     home_id: str,
 ) -> str:
     """Extract home timezone from coordinator's cached user data."""
-    user_data = coordinator._cached_user_data  # noqa: SLF001
+    user_data = coordinator.cached_user_data
     if not user_data:
         raise ServiceValidationError(
             translation_domain=DOMAIN,

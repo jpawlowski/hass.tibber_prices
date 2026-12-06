@@ -361,9 +361,9 @@ def _lifecycle_coordinator(phase: str) -> Mock:
     coordinator.time = Mock()
     coordinator.time.now.return_value = NOW
     coordinator.time.as_local.side_effect = lambda dt: dt
-    coordinator._is_fetching = False  # noqa: SLF001
+    coordinator.is_fetching = False
     coordinator.last_exception = None
-    coordinator._last_price_update = None  # noqa: SLF001
+    coordinator.last_successful_update = None
     coordinator.subscription_phase = phase
     return coordinator
 

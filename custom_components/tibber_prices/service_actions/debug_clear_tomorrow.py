@@ -65,7 +65,7 @@ async def handle_debug_clear_tomorrow(call: ServiceCall) -> ServiceResponse:
     coordinator: TibberPricesDataUpdateCoordinator = entry.runtime_data.coordinator
 
     # Get pool manager from coordinator
-    pool = coordinator._price_data_manager._interval_pool  # noqa: SLF001
+    pool = coordinator.interval_pool
 
     # Get stats before
     stats_before = pool.get_pool_stats()

@@ -39,13 +39,13 @@ def test_next_api_poll_before_13_with_timer_offset() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer last ran at 10:19:37 (offset: 4 min 37 sec past quarter)
-    coordinator._last_coordinator_update = current_time  # noqa: SLF001
+    coordinator.last_coordinator_update = current_time
 
     # Mock coordinator.data (no tomorrow data yet)
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
 
     # Mock _needs_tomorrow_data (not relevant for this case)
-    coordinator._needs_tomorrow_data.return_value = False  # noqa: SLF001
+    coordinator.needs_tomorrow_data.return_value = False
 
     # Create calculator
     calculator = TibberPricesLifecycleCalculator(coordinator)
@@ -81,9 +81,9 @@ def test_next_api_poll_before_13_different_offset() -> None:
     tomorrow_midnight = datetime(2025, 11, 23, 0, 0, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
-    coordinator._last_coordinator_update = current_time  # noqa: SLF001
+    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
-    coordinator._needs_tomorrow_data.return_value = False  # noqa: SLF001
+    coordinator.needs_tomorrow_data.return_value = False
 
     calculator = TibberPricesLifecycleCalculator(coordinator)
     next_poll = calculator.get_next_api_poll_time()
@@ -117,9 +117,9 @@ def test_next_api_poll_before_13_offset_requires_14xx() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer offset: 58 % 15 = 13 minutes past quarter-hour
-    coordinator._last_coordinator_update = current_time  # noqa: SLF001
+    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
-    coordinator._needs_tomorrow_data.return_value = False  # noqa: SLF001
+    coordinator.needs_tomorrow_data.return_value = False
 
     calculator = TibberPricesLifecycleCalculator(coordinator)
     next_poll = calculator.get_next_api_poll_time()
@@ -153,9 +153,9 @@ def test_next_api_poll_before_13_no_timer_history() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # No timer history
-    coordinator._last_coordinator_update = None  # noqa: SLF001
+    coordinator.last_coordinator_update = None
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
-    coordinator._needs_tomorrow_data.return_value = False  # noqa: SLF001
+    coordinator.needs_tomorrow_data.return_value = False
 
     calculator = TibberPricesLifecycleCalculator(coordinator)
     next_poll = calculator.get_next_api_poll_time()
@@ -191,9 +191,9 @@ def test_next_api_poll_after_13_tomorrow_missing() -> None:
     tomorrow_midnight = datetime(2025, 11, 23, 0, 0, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
-    coordinator._last_coordinator_update = last_update  # noqa: SLF001
+    coordinator.last_coordinator_update = last_update
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}  # Tomorrow missing!
-    coordinator._needs_tomorrow_data.return_value = True  # noqa: SLF001 - Tomorrow missing!
+    coordinator.needs_tomorrow_data.return_value = True  # Tomorrow missing!
 
     calculator = TibberPricesLifecycleCalculator(coordinator)
     next_poll = calculator.get_next_api_poll_time()
@@ -229,9 +229,9 @@ def test_next_api_poll_after_13_tomorrow_present() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer offset: 34 % 15 = 4 minutes past quarter-hour
-    coordinator._last_coordinator_update = current_time  # noqa: SLF001
+    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": [4, 5, 6]}}  # Tomorrow present!
-    coordinator._needs_tomorrow_data.return_value = False  # noqa: SLF001 - Tomorrow present!
+    coordinator.needs_tomorrow_data.return_value = False  # Tomorrow present!
 
     calculator = TibberPricesLifecycleCalculator(coordinator)
     next_poll = calculator.get_next_api_poll_time()
@@ -266,9 +266,9 @@ def test_next_api_poll_exact_13_00_boundary() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer runs at exact quarter-hour boundaries
-    coordinator._last_coordinator_update = current_time  # noqa: SLF001
+    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
-    coordinator._needs_tomorrow_data.return_value = False  # noqa: SLF001
+    coordinator.needs_tomorrow_data.return_value = False
 
     calculator = TibberPricesLifecycleCalculator(coordinator)
     next_poll = calculator.get_next_api_poll_time()
@@ -302,9 +302,9 @@ def test_next_api_poll_offset_spans_multiple_quarters() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer offset: 47 % 15 = 2 minutes past quarter
-    coordinator._last_coordinator_update = current_time  # noqa: SLF001
+    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
-    coordinator._needs_tomorrow_data.return_value = False  # noqa: SLF001
+    coordinator.needs_tomorrow_data.return_value = False
 
     calculator = TibberPricesLifecycleCalculator(coordinator)
     next_poll = calculator.get_next_api_poll_time()

@@ -321,6 +321,11 @@ class TibberPricesDataTransformer:
         self._cached_transformed_data = None
 
     @property
+    def has_cached_data(self) -> bool:
+        """Return True if a transformed result is cached."""
+        return self._cached_transformed_data is not None
+
+    @property
     def last_midnight_check(self) -> datetime | None:
         """Get last midnight check timestamp."""
         return self._last_midnight_check
