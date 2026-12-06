@@ -1,5 +1,6 @@
 """Chart data export functionality for Tibber Prices sensors."""
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 import probatio
@@ -13,6 +14,8 @@ if TYPE_CHECKING:
 
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
     from homeassistant.core import HomeAssistant
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def chart_data_params(hass: HomeAssistant) -> dict[str, Any]:
@@ -41,7 +44,7 @@ def build_chart_response(
     try:
         response = build_chartdata_response(coordinator, validate_chartdata_params(params))
     except (HomeAssistantError, probatio.Invalid, KeyError, TypeError, ValueError) as err:
-        coordinator.logger.error("Chart sensor could not build its data: %s", err)
+        coordinator.log.for_logger(_LOGGER).error("Chart sensor could not build its data: %s", err)
         return None, str(err)
     else:
         return response, None

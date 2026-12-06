@@ -1378,7 +1378,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     const yesterdayStart = dayBounds(yesterday, zone)[0];
     const end = start + (last + 1) * step;
     const tomorrowState = entities.tomorrow && this._hass.states[entities.tomorrow];
-    const days =scalePrices(stateObj.attributes.outlook_days || [], factor);
+    const days = scalePrices(stateObj.attributes.outlook_days || [], factor);
     const averageKind = averageKindOf(this._config, days);
     const average = averageOf(t, averageKind);
     return {

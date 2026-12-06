@@ -13,9 +13,10 @@ class TibberPricesApiClientError(Exception):
 
 class TibberPricesApiClientTransientError(TibberPricesApiClientError):
     """
-    Exception for a failure that may pass, so the request is worth trying again later.
+    Exception for a failure that cached data can bridge: network trouble, rate limits, 403, server errors.
 
-    Code that falls back to cached data catches this class, never the base: an
+    Tibber's rejection of a query (HTTP 400, VALIDATION_ERROR) counts too, so the sensors keep serving
+    cached prices instead of failing. Code that falls back to cached data catches this class, never the base: an
     authentication error must reach the coordinator to start reauth.
     """
 

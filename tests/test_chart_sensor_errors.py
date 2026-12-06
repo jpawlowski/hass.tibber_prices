@@ -17,6 +17,7 @@ from custom_components.tibber_prices.sensor.chart_data import (
     get_chart_data_state,
 )
 from custom_components.tibber_prices.sensor.chart_metadata import chart_metadata_params, get_chart_metadata_state
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -29,7 +30,10 @@ def _loaded_entry(hass: HomeAssistant) -> MockConfigEntry:
     entry.add_to_hass(hass)
     entry.mock_state(hass, ConfigEntryState.LOADED)
     coordinator = SimpleNamespace(
-        data={"priceInfo": [], "currency": "EUR"}, config_entry=entry, logger=_LOGGER, time=TibberPricesTimeService()
+        data={"priceInfo": [], "currency": "EUR"},
+        config_entry=entry,
+        log=TibberPricesLogAdapter(_LOGGER, "[test]"),
+        time=TibberPricesTimeService(),
     )
     entry.runtime_data = SimpleNamespace(coordinator=coordinator, interval_pool=None, subentries={})
     return entry
@@ -74,7 +78,9 @@ def _coordinator(entry: MockConfigEntry, now: datetime, price: float) -> SimpleN
     """Stub a coordinator whose clock stands at `now`, with one interval priced `price`."""
     interval = {"startsAt": now, "total": price, "energy": price, "tax": 0.0}
     data = {"priceInfo": [interval], "currency": "EUR", "referenceTime": now}
-    return SimpleNamespace(data=data, config_entry=entry, logger=_LOGGER, time=TibberPricesTimeService(now))
+    return SimpleNamespace(
+        data=data, config_entry=entry, log=TibberPricesLogAdapter(_LOGGER, "[test]"), time=TibberPricesTimeService(now)
+    )
 
 
 @pytest.mark.parametrize(
