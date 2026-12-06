@@ -17,7 +17,7 @@ from pytest_homeassistant.common import MockConfigEntry
 import yaml
 
 from custom_components.tibber_prices.const import CONF_HEADLESS, DOMAIN, INTEGRATION_VERSION
-from custom_components.tibber_prices.device import (
+from custom_components.tibber_prices.entity_utils.device import (
     HEADLESS_VIEW_MODEL_ID,
     LIVE_MODEL_ID,
     VIEW_MODEL_ID,
@@ -39,7 +39,7 @@ _real_lookup = dr.async_get_device_id_by_identifier
 def home_device_lookup() -> Iterator[Mock]:
     """Answer the home device lookup a view device makes, without a device registry."""
     with patch(
-        "custom_components.tibber_prices.device.dr.async_get_device_id_by_identifier",
+        "custom_components.tibber_prices.entity_utils.device.dr.async_get_device_id_by_identifier",
         return_value=HOME_DEVICE_ID,
     ) as lookup:
         yield lookup
@@ -376,7 +376,9 @@ async def test_view_device_links_to_the_registered_home_device(hass: HomeAssista
     coordinator.config_entry = entry
     registry = dr.async_get(hass)
 
-    with patch("custom_components.tibber_prices.device.dr.async_get_device_id_by_identifier", wraps=_real_lookup):
+    with patch(
+        "custom_components.tibber_prices.entity_utils.device.dr.async_get_device_id_by_identifier", wraps=_real_lookup
+    ):
         home = registry.async_get_or_create_from_info(
             config_entry_id=entry.entry_id, device_info=build_device_info(coordinator)
         )

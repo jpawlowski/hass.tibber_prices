@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from custom_components.tibber_prices.const import DOMAIN
-from custom_components.tibber_prices.device import build_device_info
+from custom_components.tibber_prices.entity_utils.device import build_device_info
 from custom_components.tibber_prices.number.core import TibberPricesConfigNumber
 from custom_components.tibber_prices.number.definitions import NUMBER_ENTITY_DESCRIPTIONS
 from custom_components.tibber_prices.switch.core import TibberPricesConfigSwitch
@@ -39,7 +39,7 @@ KEYS = [
 def home_device_lookup() -> Iterator[Mock]:
     """Answer the home device lookup a view device makes, without a device registry."""
     with patch(
-        "custom_components.tibber_prices.device.dr.async_get_device_id_by_identifier",
+        "custom_components.tibber_prices.entity_utils.device.dr.async_get_device_id_by_identifier",
         return_value=HOME_DEVICE_ID,
     ) as lookup:
         yield lookup

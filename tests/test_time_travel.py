@@ -27,7 +27,7 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, needs_tomorrow_data
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
-from custom_components.tibber_prices.device import entity_unique_id
+from custom_components.tibber_prices.entity_utils.device import entity_unique_id
 from custom_components.tibber_prices.time_travel import (
     MODE_DAYS,
     MODE_YEARLY,
@@ -701,7 +701,7 @@ def test_view_title_is_built_on_the_home_device_name() -> None:
     from unittest.mock import MagicMock  # noqa: PLC0415
 
     from custom_components.tibber_prices.config_flow_handler.subentry_flow import TibberPricesSubentryFlowHandler  # noqa: PLC0415
-    from custom_components.tibber_prices.device import build_device_info  # noqa: PLC0415
+    from custom_components.tibber_prices.entity_utils.device import build_device_info  # noqa: PLC0415
 
     entry_data = {
         "home_id": "home-1",
@@ -825,7 +825,7 @@ def test_view_title_keeps_a_parenthesis_in_the_home_name() -> None:
         the first " (" onwards to trim a suffix off the entry title, which cut such
         a nickname down to "Haus".
     """
-    from custom_components.tibber_prices.device import home_display_name  # noqa: PLC0415
+    from custom_components.tibber_prices.entity_utils.device import home_display_name  # noqa: PLC0415
 
     parent_entry = Mock()
     parent_entry.data = {"home_id": "home-1", "home_data": {"appNickname": "Haus (Ferien)"}}

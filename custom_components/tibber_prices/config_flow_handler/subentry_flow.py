@@ -18,7 +18,7 @@ from custom_components.tibber_prices.const import (
     DEFAULT_TOMORROW_ARRIVAL_HOUR,
     get_custom_translation,
 )
-from custom_components.tibber_prices.device import home_display_name
+from custom_components.tibber_prices.entity_utils.device import home_display_name
 from custom_components.tibber_prices.time_travel import (
     MODE_DAYS,
     MODE_YEARLY,

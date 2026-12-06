@@ -3,12 +3,11 @@
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
+from custom_components.tibber_prices.const import get_attribution
+from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
+from custom_components.tibber_prices.entity_utils.device import build_device_info, entity_unique_id
+from custom_components.tibber_prices.utils.attribute_specs import declared_keys, excluded_keys, report_undeclared
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-
-from .const import get_attribution
-from .coordinator import TibberPricesDataUpdateCoordinator
-from .device import build_device_info, entity_unique_id
-from .utils.attribute_specs import declared_keys, excluded_keys, report_undeclared
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -53,7 +52,7 @@ class TibberPricesEntity(CoordinatorEntity[TibberPricesDataUpdateCoordinator]):
 
         self._attr_attribution = get_attribution(coordinator.hass.config.language or "en")
 
-        # Device info is shared across all platforms - see device.py
+        # Device info is shared across all platforms - see entity_utils/device.py
         self._attr_device_info = build_device_info(coordinator, subentry)
 
     def _unique_id_base(self) -> str:
