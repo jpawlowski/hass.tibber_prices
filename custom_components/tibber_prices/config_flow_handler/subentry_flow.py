@@ -16,7 +16,7 @@ from custom_components.tibber_prices.const import (
     DEFAULT_HEADLESS,
     DEFAULT_REALISTIC_TOMORROW,
     DEFAULT_TOMORROW_ARRIVAL_HOUR,
-    DOMAIN,
+    get_custom_translation,
 )
 from custom_components.tibber_prices.device import home_display_name
 from custom_components.tibber_prices.time_travel import (
@@ -361,9 +361,8 @@ class TibberPricesSubentryFlowHandler(ConfigSubentryFlow):
 
     def _time_units(self) -> dict[str, str]:
         """Return the localized time unit templates, falling back to English."""
-        translations_key = f"{DOMAIN}_translations_{self.hass.config.language}"
-        translations = self.hass.data.get(translations_key, {})
-        time_units = dict(translations.get("time_units", {}))
+        cached = get_custom_translation(["time_units"], self.hass.config.language)
+        time_units = dict(cached) if isinstance(cached, dict) else {}
 
         defaults = {
             "day": "{count} day",

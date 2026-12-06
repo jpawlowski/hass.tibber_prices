@@ -11,8 +11,8 @@ from custom_components.tibber_prices.const import (
     DEFAULT_AVERAGE_SENSOR_DISPLAY,
     DEFAULT_PRICE_RATING_THRESHOLD_HIGH,
     DEFAULT_PRICE_RATING_THRESHOLD_LOW,
-    DOMAIN,
     format_price_unit_base,
+    get_custom_translation,
     get_display_precision,
     get_display_unit_factor,
     get_display_unit_string,
@@ -519,29 +519,11 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         if not self.hass or not level:
             return level
         language = self.hass.config.language or "en"
-        cache_key = f"{DOMAIN}_translations_{language}"
-        translations = self.hass.data.get(cache_key)
-        if (
-            translations
-            and "sensor" in translations
-            and "current_interval_price_rating" in translations["sensor"]
-            and "price_levels" in translations["sensor"]["current_interval_price_rating"]
-            and level in translations["sensor"]["current_interval_price_rating"]["price_levels"]
-        ):
-            return translations["sensor"]["current_interval_price_rating"]["price_levels"][level]
-        # Fallback to English if not found
-        if language != "en":
-            en_cache_key = f"{DOMAIN}_translations_en"
-            en_translations = self.hass.data.get(en_cache_key)
-            if (
-                en_translations
-                and "sensor" in en_translations
-                and "current_interval_price_rating" in en_translations
-                and "price_levels" in en_translations["sensor"]["current_interval_price_rating"]
-                and level in en_translations["sensor"]["current_interval_price_rating"]["price_levels"]
-            ):
-                return en_translations["sensor"]["current_interval_price_rating"]["price_levels"][level]
-        return level
+        translated = get_custom_translation(
+            ["sensor", "current_interval_price_rating", "price_levels", level],
+            language,
+        )
+        return translated if isinstance(translated, str) else level
 
     def _get_next_avg_n_hours_value(self, hours: int) -> float | None:
         """

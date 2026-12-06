@@ -5,8 +5,6 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import aiofiles
-
 from homeassistant.const import CURRENCY_DOLLAR, CURRENCY_EURO, UnitOfPower, UnitOfTime
 
 if TYPE_CHECKING:
@@ -725,71 +723,55 @@ _TRANSLATIONS_CACHE: dict[str, dict] = {}
 _STANDARD_TRANSLATIONS_CACHE: dict[str, dict] = {}
 
 
+def _read_translation_file(directory: Path, language: str) -> dict:
+    """Read a language file from the directory, falling back to English; runs in the executor."""
+    file_path = directory / f"{language}.json"
+    if not file_path.exists():
+        file_path = directory / "en.json"
+        if not file_path.exists():
+            LOGGER.debug("No translations found at %s", file_path)
+            return {}
+    try:
+        translations = json.loads(file_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
+        LOGGER.warning("Error loading translations file %s: %s", file_path, err)
+        return {}
+    if not isinstance(translations, dict):
+        LOGGER.warning("Translations file %s does not hold an object", file_path)
+        return {}
+    return translations
+
+
+async def _async_load_into_cache(
+    hass: HomeAssistant,
+    cache: dict[str, dict],
+    directory: Path,
+    language: str,
+) -> dict:
+    """Return the cached translations for the language, reading them in the executor on first use."""
+    if language not in cache:
+        cache[language] = await hass.async_add_executor_job(_read_translation_file, directory, language)
+    return cache[language]
+
+
 async def async_load_translations(hass: HomeAssistant, language: str) -> dict:
     """
-    Load translations from file asynchronously.
+    Load the custom translations of a language into the cache.
 
     Args:
         hass: HomeAssistant instance
         language: The language code to load
 
     Returns:
-        The loaded translations as a dictionary
+        The loaded translations, or an empty dictionary when none could be read
 
     """
-    # Use a key that includes the language parameter
-    cache_key = f"{DOMAIN}_translations_{language}"
-
-    # Check if we have an instance in hass.data
-    if cache_key in hass.data:
-        return hass.data[cache_key]
-
-    # Check the module-level cache
-    if language in _TRANSLATIONS_CACHE:
-        return _TRANSLATIONS_CACHE[language]
-
-    # Determine the file path
-    file_path = CUSTOM_TRANSLATIONS_DIR / f"{language}.json"
-    if not file_path.exists():
-        # Fall back to English if requested language not found
-        file_path = CUSTOM_TRANSLATIONS_DIR / "en.json"
-        if not file_path.exists():
-            LOGGER.debug("No custom translations found at %s", file_path)
-            empty_cache = {}
-            _TRANSLATIONS_CACHE[language] = empty_cache
-            hass.data[cache_key] = empty_cache
-            return empty_cache
-
-    try:
-        # Read the file asynchronously
-        async with aiofiles.open(file_path, encoding="utf-8") as f:
-            content = await f.read()
-            translations = json.loads(content)
-
-            # Store in both caches for future calls
-            _TRANSLATIONS_CACHE[language] = translations
-            hass.data[cache_key] = translations
-
-            return translations
-
-    except (OSError, json.JSONDecodeError) as err:
-        LOGGER.warning("Error loading custom translations file: %s", err)
-        empty_cache = {}
-        _TRANSLATIONS_CACHE[language] = empty_cache
-        hass.data[cache_key] = empty_cache
-        return empty_cache
-
-    except Exception:  # pylint: disable=broad-except
-        LOGGER.exception("Unexpected error loading custom translations")
-        empty_cache = {}
-        _TRANSLATIONS_CACHE[language] = empty_cache
-        hass.data[cache_key] = empty_cache
-        return empty_cache
+    return await _async_load_into_cache(hass, _TRANSLATIONS_CACHE, CUSTOM_TRANSLATIONS_DIR, language)
 
 
 async def async_load_standard_translations(hass: HomeAssistant, language: str) -> dict:
     """
-    Load standard translations from the translations directory asynchronously.
+    Load the standard translations of a language into the cache.
 
     These are the config flow and home_types translations used in the UI.
 
@@ -798,54 +780,10 @@ async def async_load_standard_translations(hass: HomeAssistant, language: str) -
         language: The language code to load
 
     Returns:
-        The loaded translations as a dictionary
+        The loaded translations, or an empty dictionary when none could be read
 
     """
-    cache_key = f"{DOMAIN}_standard_translations_{language}"
-
-    # Check if we have an instance in hass.data
-    if cache_key in hass.data:
-        return hass.data[cache_key]
-
-    # Check the module-level cache
-    if language in _STANDARD_TRANSLATIONS_CACHE:
-        return _STANDARD_TRANSLATIONS_CACHE[language]
-
-    # Determine the file path
-    file_path = TRANSLATIONS_DIR / f"{language}.json"
-    if not file_path.exists():
-        # Fall back to English if requested language not found
-        file_path = TRANSLATIONS_DIR / "en.json"
-        if not file_path.exists():
-            LOGGER.debug("No standard translations found at %s", file_path)
-            empty_cache = {}
-            _STANDARD_TRANSLATIONS_CACHE[language] = empty_cache
-            hass.data[cache_key] = empty_cache
-            return empty_cache
-
-    try:
-        # Read the file asynchronously
-        async with aiofiles.open(file_path, encoding="utf-8") as f:
-            content = await f.read()
-            translations = json.loads(content)
-            # Store in both caches for future calls
-            _STANDARD_TRANSLATIONS_CACHE[language] = translations
-            hass.data[cache_key] = translations
-            return translations
-
-    except (OSError, json.JSONDecodeError) as err:
-        LOGGER.warning("Error loading standard translations file: %s", err)
-        empty_cache = {}
-        _STANDARD_TRANSLATIONS_CACHE[language] = empty_cache
-        hass.data[cache_key] = empty_cache
-        return empty_cache
-
-    except Exception:  # pylint: disable=broad-except
-        LOGGER.exception("Unexpected error loading standard translations")
-        empty_cache = {}
-        _STANDARD_TRANSLATIONS_CACHE[language] = empty_cache
-        hass.data[cache_key] = empty_cache
-        return empty_cache
+    return await _async_load_into_cache(hass, _STANDARD_TRANSLATIONS_CACHE, TRANSLATIONS_DIR, language)
 
 
 async def async_get_translation(
@@ -893,6 +831,27 @@ async def async_get_translation(
     return current
 
 
+def _navigate_dict(d: dict, keys: Sequence[str]) -> Any:
+    """Navigate through nested dict following the keys path."""
+    current = d
+    for key in keys:
+        if not isinstance(current, dict) or key not in current:
+            return None
+        current = current[key]
+    return current
+
+
+def _get_from_cache(cache: dict[str, dict], path: Sequence[str], language: str) -> Any:
+    """Get translation from cache with fallback to English."""
+    if language in cache:
+        result = _navigate_dict(cache[language], path)
+        if result is not None:
+            return result
+    if language != "en" and "en" in cache:
+        return _navigate_dict(cache["en"], path)
+    return None
+
+
 def get_translation(
     path: Sequence[str],
     language: str = "en",
@@ -911,42 +870,24 @@ def get_translation(
         The translation value if found in cache, None otherwise
 
     """
-
-    def _navigate_dict(d: dict, keys: Sequence[str]) -> Any:
-        """Navigate through nested dict following the keys path."""
-        current = d
-        for key in keys:
-            if not isinstance(current, dict) or key not in current:
-                return None
-            current = current[key]
-        return current
-
-    def _get_from_cache(cache: dict[str, dict], lang: str) -> Any:
-        """Get translation from cache with fallback to English."""
-        if lang in cache:
-            result = _navigate_dict(cache[lang], path)
-            if result is not None:
-                return result
-        # Fallback to English if not found in requested language
-        if lang != "en" and "en" in cache:
-            result = _navigate_dict(cache["en"], path)
-            if result is not None:
-                return result
-        return None
-
-    # Try standard translations first
-    result = _get_from_cache(_STANDARD_TRANSLATIONS_CACHE, language)
+    result = _get_from_cache(_STANDARD_TRANSLATIONS_CACHE, path, language)
     if result is not None:
         return result
 
-    # Fall back to custom translations
-    result = _get_from_cache(_TRANSLATIONS_CACHE, language)
+    result = _get_from_cache(_TRANSLATIONS_CACHE, path, language)
     if result is not None:
         return result
 
-    # Log the missing key for debugging
     LOGGER.debug("Translation key '%s' not found for language %s", path, language)
     return None
+
+
+def get_custom_translation(
+    path: Sequence[str],
+    language: str = "en",
+) -> Any:
+    """Get a value by path from the cached custom translations only, falling back to English."""
+    return _get_from_cache(_TRANSLATIONS_CACHE, path, language)
 
 
 # Convenience functions for backward compatibility and common usage patterns
