@@ -71,7 +71,7 @@ import {
   scalePrices,
 } from "./data.js";
 import { dayBounds, homeCalendar, zoneOffset } from "./time.js";
-import { ACTION_BUTTON_STYLE, BASE_STYLE, LIVE_DOT_STYLE } from "./styles.js";
+import { ACTION_BUTTON_STYLE, BASE_STYLE, LIVE_DOT_STYLE, NO_CONTAINER_QUERIES } from "./styles.js";
 import { TibberPricesCardBase, loadEditors, validateWindowCards } from "./base.js";
 
 // The views a card can offer; yesterday only where asked for (in `views`, or in tomorrow's place
@@ -594,6 +594,13 @@ function fitScale(min, max, span, headroom, footroom, count, decimals) {
 // px), and a little air to the plot's edge
 const EXTREME_ROOM = 28;
 
+const NARROW_CHART_STYLE = `
+    .price { font-size: 24px; }
+    .chip { padding: 0 7px; font-size: 12px; }
+    .segments button { font-size: 12px; padding: 0 10px; }
+    .price-source { font-size: 12px; }
+`;
+
 const CHART_STYLE = `
   ${BASE_STYLE}
   :host { display: block; height: 100%; }
@@ -709,7 +716,8 @@ const CHART_STYLE = `
   .head-action { flex: none; margin-top: 2px; }
   .card-footer { flex: none; display: flex; justify-content: flex-end; margin-top: 6px; }
   /* The curve: as high as the card leaves (rows in a sections view), else from its width */
-  .chart { position: relative; flex: 1 1 clamp(150px, 46cqw, 320px); min-height: 96px; margin: 4px 0 2px; }
+  /* The first flex for WebViews without cqw, which drop the second: https://github.com/jpawlowski/hass.tibber_prices/issues/346 */
+  .chart { position: relative; flex: 1 1 150px; flex: 1 1 clamp(150px, 46cqw, 320px); min-height: 96px; margin: 4px 0 2px; }
   .plot { position: absolute; inset: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
           cursor: crosshair; border-radius: 8px; }
   .plot:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
@@ -862,12 +870,8 @@ const CHART_STYLE = `
     .price-source { min-height: 44px; }
     .price-source input { width: 20px; height: 20px; }
   }
-  @container chart (max-width: 360px) {
-    .price { font-size: 24px; }
-    .chip { padding: 0 7px; font-size: 12px; }
-    .segments button { font-size: 12px; padding: 0 10px; }
-    .price-source { font-size: 12px; }
-  }
+  @container chart (max-width: 360px) { ${NARROW_CHART_STYLE} }
+  ${NO_CONTAINER_QUERIES} { ${NARROW_CHART_STYLE} }
 `;
 
 // A view's name, as on its tab

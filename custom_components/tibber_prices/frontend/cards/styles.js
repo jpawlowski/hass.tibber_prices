@@ -112,6 +112,32 @@ export const CARD_WINDOW_STYLE = `
   .window-body > * { display: block; --ha-card-border-width: 0; --ha-card-box-shadow: none; }
 `;
 
+// Browsers without container queries (Chrome before 105, older Android WebViews): they get the
+// narrow layouts, which fit any width. https://github.com/jpawlowski/hass.tibber_prices/issues/346
+export const NO_CONTAINER_QUERIES = "@supports not (container-type: inline-size)";
+
+// Narrow (e.g. half a section): name and reference on top, the span over the full width,
+// lowest and highest price at its ends below it
+const NARROW_CARD_STYLE = `
+    .day-row { grid-template-columns: 1fr auto; row-gap: 4px;
+               grid-template-areas: "name mean" "track track" "info info"; }
+    /* No room under it here: right after the average, on its line */
+    .day-row.has-vs { grid-template-columns: 1fr auto auto;
+                      grid-template-areas: "name mean vs" "track track track" "info info info"; }
+    .day-row.has-vs .day-vs { align-self: center; }
+    /* Room for the median's pointer under the span before the line below */
+    .day-track { margin-top: 8px; margin-bottom: 10px; }
+    /* Centered, like the span above; low and high on a line of their own */
+    .day-info { justify-content: center; text-align: center; }
+    .day-info.is-wrapped > .level-dot ~ .extremes { margin-left: 0; }
+    /* A day's name over the strips: centered over its column, word and weekday stacked */
+    .strip.two-part-days { --row-day: 24px; }
+    .day.start { left: 50%; translate: -50% 0; padding-left: 0; height: auto; display: flex;
+                 flex-direction: column; align-items: center; text-align: center; }
+    .day.start .label-sep { display: none; }
+    .switch .label { display: none; }
+`;
+
 // Layout on an 8 px grid with HA's type scale. Every column has the same fixed rows (day,
 // label, graph with the cheapest chip floating in it, value, range, mark), so labels, bars,
 // prices and marks sit on one line across a strip, whatever a column contains
@@ -498,27 +524,8 @@ export const STYLE = `
   .day-info.is-wrapped > .level-dot ~ .extremes { margin-left: 14px; }
   .level-dot { display: inline-block; width: 8px; height: 8px; flex: none; margin-right: 6px; border-radius: 50%;
                vertical-align: 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
-  /* Narrow (e.g. half a section): name and reference on top, the span over the full width,
-     lowest and highest price at its ends below it */
-  @container card (max-width: 319px) {
-    .day-row { grid-template-columns: 1fr auto; row-gap: 4px;
-               grid-template-areas: "name mean" "track track" "info info"; }
-    /* No room under it here: right after the average, on its line */
-    .day-row.has-vs { grid-template-columns: 1fr auto auto;
-                      grid-template-areas: "name mean vs" "track track track" "info info info"; }
-    .day-row.has-vs .day-vs { align-self: center; }
-    /* Room for the median's pointer under the span before the line below */
-    .day-track { margin-top: 8px; margin-bottom: 10px; }
-    /* Centered, like the span above; low and high on a line of their own */
-    .day-info { justify-content: center; text-align: center; }
-    .day-info.is-wrapped > .level-dot ~ .extremes { margin-left: 0; }
-    /* A day's name over the strips: centered over its column, word and weekday stacked */
-    .strip.two-part-days { --row-day: 24px; }
-    .day.start { left: 50%; translate: -50% 0; padding-left: 0; height: auto; display: flex;
-                 flex-direction: column; align-items: center; text-align: center; }
-    .day.start .label-sep { display: none; }
-    .switch .label { display: none; }
-  }
+  @container card (max-width: 319px) { ${NARROW_CARD_STYLE} }
+  ${NO_CONTAINER_QUERIES} { ${NARROW_CARD_STYLE} }
   /* The days alone in a card wide enough (say tomorrow's on a dashboard): a size up, as in a
      column of their own beside the strips (see below); the rows spread over the card's height */
   @container card (min-width: 420px) {
@@ -910,6 +917,7 @@ export const STYLE = `
   @container card (max-width: 519px) {
     .now-span { display: none; }
   }
+  ${NO_CONTAINER_QUERIES} { .now-span { display: none; } }
 
   /* The now card: no padding of its own, each style brings what it needs */
   ha-card.is-now-card { padding: 0; overflow: hidden; }
@@ -949,6 +957,18 @@ export const STYLE = `
   .now-clock .dial-price small { display: block; margin: 0.5cqw 0 0; font-size: 4.4cqw; }
   .now-clock .dial-level { font-size: 4.4cqw; }
   .now-clock .dial-sub { font-size: 4.2cqw; }
+  /* Without cqw and cqh: the dial as high as its box, the text sized for a dial of about 200 px */
+  ${NO_CONTAINER_QUERIES} {
+    ha-card.is-fixed .dial { width: auto; height: 100%; max-width: 100%; }
+    .dial-center { gap: 2px; }
+    .dial-price { font-size: 30px; }
+    .dial-price small { margin-left: 3px; font-size: 11px; }
+    .dial-level { gap: 3px; font-size: 11px; }
+    .dial-sub, .dial-end { font-size: 10px; }
+    .now-clock .dial-price { font-size: 22px; }
+    .now-clock .dial-price small { margin: 1px 0 0; font-size: 9px; }
+    .now-clock .dial-level, .now-clock .dial-sub { font-size: 9px; }
+  }
   .now-clock svg text { font-family: inherit; }
   .now-verdict { flex: none; width: 100%; box-sizing: border-box; padding: 6px 10px; border-radius: 10px;
                  font-size: 13px; line-height: 18px; text-align: center; color: var(--secondary-text-color);
