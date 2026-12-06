@@ -3,7 +3,8 @@ Translation lookup for the integration's own strings.
 
 The standard strings in `translations/` come from Home Assistant's translation helper, which caches them and fills a
 key the requested language lacks with its English text. The strings Home Assistant's schema has no place for live in
-`custom_translations/`, which this module reads itself, in the executor, once per language.
+`custom_translations/`, which this module reads itself, in the executor, once per language, with the English
+strings beneath every other language so a lookup needs no fallback.
 
 Both are loaded by `async_load_translations()` (at setup and in the service actions that write labels) and then read
 synchronously with `get_translation()`, so entities and formatters never wait for a file.
@@ -31,18 +32,16 @@ _STANDARD_PREFIX = f"component.{DOMAIN}."
 # Per language: standard strings flattened to "<category>.<key>...", as Home Assistant returns them
 _STANDARD_CACHE: dict[str, dict[str, str]] = {}
 
-# Per language: the nested content of custom_translations/<language>.json
+# Per language: the nested content of custom_translations/<language>.json, laid over the English one
 _CUSTOM_CACHE: dict[str, dict] = {}
 
 
-def _read_custom_file(directory: Path, language: str) -> dict:
-    """Read a language file from the directory, falling back to English; runs in the executor."""
-    file_path = directory / f"{language}.json"
+def _read_custom_file(language: str) -> dict:
+    """Read the custom translations of one language, empty when there is no file; runs in the executor."""
+    file_path = CUSTOM_TRANSLATIONS_DIR / f"{language}.json"
     if not file_path.exists():
-        file_path = directory / "en.json"
-        if not file_path.exists():
-            LOGGER.debug("No translations found at %s", file_path)
-            return {}
+        LOGGER.debug("No translations found at %s", file_path)
+        return {}
     try:
         translations = json.loads(file_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
@@ -54,16 +53,27 @@ def _read_custom_file(directory: Path, language: str) -> dict:
     return translations
 
 
-async def async_load_custom_translations(hass: HomeAssistant, language: str) -> dict:
-    """Return the custom translations of a language, reading the file in the executor on first use."""
-    if language not in _CUSTOM_CACHE:
-        _CUSTOM_CACHE[language] = await hass.async_add_executor_job(
-            _read_custom_file, CUSTOM_TRANSLATIONS_DIR, language
-        )
-    return _CUSTOM_CACHE[language]
+def _merge(base: dict, overlay: dict) -> dict:
+    """Return ``base`` with every value ``overlay`` sets laid over it, section by section."""
+    merged = dict(base)
+    for key, value in overlay.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merge(merged[key], value)
+        elif value is not None:
+            merged[key] = value
+    return merged
 
 
-async def async_load_standard_translations(hass: HomeAssistant, language: str) -> dict[str, str]:
+def _read_custom_files(languages: Sequence[str]) -> dict[str, dict]:
+    """Read the custom translations of each language with English beneath it; runs in the executor."""
+    english = _read_custom_file("en")
+    return {
+        language: english if language == "en" else _merge(english, _read_custom_file(language))
+        for language in languages
+    }
+
+
+async def _async_load_standard_translations(hass: HomeAssistant, language: str) -> None:
     """
     Copy the standard strings of a language from Home Assistant's translation cache.
 
@@ -75,14 +85,16 @@ async def async_load_standard_translations(hass: HomeAssistant, language: str) -
         translations = await async_get_translations(hass, language, category, {DOMAIN})
         strings.update({key.removeprefix(_STANDARD_PREFIX): value for key, value in translations.items()})
     _STANDARD_CACHE[language] = strings
-    return strings
 
 
 async def async_load_translations(hass: HomeAssistant, language: str) -> None:
-    """Load the standard and custom translations of a language and of English into the caches."""
-    for lang in dict.fromkeys(("en", language)):
-        await async_load_standard_translations(hass, lang)
-        await async_load_custom_translations(hass, lang)
+    """Load the standard and custom translations of a language and of English, unless they are cached already."""
+    missing = [lang for lang in dict.fromkeys(("en", language)) if lang not in _CUSTOM_CACHE]
+    if not missing:
+        return
+    for lang in missing:
+        await _async_load_standard_translations(hass, lang)
+    _CUSTOM_CACHE.update(await hass.async_add_executor_job(_read_custom_files, missing))
 
 
 def _navigate_dict(d: dict, keys: Sequence[str]) -> Any:
@@ -95,22 +107,15 @@ def _navigate_dict(d: dict, keys: Sequence[str]) -> Any:
     return current
 
 
-def get_standard_translation(path: Sequence[str], language: str = "en") -> str | None:
-    """Get a cached standard string by path, falling back to English when the language was never loaded."""
-    key = ".".join(map(str, path))
+def _get_standard_translation(path: Sequence[str], language: str) -> str | None:
+    """Get a cached standard string by path, in English when the language was never loaded."""
     strings = _STANDARD_CACHE.get(language) or _STANDARD_CACHE.get("en", {})
-    return strings.get(key)
+    return strings.get(".".join(map(str, path)))
 
 
 def get_custom_translation(path: Sequence[str], language: str = "en") -> Any:
-    """Get a value by path from the cached custom translations only, falling back to English."""
-    if language in _CUSTOM_CACHE:
-        result = _navigate_dict(_CUSTOM_CACHE[language], path)
-        if result is not None:
-            return result
-    if language != "en" and "en" in _CUSTOM_CACHE:
-        return _navigate_dict(_CUSTOM_CACHE["en"], path)
-    return None
+    """Get a value by path from the cached custom translations only, in English when the language was never loaded."""
+    return _navigate_dict(_CUSTOM_CACHE.get(language) or _CUSTOM_CACHE.get("en", {}), path)
 
 
 def get_translation(path: Sequence[str], language: str = "en") -> Any:
@@ -127,7 +132,7 @@ def get_translation(path: Sequence[str], language: str = "en") -> Any:
         The translation value if found in a cache, None otherwise
 
     """
-    result = get_standard_translation(path, language)
+    result = _get_standard_translation(path, language)
     if result is None:
         result = get_custom_translation(path, language)
     if result is None:
@@ -136,27 +141,9 @@ def get_translation(path: Sequence[str], language: str = "en") -> Any:
 
 
 async def async_get_translation(hass: HomeAssistant, path: Sequence[str], language: str = "en") -> Any:
-    """
-    Get a translation value by path, loading what it needs.
-
-    Standard strings are asked from Home Assistant's translation helper, then the custom translations are read.
-
-    Args:
-        hass: HomeAssistant instance
-        path: A sequence of keys defining the path to the translation value
-        language: The language code (defaults to English)
-
-    Returns:
-        The translation value if found, None otherwise
-
-    """
-    if path:
-        standard = await async_get_translations(hass, language, str(path[0]), {DOMAIN})
-        if (value := standard.get(_STANDARD_PREFIX + ".".join(map(str, path)))) is not None:
-            return value
-    await async_load_custom_translations(hass, "en")
-    await async_load_custom_translations(hass, language)
-    return get_custom_translation(path, language)
+    """Get a translation value by path like get_translation(), loading the language first if it is not cached."""
+    await async_load_translations(hass, language)
+    return get_translation(path, language)
 
 
 def _entity_field(entity_data: Any, field: str) -> str | None:

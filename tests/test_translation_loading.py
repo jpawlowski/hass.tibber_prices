@@ -20,15 +20,28 @@ def empty_caches() -> Iterator[None]:
         yield
 
 
-async def test_custom_files_are_read_in_the_executor(hass: HomeAssistant) -> None:
-    """The custom file check and read run in an executor job once per language, then come from the cache."""
+async def test_custom_files_are_read_in_one_executor_job(hass: HomeAssistant) -> None:
+    """English and the language are read in a single executor job, and a cached language is not read again."""
     with patch.object(hass, "async_add_executor_job", wraps=hass.async_add_executor_job) as executor:
-        custom = await translations.async_load_custom_translations(hass, "de")
-        await translations.async_load_custom_translations(hass, "de")
+        await translations.async_load_translations(hass, "de")
+        await translations.async_load_translations(hass, "de")
+        await translations.async_get_translation(hass, ["time_units"], "de")
 
-    assert executor.call_count == 1
-    assert custom
-    assert translations.get_custom_translation(["time_units"], "de") == custom["time_units"]
+    custom_reads = [call for call in executor.call_args_list if call.args[0] is translations._read_custom_files]  # noqa: SLF001 - Tells this module's reads from Home Assistant's own.
+    assert len(custom_reads) == 1
+    assert translations.get_custom_translation(["time_units"], "de")
+
+
+async def test_english_fills_what_a_custom_language_lacks(hass: HomeAssistant, tmp_path: Path) -> None:
+    """A key the language file lacks reads the English text, also inside a section the language has."""
+    (tmp_path / "en.json").write_text('{"section": {"a": "A", "b": "B"}, "only_en": "E"}', encoding="utf-8")
+    (tmp_path / "de.json").write_text('{"section": {"a": "Ä"}}', encoding="utf-8")
+
+    with patch.object(translations, "CUSTOM_TRANSLATIONS_DIR", tmp_path):
+        await translations.async_load_translations(hass, "de")
+
+    assert translations.get_custom_translation(["section"], "de") == {"a": "Ä", "b": "B"}
+    assert translations.get_custom_translation(["only_en"], "de") == "E"
 
 
 @pytest.mark.parametrize(
@@ -69,7 +82,9 @@ async def test_an_unknown_custom_language_falls_back_to_english(hass: HomeAssist
     (tmp_path / "en.json").write_text('{"greeting": "hello"}', encoding="utf-8")
 
     with patch.object(translations, "CUSTOM_TRANSLATIONS_DIR", tmp_path):
-        assert await translations.async_load_custom_translations(hass, "xx") == {"greeting": "hello"}
+        await translations.async_load_translations(hass, "xx")
+
+    assert translations.get_custom_translation(["greeting"], "xx") == "hello"
 
 
 @pytest.mark.parametrize(
@@ -87,11 +102,15 @@ async def test_an_unreadable_file_gives_no_translations(
     (tmp_path / "en.json").write_bytes(content)
 
     with patch.object(translations, "CUSTOM_TRANSLATIONS_DIR", tmp_path):
-        assert await translations.async_load_custom_translations(hass, "en") == {}
+        await translations.async_load_translations(hass, "en")
+
+    assert translations.get_custom_translation(["attribution"], "en") is None
     assert message in caplog.text
 
 
 async def test_no_file_at_all_gives_no_translations(hass: HomeAssistant, tmp_path: Path) -> None:
     """A directory without even an English file gives empty translations."""
     with patch.object(translations, "CUSTOM_TRANSLATIONS_DIR", tmp_path):
-        assert await translations.async_load_custom_translations(hass, "de") == {}
+        await translations.async_load_translations(hass, "de")
+
+    assert translations.get_custom_translation(["attribution"], "de") is None
