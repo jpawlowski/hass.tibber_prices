@@ -7,7 +7,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import get_attribution
 from .coordinator import TibberPricesDataUpdateCoordinator
-from .device import build_device_info
+from .device import build_device_info, entity_unique_id
 from .utils.attribute_specs import declared_keys, excluded_keys, report_undeclared
 
 if TYPE_CHECKING:
@@ -27,6 +27,8 @@ class TibberPricesEntity(CoordinatorEntity[TibberPricesDataUpdateCoordinator]):
         self,
         coordinator: TibberPricesDataUpdateCoordinator,
         subentry: ConfigSubentry | None = None,
+        *,
+        entity_description: EntityDescription | None = None,
     ) -> None:
         """
         Initialize.
@@ -37,16 +39,26 @@ class TibberPricesEntity(CoordinatorEntity[TibberPricesDataUpdateCoordinator]):
                 gets its own device; the platform must additionally pass
                 `config_subentry_id` to async_add_entities so Home Assistant
                 files that device under the subentry.
+            entity_description: Description of this entity. When given, the
+                unique ID is built from its key, on `_unique_id_base()`.
 
         """
         super().__init__(coordinator)
 
         self.subentry = subentry
 
+        if entity_description is not None:
+            self.entity_description = entity_description
+            self._attr_unique_id = entity_unique_id(self._unique_id_base(), entity_description.key, subentry)
+
         self._attr_attribution = get_attribution(coordinator.hass.config.language or "en")
 
         # Device info is shared across all platforms - see device.py
         self._attr_device_info = build_device_info(coordinator, subentry)
+
+    def _unique_id_base(self) -> str:
+        """Return the prefix of this entity's unique ID: the config entry ID."""
+        return self.coordinator.config_entry.entry_id
 
     @cached_property
     def _declared_attribute_keys(self) -> frozenset[str]:

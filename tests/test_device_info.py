@@ -308,7 +308,9 @@ def test_all_platforms_share_one_device() -> None:
     """
     from custom_components.tibber_prices.entity import TibberPricesEntity  # noqa: PLC0415
     from custom_components.tibber_prices.number.core import TibberPricesConfigNumber  # noqa: PLC0415
+    from custom_components.tibber_prices.number.definitions import NUMBER_ENTITY_DESCRIPTIONS  # noqa: PLC0415
     from custom_components.tibber_prices.switch.core import TibberPricesConfigSwitch  # noqa: PLC0415
+    from custom_components.tibber_prices.switch.definitions import SWITCH_ENTITY_DESCRIPTIONS  # noqa: PLC0415
 
     coordinator = _make_coordinator(
         entry_data={
@@ -317,19 +319,13 @@ def test_all_platforms_share_one_device() -> None:
         }
     )
 
-    number = TibberPricesConfigNumber.__new__(TibberPricesConfigNumber)
-    switch = TibberPricesConfigSwitch.__new__(TibberPricesConfigSwitch)
-    number.coordinator = coordinator
-    switch.coordinator = coordinator
-    number.subentry = None
-    switch.subentry = None
-    number._setup_device_info()  # noqa: SLF001
-    switch._setup_device_info()  # noqa: SLF001
+    number = TibberPricesConfigNumber(coordinator, NUMBER_ENTITY_DESCRIPTIONS[0])
+    switch = TibberPricesConfigSwitch(coordinator, SWITCH_ENTITY_DESCRIPTIONS[0])
 
     entity = TibberPricesEntity(coordinator)
 
-    assert entity.device_info == number._attr_device_info  # noqa: SLF001
-    assert entity.device_info == switch._attr_device_info  # noqa: SLF001
+    assert entity.device_info == number.device_info
+    assert entity.device_info == switch.device_info
     assert entity.device_info == build_device_info(coordinator)
 
 

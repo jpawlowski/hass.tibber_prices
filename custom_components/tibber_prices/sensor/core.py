@@ -19,7 +19,6 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.coordinator import MINUTE_UPDATE_ENTITY_KEYS, TIME_SENSITIVE_ENTITY_KEYS
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.device import entity_unique_id
 from custom_components.tibber_prices.entity import TibberPricesEntity
 from custom_components.tibber_prices.entity_utils import add_icon_color_attribute, get_price_value
 from custom_components.tibber_prices.entity_utils.icons import (
@@ -105,10 +104,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         subentry: ConfigSubentry | None = None,
     ) -> None:
         """Initialize the sensor class."""
-        super().__init__(coordinator, subentry)
-        self.entity_description = entity_description
-        self._attr_unique_id = entity_unique_id(coordinator.config_entry.entry_id, entity_description.key, subentry)
-        self._attr_has_entity_name = True
+        super().__init__(coordinator, subentry, entity_description=entity_description)
         # Cached data for attributes (e.g., median values)
         self.cached_data: dict[str, Any] = {}
         # Instantiate calculators
