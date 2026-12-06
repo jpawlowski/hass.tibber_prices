@@ -153,7 +153,7 @@ Result: Continuous period 00:00-01:15 instead of split periods
 
 </details>
 
-**How it works:** The algorithm looks at 3 intervals before and after each price point, calculates an expected trend, and flags prices that deviate significantly. On flat days (low price variation), smoothing is more conservative; on volatile days, it's more aggressive. Daily minimum and maximum prices are never smoothed — they serve as reference points for period detection.
+**How it works:** The algorithm looks at 3 intervals before and after each price point, calculates an expected trend, and flags prices that deviate significantly. On flat days (low price variation), smoothing is more conservative; on volatile days, it's more aggressive. Only spikes against the period's direction are smoothed: an expensive interval inside a cheap period, or a cheap interval inside a peak. A cheaper interval in a best price period, or a more expensive one in a peak, already belongs there and is left alone. Daily minimum and maximum prices are never smoothed — they serve as reference points for period detection.
 
 **Important:**
 -   Original prices are always preserved in all statistics (min/max/avg show real values)

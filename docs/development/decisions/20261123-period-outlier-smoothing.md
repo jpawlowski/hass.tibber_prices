@@ -1,7 +1,7 @@
 ---
 id: 20261123-period-outlier-smoothing
-status: accepted
-rule: .agents/instructions/tibber.periods.instructions.md
+status: superseded
+superseded-by: 20261206-period-outlier-smoothing-direction
 migrated-from:
   - docs/developer/docs/period-calculation-theory.md
   - AGENTS.md@0f00a56

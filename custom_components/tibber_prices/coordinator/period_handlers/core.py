@@ -143,7 +143,7 @@ def calculate_periods(
     # Step 2.5: Filter price outliers (smoothing for period formation only)
     # This runs BEFORE period formation to prevent isolated price spikes
     # from breaking up otherwise continuous periods
-    all_prices_smoothed = filter_price_outliers(all_prices_sorted)
+    all_prices_smoothed = filter_price_outliers(all_prices_sorted, reverse_sort=reverse_sort)
 
     # Step 3: Build periods
     price_context = {
