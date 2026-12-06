@@ -103,7 +103,7 @@ class TibberPricesIntervalPool:
     - Debounced auto-save to prevent excessive I/O
 
     Example:
-        manager = TibberPricesIntervalPool(home_id="abc123", hass=hass, entry_id=entry.entry_id)
+        manager = TibberPricesIntervalPool(home_id="abc123", hass=hass, entry_id=entry.entry_id, config_entry=entry)
         intervals = await manager.get_intervals(
             api_client=client,
             user_data=data,

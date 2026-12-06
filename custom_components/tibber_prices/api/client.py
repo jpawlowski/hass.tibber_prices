@@ -45,7 +45,9 @@ def extract_home_timezones(user_data: dict[str, Any]) -> dict[str, str]:
             home_timezones[home_id] = timezone
             _LOGGER_API_DETAILS.debug("Extracted timezone %s for home %s", timezone, partial_redact(home_id))
         elif home_id:
-            _LOGGER.warning("Home %s has no timezone in user data, will use fallback", partial_redact(home_id))
+            _LOGGER_API_DETAILS.debug(
+                "Home %s has no timezone in user data, will use fallback", partial_redact(home_id)
+            )
 
     return home_timezones
 

@@ -1276,7 +1276,11 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             user_data = await self._price_data_manager.refresh_user_data(self.time.now())
         except TibberPricesApiClientError:
             return False
-        self._log("info", "User data refreshed successfully - found %d home(s)", len(user_data.get("homes", [])))
+        self._log(
+            "info",
+            "User data refreshed successfully - found %d home(s)",
+            len(user_data.get("viewer", {}).get("homes", [])),
+        )
         await self._store_cache()
         return True
 

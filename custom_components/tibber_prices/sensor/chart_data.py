@@ -37,13 +37,13 @@ def build_chart_response(
     Build the get_chartdata response a chart sensor shows.
 
     Returns:
-        (response, None) on success, (None, error_message) when the parameters are invalid or
-        the response cannot be built.
+        (response, None) on success, (None, error_message) when the parameters are invalid, the
+        coordinator data has an unexpected shape, or the response cannot be built.
 
     """
     try:
         response = build_chartdata_response(hass, validate_chartdata_params(params))
-    except (HomeAssistantError, probatio.Invalid) as err:
+    except (HomeAssistantError, probatio.Invalid, KeyError, TypeError, ValueError) as err:
         coordinator.logger.error("Chart sensor could not build its data: %s", err)
         return None, str(err)
     else:

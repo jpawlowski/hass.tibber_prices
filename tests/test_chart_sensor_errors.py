@@ -3,6 +3,7 @@
 import logging
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -87,3 +88,16 @@ async def test_chart_metadata_ready_with_default_config(hass: HomeAssistant) -> 
     assert response is not None
     assert "data" not in response
     assert get_chart_metadata_state(response, error) == "ready"
+
+
+@pytest.mark.parametrize("error", [KeyError("startsAt"), TypeError("bad interval"), ValueError("bad price")])
+async def test_chart_data_reports_unexpected_data_shape_as_error(hass: HomeAssistant, error: Exception) -> None:
+    """Coordinator data the builder cannot read gives the error state instead of escaping the refresh task."""
+    entry = _loaded_entry(hass)
+    coordinator = entry.runtime_data.coordinator
+
+    with patch("custom_components.tibber_prices.sensor.chart_data.build_chartdata_response", side_effect=error):
+        response, message = build_chart_response(hass, coordinator, chart_data_params(hass, entry))
+
+    assert response is None
+    assert get_chart_data_state(response, message) == "error"

@@ -438,3 +438,18 @@ def test_config_flow_accepts_future_subscription_without_status() -> None:
     home = {"currentSubscription": {"status": None, "validFrom": "2099-01-01T00:00:00+01:00"}}
     assert TibberPricesConfigFlowHandler._get_subscription_status(home) == "future"  # noqa: SLF001
     assert TibberPricesConfigFlowHandler._get_subscription_status({"currentSubscription": {"status": None}}) == "none"  # noqa: SLF001
+
+
+@pytest.mark.unit
+async def test_rate_limit_without_cache_reaches_the_coordinator_unchanged() -> None:
+    """Without a cached copy a rate limit keeps its type and retry_after, so the repair issue counts it."""
+    from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientRateLimitError  # noqa: PLC0415 - matches this module's other review follow-ups
+
+    manager = _manager()
+    error = TibberPricesApiClientRateLimitError(retry_after=60)
+    manager.api.async_get_viewer_details = AsyncMock(side_effect=error)
+
+    with pytest.raises(TibberPricesApiClientRateLimitError) as raised:
+        await manager._ensure_user_data(NOW)  # noqa: SLF001
+
+    assert raised.value is error
