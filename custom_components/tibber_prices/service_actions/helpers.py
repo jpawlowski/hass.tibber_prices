@@ -23,7 +23,7 @@ Functions:
 from dataclasses import dataclass
 from datetime import datetime, time as dt_time, timedelta
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NoReturn
 
 from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientAuthenticationError,
@@ -426,6 +426,12 @@ def get_entry_and_data(hass: HomeAssistant, entry_id: str) -> tuple[Any, Any, di
     return entry, coordinator, coordinator.data or {}
 
 
+def raise_token_rejected(hass: HomeAssistant, entry: ConfigEntry, err: Exception) -> NoReturn:
+    """Start reauth for the entry and tell the caller of the action that Tibber rejected the token."""
+    entry.async_start_reauth(hass)
+    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_access_token") from err
+
+
 async def async_fetch_service_intervals(
     coordinator: TibberPricesDataUpdateCoordinator,
     *,
@@ -481,8 +487,7 @@ async def async_fetch_service_intervals(
     try:
         intervals, _api_called = await coordinator.async_get_intervals(start_time, end_time)
     except TibberPricesApiClientAuthenticationError as err:
-        coordinator.config_entry.async_start_reauth(coordinator.hass)
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_access_token") from err
+        raise_token_rejected(coordinator.hass, coordinator.config_entry, err)
     except TibberPricesApiClientTransientError as err:
         _LOGGER.warning(
             "%s: price data unavailable (%s) - returning empty result so sensors stay unaffected",

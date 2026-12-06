@@ -137,11 +137,20 @@ def get_tomorrow_status(
         "partial" in between.
 
     """
-    tomorrow_intervals = get_intervals_for_day_offsets(coordinator_data, [1], reference_time=time.now())
-    if not tomorrow_intervals:
-        return "none"
+    return get_tomorrow_coverage(coordinator_data, time=time)[1]
+
+
+def get_tomorrow_coverage(
+    coordinator_data: dict[str, Any] | None,
+    *,
+    time: TibberPricesTimeService,
+) -> tuple[int, Literal["none", "partial", "full"]]:
+    """Count tomorrow's intervals and tell what share of the day they cover, as `get_tomorrow_status` does."""
+    count = len(get_intervals_for_day_offsets(coordinator_data, [1], reference_time=time.now()))
+    if not count:
+        return 0, "none"
     expected = time.get_expected_intervals_for_day(time.get_local_date(offset_days=1))
-    return "full" if len(tomorrow_intervals) >= expected else "partial"
+    return count, "full" if count >= expected else "partial"
 
 
 def parse_all_timestamps(price_data: dict[str, Any], *, time: TibberPricesTimeService) -> dict[str, Any]:

@@ -20,10 +20,9 @@ from typing import TYPE_CHECKING, Any, Final
 import probatio
 
 from custom_components.tibber_prices.api import TibberPricesApiClientAuthenticationError
-from custom_components.tibber_prices.const import DOMAIN
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError
 
-from .helpers import get_entry_and_data
+from .helpers import get_entry_and_data, raise_token_rejected
 
 if TYPE_CHECKING:
     from homeassistant.core import ServiceCall
@@ -75,8 +74,7 @@ async def handle_refresh_user_data(call: ServiceCall) -> dict[str, Any]:
     try:
         updated = await coordinator.refresh_user_data()
     except TibberPricesApiClientAuthenticationError as ex:
-        entry.async_start_reauth(hass)
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_access_token") from ex
+        raise_token_rejected(hass, entry, ex)
     else:
         if updated:
             user_profile = coordinator.get_user_profile()
