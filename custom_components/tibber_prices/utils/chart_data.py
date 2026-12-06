@@ -291,7 +291,7 @@ ATTR_VIEW: Final = "view_id"
 CHARTDATA_SERVICE_SCHEMA: Final = probatio.Schema(
     {
         probatio.Optional(ATTR_ENTRY_ID, default=""): str,
-        probatio.Optional("view_id", default=""): str,
+        probatio.Optional(ATTR_VIEW, default=""): str,
         probatio.Optional(ATTR_DAY): probatio.All(
             probatio.Coerce(list), [probatio.In(["yesterday", "today", "tomorrow"])]
         ),
@@ -365,9 +365,9 @@ def build_chartdata_response(  # noqa: C901 - one branch per output format and n
     resolved_refs: dict[str, dict[str, str | None]] | None = None,
 ) -> dict[str, Any]:
     """
-    Return price data in chart-friendly format.
+    Return price data in chart-friendly format, for the get_chartdata action and the chart sensors.
 
-    This service exports Tibber price data in customizable formats for chart visualization.
+    Exports Tibber price data in customizable formats for chart visualization.
     Supports both 15-minute intervals and hourly aggregation, with optional filtering by
     price level, rating level, or period (best_price/peak_price).
 

@@ -40,7 +40,7 @@ async def test_chart_data_ready_with_default_config(hass: HomeAssistant) -> None
     """No YAML settings: the schema's defaults apply and the sensor becomes ready."""
     entry = _loaded_entry(hass)
 
-    response, error = build_chart_response(entry.runtime_data.coordinator, chart_data_params(hass, entry))
+    response, error = build_chart_response(entry.runtime_data.coordinator, chart_data_params(hass))
 
     assert error is None
     assert response == {"data": []}
@@ -60,7 +60,7 @@ async def test_chart_data_reports_invalid_config_as_error(hass: HomeAssistant, c
     entry = _loaded_entry(hass)
     _set_config(hass, DATA_CHART_CONFIG, config)
 
-    response, error = build_chart_response(entry.runtime_data.coordinator, chart_data_params(hass, entry))
+    response, error = build_chart_response(entry.runtime_data.coordinator, chart_data_params(hass))
 
     assert response is None
     assert error
@@ -88,7 +88,7 @@ async def test_chart_sensor_shows_its_own_coordinator(hass: HomeAssistant, senso
         "view": _coordinator(entry, now - timedelta(days=7), 0.10),
     }
 
-    response, error = build_chart_response(coordinators[sensor_of], chart_data_params(hass, entry))  # type: ignore[arg-type] - Test stub.
+    response, error = build_chart_response(coordinators[sensor_of], chart_data_params(hass))  # type: ignore[arg-type] - Test stub.
 
     assert error is None
     assert response is not None
@@ -114,7 +114,7 @@ async def test_chart_data_reports_unexpected_data_shape_as_error(hass: HomeAssis
     coordinator = entry.runtime_data.coordinator
 
     with patch("custom_components.tibber_prices.sensor.chart_data.build_chartdata_response", side_effect=error):
-        response, message = build_chart_response(coordinator, chart_data_params(hass, entry))
+        response, message = build_chart_response(coordinator, chart_data_params(hass))
 
     assert response is None
     assert get_chart_data_state(response, message) == "error"

@@ -12,15 +12,13 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
-    from custom_components.tibber_prices.data import TibberPricesConfigEntry
     from homeassistant.core import HomeAssistant
 
 
-def chart_data_params(hass: HomeAssistant, config_entry: TibberPricesConfigEntry) -> dict[str, Any]:
+def chart_data_params(hass: HomeAssistant) -> dict[str, Any]:
     """Return the get_chartdata parameters of the chart_data_export sensor, with any deprecated chart_export settings."""
     return {
         **hass.data.get(DOMAIN, {}).get(DATA_CHART_CONFIG, {}),
-        "entry_id": config_entry.entry_id,
         "metadata": "none",
     }
 
@@ -32,8 +30,8 @@ def build_chart_response(
     """
     Build the get_chartdata response a chart sensor shows, from the sensor's own coordinator.
 
-    The coordinator decides whose data is shown, not the entry_id in the parameters: a time-travel view's
-    chart sensor shows the view, and the entry does not have to be loaded yet.
+    The coordinator decides whose data is shown: a time-travel view's chart sensor shows the view, and the
+    entry does not have to be loaded yet.
 
     Returns:
         (response, None) on success, (None, error_message) when the parameters are invalid, the

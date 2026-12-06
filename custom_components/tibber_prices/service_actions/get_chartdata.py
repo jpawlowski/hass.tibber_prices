@@ -12,20 +12,13 @@ Response: JSON with chart-ready data
 
 from typing import TYPE_CHECKING, Any, Final
 
-from custom_components.tibber_prices.utils.chart_data import (
-    ATTR_ENTRY_ID,
-    ATTR_VIEW,
-    CHARTDATA_SERVICE_SCHEMA,
-    build_chartdata_response,
-)
+from custom_components.tibber_prices.utils.chart_data import ATTR_ENTRY_ID, ATTR_VIEW, build_chartdata_response
 from custom_components.tibber_prices.utils.entity_resolver import resolve_entity_references
 
 from .helpers import resolve_service_target
 
 if TYPE_CHECKING:
     from homeassistant.core import ServiceCall
-
-__all__ = ["CHARTDATA_SERVICE_NAME", "CHARTDATA_SERVICE_SCHEMA", "handle_chartdata"]
 
 CHARTDATA_SERVICE_NAME: Final = "get_chartdata"
 

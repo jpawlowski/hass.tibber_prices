@@ -1028,9 +1028,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
 
     async def _refresh_chart_data(self) -> None:
         """Rebuild the chart data from this sensor's own coordinator."""
-        response, error = build_chart_response(
-            self.coordinator, chart_data_params(self.hass, self.coordinator.config_entry)
-        )
+        response, error = build_chart_response(self.coordinator, chart_data_params(self.hass))
         self._chart_data_response = response
         time = self.coordinator.time
         self._chart_data_last_update = time.now()

@@ -11,6 +11,7 @@ import os
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.const import DOMAIN
+from custom_components.tibber_prices.utils.chart_data import CHARTDATA_SERVICE_SCHEMA
 from homeassistant.core import SupportsResponse, callback
 
 from .find_cheapest_block import (
@@ -39,7 +40,7 @@ from .find_most_expensive_hours import (
     handle_find_most_expensive_hours,
 )
 from .get_apexcharts_yaml import APEXCHARTS_SERVICE_SCHEMA, APEXCHARTS_YAML_SERVICE_NAME, handle_apexcharts_yaml
-from .get_chartdata import CHARTDATA_SERVICE_NAME, CHARTDATA_SERVICE_SCHEMA, handle_chartdata
+from .get_chartdata import CHARTDATA_SERVICE_NAME, handle_chartdata
 from .get_dashboard_yaml import DASHBOARD_SERVICE_SCHEMA, DASHBOARD_YAML_SERVICE_NAME, handle_dashboard_yaml
 from .get_price import GET_PRICE_SERVICE_NAME, GET_PRICE_SERVICE_SCHEMA, handle_get_price
 from .plan_charging import PLAN_CHARGING_SERVICE_NAME, PLAN_CHARGING_SERVICE_SCHEMA, handle_plan_charging
