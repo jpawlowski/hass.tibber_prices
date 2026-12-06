@@ -90,6 +90,9 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
             except TibberPricesCannotConnectError as exception:
                 LOGGER.error(exception)
                 _errors["base"] = "connection"
+            except Exception:
+                LOGGER.exception("Unexpected exception")
+                _errors["base"] = "unknown"
             else:
                 home_id = reauth_entry.data.get("home_id")
                 accessible_home_ids = {home["id"] for home in viewer.get("homes", [])}
@@ -219,6 +222,9 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
             except TibberPricesCannotConnectError as exception:
                 LOGGER.error(exception)
                 _errors["base"] = "connection"
+            except Exception:
+                LOGGER.exception("Unexpected exception")
+                _errors["base"] = "unknown"
             else:
                 user_id = viewer.get("userId", None)
                 user_name = viewer.get("name") or user_id or "Unknown User"

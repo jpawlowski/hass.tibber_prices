@@ -85,13 +85,6 @@ async def test_user_flow_recovers_after_an_api_error(hass: HomeAssistant, mock_a
 
 
 @pytest.mark.integration
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Deviation: async_step_new_token catches only the two validation errors, so any other exception escapes the "
-        "flow instead of the 'unknown' error Home Assistant's config flow rules ask for"
-    ),
-)
 async def test_user_flow_turns_an_unexpected_error_into_unknown(hass: HomeAssistant, mock_api: AsyncMock) -> None:
     """An exception nobody planned for keeps the user on the token form with the 'unknown' error."""
     mock_api.side_effect = RuntimeError("boom")
@@ -176,7 +169,9 @@ async def test_reauth_stores_the_new_token_and_reloads_the_entry(
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize(("error", "expected"), API_ERRORS)
+@pytest.mark.parametrize(
+    ("error", "expected"), [*API_ERRORS, pytest.param(RuntimeError("boom"), "unknown", id="unexpected-error")]
+)
 async def test_reauth_shows_api_errors_and_keeps_the_old_token(
     hass: HomeAssistant, config_entry: MockConfigEntry, mock_api: AsyncMock, error: Exception, expected: str
 ) -> None:
