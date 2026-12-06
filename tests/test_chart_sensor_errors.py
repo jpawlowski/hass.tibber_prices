@@ -8,11 +8,12 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tibber_prices.const import DATA_CHART_CONFIG, DOMAIN
-from custom_components.tibber_prices.sensor.chart_data import call_chartdata_service_async, get_chart_data_state
-from custom_components.tibber_prices.sensor.chart_metadata import (
-    call_chartdata_service_for_metadata_async,
-    get_chart_metadata_state,
+from custom_components.tibber_prices.sensor.chart_data import (
+    build_chart_response,
+    chart_data_params,
+    get_chart_data_state,
 )
+from custom_components.tibber_prices.sensor.chart_metadata import chart_metadata_params, get_chart_metadata_state
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
@@ -36,7 +37,7 @@ async def test_chart_data_ready_with_default_config(hass: HomeAssistant) -> None
     """No YAML settings: the schema's defaults apply and the sensor becomes ready."""
     entry = _loaded_entry(hass)
 
-    response, error = await call_chartdata_service_async(hass, entry.runtime_data.coordinator, entry)
+    response, error = build_chart_response(hass, entry.runtime_data.coordinator, chart_data_params(hass, entry))
 
     assert error is None
     assert response == {"data": []}
@@ -56,7 +57,7 @@ async def test_chart_data_reports_invalid_config_as_error(hass: HomeAssistant, c
     entry = _loaded_entry(hass)
     _set_config(hass, DATA_CHART_CONFIG, config)
 
-    response, error = await call_chartdata_service_async(hass, entry.runtime_data.coordinator, entry)
+    response, error = build_chart_response(hass, entry.runtime_data.coordinator, chart_data_params(hass, entry))
 
     assert response is None
     assert error
@@ -69,7 +70,7 @@ async def test_chart_data_reports_unloaded_entry_as_error(hass: HomeAssistant) -
     entry.add_to_hass(hass)
     coordinator = SimpleNamespace(logger=_LOGGER)
 
-    response, error = await call_chartdata_service_async(hass, coordinator, entry)  # type: ignore[arg-type] - Test stub.
+    response, error = build_chart_response(hass, coordinator, chart_data_params(hass, entry))  # type: ignore[arg-type] - Test stub.
 
     assert response is None
     assert error
@@ -80,7 +81,7 @@ async def test_chart_metadata_ready_with_default_config(hass: HomeAssistant) -> 
     """The metadata sensor asks for metadata only and becomes ready."""
     entry = _loaded_entry(hass)
 
-    response, error = await call_chartdata_service_for_metadata_async(hass, entry.runtime_data.coordinator, entry)
+    response, error = build_chart_response(hass, entry.runtime_data.coordinator, chart_metadata_params(entry))
 
     assert error is None
     assert response is not None

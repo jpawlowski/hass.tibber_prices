@@ -1,6 +1,6 @@
 """Chart data export functionality for Tibber Prices sensors."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import probatio
 
@@ -19,30 +19,32 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 
-async def call_chartdata_service_async(
-    hass: HomeAssistant,
-    coordinator: TibberPricesDataUpdateCoordinator,
-    config_entry: TibberPricesConfigEntry,
-) -> tuple[dict | None, str | None]:
-    """
-    Build the get_chartdata response, with the deprecated chart_export settings if there are any.
-
-    Returns:
-        Tuple of (response, error_message).
-        If successful: (response_dict, None)
-        If failed: (None, error_string)
-
-    """
-    service_params = {
+def chart_data_params(hass: HomeAssistant, config_entry: TibberPricesConfigEntry) -> dict[str, Any]:
+    """Return the get_chartdata parameters of the chart_data_export sensor, with any deprecated chart_export settings."""
+    return {
         **hass.data.get(DOMAIN, {}).get(DATA_CHART_CONFIG, {}),
         "entry_id": config_entry.entry_id,
         "metadata": "none",
     }
 
+
+def build_chart_response(
+    hass: HomeAssistant,
+    coordinator: TibberPricesDataUpdateCoordinator,
+    params: dict[str, Any],
+) -> tuple[dict | None, str | None]:
+    """
+    Build the get_chartdata response a chart sensor shows.
+
+    Returns:
+        (response, None) on success, (None, error_message) when the parameters are invalid or
+        the response cannot be built.
+
+    """
     try:
-        response = build_chartdata_response(hass, validate_chartdata_params(service_params))
+        response = build_chartdata_response(hass, validate_chartdata_params(params))
     except (HomeAssistantError, probatio.Invalid) as err:
-        coordinator.logger.error("Chart data export failed: %s", err)
+        coordinator.logger.error("Chart sensor could not build its data: %s", err)
         return None, str(err)
     else:
         return response, None

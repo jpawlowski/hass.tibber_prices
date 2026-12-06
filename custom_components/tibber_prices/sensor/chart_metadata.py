@@ -1,52 +1,23 @@
 """Chart metadata export functionality for Tibber Prices sensors."""
 
-from typing import TYPE_CHECKING
-
-import probatio
+from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.const import CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_SUBUNIT
-from custom_components.tibber_prices.service_actions.get_chartdata import (
-    build_chartdata_response,
-    validate_chartdata_params,
-)
-from homeassistant.exceptions import HomeAssistantError
 
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
-    from homeassistant.core import HomeAssistant
 
 
-async def call_chartdata_service_for_metadata_async(
-    hass: HomeAssistant,
-    coordinator: TibberPricesDataUpdateCoordinator,
-    config_entry: TibberPricesConfigEntry,
-) -> tuple[dict | None, str | None]:
-    """
-    Build the metadata-only get_chartdata response.
-
-    Returns:
-        Tuple of (response, error_message).
-        If successful: (response_dict, None)
-        If failed: (None, error_string)
-
-    """
+def chart_metadata_params(config_entry: TibberPricesConfigEntry) -> dict[str, Any]:
+    """Return the get_chartdata parameters of the chart_metadata sensor: metadata only, in the display unit."""
     display_mode = config_entry.options.get(CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_SUBUNIT)
-    service_params = {
+    return {
         "entry_id": config_entry.entry_id,
         "metadata": "only",
         "subunit_currency": display_mode == DISPLAY_MODE_SUBUNIT,
     }
-
-    try:
-        response = build_chartdata_response(hass, validate_chartdata_params(service_params))
-    except (HomeAssistantError, probatio.Invalid) as err:
-        coordinator.logger.error("Chart metadata export failed: %s", err)
-        return None, str(err)
-    else:
-        return response, None
 
 
 def get_chart_metadata_state(

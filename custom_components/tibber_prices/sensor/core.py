@@ -54,12 +54,8 @@ from .calculators import (
     TibberPricesVolatilityCalculator,
     TibberPricesWindow24hCalculator,
 )
-from .chart_data import build_chart_data_attributes, call_chartdata_service_async, get_chart_data_state
-from .chart_metadata import (
-    build_chart_metadata_attributes,
-    call_chartdata_service_for_metadata_async,
-    get_chart_metadata_state,
-)
+from .chart_data import build_chart_data_attributes, build_chart_response, chart_data_params, get_chart_data_state
+from .chart_metadata import build_chart_metadata_attributes, chart_metadata_params, get_chart_metadata_state
 from .definitions import TibberPricesSensorDescription
 from .helpers import normalize_enum_state
 from .value_getters import get_value_getter_mapping
@@ -1035,10 +1031,8 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
 
     async def _refresh_chart_data(self) -> None:
         """Refresh chart data by calling get_chartdata service."""
-        response, error = await call_chartdata_service_async(
-            hass=self.hass,
-            coordinator=self.coordinator,
-            config_entry=self.coordinator.config_entry,
+        response, error = build_chart_response(
+            self.hass, self.coordinator, chart_data_params(self.hass, self.coordinator.config_entry)
         )
         self._chart_data_response = response
         time = self.coordinator.time
@@ -1069,10 +1063,8 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
 
     async def _refresh_chart_metadata(self) -> None:
         """Refresh chart metadata by calling get_chartdata service with metadata=only."""
-        response, error = await call_chartdata_service_for_metadata_async(
-            hass=self.hass,
-            coordinator=self.coordinator,
-            config_entry=self.coordinator.config_entry,
+        response, error = build_chart_response(
+            self.hass, self.coordinator, chart_metadata_params(self.coordinator.config_entry)
         )
         self._chart_metadata_response = response
         time = self.coordinator.time
