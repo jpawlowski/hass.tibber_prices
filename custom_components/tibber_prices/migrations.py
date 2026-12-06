@@ -21,6 +21,8 @@ from .const import CONF_CURRENCY_DISPLAY_MODE, DISPLAY_MODE_BASE, DOMAIN
 from .time_travel import entry_log_prefix
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
@@ -113,57 +115,20 @@ def _auto_migrate_entity_keys(
 
     Updates unique_ids for renamed entities while preserving entity_id
     and all user customizations (history, dashboard references, etc.).
+    Where the renamed entity already exists, the obsolete one is removed.
 
     Returns:
         List of (old_key, new_key, entity_id) tuples for migrated entities
 
     """
-    migrated: list[tuple[str, str, str]] = []
-
-    # Get all entities for this config entry (including its time-travel views)
-    entry_entities = er.async_entries_for_config_entry(ent_reg, entry.entry_id)
-
-    for entity_entry in entry_entities:
-        # Entities of a time-travel view carry the subentry in their unique_id
-        # (see entity_unique_id in entity_utils/device.py) - strip that too, so key renames reach
-        # the views as well and not just the live entities.
-        prefix = f"{entry.entry_id}_"
-        if entity_entry.config_subentry_id:
-            prefix = f"{prefix}{entity_entry.config_subentry_id}_"
-
-        if not entity_entry.unique_id.startswith(prefix):
-            continue
-
-        entity_key = entity_entry.unique_id[len(prefix) :]
-        if entity_key not in ENTITY_KEY_RENAMES:
-            continue
-
-        new_key = ENTITY_KEY_RENAMES[entity_key]
-        new_unique_id = f"{prefix}{new_key}"
-
-        # Check if new entity already exists (e.g., from a partial migration)
-        new_entity_id = ent_reg.async_get_entity_id(entity_entry.domain, DOMAIN, new_unique_id)
-
-        if new_entity_id:
-            # New entity already exists — remove the obsolete old one
-            _LOGGER.debug(
-                "Removing obsolete %s entity '%s' (an entity with key '%s' already exists)",
-                entity_entry.domain,
-                entity_key,
-                new_key,
-            )
-            ent_reg.async_remove(entity_entry.entity_id)
-        else:
-            # Migrate: update unique_id (preserves entity_id and history)
-            _LOGGER.debug("Migrating %s entity key '%s' → '%s'", entity_entry.domain, entity_key, new_key)
-            ent_reg.async_update_entity(
-                entity_entry.entity_id,
-                new_unique_id=new_unique_id,
-            )
-
-        migrated.append((entity_key, new_key, entity_entry.entity_id))
-
-    return migrated
+    return _rewrite_unique_ids(
+        ent_reg,
+        entry,
+        old_base=entry.entry_id,
+        new_base=entry.entry_id,
+        new_key=lambda _entity_entry, key: ENTITY_KEY_RENAMES.get(key),
+        remove_if_taken=True,
+    )
 
 
 @callback
@@ -180,26 +145,70 @@ def _migrate_config_entity_unique_ids(ent_reg: er.EntityRegistry, entry: ConfigE
     if not old_base or old_base == entry.entry_id:
         return
 
+    _rewrite_unique_ids(
+        ent_reg,
+        entry,
+        old_base=old_base,
+        new_base=entry.entry_id,
+        new_key=lambda entity_entry, key: key if entity_entry.domain in CONFIG_ENTITY_DOMAINS else None,
+        remove_if_taken=False,
+    )
+
+
+@callback
+def _rewrite_unique_ids(
+    ent_reg: er.EntityRegistry,
+    entry: ConfigEntry,
+    *,
+    old_base: str,
+    new_base: str,
+    new_key: Callable[[er.RegistryEntry, str], str | None],
+    remove_if_taken: bool,
+) -> list[tuple[str, str, str]]:
+    """
+    Move this entry's unique IDs from `{old_base}_{key}` to `{new_base}_{new key}`.
+
+    A time-travel view's entities keep their subentry between base and key (see entity_unique_id in
+    entity_utils/device.py), so the rewrite reaches the views as well. `new_key` returns the key an
+    entity moves to, or None to leave it alone. Where another entity already has the new unique ID,
+    the entity is removed if `remove_if_taken`, and otherwise left alone.
+
+    Returns:
+        (old_key, new_key, entity_id) for every entity moved or removed.
+
+    """
+    handled: list[tuple[str, str, str]] = []
     for entity_entry in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
-        if entity_entry.domain not in CONFIG_ENTITY_DOMAINS:
-            continue
         scope = f"{entity_entry.config_subentry_id}_" if entity_entry.config_subentry_id else ""
         old_prefix = f"{old_base}_{scope}"
         if not entity_entry.unique_id.startswith(old_prefix):
             continue
-
-        entity_key = entity_entry.unique_id[len(old_prefix) :]
-        new_unique_id = f"{entry.entry_id}_{scope}{entity_key}"
-        if ent_reg.async_get_entity_id(entity_entry.domain, DOMAIN, new_unique_id):
-            _LOGGER.debug(
-                "Not moving %s entity '%s' to the entry ID: another entity already has its unique ID",
-                entity_entry.domain,
-                entity_key,
-            )
+        key = entity_entry.unique_id[len(old_prefix) :]
+        target_key = new_key(entity_entry, key)
+        if target_key is None:
             continue
 
-        _LOGGER.debug("Moving %s entity '%s' to the entry ID", entity_entry.domain, entity_key)
-        ent_reg.async_update_entity(entity_entry.entity_id, new_unique_id=new_unique_id)
+        new_unique_id = f"{new_base}_{scope}{target_key}"
+        if ent_reg.async_get_entity_id(entity_entry.domain, DOMAIN, new_unique_id):
+            if not remove_if_taken:
+                _LOGGER.debug(
+                    "Not migrating %s entity '%s': another entity already has its new unique ID",
+                    entity_entry.domain,
+                    key,
+                )
+                continue
+            _LOGGER.debug(
+                "Removing obsolete %s entity '%s' (an entity with key '%s' already exists)",
+                entity_entry.domain,
+                key,
+                target_key,
+            )
+            ent_reg.async_remove(entity_entry.entity_id)
+        else:
+            _LOGGER.debug("Migrating %s entity key '%s' → '%s'", entity_entry.domain, key, target_key)
+            ent_reg.async_update_entity(entity_entry.entity_id, new_unique_id=new_unique_id)
+        handled.append((key, target_key, entity_entry.entity_id))
+    return handled
 
 
 def _notify(hass: HomeAssistant, entry: ConfigEntry, key: str) -> None:

@@ -126,3 +126,41 @@ async def test_an_entry_without_unique_id_is_left_alone(
     check_entity_migrations(hass, entry)
 
     assert _unique_ids(entity_registry, entry) == {number: f"{entry.entry_id}_{NUMBER_KEY}"}
+
+
+@pytest.mark.integration
+async def test_renamed_entity_keys_move_for_live_and_view_entities(
+    hass: HomeAssistant, entity_registry: er.EntityRegistry
+) -> None:
+    """A renamed key moves the unique ID of the live and the view entity and keeps their entity IDs."""
+    entry = _entry(hass)
+    live = _register(entity_registry, entry, "sensor", f"{entry.entry_id}_trend_change_in_minutes", "trend")
+    view = _register(
+        entity_registry,
+        entry,
+        "sensor",
+        f"{entry.entry_id}_{SUBENTRY_ID}_trend_change_in_minutes",
+        "view_trend",
+        SUBENTRY_ID,
+    )
+
+    check_entity_migrations(hass, entry)
+
+    assert _unique_ids(entity_registry, entry) == {
+        live: f"{entry.entry_id}_next_price_trend_change_in",
+        view: f"{entry.entry_id}_{SUBENTRY_ID}_next_price_trend_change_in",
+    }
+
+
+@pytest.mark.integration
+async def test_renamed_entity_key_removes_the_old_entity_when_the_new_one_exists(
+    hass: HomeAssistant, entity_registry: er.EntityRegistry
+) -> None:
+    """Where the entity under the new key already exists, the obsolete one is removed."""
+    entry = _entry(hass)
+    _register(entity_registry, entry, "sensor", f"{entry.entry_id}_trend_change_in_minutes", "old_trend")
+    new = _register(entity_registry, entry, "sensor", f"{entry.entry_id}_next_price_trend_change_in", "new_trend")
+
+    check_entity_migrations(hass, entry)
+
+    assert _unique_ids(entity_registry, entry) == {new: f"{entry.entry_id}_next_price_trend_change_in"}
