@@ -25,11 +25,14 @@ from datetime import datetime, time as dt_time, timedelta
 import logging
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientTransientError
+from custom_components.tibber_prices.api.exceptions import (
+    TibberPricesApiClientAuthenticationError,
+    TibberPricesApiClientTransientError,
+)
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, service
 from homeassistant.util import dt as dt_util
 
@@ -443,7 +446,7 @@ async def async_fetch_service_intervals(
        ([], False) instead of raising, so the service can still return a well-formed
        response (possibly with empty contents) for automations to consume.
 
-    Authentication errors are not transient and propagate unchanged.
+    A rejected token starts the entry's reauth flow and fails the call.
 
     Args:
         coordinator: The coordinator of the target - the home's or a time-travel view's.
@@ -458,7 +461,7 @@ async def async_fetch_service_intervals(
           prevented fetching the requested (uncached) range.
 
     Raises:
-        TibberPricesApiClientAuthenticationError: If authentication failed.
+        HomeAssistantError: If Tibber rejected the access token; a reauth flow is started.
 
     """
     if start_time >= end_time:
@@ -477,6 +480,9 @@ async def async_fetch_service_intervals(
 
     try:
         intervals, _api_called = await coordinator.async_get_intervals(start_time, end_time)
+    except TibberPricesApiClientAuthenticationError as err:
+        coordinator.config_entry.async_start_reauth(coordinator.hass)
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_access_token") from err
     except TibberPricesApiClientTransientError as err:
         _LOGGER.warning(
             "%s: price data unavailable (%s) - returning empty result so sensors stay unaffected",

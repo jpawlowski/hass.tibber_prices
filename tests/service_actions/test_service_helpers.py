@@ -14,6 +14,7 @@ from custom_components.tibber_prices.service_actions.helpers import (
     async_fetch_service_intervals,
     check_min_distance_from_avg,
 )
+from homeassistant.exceptions import HomeAssistantError
 
 
 class TestCheckMinDistanceFromAvgPositiveAverage:
@@ -141,16 +142,18 @@ class TestAsyncFetchServiceIntervalsApiErrors:
         assert intervals == []
         assert fetch_ok is False
 
-    async def test_rejected_token_is_passed_on(self) -> None:
-        """A 401 is not turned into an empty result."""
+    async def test_rejected_token_starts_reauth_and_fails_the_call(self) -> None:
+        """A 401 is not turned into an empty result: it starts reauth and raises a translated error."""
         coordinator = MagicMock()
         error = TibberPricesApiClientAuthenticationError("Invalid access token")
         coordinator.async_get_intervals = AsyncMock(side_effect=error)
         start = datetime(2026, 4, 12, 0, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
-        with pytest.raises(TibberPricesApiClientAuthenticationError) as raised:
+        with pytest.raises(HomeAssistantError) as raised:
             await async_fetch_service_intervals(
                 coordinator, start_time=start, end_time=start + timedelta(hours=1), service_label="test"
             )
 
-        assert raised.value is error
+        assert raised.value.translation_key == "invalid_access_token"
+        assert raised.value.__cause__ is error
+        coordinator.config_entry.async_start_reauth.assert_called_once_with(coordinator.hass)
