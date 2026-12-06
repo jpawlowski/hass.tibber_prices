@@ -4,6 +4,12 @@ from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 from zoneinfo import ZoneInfo
 
+import pytest
+
+from custom_components.tibber_prices.api.exceptions import (
+    TibberPricesApiClientAuthenticationError,
+    TibberPricesApiClientPermissionError,
+)
 from custom_components.tibber_prices.service_actions.helpers import (
     async_fetch_service_intervals,
     check_min_distance_from_avg,
@@ -117,3 +123,34 @@ class TestAsyncFetchServiceIntervalsEmptyRange:
         assert intervals == []
         assert fetch_ok is True
         coordinator.async_get_intervals.assert_not_called()
+
+
+class TestAsyncFetchServiceIntervalsApiErrors:
+    """A passing API failure gives an empty answer; a rejected token is passed on."""
+
+    async def test_forbidden_request_returns_an_empty_result(self) -> None:
+        """A 403 is a passing hiccup: the action answers with no intervals and fetch_ok False."""
+        coordinator = MagicMock()
+        coordinator.async_get_intervals = AsyncMock(side_effect=TibberPricesApiClientPermissionError("Forbidden"))
+        start = datetime(2026, 4, 12, 0, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+
+        intervals, fetch_ok = await async_fetch_service_intervals(
+            coordinator, start_time=start, end_time=start + timedelta(hours=1), service_label="test"
+        )
+
+        assert intervals == []
+        assert fetch_ok is False
+
+    async def test_rejected_token_is_passed_on(self) -> None:
+        """A 401 is not turned into an empty result."""
+        coordinator = MagicMock()
+        error = TibberPricesApiClientAuthenticationError("Invalid access token")
+        coordinator.async_get_intervals = AsyncMock(side_effect=error)
+        start = datetime(2026, 4, 12, 0, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+
+        with pytest.raises(TibberPricesApiClientAuthenticationError) as raised:
+            await async_fetch_service_intervals(
+                coordinator, start_time=start, end_time=start + timedelta(hours=1), service_label="test"
+            )
+
+        assert raised.value is error

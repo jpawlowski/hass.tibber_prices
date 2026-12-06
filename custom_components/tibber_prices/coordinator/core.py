@@ -20,10 +20,9 @@ if TYPE_CHECKING:
 
 from custom_components.tibber_prices.api import (
     TibberPricesApiClient,
-    TibberPricesApiClientAuthenticationError,
-    TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
     TibberPricesApiClientRateLimitError,
+    TibberPricesApiClientTransientError,
 )
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.time_travel import (
@@ -970,11 +969,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "Using cached data: %d intervals from pool, no API call made",
                     len(result.get("priceInfo", [])),
                 )
-        except (
-            TibberPricesApiClientAuthenticationError,
-            TibberPricesApiClientCommunicationError,
-            TibberPricesApiClientError,
-        ) as err:
+        except TibberPricesApiClientError as err:
             self._lifecycle.end_fetch(current_time, fetched=False)
 
             # Track rate limit errors for repair system
@@ -1228,11 +1223,17 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return find_price_data_for_interval(self.data, now, time=self.time)
 
     async def refresh_user_data(self) -> bool:
-        """Force refresh of user data and return True if data was updated."""
+        """
+        Force refresh of user data and return True if data was updated.
+
+        Raises:
+            TibberPricesApiClientAuthenticationError: If Tibber rejected the token.
+
+        """
         self._log("info", "Forcing user data refresh (bypassing cache)")
         try:
             user_data = await self._price_data_manager.refresh_user_data(self.time.now())
-        except TibberPricesApiClientError:
+        except TibberPricesApiClientTransientError:
             return False
         self._log(
             "info",

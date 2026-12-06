@@ -32,6 +32,7 @@ from custom_components.tibber_prices.api import (
     TibberPricesApiClientAuthenticationError,
     TibberPricesApiClientError,
     TibberPricesApiClientRateLimitError,
+    TibberPricesApiClientTransientError,
 )
 from custom_components.tibber_prices.const import DOMAIN, get_default_currency_for_home
 from custom_components.tibber_prices.utils.subscription import (
@@ -414,9 +415,7 @@ class TibberPricesPriceDataManager:
                 self._cached_user_data = user_data
                 self._last_user_update = current_time
                 self._log("debug", "User data updated successfully")
-            except TibberPricesApiClientAuthenticationError:
-                raise
-            except TibberPricesApiClientError as ex:
+            except TibberPricesApiClientTransientError as ex:
                 self._log("warning", "Failed to update user data: %s", ex)
                 return False  # Update failed
             else:
@@ -447,9 +446,7 @@ class TibberPricesPriceDataManager:
         self._log("info", "User data not cached or outdated, fetching before price data")
         try:
             user_data = await self.api.async_get_viewer_details()
-        except TibberPricesApiClientAuthenticationError:
-            raise
-        except TibberPricesApiClientError as ex:
+        except TibberPricesApiClientTransientError as ex:
             return self._keep_cached_user_data(ex)
 
         # Validate data before accepting it (especially on initial setup)

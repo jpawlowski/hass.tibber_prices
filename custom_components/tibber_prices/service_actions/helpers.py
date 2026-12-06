@@ -34,10 +34,7 @@ from datetime import datetime, time as dt_time, timedelta
 import logging
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.api.exceptions import (
-    TibberPricesApiClientAuthenticationError,
-    TibberPricesApiClientError,
-)
+from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientTransientError
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
@@ -461,8 +458,7 @@ async def async_fetch_service_intervals(
        ([], False) instead of raising, so the service can still return a well-formed
        response (possibly with empty contents) for automations to consume.
 
-    Authentication errors are re-raised unchanged so the coordinator can trigger the
-    reauth flow.
+    Authentication errors are not transient and propagate unchanged.
 
     Args:
         coordinator: The coordinator of the target - the home's or a time-travel view's.
@@ -496,9 +492,7 @@ async def async_fetch_service_intervals(
 
     try:
         intervals, _api_called = await coordinator.async_get_intervals(start_time, end_time, track_degraded=False)
-    except TibberPricesApiClientAuthenticationError:
-        raise
-    except TibberPricesApiClientError as err:
+    except TibberPricesApiClientTransientError as err:
         _LOGGER.warning(
             "%s: price data unavailable (%s) - returning empty result so sensors stay unaffected",
             service_label,

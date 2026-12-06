@@ -409,12 +409,12 @@ def test_awaiting_market_after_start_still_has_no_price_yet() -> None:
 @pytest.mark.unit
 async def test_outdated_cache_is_kept_when_the_refresh_fails() -> None:
     """A failing refresh must not turn a usable cached copy into an update failure."""
-    from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientError  # noqa: PLC0415
+    from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientTransientError  # noqa: PLC0415
 
     cached = _user_data(_subscription("2020-01-01T00:00:00+01:00", current=True))
     manager = _manager(cached)
     manager._validate_user_data = Mock(return_value=False)  # noqa: SLF001
-    manager.api.async_get_viewer_details = AsyncMock(side_effect=TibberPricesApiClientError("down"))
+    manager.api.async_get_viewer_details = AsyncMock(side_effect=TibberPricesApiClientTransientError("down"))
 
     assert await manager._ensure_user_data(NOW) is False  # noqa: SLF001
     assert manager.cached_user_data == cached

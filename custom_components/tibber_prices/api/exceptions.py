@@ -2,7 +2,7 @@
 
 
 class TibberPricesApiClientError(Exception):
-    """Exception to indicate a general API error."""
+    """Exception to indicate a general API error, such as an invalid argument."""
 
     UNKNOWN_ERROR = "Unknown GraphQL error"
     MALFORMED_ERROR = "Malformed GraphQL error: {error}"
@@ -11,7 +11,16 @@ class TibberPricesApiClientError(Exception):
     INVALID_QUERY_ERROR = "Invalid GraphQL query: {message}"
 
 
-class TibberPricesApiClientCommunicationError(TibberPricesApiClientError):
+class TibberPricesApiClientTransientError(TibberPricesApiClientError):
+    """
+    Exception for a failure that may pass, so the request is worth trying again later.
+
+    Code that falls back to cached data catches this class, never the base: an
+    authentication error must reach the coordinator to start reauth.
+    """
+
+
+class TibberPricesApiClientCommunicationError(TibberPricesApiClientTransientError):
     """Exception to indicate a communication error."""
 
     TIMEOUT_ERROR = "Timeout error fetching information - {exception}"
@@ -37,7 +46,7 @@ class TibberPricesApiClientAuthenticationError(TibberPricesApiClientError):
     INVALID_CREDENTIALS = "Invalid access token or expired credentials"
 
 
-class TibberPricesApiClientPermissionError(TibberPricesApiClientError):
+class TibberPricesApiClientPermissionError(TibberPricesApiClientTransientError):
     """Exception to indicate insufficient permissions."""
 
     INSUFFICIENT_PERMISSIONS = "Access forbidden - insufficient permissions for this operation"

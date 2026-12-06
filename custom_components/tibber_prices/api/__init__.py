@@ -21,6 +21,7 @@ from .exceptions import (
     TibberPricesApiClientError,
     TibberPricesApiClientPermissionError,
     TibberPricesApiClientRateLimitError,
+    TibberPricesApiClientTransientError,
 )
 
 __all__ = [
@@ -30,4 +31,5 @@ __all__ = [
     "TibberPricesApiClientError",
     "TibberPricesApiClientPermissionError",
     "TibberPricesApiClientRateLimitError",
+    "TibberPricesApiClientTransientError",
 ]

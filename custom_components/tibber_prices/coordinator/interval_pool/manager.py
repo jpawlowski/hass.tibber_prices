@@ -9,8 +9,8 @@ from zoneinfo import ZoneInfo
 
 from custom_components.tibber_prices.api.client import extract_home_timezones
 from custom_components.tibber_prices.api.exceptions import (
-    TibberPricesApiClientAuthenticationError,
     TibberPricesApiClientError,
+    TibberPricesApiClientTransientError,
 )
 from custom_components.tibber_prices.time_travel import build_log_prefix
 from homeassistant.util import dt as dt_util
@@ -257,7 +257,7 @@ class TibberPricesIntervalPool:
         # Validate inputs
         if not user_data:
             msg = "User data required for timezone-aware price fetching"
-            raise TibberPricesApiClientError(msg)
+            raise TibberPricesApiClientTransientError(msg)
 
         if start_time >= end_time:
             msg = f"Invalid time range: start_time ({start_time}) must be before end_time ({end_time})"
@@ -305,14 +305,7 @@ class TibberPricesIntervalPool:
                     missing_ranges=missing_ranges,
                     on_intervals_fetched=lambda intervals, _: self._add_intervals(intervals, fetch_time_iso),
                 )
-            except TibberPricesApiClientAuthenticationError:
-                # Authentication errors must always propagate so the coordinator can
-                # trigger the reauth flow. Cached data is never a valid fallback here -
-                # the user must provide a new token.
-                raise
-            except TibberPricesApiClientError as err:
-                # Any other API error (transient communication failure like 503/timeout,
-                # rate limiting, or an "empty data" response during a Tibber outage).
+            except TibberPricesApiClientTransientError as err:
                 if not track_degraded:
                     # Service request: never mutate sensor-health degraded state and never
                     # silently serve a partial cache. Propagate so the service handler can
