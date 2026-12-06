@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # .agents/hooks/pre-push-check.sh: Keep agent pushes behind git's pre-push hook
 #

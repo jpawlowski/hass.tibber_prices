@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # .agents/hooks/remind-dependency-sync.sh: Remind agents to mirror runtime dependencies
 #

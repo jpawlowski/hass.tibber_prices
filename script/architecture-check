@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/architecture-check: Check the integration source for architecture invariants
 #

@@ -20,14 +20,15 @@ the answer instead — most files here are template-managed and an edit is rever
 ## Formatting Standards
 
 - **4 spaces** for indentation (never tabs)
-- `#!/bin/bash` shebang on the first line
+- `#!/usr/bin/env bash` shebang on the first line — the scripts need bash 4.4 or newer, which `script/.lib/output.sh`
+  checks, and macOS ships 3.2 at `/bin/bash`
 - `set -euo pipefail` after the shebang for strict error handling
 - End files with a single newline
 
 ## Script Structure
 
 ```bash
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/name: One-line description
 #

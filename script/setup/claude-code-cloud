@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/setup/claude-code-cloud: Set up a Claude Code cloud environment before its sessions start
 #

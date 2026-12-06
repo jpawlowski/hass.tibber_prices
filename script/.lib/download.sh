@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # download.sh: Resilient file download helper for setup and validation scripts.
 #
 # Provides _download() which wraps curl with retry and timeout handling.

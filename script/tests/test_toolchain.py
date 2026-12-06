@@ -11,7 +11,7 @@ SCRIPT_DIR = Path(__file__).parents[1]
 
 
 @pytest.mark.unit
-def test_own_machine_without_mise_falls_back_to_path(tmp_path: Path) -> None:
+def test_own_machine_without_mise_falls_back_to_path(tmp_path: Path, system_path: str) -> None:
     """Outside an environment the project owns, a missing mise is reported, not installed."""
     repo = tmp_path / "repository"
     (repo / "script" / "setup").mkdir(parents=True)
@@ -21,7 +21,7 @@ def test_own_machine_without_mise_falls_back_to_path(tmp_path: Path) -> None:
         shutil.copy(SCRIPT_DIR / ".lib" / library, repo / "script" / ".lib" / library)
     (repo / "mise.toml").write_text('min_version = "2026.10.22"\n', encoding="utf-8")
     env = {key: value for key, value in os.environ.items() if key not in {"REMOTE_CONTAINERS", "CODESPACES"}}
-    env.update({"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "MISE_DATA_DIR": str(tmp_path / "mise")})
+    env.update({"HOME": str(tmp_path), "PATH": system_path, "MISE_DATA_DIR": str(tmp_path / "mise")})
     env.pop("CLAUDE_CODE_REMOTE", None)
 
     result = subprocess.run(

@@ -12,50 +12,50 @@ import pytest
 LIBRARY = Path(__file__).parents[1] / ".lib" / "output.sh"
 
 
-def _bash(cwd: Path, script: str, **env: str) -> subprocess.CompletedProcess[str]:
+def _bash(cwd: Path, path: str, script: str, **env: str) -> subprocess.CompletedProcess[str]:
     base = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
-    base.update({"HOME": str(cwd), "PATH": "/usr/bin:/bin", **env})
+    base.update({"HOME": str(cwd), "PATH": path, **env})
     return subprocess.run(
         ["bash", "-c", f'source "{LIBRARY}"; {script}'], cwd=cwd, capture_output=True, text=True, env=base, check=False
     )
 
 
 @pytest.mark.unit
-def test_scripts_get_what_mise_resolves(tmp_path: Path) -> None:
+def test_scripts_get_what_mise_resolves(tmp_path: Path, system_path: str) -> None:
     """With mise and a mise.toml, a script runs with mise's PATH and venv, whatever its caller activated."""
     fake = tmp_path / "bin"
     fake.mkdir()
     (fake / "mise").write_text(
-        "#!/bin/bash\necho 'export PATH=\"/venv/bin:$PATH\"; export VIRTUAL_ENV=/venv'\n", encoding="utf-8"
+        "#!/usr/bin/env bash\necho 'export PATH=\"/venv/bin:$PATH\"; export VIRTUAL_ENV=/venv'\n", encoding="utf-8"
     )
     (fake / "mise").chmod(0o755)
     (tmp_path / "mise.toml").write_text("[tools]\n", encoding="utf-8")
 
-    result = _bash(tmp_path, 'printf "%s %s" "$VIRTUAL_ENV" "${PATH%%:*}"', PATH=f"{fake}:/usr/bin:/bin")
+    result = _bash(tmp_path, system_path, 'printf "%s %s" "$VIRTUAL_ENV" "${PATH%%:*}"', PATH=f"{fake}:{system_path}")
 
     assert result.stdout == "/venv /venv/bin"
 
 
 @pytest.mark.unit
-def test_without_mise_nothing_changes(tmp_path: Path) -> None:
+def test_without_mise_nothing_changes(tmp_path: Path, system_path: str) -> None:
     """A machine without mise keeps its own PATH; the scripts fall back to it."""
-    result = _bash(tmp_path, 'printf "%s" "$PATH"')
+    result = _bash(tmp_path, system_path, 'printf "%s" "$PATH"')
 
-    assert result.stdout == "/usr/bin:/bin"
+    assert result.stdout == system_path
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize(("exit_code", "state"), [(0, "done"), (3, "failed")])
-def test_track_run_records_the_outcome(tmp_path: Path, exit_code: int, state: str) -> None:
+def test_track_run_records_the_outcome(tmp_path: Path, system_path: str, exit_code: int, state: str) -> None:
     """A tracked script ends up done or failed, and leaves no PID behind."""
-    _bash(tmp_path, f"track_run setup; exit {exit_code}")
+    _bash(tmp_path, system_path, f"track_run setup; exit {exit_code}")
 
-    assert _bash(tmp_path, "run_state setup").stdout == state
+    assert _bash(tmp_path, system_path, "run_state setup").stdout == state
     assert not (tmp_path / ".local" / "setup.pid").exists()
 
 
 @pytest.mark.unit
-def test_dead_process_counts_as_failed(tmp_path: Path) -> None:
+def test_dead_process_counts_as_failed(tmp_path: Path, system_path: str) -> None:
     """A run whose process vanished without recording its end is not still running."""
     (tmp_path / ".local").mkdir()
     (tmp_path / ".local" / "setup.status").write_text("running\n", encoding="utf-8")
@@ -63,12 +63,12 @@ def test_dead_process_counts_as_failed(tmp_path: Path) -> None:
         finished.wait()
     (tmp_path / ".local" / "setup.pid").write_text(f"{finished.pid}\n", encoding="utf-8")
 
-    assert _bash(tmp_path, "run_state setup").stdout == "failed"
+    assert _bash(tmp_path, system_path, "run_state setup").stdout == "failed"
 
 
 @pytest.mark.unit
 @pytest.mark.skipif(not Path("/proc/stat").exists(), reason="needs the boot time from /proc/stat")
-def test_a_run_from_before_this_boot_counts_as_none(tmp_path: Path) -> None:
+def test_a_run_from_before_this_boot_counts_as_none(tmp_path: Path, system_path: str) -> None:
     """A cloud snapshot can carry the status of a run it interrupted; that run is gone, not failed, so it starts again."""
     (tmp_path / ".local").mkdir()
     status = tmp_path / ".local" / "setup.status"
@@ -76,18 +76,18 @@ def test_a_run_from_before_this_boot_counts_as_none(tmp_path: Path) -> None:
     (tmp_path / ".local" / "setup.pid").write_text("999999999\n", encoding="utf-8")
     os.utime(status, (1_000_000_000, 1_000_000_000))
 
-    assert _bash(tmp_path, "run_state setup").stdout == ""
+    assert _bash(tmp_path, system_path, "run_state setup").stdout == ""
 
 
 @pytest.mark.unit
-def test_exclusive_run_refuses_a_second_one(tmp_path: Path) -> None:
+def test_exclusive_run_refuses_a_second_one(tmp_path: Path, system_path: str) -> None:
     """While a run is alive, an exclusive second one stops instead of competing for the environment."""
     with subprocess.Popen(["sleep", "10"]) as alive:
         try:
             (tmp_path / ".local").mkdir()
             (tmp_path / ".local" / "setup.status").write_text("running\n", encoding="utf-8")
             (tmp_path / ".local" / "setup.pid").write_text(f"{alive.pid}\n", encoding="utf-8")
-            result = _bash(tmp_path, "track_run setup --exclusive; echo started")
+            result = _bash(tmp_path, system_path, "track_run setup --exclusive; echo started")
         finally:
             alive.kill()
 
@@ -97,7 +97,7 @@ def test_exclusive_run_refuses_a_second_one(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_wait_for_run_returns_once_the_other_run_ends(tmp_path: Path) -> None:
+def test_wait_for_run_returns_once_the_other_run_ends(tmp_path: Path, system_path: str) -> None:
     """A second run waits for the first instead of working on the same environment beside it."""
     (tmp_path / ".local").mkdir()
     (tmp_path / ".local" / "setup.status").write_text("running\n", encoding="utf-8")
@@ -106,21 +106,21 @@ def test_wait_for_run_returns_once_the_other_run_ends(tmp_path: Path) -> None:
         ["bash", "-c", "sleep 1 >/dev/null 2>&1 & echo $!"], capture_output=True, text=True, check=True
     ).stdout
     (tmp_path / ".local" / "setup.pid").write_text(pid, encoding="utf-8")
-    result = _bash(tmp_path, "wait_for_run setup 10 && run_state setup")
+    result = _bash(tmp_path, system_path, "wait_for_run setup 10 && run_state setup")
 
     assert result.returncode == 0
     assert result.stdout.endswith("failed")
 
 
 @pytest.mark.unit
-def test_wait_for_run_gives_up_at_its_limit(tmp_path: Path) -> None:
+def test_wait_for_run_gives_up_at_its_limit(tmp_path: Path, system_path: str) -> None:
     """A run that never ends does not hold the next one forever."""
     with subprocess.Popen(["sleep", "10"]) as other:
         try:
             (tmp_path / ".local").mkdir()
             (tmp_path / ".local" / "setup.status").write_text("running\n", encoding="utf-8")
             (tmp_path / ".local" / "setup.pid").write_text(f"{other.pid}\n", encoding="utf-8")
-            result = _bash(tmp_path, "wait_for_run setup 1")
+            result = _bash(tmp_path, system_path, "wait_for_run setup 1")
         finally:
             other.kill()
 
@@ -129,7 +129,7 @@ def test_wait_for_run_gives_up_at_its_limit(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 @pytest.mark.skipif(shutil.which("flock") is None, reason="needs flock")
-def test_the_run_lock_decides_where_the_pid_cannot(tmp_path: Path) -> None:
+def test_the_run_lock_decides_where_the_pid_cannot(tmp_path: Path, system_path: str) -> None:
     """A cloud hook may not see bootstrap's PID; the lock track_run holds is visible from any namespace."""
     holder = subprocess.Popen(
         ["bash", "-c", f'source "{LIBRARY}"; track_run setup; sleep 30'],
@@ -140,15 +140,15 @@ def test_the_run_lock_decides_where_the_pid_cannot(tmp_path: Path) -> None:
     try:
         lock = tmp_path / ".local" / "setup.lock"
         deadline = time.monotonic() + 10
-        while not (lock.exists() and _bash(tmp_path, "run_state setup").stdout == "running"):
+        while not (lock.exists() and _bash(tmp_path, system_path, "run_state setup").stdout == "running"):
             assert time.monotonic() < deadline, "the run never reported running"
             time.sleep(0.05)
         (tmp_path / ".local" / "setup.pid").write_text("999999999\n", encoding="utf-8")
 
-        assert _bash(tmp_path, "run_state setup").stdout == "running"
+        assert _bash(tmp_path, system_path, "run_state setup").stdout == "running"
     finally:
         # The lock is inherited, so the run counts as alive until every process it started is gone.
         os.killpg(holder.pid, signal.SIGKILL)
         holder.wait()
 
-    assert _bash(tmp_path, "run_state setup").stdout == "failed"
+    assert _bash(tmp_path, system_path, "run_state setup").stdout == "failed"

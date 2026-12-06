@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/shell-check: Check shell scripts with shellcheck and shfmt
 #

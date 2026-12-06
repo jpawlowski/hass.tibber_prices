@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # .agents/hooks/session-start.sh: Prepare the toolchain and the development environment for an agent session
 #
@@ -57,6 +57,12 @@ fi
 cd "$top"
 if [[ ! -x script/setup/bootstrap ]]; then
     note "$top has no script/setup/bootstrap; nothing to do"
+    exit 0
+fi
+
+if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))); then
+    echo "The scripts under script/ need bash 4.4 or newer, and the bash on PATH is $BASH_VERSION;" \
+        "on macOS, brew install bash and put /opt/homebrew/bin before /bin in PATH."
     exit 0
 fi
 

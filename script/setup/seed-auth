@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/seed-auth: Mint a long-lived access token for the development CLI
 #

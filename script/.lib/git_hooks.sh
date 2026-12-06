@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/.lib/git_hooks.sh: Install the prek git hooks for script/setup/bootstrap
 #

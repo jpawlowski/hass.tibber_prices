@@ -9,7 +9,7 @@ import pytest
 LIB = Path(__file__).parents[1] / ".lib" / "agent_cli.sh"
 
 # Answers the sign-in checks from STUB_SIGNED_IN, echoes every other call and its stdin.
-STUB = """#!/bin/bash
+STUB = """#!/usr/bin/env bash
 name="$(basename "$0")"
 signed_in=0
 [[ " ${STUB_SIGNED_IN:-} " == *" $name "* ]] && signed_in=1
@@ -34,6 +34,9 @@ def _bin(tmp_path: Path, *names: str) -> Path:
     jq = shutil.which("jq")
     assert jq is not None
     (folder / "jq").symlink_to(jq)
+    bash = shutil.which("bash")
+    assert bash is not None
+    (folder / "bash").symlink_to(bash)
     for name in names:
         stub = folder / name
         stub.write_text(STUB, encoding="utf-8")
@@ -312,7 +315,7 @@ def test_codex_reviews_in_the_directory_in_a_read_only_sandbox(tmp_path: Path) -
     assert call.rstrip().endswith(f"@ {tmp_path / 'repo'}")
 
 
-BLOCKED_CODEX = """#!/bin/bash
+BLOCKED_CODEX = """#!/usr/bin/env bash
 case "$1 $2" in "login status") exit 0 ;; esac
 echo "$*" >>"$HOME/codex.calls"
 [[ $1 == sandbox && -n ${STUB_SANDBOX_OK:-} ]] && exit 0

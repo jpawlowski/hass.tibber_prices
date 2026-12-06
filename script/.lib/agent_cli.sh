@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Coding agent CLI library
 # shellcheck disable=SC2034  # AGENT_NAME and AGENT_BIN are used by sourcing scripts
 #
@@ -47,6 +47,15 @@ _agent_has_key() {
     esac
 }
 
+# _agent_bounded SECONDS COMMAND...: run COMMAND, killed after SECONDS; macOS has no timeout(1), so perl's alarm there.
+_agent_bounded() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$@"
+    else
+        perl -e 'alarm shift; exec @ARGV or exit 127' "$@"
+    fi
+}
+
 # _agent_signed_in NAME BIN: 0 when signed in, 1 when not, 2 when the CLI cannot tell without sending a request.
 # Every check is local and bounded, so a CLI that waits for input cannot hang the caller.
 _agent_signed_in() {
@@ -54,13 +63,13 @@ _agent_signed_in() {
     _agent_has_key "$1" && return 0
     case "$1" in
     claude)
-        timeout 10 "$2" auth status --json </dev/null 2>/dev/null | jq -e '.loggedIn == true' >/dev/null 2>&1
+        _agent_bounded 10 "$2" auth status --json </dev/null 2>/dev/null | jq -e '.loggedIn == true' >/dev/null 2>&1
         ;;
     codex)
-        timeout 10 "$2" login status </dev/null >/dev/null 2>&1
+        _agent_bounded 10 "$2" login status </dev/null >/dev/null 2>&1
         ;;
     opencode)
-        out="$(timeout 10 "$2" auth list </dev/null 2>/dev/null)" || return 1
+        out="$(_agent_bounded 10 "$2" auth list </dev/null 2>/dev/null)" || return 1
         [[ -n "$out" && "$out" != *"No authenticated"* ]]
         ;;
     copilot)
@@ -217,7 +226,7 @@ _agent_run() {
         ;;
     codex)
         answer="$work/answer.md"
-        if [[ $mode == review ]] && "$AGENT_BIN" sandbox -- true 2>&1 | grep -qE "$_AGENT_CODEX_NO_SANDBOX"; then
+        if [[ $mode == review ]] && grep -qE "$_AGENT_CODEX_NO_SANDBOX" <<<"$("$AGENT_BIN" sandbox -- true 2>&1)"; then
             _agent_codex_no_sandbox
             rm -rf "$work"
             return 1

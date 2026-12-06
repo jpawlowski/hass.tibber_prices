@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/seed-http-config: Seed the HTTP integration's UI-managed config store
 #

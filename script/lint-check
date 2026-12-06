@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/lint-check: Check all file types for linting issues without making changes
 #

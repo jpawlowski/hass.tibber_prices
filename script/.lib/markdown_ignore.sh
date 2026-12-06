@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/.lib/markdown_ignore.sh: The project's own Markdown ignores, for Prettier and markdownlint-cli2
 #

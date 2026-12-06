@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/release-notes: Rewrite the release notes for users with a coding agent
 #
@@ -111,10 +111,10 @@ require_command gh "https://cli.github.com/"
 commit_should_skip() {
     local body
     body=$(git show -s --format=%B "$1" 2>/dev/null || true)
-    if printf "%s\n" "$body" | grep -Eiq '^[[:space:]]*release[ -]notes:[[:space:]]*skip([[:space:]]|$)'; then
+    if grep -Eiq '^[[:space:]]*release[ -]notes:[[:space:]]*skip([[:space:]]|$)' <<<"$body"; then
         return 0
     fi
-    if printf "%s\n" "$body" | grep -Eiq '^[[:space:]]*user-impact:[[:space:]]*none([[:space:]]|$)'; then
+    if grep -Eiq '^[[:space:]]*user-impact:[[:space:]]*none([[:space:]]|$)' <<<"$body"; then
         return 0
     fi
     return 1
@@ -160,21 +160,18 @@ build_user_facing_diff() {
     local diff_context=""
 
     # Compact diff: only changed/added lines, no full context
-    if ! diff_context=$(
-        set -o pipefail
-        git diff --unified=0 --no-color --minimal --patience --diff-filter=AM \
-            "$range" -- "${USER_FACING_PATHS[@]}" 2>/dev/null |
-            awk '
-                /^diff --git / { print; next }
-                /^--- / || /^\+\+\+ / || /^@@ / { print; next }
-                /^[+-]/ {
-                    sub(/[ \t]+$/, "", $0)
-                    print
-                    next
-                }
-            ' |
-            head -c "$DIFF_MAX_BYTES"
-    ); then
+    if diff_context=$(git diff --unified=0 --no-color --minimal --patience --diff-filter=AM \
+        "$range" -- "${USER_FACING_PATHS[@]}" 2>/dev/null); then
+        diff_context=$(head -c "$DIFF_MAX_BYTES" <<<"$(awk '
+            /^diff --git / { print; next }
+            /^--- / || /^\+\+\+ / || /^@@ / { print; next }
+            /^[+-]/ {
+                sub(/[ \t]+$/, "", $0)
+                print
+                next
+            }
+        ' <<<"$diff_context")")
+    else
         # Fallback to basic diff with context
         diff_context=$(git diff --unified=2 --diff-filter=AM \
             "$range" -- "${USER_FACING_PATHS[@]}" 2>/dev/null |

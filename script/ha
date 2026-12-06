@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/ha: Query and control the development Home Assistant instance
 #

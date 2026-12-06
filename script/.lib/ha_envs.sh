@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # ha_envs.sh: Home Assistant environments side by side (script/ha-env, bootstrap); source after output.sh.
 # What they do: docs/development/CUSTOMIZATION.md, "Testing against a newer Home Assistant".
 
@@ -112,7 +112,7 @@ ha_envs_install() {
         uv pip install --requirement requirements_dev.txt || exit 1
 
         log_header "Installing test dependencies"
-        # requirements_test.txt pins the plugin release of the minimum version; another version needs its own.
+        # The pin in requirements_test.txt fits one release, often newer than the minimum; another needs its own.
         if [[ -n $pinned && $pinned != "$version" ]]; then
             printf 'pytest-homeassistant==%s\n' "$version" >"$tmp/override.txt" || exit 1
             if ! uv pip install --requirement requirements_test.txt --override "$tmp/override.txt"; then
@@ -245,7 +245,7 @@ ha_envs_remove() {
 
 # Delete every version no slot points at, unfinished builds included, then every downloaded Python no venv uses.
 ha_envs_prune() {
-    local root dir link target
+    local root dir link target unused build
     root="$(ha_venv_preferred_path)"
     local -A keep=()
     for link in "$root"/slots/*; do
@@ -259,8 +259,8 @@ ha_envs_prune() {
         rm -rf "$dir"
     done
     [[ -d $(ha_envs_python_dir) ]] || return 0
-    UV_PYTHON_INSTALL_DIR="$(ha_envs_python_dir)" uv python list --only-installed --python-preference only-managed \
-        --output-format json 2>/dev/null | python3 -c '
+    unused=$(UV_PYTHON_INSTALL_DIR="$(ha_envs_python_dir)" uv python list --only-installed \
+        --python-preference only-managed --output-format json 2>/dev/null | python3 -c '
 import json, os, sys
 homes = set()
 for name in os.listdir(sys.argv[1]) if os.path.isdir(sys.argv[1]) else ():
@@ -276,10 +276,12 @@ except ValueError:
 for build in builds:
     if os.path.realpath(os.path.dirname(build["path"])) not in homes:
         print(build["key"])
-' "$root/versions" | while read -r build; do
+' "$root/versions")
+    while read -r build; do
+        [[ -n $build ]] || continue
         log_step "Removing the unused Python $build"
         uv python uninstall --quiet --install-dir "$(ha_envs_python_dir)" "$build"
-    done
+    done <<<"$unused"
     return 0
 }
 

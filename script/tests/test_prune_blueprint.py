@@ -146,7 +146,7 @@ def test_apply_is_idempotent(repo: Path) -> None:
 @pytest.mark.unit
 def test_refuses_while_initialize_script_exists(repo: Path) -> None:
     """The blueprint and uninitialised copies are never pruned."""
-    (repo / "initialize.sh").write_text("#!/bin/bash\n", encoding="utf-8")
+    (repo / "initialize.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
 
     result = _run(repo, "--apply")
 
@@ -204,7 +204,7 @@ def test_an_unknown_base_stops_before_changing_anything(repo: Path) -> None:
 @pytest.mark.unit
 def test_initialize_removes_the_blueprints_own_copies(repo: Path) -> None:
     """initialize.sh prunes the blueprint's FUNDING.yml although the blueprint's .templatesyncignore lists it."""
-    (repo / "initialize.sh").write_text("#!/bin/bash\n", encoding="utf-8")
+    (repo / "initialize.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
 
     result = _run(repo, "--allow-uninitialized", "--apply")
 

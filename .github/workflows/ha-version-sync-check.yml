@@ -8,6 +8,7 @@ on:
       - pyproject.toml
       - requirements_test.txt
       - .devcontainer/.env
+      - .config/mise/conf.d/project.toml
       - .github/workflows/*.yml
       - script/ha-version-sync
       - script/setup/bootstrap
@@ -20,6 +21,7 @@ on:
       - pyproject.toml
       - requirements_test.txt
       - .devcontainer/.env
+      - .config/mise/conf.d/project.toml
       - .github/workflows/*.yml
       - script/ha-version-sync
       - script/setup/bootstrap

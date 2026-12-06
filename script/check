@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/check: Run all checks (type, lint, spell) — recommended before committing
 #

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # .agents/hooks/remind-change-review.sh: Remind agents of the review pass before a pull request leaves draft
 #

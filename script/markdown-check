@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # script/markdown-check: Check Markdown files for formatting and lint issues without making changes
 #

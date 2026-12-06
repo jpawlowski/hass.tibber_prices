@@ -13,14 +13,14 @@ import pytest
 
 ROOT = Path(__file__).parents[2]
 HOOK = ROOT / ".agents" / "hooks" / "session-start.sh"
-SETUP_STUB = "#!/bin/bash\nset -euo pipefail\nsource script/.lib/output.sh\ntrack_run {name}\n{body}\n"
+SETUP_STUB = "#!/usr/bin/env bash\nset -euo pipefail\nsource script/.lib/output.sh\ntrack_run {name}\n{body}\n"
 
 
 def _stub(repo: Path, name: str, body: str, *, tracked: bool = True) -> None:
     """Replace script/setup/<name> with a stub; a tracked one records its run the way the real script does."""
     script = repo / "script" / "setup" / name
     script.write_text(
-        SETUP_STUB.format(name=name, body=body) if tracked else f"#!/bin/bash\n{body}\n", encoding="utf-8"
+        SETUP_STUB.format(name=name, body=body) if tracked else f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8"
     )
     script.chmod(0o755)
 
@@ -51,12 +51,12 @@ def repository(tmp_path: Path) -> Path:
     return repo
 
 
-def _environment(home: Path, **env: str) -> dict[str, str]:
+def _environment(home: Path, path: str, **env: str) -> dict[str, str]:
     """A clean environment: the caller's, a CI runner's or a dev container's markers would change what the hook sees."""
-    return {"HOME": str(home), "PATH": "/usr/bin:/bin", "MISE_DATA_DIR": str(home / "mise"), "LANG": "C.UTF-8", **env}
+    return {"HOME": str(home), "PATH": path, "MISE_DATA_DIR": str(home / "mise"), "LANG": "C.UTF-8", **env}
 
 
-def _run(cwd: Path | None, home: Path, **env: str) -> subprocess.CompletedProcess[str]:
+def _run(cwd: Path | None, home: Path, path: str, **env: str) -> subprocess.CompletedProcess[str]:
     """Run the hook with a SessionStart payload and an environment free of the dev container's markers."""
     payload = json.dumps({"hook_event_name": "SessionStart", **({"cwd": str(cwd)} if cwd else {})})
     return subprocess.run(
@@ -64,7 +64,7 @@ def _run(cwd: Path | None, home: Path, **env: str) -> subprocess.CompletedProces
         input=payload,
         capture_output=True,
         text=True,
-        env=_environment(home, **env),
+        env=_environment(home, path, **env),
         check=False,
         timeout=30,
     )
@@ -83,19 +83,19 @@ def _status(repo: Path, name: str, state: str, pid: int | None = None) -> None:
 
 
 @pytest.mark.unit
-def test_missing_cwd_does_not_block(tmp_path: Path) -> None:
+def test_missing_cwd_does_not_block(tmp_path: Path, system_path: str) -> None:
     """Without a cwd the hook says so on stderr and lets the session start."""
-    result = _run(None, tmp_path)
+    result = _run(None, tmp_path, system_path)
     assert result.returncode == 0
     assert result.stdout == ""
     assert "no usable cwd" in result.stderr
 
 
 @pytest.mark.unit
-def test_local_session_reports_missing_environment(repository: Path, tmp_path: Path) -> None:
+def test_local_session_reports_missing_environment(repository: Path, tmp_path: Path, system_path: str) -> None:
     """On a local machine the hook tells the agent to bootstrap instead of doing it unasked."""
     env_file = tmp_path / "claude-env"
-    result = _run(repository, tmp_path, CLAUDE_ENV_FILE=str(env_file))
+    result = _run(repository, tmp_path, system_path, CLAUDE_ENV_FILE=str(env_file))
     assert result.returncode == 0
     assert "Run script/setup/bootstrap" in result.stdout
     assert not (repository / ".local" / "ha-venv").exists()
@@ -103,16 +103,16 @@ def test_local_session_reports_missing_environment(repository: Path, tmp_path: P
 
 
 @pytest.mark.unit
-def test_local_session_is_silent_when_set_up(repository: Path, tmp_path: Path) -> None:
+def test_local_session_is_silent_when_set_up(repository: Path, tmp_path: Path, system_path: str) -> None:
     """A checkout that is already set up adds nothing to the agent's context."""
     _make_venv(repository)
-    result = _run(repository, tmp_path)
+    result = _run(repository, tmp_path, system_path)
     assert result.returncode == 0
     assert result.stdout == ""
 
 
 @pytest.mark.unit
-def test_toolchain_runs_in_the_background(repository: Path, tmp_path: Path) -> None:
+def test_toolchain_runs_in_the_background(repository: Path, tmp_path: Path, system_path: str) -> None:
     """The toolchain check never holds up the session; it runs with the session's environment."""
     record = repository / "toolchain-env"
     release = repository / "release"
@@ -124,7 +124,7 @@ def test_toolchain_runs_in_the_background(repository: Path, tmp_path: Path) -> N
     )
     _make_venv(repository)
 
-    _run(repository, tmp_path, REMOTE_CONTAINERS="true")
+    _run(repository, tmp_path, system_path, REMOTE_CONTAINERS="true")
 
     assert not record.exists()
     release.touch()
@@ -133,37 +133,39 @@ def test_toolchain_runs_in_the_background(repository: Path, tmp_path: Path) -> N
 
 
 @pytest.mark.unit
-def test_cloud_session_bootstraps_in_background(repository: Path, tmp_path: Path) -> None:
+def test_cloud_session_bootstraps_in_background(repository: Path, tmp_path: Path, system_path: str) -> None:
     """A cloud session starts the bootstrap itself, which records how it ended."""
-    result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
     assert result.returncode == 0
     assert "being set up in the background" in result.stdout
     status = repository / ".local" / "bootstrap.status"
     _wait_for(_reads(status, "done"))
     assert (repository / ".local" / "ha-venv" / "bin" / "activate").exists()
 
-    again = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    again = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
     assert again.stdout == ""
 
 
 @pytest.mark.unit
-def test_cloud_session_reports_a_failed_setup_despite_a_venv(repository: Path, tmp_path: Path) -> None:
+def test_cloud_session_reports_a_failed_setup_despite_a_venv(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
     """A bootstrap that created the venv and then failed is not mistaken for a finished one."""
     _make_venv(repository)
     _status(repository, "bootstrap", "failed")
 
-    result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
 
     assert "failed" in result.stdout
 
 
 @pytest.mark.unit
-def test_running_bootstrap_is_not_started_twice(repository: Path, tmp_path: Path) -> None:
+def test_running_bootstrap_is_not_started_twice(repository: Path, tmp_path: Path, system_path: str) -> None:
     """A bootstrap already running, like the dev container's own setup, is reported instead of requested again."""
     with subprocess.Popen(["sleep", "10"]) as bootstrap:
         try:
             _status(repository, "bootstrap", "running", bootstrap.pid)
-            result = _run(repository, tmp_path)
+            result = _run(repository, tmp_path, system_path)
         finally:
             bootstrap.kill()
     assert "already running" in result.stdout
@@ -171,19 +173,19 @@ def test_running_bootstrap_is_not_started_twice(repository: Path, tmp_path: Path
 
 
 @pytest.mark.unit
-def test_dead_run_does_not_count_as_running(repository: Path, tmp_path: Path) -> None:
+def test_dead_run_does_not_count_as_running(repository: Path, tmp_path: Path, system_path: str) -> None:
     """A status left at running by a process that is gone does not hide a missing environment."""
     with subprocess.Popen(["true"]) as finished:
         finished.wait()
     _status(repository, "bootstrap", "running", finished.pid)
 
-    result = _run(repository, tmp_path)
+    result = _run(repository, tmp_path, system_path)
 
     assert "Run script/setup/bootstrap" in result.stdout
 
 
 @pytest.mark.unit
-def test_run_by_hand_does_not_wait_for_input(repository: Path, tmp_path: Path) -> None:
+def test_run_by_hand_does_not_wait_for_input(repository: Path, tmp_path: Path, system_path: str) -> None:
     """From a terminal the hook works in the current directory instead of waiting for a payload on stdin."""
     _make_venv(repository)
     controller, terminal = pty.openpty()
@@ -194,7 +196,7 @@ def test_run_by_hand_does_not_wait_for_input(repository: Path, tmp_path: Path) -
             cwd=repository,
             capture_output=True,
             text=True,
-            env=_environment(tmp_path),
+            env=_environment(tmp_path, system_path),
             timeout=10,
             check=False,
         )
@@ -206,12 +208,14 @@ def test_run_by_hand_does_not_wait_for_input(repository: Path, tmp_path: Path) -
 
 
 @pytest.mark.unit
-def test_cloud_session_installs_the_plugins_before_it_returns(repository: Path, tmp_path: Path) -> None:
+def test_cloud_session_installs_the_plugins_before_it_returns(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
     """Skills of a plugin installed after Claude Code read its skill list reach no session on that machine."""
     _stub(repository, "agent-plugins", "echo plugins >>.local/order; echo '✓ Claude Code: skills@v1'", tracked=False)
     _stub(repository, "bootstrap", "sleep 1; echo bootstrap >>.local/order")
 
-    result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
 
     assert result.returncode == 0
     assert (repository / ".local" / "order").read_text(encoding="utf-8") == "plugins\n"
@@ -225,12 +229,12 @@ def test_cloud_session_installs_the_plugins_before_it_returns(repository: Path, 
     ids=["any-failure", "strict-claude-failure"],
 )
 def test_a_failed_plugin_install_in_the_cloud_points_at_the_skill_files(
-    repository: Path, tmp_path: Path, body: str
+    repository: Path, tmp_path: Path, system_path: str, body: str
 ) -> None:
     """Without the plugins the agent still finds each skill's procedure on disk; agent-plugins exits 0 on a failure."""
     _stub(repository, "agent-plugins", body, tracked=False)
 
-    result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
 
     assert result.returncode == 0
     assert "Installing the agent plugins failed" in result.stdout
@@ -254,24 +258,24 @@ def _pinned(repo: Path, local_ref: str) -> None:
 
 
 @pytest.mark.unit
-def test_a_local_pin_left_behind_is_brought_up_to_date(repository: Path, tmp_path: Path) -> None:
+def test_a_local_pin_left_behind_is_brought_up_to_date(repository: Path, tmp_path: Path, system_path: str) -> None:
     """After a pull that bumped the pin, the next session updates the plugins this checkout installed."""
     _make_venv(repository)
     _pinned(repository, "v1")
 
-    result = _run(repository, tmp_path)
+    result = _run(repository, tmp_path, system_path)
 
     assert "at another release than .claude/settings.json pins" in result.stdout
     _wait_for(_reads(repository / ".local" / "plugins-updated", "updated"))
 
 
 @pytest.mark.unit
-def test_a_current_local_pin_starts_nothing(repository: Path, tmp_path: Path) -> None:
+def test_a_current_local_pin_starts_nothing(repository: Path, tmp_path: Path, system_path: str) -> None:
     """A checkout on the pinned release adds nothing to the session."""
     _make_venv(repository)
     _pinned(repository, "v2")
 
-    result = _run(repository, tmp_path)
+    result = _run(repository, tmp_path, system_path)
 
     assert result.stdout == ""
     time.sleep(0.5)
@@ -280,7 +284,9 @@ def test_a_current_local_pin_starts_nothing(repository: Path, tmp_path: Path) ->
 
 @pytest.mark.unit
 @pytest.mark.skipif(shutil.which("flock") is None, reason="needs flock")
-def test_a_cloud_bootstrap_the_hook_cannot_see_is_not_reported_as_failed(repository: Path, tmp_path: Path) -> None:
+def test_a_cloud_bootstrap_the_hook_cannot_see_is_not_reported_as_failed(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
     """A second hook run may not see the PID the first one started; the run lock it holds still answers."""
     _status(repository, "bootstrap", "running", 999_999_999)
     lock = repository / ".local" / "bootstrap.lock"
@@ -288,7 +294,7 @@ def test_a_cloud_bootstrap_the_hook_cannot_see_is_not_reported_as_failed(reposit
     with subprocess.Popen(["flock", str(lock), "sleep", "30"]) as holder:
         try:
             time.sleep(0.3)
-            result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+            result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
         finally:
             holder.kill()
 
@@ -296,7 +302,9 @@ def test_a_cloud_bootstrap_the_hook_cannot_see_is_not_reported_as_failed(reposit
 
 
 @pytest.mark.unit
-def test_a_stale_cloud_bootstrap_is_still_reported_as_failed(repository: Path, tmp_path: Path) -> None:
+def test_a_stale_cloud_bootstrap_is_still_reported_as_failed(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
     """A run of this boot whose process and lock are gone failed."""
     booted = _boot_time()
     written = time.time() - 15 * 60
@@ -305,7 +313,7 @@ def test_a_stale_cloud_bootstrap_is_still_reported_as_failed(repository: Path, t
     _status(repository, "bootstrap", "running", 999_999_999)
     os.utime(repository / ".local" / "bootstrap.status", (written, written))
 
-    result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
 
     assert "background run of script/setup/bootstrap failed" in result.stdout
 
@@ -321,26 +329,30 @@ def _boot_time() -> float | None:
 
 @pytest.mark.unit
 @pytest.mark.skipif(not Path("/proc/stat").exists(), reason="needs the boot time from /proc/stat")
-def test_a_cloud_status_from_before_this_boot_starts_the_setup(repository: Path, tmp_path: Path) -> None:
+def test_a_cloud_status_from_before_this_boot_starts_the_setup(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
     """A snapshot can carry the status of a bootstrap it interrupted; the session installs and starts it again."""
     _stub(repository, "agent-plugins", "echo '✓ Claude Code: skills@v1'", tracked=False)
     _status(repository, "bootstrap", "running", 999_999_999)
     os.utime(repository / ".local" / "bootstrap.status", (1_000_000_000, 1_000_000_000))
 
-    result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
 
     assert "background run of script/setup/bootstrap failed" not in result.stdout
     assert "being set up in the background" in result.stdout
 
 
 @pytest.mark.unit
-def test_a_cloud_snapshot_with_a_finished_environment_is_brought_up_to_date(repository: Path, tmp_path: Path) -> None:
+def test_a_cloud_snapshot_with_a_finished_environment_is_brought_up_to_date(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
     """A snapshot may predate the last pull: the plugins are synced first, bootstrap refreshes the rest behind."""
     _make_venv(repository)
     _stub(repository, "agent-plugins", "echo plugins >>.local/order; echo '✓ Claude Code: skills@v1'", tracked=False)
     _stub(repository, "bootstrap", "echo bootstrap >>.local/order")
 
-    result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
 
     assert "brought up to date in the background" in result.stdout
     _wait_for(_reads(repository / ".local" / "order", "plugins\nbootstrap"))
@@ -348,28 +360,30 @@ def test_a_cloud_snapshot_with_a_finished_environment_is_brought_up_to_date(repo
 
 @pytest.mark.unit
 @pytest.mark.skipif(not Path("/proc/stat").exists(), reason="needs the boot time from /proc/stat")
-def test_a_finished_setup_the_snapshot_carried_is_still_refreshed(repository: Path, tmp_path: Path) -> None:
+def test_a_finished_setup_the_snapshot_carried_is_still_refreshed(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
     """A done from before this boot belongs to the snapshot, not to this machine's own setup."""
     _make_venv(repository)
     _stub(repository, "agent-plugins", "echo '✓ Claude Code: skills@v1'", tracked=False)
     _status(repository, "bootstrap", "done")
     os.utime(repository / ".local" / "bootstrap.status", (1_000_000_000, 1_000_000_000))
 
-    result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
 
     assert "brought up to date in the background" in result.stdout
 
 
 @pytest.mark.unit
 @pytest.mark.skipif(_boot_time() is None, reason="needs the boot time from /proc/stat")
-def test_a_failed_setup_the_snapshot_carried_is_retried(repository: Path, tmp_path: Path) -> None:
+def test_a_failed_setup_the_snapshot_carried_is_retried(repository: Path, tmp_path: Path, system_path: str) -> None:
     """The setup script leaves a failure to the sessions; one from before this boot starts bootstrap again."""
     _make_venv(repository)
     _stub(repository, "agent-plugins", "true", tracked=False)
     _status(repository, "bootstrap", "failed")
     os.utime(repository / ".local" / "bootstrap.status", (1_000_000_000, 1_000_000_000))
 
-    result = _run(repository, tmp_path, CLAUDE_CODE_REMOTE="true")
+    result = _run(repository, tmp_path, system_path, CLAUDE_CODE_REMOTE="true")
 
     assert "background run of script/setup/bootstrap failed" not in result.stdout
     assert "brought up to date in the background" in result.stdout

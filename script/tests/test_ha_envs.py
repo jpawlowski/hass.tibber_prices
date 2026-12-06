@@ -497,7 +497,7 @@ def test_reset_starts_the_active_environment_over_and_leaves_config_alone(workdi
     """With beta active, its own directory is emptied, and stays empty instead of copying config/'s state again."""
     _config(workdir, "2026.11.2")
     _copy_scripts(workdir, "setup/reset")
-    (workdir / "script" / "setup" / "setup").write_text("#!/bin/bash\n", encoding="utf-8")
+    (workdir / "script" / "setup" / "setup").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
     (workdir / "script" / "setup" / "setup").chmod(0o755)
     beta = workdir / ".local" / "ha-config" / "beta"
     prepare = f"ha_envs_prepare_config {beta} 2026.12.0b1"
@@ -643,7 +643,7 @@ def test_full_reset_of_another_environment_leaves_the_shared_configuration(workd
     """configuration.yaml belongs to config/; resetting beta's directory never restores or removes it there."""
     _config(workdir, "2026.11.2")
     _copy_scripts(workdir, "setup/reset")
-    (workdir / "script" / "setup" / "setup").write_text("#!/bin/bash\n", encoding="utf-8")
+    (workdir / "script" / "setup" / "setup").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
     (workdir / "script" / "setup" / "setup").chmod(0o755)
     assert _bash(workdir, "ha_envs_refresh beta; ha_envs_use beta").returncode == 0
 

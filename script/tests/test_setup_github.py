@@ -12,7 +12,7 @@ SCRIPT_DIR = Path(__file__).parents[1]
 ROOT = SCRIPT_DIR.parent
 
 # A gh that records every write and answers the few reads the script makes.
-FAKE_GH = """#!/bin/bash
+FAKE_GH = """#!/usr/bin/env bash
 case "$1 $2" in
 "auth status") exit 0 ;;
 "repo view") echo owner/repo; exit 0 ;;
