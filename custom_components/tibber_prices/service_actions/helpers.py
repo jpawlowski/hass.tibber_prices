@@ -8,7 +8,6 @@ Functions:
     resolve_service_target: Resolve what a call operates on - a home or one of its
         time-travel views - bundling its clock, coordinator and coordinator data
     get_entry_and_data: Validate config entry and extract coordinator data
-    has_tomorrow_data: Check if tomorrow's price data is available
     resolve_home_timezone: Extract home timezone from coordinator
     localize_to_home_tz: Localize datetime to Tibber home timezone
     calculate_end_of_tomorrow: Calculate end of tomorrow in home timezone
@@ -40,7 +39,6 @@ from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientError,
 )
 from custom_components.tibber_prices.const import DOMAIN
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.exceptions import ServiceValidationError
@@ -508,25 +506,6 @@ async def async_fetch_service_intervals(
         )
         return [], False
     return intervals, True
-
-
-def has_tomorrow_data(coordinator: TibberPricesDataUpdateCoordinator) -> bool:
-    """
-    Check if tomorrow's price data is available in coordinator.
-
-    Uses get_intervals_for_day_offsets() to automatically determine tomorrow
-    based on current date.
-
-    Args:
-        coordinator: TibberPricesDataUpdateCoordinator instance
-
-    Returns:
-        True if tomorrow's data exists (at least one interval), False otherwise
-
-    """
-    coordinator_data = coordinator.data or {}
-    tomorrow_intervals = get_intervals_for_day_offsets(coordinator_data, [1])
-    return len(tomorrow_intervals) > 0
 
 
 def resolve_home_timezone(

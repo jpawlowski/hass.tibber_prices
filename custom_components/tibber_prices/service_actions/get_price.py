@@ -18,11 +18,11 @@ from zoneinfo import ZoneInfo
 import probatio
 
 from custom_components.tibber_prices.const import DOMAIN
+from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.redact import partial_redact
 
-from .entity_resolver import or_entity_ref, resolve_entity_references
 from .helpers import async_fetch_service_intervals, localize_to_home_tz, resolve_home_timezone, resolve_service_target
 
 if TYPE_CHECKING:

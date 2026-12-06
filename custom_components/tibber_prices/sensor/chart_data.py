@@ -5,11 +5,13 @@ from typing import TYPE_CHECKING, Any
 import probatio
 
 from custom_components.tibber_prices.const import DATA_CHART_CONFIG, DOMAIN
-from custom_components.tibber_prices.service_actions.get_chartdata import (
+from custom_components.tibber_prices.utils.chart_data import (
+    ATTR_ENTRY_ID,
     build_chartdata_response,
     validate_chartdata_params,
 )
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import service
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -42,7 +44,9 @@ def build_chart_response(
 
     """
     try:
-        response = build_chartdata_response(hass, validate_chartdata_params(params))
+        data = validate_chartdata_params(params)
+        entry = service.async_get_config_entry(hass, DOMAIN, data[ATTR_ENTRY_ID])
+        response = build_chartdata_response(entry.runtime_data.coordinator, data)
     except (HomeAssistantError, probatio.Invalid, KeyError, TypeError, ValueError) as err:
         coordinator.logger.error("Chart sensor could not build its data: %s", err)
         return None, str(err)

@@ -36,13 +36,13 @@ from custom_components.tibber_prices.const import (
     TRANSLATION_LANGUAGES,
     get_display_unit_string,
 )
+from custom_components.tibber_prices.utils.chart_formatters import get_level_translation
 from custom_components.tibber_prices.utils.translations import async_load_translations, get_translation
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.entity_registry import EntityRegistry, async_get as async_get_entity_registry
 
-from .formatters import get_level_translation
 from .helpers import resolve_service_target
 
 if TYPE_CHECKING:

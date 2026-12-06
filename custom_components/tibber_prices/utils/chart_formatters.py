@@ -13,7 +13,7 @@ Functions:
     get_level_translation: Get translated name for price level or rating level
 
 Used by:
-    - service_actions/chartdata.py: Main data export service
+    - utils/chart_data.py: Chart data of the get_chartdata action and the chart sensors
     - service_actions/apexcharts.py: ApexCharts YAML generation
 
 """

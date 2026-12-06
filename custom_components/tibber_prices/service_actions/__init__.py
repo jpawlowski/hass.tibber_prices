@@ -2,7 +2,7 @@
 Service actions of the Tibber Prices integration.
 
 Each action lives in a module named after it (get_chartdata.py, find_cheapest_block.py, plan_charging.py, …).
-Shared code: helpers.py (entry and data lookup), entity_resolver.py, formatters.py and relaxation.py;
+Shared code: helpers.py (entry and data lookup) and relaxation.py;
 charging/ holds the planner behind plan_charging. debug_clear_tomorrow is registered only with
 TIBBER_PRICES_DEV=1.
 """

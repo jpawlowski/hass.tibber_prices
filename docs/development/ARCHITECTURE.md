@@ -171,7 +171,7 @@ Attribute names, recorder exclusions and a runtime check all derive from the dec
 (`utils/attribute_specs.py`, [`RECORDER.md`](RECORDER.md)).
 
 "Hour" means two windows: rolling-hour sensors use a centred window of five intervals that moves every quarter hour,
-charts group by clock hour (`aggregate_to_hourly()` in `service_actions/formatters.py`).
+charts group by clock hour (`aggregate_to_hourly()` in `utils/chart_formatters.py`).
 
 ## Service actions
 
