@@ -20,7 +20,6 @@ if TYPE_CHECKING:
 
     from custom_components.tibber_prices.sensor.calculators.daily_stat import TibberPricesDailyStatCalculator
     from custom_components.tibber_prices.sensor.calculators.interval import TibberPricesIntervalCalculator
-    from custom_components.tibber_prices.sensor.calculators.lifecycle import TibberPricesLifecycleCalculator
     from custom_components.tibber_prices.sensor.calculators.metadata import TibberPricesMetadataCalculator
     from custom_components.tibber_prices.sensor.calculators.rolling_hour import TibberPricesRollingHourCalculator
     from custom_components.tibber_prices.sensor.calculators.time_travel import TibberPricesTimeTravelCalculator
@@ -40,7 +39,7 @@ def get_value_getter_mapping(
     timing_calculator: TibberPricesTimingCalculator,
     volatility_calculator: TibberPricesVolatilityCalculator,
     metadata_calculator: TibberPricesMetadataCalculator,
-    lifecycle_calculator: TibberPricesLifecycleCalculator,
+    get_lifecycle_state: Callable[[], str],
     time_travel_calculator: TibberPricesTimeTravelCalculator,
     get_next_avg_n_hours_value: Callable[[int], float | None],
     get_data_timestamp: Callable[[], datetime | None],
@@ -62,7 +61,7 @@ def get_value_getter_mapping(
         timing_calculator: Calculator for best/peak price period timing
         volatility_calculator: Calculator for price volatility analysis
         metadata_calculator: Calculator for home/metering metadata
-        lifecycle_calculator: Calculator for data lifecycle tracking
+        get_lifecycle_state: Method for the data lifecycle status sensor
         time_travel_calculator: Calculator for time-travel mode and offsets
         get_next_avg_n_hours_value: Method for next N-hour average forecasts
         get_data_timestamp: Method for data timestamp sensor
@@ -210,7 +209,7 @@ def get_value_getter_mapping(
         # Diagnostic sensors
         "data_timestamp": get_data_timestamp,
         # Data lifecycle status sensor
-        "data_lifecycle_status": lifecycle_calculator.get_lifecycle_state,
+        "data_lifecycle_status": get_lifecycle_state,
         # Home metadata sensors (via MetadataCalculator)
         "home_type": lambda: metadata_calculator.get_home_metadata_value("type"),
         "home_size": lambda: metadata_calculator.get_home_metadata_value("size"),

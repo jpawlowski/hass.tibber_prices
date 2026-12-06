@@ -45,7 +45,6 @@ from .attributes import (
 from .calculators import (
     TibberPricesDailyStatCalculator,
     TibberPricesIntervalCalculator,
-    TibberPricesLifecycleCalculator,
     TibberPricesMetadataCalculator,
     TibberPricesRollingHourCalculator,
     TibberPricesTimeTravelCalculator,
@@ -116,7 +115,6 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         self._interval_calculator = TibberPricesIntervalCalculator(coordinator)
         self._timing_calculator = TibberPricesTimingCalculator(coordinator)
         self._trend_calculator = TibberPricesTrendCalculator(coordinator)
-        self._lifecycle_calculator = TibberPricesLifecycleCalculator(coordinator)
         self._time_travel_calculator = TibberPricesTimeTravelCalculator(coordinator)
         self._value_getter: Callable | None = self._get_value_getter()
         self._time_sensitive_remove_listener: Callable | None = None
@@ -350,7 +348,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
             timing_calculator=self._timing_calculator,
             volatility_calculator=self._volatility_calculator,
             metadata_calculator=self._metadata_calculator,
-            lifecycle_calculator=self._lifecycle_calculator,
+            get_lifecycle_state=lambda: self.coordinator.lifecycle.state,
             time_travel_calculator=self._time_travel_calculator,
             get_next_avg_n_hours_value=self._get_next_avg_n_hours_value,
             get_data_timestamp=self._get_data_timestamp,
@@ -989,7 +987,6 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
                 "last_rating_level": self._interval_calculator.get_last_rating_level(),
                 "data_timestamp": getattr(self, "_data_timestamp", None),
                 "rolling_hour_level": self._get_rolling_hour_level_for_cached_data(key),
-                "lifecycle_calculator": self._lifecycle_calculator,  # For lifecycle sensor attributes
             }
         )
 

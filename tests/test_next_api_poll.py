@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.tibber_prices.coordinator.constants import UPDATE_INTERVAL
-from custom_components.tibber_prices.sensor.calculators.lifecycle import TibberPricesLifecycleCalculator
+from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
 
 
 @pytest.mark.unit
@@ -39,7 +39,6 @@ def test_next_api_poll_before_13_with_timer_offset() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer last ran at 10:19:37 (offset: 4 min 37 sec past quarter)
-    coordinator.last_coordinator_update = current_time
 
     # Mock coordinator.data (no tomorrow data yet)
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
@@ -47,11 +46,11 @@ def test_next_api_poll_before_13_with_timer_offset() -> None:
     # Mock _needs_tomorrow_data (not relevant for this case)
     coordinator.needs_tomorrow_data.return_value = False
 
-    # Create calculator
-    calculator = TibberPricesLifecycleCalculator(coordinator)
+    lifecycle = TibberPricesLifecycle(coordinator)
+    lifecycle.record_timer_run(current_time)
 
     # Calculate next poll
-    next_poll = calculator.get_next_api_poll_time()
+    next_poll = lifecycle.next_api_poll
 
     # Should be 13:04:37 (first timer at or after 13:00 with same offset)
     assert next_poll is not None
@@ -81,12 +80,12 @@ def test_next_api_poll_before_13_different_offset() -> None:
     tomorrow_midnight = datetime(2025, 11, 23, 0, 0, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
-    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
     coordinator.needs_tomorrow_data.return_value = False
 
-    calculator = TibberPricesLifecycleCalculator(coordinator)
-    next_poll = calculator.get_next_api_poll_time()
+    lifecycle = TibberPricesLifecycle(coordinator)
+    lifecycle.record_timer_run(current_time)
+    next_poll = lifecycle.next_api_poll
 
     assert next_poll is not None
     assert next_poll.hour == 13
@@ -117,12 +116,12 @@ def test_next_api_poll_before_13_offset_requires_14xx() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer offset: 58 % 15 = 13 minutes past quarter-hour
-    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
     coordinator.needs_tomorrow_data.return_value = False
 
-    calculator = TibberPricesLifecycleCalculator(coordinator)
-    next_poll = calculator.get_next_api_poll_time()
+    lifecycle = TibberPricesLifecycle(coordinator)
+    lifecycle.record_timer_run(current_time)
+    next_poll = lifecycle.next_api_poll
 
     # Even with 13-minute offset, first valid is 13:13:15
     assert next_poll is not None
@@ -136,7 +135,7 @@ def test_next_api_poll_before_13_no_timer_history() -> None:
     """
     Test next_api_poll fallback when no timer history exists.
 
-    Scenario: Integration just started, no _last_coordinator_update yet
+    Scenario: Integration just started, no timer run recorded yet
     Current time: 10:30:00
     Expected: Fallback to 13:00:00
     """
@@ -153,12 +152,11 @@ def test_next_api_poll_before_13_no_timer_history() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # No timer history
-    coordinator.last_coordinator_update = None
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
     coordinator.needs_tomorrow_data.return_value = False
 
-    calculator = TibberPricesLifecycleCalculator(coordinator)
-    next_poll = calculator.get_next_api_poll_time()
+    lifecycle = TibberPricesLifecycle(coordinator)
+    next_poll = lifecycle.next_api_poll
 
     # Should fallback to 13:00:00
     assert next_poll is not None
@@ -191,12 +189,12 @@ def test_next_api_poll_after_13_tomorrow_missing() -> None:
     tomorrow_midnight = datetime(2025, 11, 23, 0, 0, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
-    coordinator.last_coordinator_update = last_update
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}  # Tomorrow missing!
     coordinator.needs_tomorrow_data.return_value = True  # Tomorrow missing!
 
-    calculator = TibberPricesLifecycleCalculator(coordinator)
-    next_poll = calculator.get_next_api_poll_time()
+    lifecycle = TibberPricesLifecycle(coordinator)
+    lifecycle.record_timer_run(last_update)
+    next_poll = lifecycle.next_api_poll
 
     # Should be last_update + 15 minutes
     expected = last_update + UPDATE_INTERVAL
@@ -229,12 +227,12 @@ def test_next_api_poll_after_13_tomorrow_present() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer offset: 34 % 15 = 4 minutes past quarter-hour
-    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": [4, 5, 6]}}  # Tomorrow present!
     coordinator.needs_tomorrow_data.return_value = False  # Tomorrow present!
 
-    calculator = TibberPricesLifecycleCalculator(coordinator)
-    next_poll = calculator.get_next_api_poll_time()
+    lifecycle = TibberPricesLifecycle(coordinator)
+    lifecycle.record_timer_run(current_time)
+    next_poll = lifecycle.next_api_poll
 
     # Should be tomorrow at 13:04:12
     assert next_poll is not None
@@ -266,12 +264,12 @@ def test_next_api_poll_exact_13_00_boundary() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer runs at exact quarter-hour boundaries
-    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
     coordinator.needs_tomorrow_data.return_value = False
 
-    calculator = TibberPricesLifecycleCalculator(coordinator)
-    next_poll = calculator.get_next_api_poll_time()
+    lifecycle = TibberPricesLifecycle(coordinator)
+    lifecycle.record_timer_run(current_time)
+    next_poll = lifecycle.next_api_poll
 
     # Should be 13:00:00 (first valid slot)
     assert next_poll is not None
@@ -302,12 +300,12 @@ def test_next_api_poll_offset_spans_multiple_quarters() -> None:
     coordinator.time.get_day_boundaries.return_value = (today_midnight, tomorrow_midnight)
 
     # Timer offset: 47 % 15 = 2 minutes past quarter
-    coordinator.last_coordinator_update = current_time
     coordinator.data = {"priceInfo": {"today": [1, 2, 3], "tomorrow": []}}
     coordinator.needs_tomorrow_data.return_value = False
 
-    calculator = TibberPricesLifecycleCalculator(coordinator)
-    next_poll = calculator.get_next_api_poll_time()
+    lifecycle = TibberPricesLifecycle(coordinator)
+    lifecycle.record_timer_run(current_time)
+    next_poll = lifecycle.next_api_poll
 
     # Should be 13:02:33 (first quarter-hour slot >= 13:00 with offset 2:33)
     assert next_poll is not None

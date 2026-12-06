@@ -31,8 +31,8 @@ async def test_diagnostics_redact_address_title_and_home_id() -> None:
     coordinator.last_exception = RuntimeError(f"Home {HOME_ID} at {ADDRESS} has no subscription")
     coordinator.last_successful_update = None
     coordinator.last_user_update = None
-    coordinator.last_coordinator_update = None
-    coordinator.last_api_call_date = None
+    coordinator.lifecycle.last_coordinator_update = None
+    coordinator.lifecycle.api_call_date = None
 
     view = SimpleNamespace(coordinator=coordinator, subentry=SimpleNamespace(title=f"{ADDRESS} (+1 day)", data={}))
     entry = SimpleNamespace(

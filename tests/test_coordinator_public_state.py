@@ -8,8 +8,10 @@ import pytest
 
 from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.coordinator.interval_pool import TibberPricesIntervalPool
+from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
 from custom_components.tibber_prices.diagnostics import async_get_config_entry_diagnostics
+from custom_components.tibber_prices.utils.subscription import PHASE_ACTIVE
 
 PRICE_UPDATE = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
 USER_UPDATE = datetime(2026, 3, 1, 9, 0, tzinfo=UTC)
@@ -19,13 +21,18 @@ TURNOVER = datetime(2026, 3, 1, 0, 0, tzinfo=UTC)
 
 def _coordinator() -> TibberPricesDataUpdateCoordinator:
     coordinator = object.__new__(TibberPricesDataUpdateCoordinator)
-    coordinator._last_price_update = PRICE_UPDATE
-    coordinator._price_data_manager = SimpleNamespace(last_user_update=USER_UPDATE, cached_user_data={"viewer": {}})
-    coordinator._last_coordinator_update = TIMER_RUN
-    coordinator._lifecycle_state = "fresh"
-    coordinator._is_fetching = False
-    coordinator._api_calls_today = 3
-    coordinator._last_api_call_date = date(2026, 3, 1)
+    coordinator._price_data_manager = SimpleNamespace(
+        last_user_update=USER_UPDATE, cached_user_data={"viewer": {}}, subscription_phase=PHASE_ACTIVE
+    )
+    coordinator.time = Mock()
+    coordinator.time.now.return_value = TIMER_RUN
+    coordinator.time.as_local.side_effect = lambda dt: dt
+    coordinator.last_exception = None
+    coordinator._lifecycle = TibberPricesLifecycle(coordinator)
+    for _ in range(3):
+        coordinator._lifecycle.start_fetch(PRICE_UPDATE)
+        coordinator._lifecycle.end_fetch(PRICE_UPDATE, fetched=True)
+    coordinator._lifecycle.record_timer_run(TIMER_RUN)
     coordinator._midnight_handler = SimpleNamespace(last_turnover_time=TURNOVER)
     coordinator._data_transformer = SimpleNamespace(has_cached_data=True)
     coordinator._period_calculator = SimpleNamespace(has_cached_periods=False)
@@ -39,11 +46,11 @@ def test_public_properties_mirror_internal_state() -> None:
 
     assert coordinator.last_successful_update == PRICE_UPDATE
     assert coordinator.last_user_update == USER_UPDATE
-    assert coordinator.last_coordinator_update == TIMER_RUN
-    assert coordinator.lifecycle_state == "fresh"
-    assert coordinator.is_fetching is False
-    assert coordinator.api_calls_today == 3
-    assert coordinator.last_api_call_date == date(2026, 3, 1)
+    assert coordinator.lifecycle.last_coordinator_update == TIMER_RUN
+    assert coordinator.lifecycle.state == "fresh"
+    assert coordinator.lifecycle.is_fetching is False
+    assert coordinator.lifecycle.api_calls == 3
+    assert coordinator.lifecycle.api_call_date == date(2026, 3, 1)
     assert coordinator.cached_user_data == {"viewer": {}}
     assert coordinator.last_turnover_time == TURNOVER
     assert coordinator.transformed_data_cached is True
@@ -58,11 +65,7 @@ async def test_diagnostics_lifecycle_and_cache_sections_keep_their_shape() -> No
     for name in (
         "last_successful_update",
         "last_user_update",
-        "last_coordinator_update",
-        "lifecycle_state",
-        "is_fetching",
-        "api_calls_today",
-        "last_api_call_date",
+        "lifecycle",
         "cached_user_data",
         "transformed_data_cached",
         "periods_cached",

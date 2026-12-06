@@ -10,7 +10,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 if TYPE_CHECKING:
-    from datetime import date, datetime
+    from datetime import datetime
 
     from custom_components.tibber_prices.coordinator.interval_pool import TibberPricesIntervalPool
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
@@ -50,6 +50,7 @@ from homeassistant.util import dt as dt_util
 from . import helpers
 from .constants import STORAGE_VERSION, UPDATE_INTERVAL
 from .data_transformation import TibberPricesDataTransformer
+from .lifecycle import TibberPricesLifecycle
 from .listeners import TibberPricesListenerManager
 from .midnight_handler import TibberPricesMidnightHandler
 from .periods import TibberPricesPeriodCalculator
@@ -276,19 +277,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._created_pending: bool | None = None
         self._reload_scheduled = False
 
-        # Data lifecycle tracking
-        # Note: _lifecycle_state is used for DIAGNOSTICS only (diagnostics.py export).
-        # The lifecycle SENSOR calculates its state dynamically in get_lifecycle_state(),
-        # using: _is_fetching, last_exception, time calculations, needs_tomorrow_data(),
-        # and _last_price_update. It does NOT read _lifecycle_state!
-        self._lifecycle_state: str = (
-            "cached"  # For diagnostics: cached, fresh, refreshing, searching_tomorrow, turnover_pending, error
-        )
-        self._last_price_update: datetime | None = None  # When price data was last fetched from API
-        self._api_calls_today: int = 0  # Counter for API calls today
-        self._last_api_call_date: date | None = None  # Date of last API call (for daily reset)
-        self._is_fetching: bool = False  # Flag to track active API fetch (read by lifecycle sensor)
-        self._last_coordinator_update: datetime | None = None  # When Timer #1 last ran (_async_update_data)
+        self._lifecycle = TibberPricesLifecycle(self)
 
         # Degraded-mode tracking (cache fallback during API outage).
         # True when the last update served cached data because the API fetch failed
@@ -458,39 +447,19 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return self._using_cached_fallback
 
     @property
+    def lifecycle(self) -> TibberPricesLifecycle:
+        """Return the data lifecycle: fetch tracking and the lifecycle state derived from it."""
+        return self._lifecycle
+
+    @property
     def last_successful_update(self) -> datetime | None:
         """Return when price data was last successfully fetched from the API."""
-        return self._last_price_update
+        return self._lifecycle.last_price_update
 
     @property
     def last_user_update(self) -> datetime | None:
         """Return when user data was last fetched from the API."""
         return self._price_data_manager.last_user_update
-
-    @property
-    def last_coordinator_update(self) -> datetime | None:
-        """Return when the update timer last ran."""
-        return self._last_coordinator_update
-
-    @property
-    def lifecycle_state(self) -> str:
-        """Return the data lifecycle state recorded by the last update."""
-        return self._lifecycle_state
-
-    @property
-    def is_fetching(self) -> bool:
-        """Return True while price data is being fetched from the API."""
-        return self._is_fetching
-
-    @property
-    def api_calls_today(self) -> int:
-        """Return the number of API calls counted on last_api_call_date."""
-        return self._api_calls_today
-
-    @property
-    def last_api_call_date(self) -> date | None:
-        """Return the date the API call counter belongs to."""
-        return self._last_api_call_date
 
     @property
     def cached_user_data(self) -> dict[str, Any] | None:
@@ -935,8 +904,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         self._log("debug", "[Timer #1] DataUpdateCoordinator check triggered")
 
-        # Track when Timer #1 ran (for next_api_poll calculation)
-        self._last_coordinator_update = self.time.now()
+        self._lifecycle.record_timer_run(self.time.now())
 
         # Create TimeService with fresh reference time for this update cycle
         self.time = self._create_time_service()
@@ -945,15 +913,6 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # A time-travel view pointing at a date without usable data must go
         # unavailable before anything is fetched or transformed.
         self._check_time_travel_coverage()
-
-        # Transition lifecycle state from "fresh" to "cached" if enough time passed
-        # (5 minutes threshold defined in lifecycle calculator)
-        # Note: This updates _lifecycle_state for diagnostics only.
-        # The lifecycle sensor calculates its state dynamically in get_lifecycle_state(),
-        # checking _last_price_update timestamp directly.
-        if self._lifecycle_state == "fresh":
-            # After 5 minutes, data is considered "cached" (no longer "just fetched")
-            self._lifecycle_state = "cached"
 
         # Update helper modules with fresh TimeService instance
         self._propagate_time_service(self.time)
@@ -990,15 +949,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return self.data
 
         try:
-            # Reset API call counter if day changed
-            current_date = current_time.date()
-            if self._last_api_call_date != current_date:
-                self._api_calls_today = 0
-                self._last_api_call_date = current_date
-
-            # Set _is_fetching flag - lifecycle sensor shows "refreshing" during fetch
-            # Note: Lifecycle sensor reads this flag directly in get_lifecycle_state()
-            self._is_fetching = True
+            self._lifecycle.start_fetch(current_time)
 
             # Get current price info to check if tomorrow data already exists
             current_price_info = self.data.get("priceInfo", []) if self.data else []
@@ -1010,23 +961,11 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 current_price_info=current_price_info,
             )
 
-            # CRITICAL: Reset fetching flag AFTER data fetch completes
-            self._is_fetching = False
-
-            # Update lifecycle tracking - ONLY if API was actually called
-            # (not when returning cached data)
-            if api_called and result and "priceInfo" in result and len(result["priceInfo"]) > 0:
-                self._last_price_update = current_time  # Track when data was fetched from API
-                self._api_calls_today += 1
-                self._lifecycle_state = "fresh"  # Data just fetched
-                _LOGGER.debug(
-                    "API call completed: Fetched %d intervals, updating lifecycle to 'fresh'",
-                    len(result["priceInfo"]),
-                )
-                # Note: _lifecycle_state is for diagnostics only.
-                # Lifecycle sensor calculates state dynamically from _last_price_update.
+            fetched = bool(api_called and result and "priceInfo" in result and len(result["priceInfo"]) > 0)
+            self._lifecycle.end_fetch(current_time, fetched=fetched)
+            if fetched:
+                _LOGGER.debug("API call completed: Fetched %d intervals", len(result["priceInfo"]))
             elif not api_called:
-                # Using cached data - lifecycle stays as is (cached/searching_tomorrow/etc.)
                 _LOGGER.debug(
                     "Using cached data: %d intervals from pool, no API call made",
                     len(result.get("priceInfo", [])),
@@ -1036,10 +975,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             TibberPricesApiClientCommunicationError,
             TibberPricesApiClientError,
         ) as err:
-            # Reset lifecycle state on error
-            self._is_fetching = False
-            self._lifecycle_state = "error"  # For diagnostics
-            # Note: Lifecycle sensor detects errors via coordinator.last_exception
+            self._lifecycle.end_fetch(current_time, fetched=False)
 
             # Track rate limit errors for repair system
             await self._track_rate_limit_error(err)
@@ -1061,7 +997,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._check_subscription_phase_change()
 
             # Fire event when new data was fetched from API (not cached)
-            if api_called and result and "priceInfo" in result and len(result["priceInfo"]) > 0:
+            if fetched:
                 self.hass.bus.async_fire(
                     "tibber_prices_data_updated",
                     {
@@ -1146,7 +1082,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._log("info", "Clearing cache (reconfiguration or entry disabled)")
 
         self._price_data_manager.clear_user_data()
-        self._last_price_update = None
+        self._lifecycle.forget_price_update()
         self.data = {}
         self._data_transformer.invalidate_cache()
         self._data_transformer.invalidate_config_cache()

@@ -17,8 +17,8 @@ import pytest
 
 from custom_components.tibber_prices.const import get_default_currency_for_country
 from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
+from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
-from custom_components.tibber_prices.sensor.calculators.lifecycle import TibberPricesLifecycleCalculator
 from custom_components.tibber_prices.time_travel import TimeShift
 from custom_components.tibber_prices.utils.subscription import (
     PHASE_ACTIVE,
@@ -363,9 +363,7 @@ def _lifecycle_coordinator(phase: str) -> Mock:
     coordinator.time = Mock()
     coordinator.time.now.return_value = NOW
     coordinator.time.as_local.side_effect = lambda dt: dt
-    coordinator.is_fetching = False
     coordinator.last_exception = None
-    coordinator.last_successful_update = None
     coordinator.subscription_phase = phase
     return coordinator
 
@@ -373,9 +371,9 @@ def _lifecycle_coordinator(phase: str) -> Mock:
 @pytest.mark.unit
 def test_lifecycle_state_awaiting_subscription() -> None:
     """Before the contract starts the lifecycle sensor says so instead of searching for data."""
-    calculator = TibberPricesLifecycleCalculator(_lifecycle_coordinator(PHASE_PENDING))
-    assert calculator.get_lifecycle_state() == "awaiting_subscription"
-    assert calculator.get_next_api_poll_time() is None
+    lifecycle = TibberPricesLifecycle(_lifecycle_coordinator(PHASE_PENDING))
+    assert lifecycle.state == "awaiting_subscription"
+    assert lifecycle.next_api_poll is None
 
 
 @pytest.mark.unit
@@ -383,9 +381,9 @@ def test_lifecycle_state_subscription_ended() -> None:
     """After the end the clock stands at 23:45 - that must not read as 'searching tomorrow'."""
     coordinator = _lifecycle_coordinator(PHASE_ENDED)
     coordinator.time.now.return_value = datetime(2026, 11, 9, 23, 45, tzinfo=BERLIN)
-    calculator = TibberPricesLifecycleCalculator(coordinator)
-    assert calculator.get_lifecycle_state() == "subscription_ended"
-    assert calculator.get_next_api_poll_time() is None
+    lifecycle = TibberPricesLifecycle(coordinator)
+    assert lifecycle.state == "subscription_ended"
+    assert lifecycle.next_api_poll is None
 
 
 @pytest.mark.unit
@@ -393,7 +391,7 @@ def test_lifecycle_error_outranks_subscription_phase() -> None:
     """A failing request stays visible."""
     coordinator = _lifecycle_coordinator(PHASE_PENDING)
     coordinator.last_exception = Exception("boom")
-    assert TibberPricesLifecycleCalculator(coordinator).get_lifecycle_state() == "error"
+    assert TibberPricesLifecycle(coordinator).state == "error"
 
 
 # --- review follow-ups ------------------------------------------------------------

@@ -108,8 +108,8 @@ boundary belongs to Tibber's API, not to the clock of a view.
 
 `TibberPricesDataUpdateCoordinator` (`coordinator/core.py`) owns the update cycle and composes the helpers beside it:
 `TibberPricesPriceDataManager` (user data, subscription phase, price fetching), `TibberPricesDataTransformer`,
-`TibberPricesPeriodCalculator`, `TibberPricesListenerManager`, `TibberPricesMidnightHandler` and
-`TibberPricesRepairManager`. Failures follow the shared contract in [`AGENTS.md`](../../AGENTS.md).
+`TibberPricesPeriodCalculator`, `TibberPricesListenerManager`, `TibberPricesMidnightHandler`,
+`TibberPricesRepairManager` and `TibberPricesLifecycle` (fetch tracking and the data lifecycle state). Failures follow the shared contract in [`AGENTS.md`](../../AGENTS.md).
 
 ### Interval pool
 
@@ -159,7 +159,8 @@ The sensor platform splits calculation from presentation:
   declared attributes (`attributes=`, shared sets in `sensor/attribute_sets.py`).
 - `sensor/value_getters.py` maps every key to the calculator method that produces its value.
 - `sensor/calculators/` holds one calculator per kind — interval, rolling hour, daily statistics, 24-hour window,
-  trend, volatility, timing, lifecycle, metadata, time travel — all based on `TibberPricesBaseCalculator`.
+  trend, volatility, timing, metadata, time travel — all based on `TibberPricesBaseCalculator`. The data lifecycle
+  status comes from `coordinator.lifecycle` instead, which diagnostics read as well.
 - `sensor/attributes/` builds the attribute dicts. The trend and volatility calculators are the exception: they build
   their attributes in the same pass as the value
   ([decision](decisions/20261123-trend-volatility-calculators-build-attributes.md)).

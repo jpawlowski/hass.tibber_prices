@@ -146,11 +146,7 @@ def build_sensor_attributes(
                 config_entry=config_entry,
             )
         elif key == "data_lifecycle_status":
-            # Lifecycle sensor uses dedicated builder with calculator
-            lifecycle_calculator = cached_data.get("lifecycle_calculator")
-            if lifecycle_calculator:
-                lifecycle_attrs = build_lifecycle_attributes(coordinator, lifecycle_calculator)
-                attributes.update(lifecycle_attrs)
+            attributes.update(build_lifecycle_attributes(coordinator))
         elif _is_timing_or_volatility_sensor(key):
             _add_timing_or_volatility_attributes(attributes, key, cached_data, native_value, time=time)
 
