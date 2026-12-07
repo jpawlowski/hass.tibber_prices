@@ -1,8 +1,9 @@
 """
 Tests for the one answer to "are tomorrow's prices there?".
 
-Tomorrow counts as available only once every quarter hour of the local day is
-there - 92, 96 or 100 of them, depending on DST. Everything that decides on it
+Tomorrow counts as available only once every quarter hour of the day Tibber
+publishes is there - 92, 96 or 100 of them, depending on DST - counted in the
+home's timezone, which Home Assistant's may differ from. Everything that decides on it
 (the binary sensor, the fetch, the lifecycle, the repair, the chart window)
 asks `get_tomorrow_status()`.
 """
@@ -84,6 +85,28 @@ def test_status_follows_dst(berlin: ZoneInfo, tomorrow: date, length: int, expec
     status = get_tomorrow_status(data, time=_time(reference))
 
     assert status == expected
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("home_timezone", "tomorrow_count", "expected"),
+    [
+        pytest.param("Europe/Berlin", None, "full", id="home-day-complete"),
+        pytest.param("Europe/Berlin", 95, "partial", id="home-day-one-short"),
+        pytest.param(None, None, "partial", id="without-home-timezone-ha-day"),
+    ],
+)
+def test_status_follows_the_homes_day_when_home_assistant_runs_in_utc(
+    berlin: ZoneInfo, home_timezone: str | None, tomorrow_count: int | None, expected: str
+) -> None:
+    """Tibber's Berlin day ends at 23:00 UTC: Home Assistant on UTC still sees a whole day once the home's day is there."""
+    utc = ZoneInfo("UTC")
+    data = {"priceInfo": _day(date(2026, 12, 7), berlin) + _day(date(2026, 12, 8), berlin, count=tomorrow_count)}
+    time = TibberPricesTimeService(
+        datetime(2026, 12, 7, 18, 0, tzinfo=utc), home_timezone=ZoneInfo(home_timezone) if home_timezone else None
+    )
+
+    assert get_tomorrow_status(data, time=time) == expected
 
 
 @pytest.mark.unit

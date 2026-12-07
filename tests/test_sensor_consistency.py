@@ -9,6 +9,7 @@ import pytest
 from custom_components.tibber_prices.binary_sensor.core import TibberPricesBinarySensor
 from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator, get_connection_state
 from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
+from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from homeassistant.components.binary_sensor import BinarySensorEntityDescription
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -25,6 +26,14 @@ def _time_mock() -> Mock:
         time.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=offset_days)
     )
     return time
+
+
+def _follow_home_day(time: Mock) -> None:
+    """Answer the day questions of the tomorrow status from a real time service at the mock's now()."""
+    time.get_home_day_boundaries.side_effect = lambda offset_days=0: TibberPricesTimeService(
+        time.now()
+    ).get_home_day_boundaries(offset_days)
+    time.get_interval_duration.return_value = timedelta(minutes=15)
 
 
 def create_mock_coordinator() -> Mock:
@@ -289,12 +298,9 @@ def test_tomorrow_data_available_normal_operation_full_data() -> None:
     coordinator.data = create_coordinator_data(today=False, tomorrow=True)
     coordinator.last_exception = None
 
-    # Mock time service for expected intervals calculation
-    now_date = dt_util.now().date()
     time_service = Mock()
     time_service.now.return_value = dt_util.now()
-    time_service.get_local_date.return_value = now_date
-    time_service.get_expected_intervals_for_day.return_value = 96  # Standard day
+    _follow_home_day(time_service)
     coordinator.time = time_service
 
     description = BinarySensorEntityDescription(
@@ -316,8 +322,7 @@ def test_tomorrow_data_available_normal_operation_missing_data() -> None:
 
     time_service = Mock()
     time_service.now.return_value = dt_util.now()
-    time_service.get_local_date.return_value = datetime(2025, 11, 23, tzinfo=UTC).date()
-    time_service.get_expected_intervals_for_day.return_value = 96
+    _follow_home_day(time_service)
     coordinator.time = time_service
 
     description = BinarySensorEntityDescription(
@@ -353,8 +358,7 @@ def test_combined_states_auth_error_scenario() -> None:
 
     time_service = Mock()
     time_service.now.return_value = dt_util.now()
-    time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd
-    time_service.get_expected_intervals_for_day.return_value = 96
+    _follow_home_day(time_service)
     coordinator.time = time_service
 
     # Test 1: Connection state
@@ -393,8 +397,7 @@ def test_combined_states_api_error_with_cache_scenario() -> None:
 
     time_service = Mock()
     time_service.now.return_value = dt_util.now()
-    time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd
-    time_service.get_expected_intervals_for_day.return_value = 96
+    _follow_home_day(time_service)
     coordinator.time = time_service
 
     # Test 1: Connection state
@@ -437,8 +440,7 @@ def test_combined_states_normal_operation_scenario() -> None:
     time_service = _time_mock()
     time_service.now.return_value = now
     time_service.as_local.return_value = now
-    time_service.get_local_date.return_value = now.date()
-    time_service.get_expected_intervals_for_day.return_value = 96
+    _follow_home_day(time_service)
     coordinator.time = time_service
 
     # Test 1: Connection state

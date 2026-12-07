@@ -322,7 +322,9 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if last_interval is not None and reference > last_interval:
             reference = dt_util.as_local(last_interval)
 
-        return TibberPricesTimeService(reference_time=reference)
+        return TibberPricesTimeService(
+            reference_time=reference, home_timezone=helpers.find_home_timezone(user_data, self._home_id)
+        )
 
     def _propagate_time_service(self, time_service: TibberPricesTimeService) -> None:
         """
