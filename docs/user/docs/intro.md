@@ -12,7 +12,7 @@ This is an independent, community-maintained custom integration. It is **not** a
 
 ## 📚 Documentation
 
--   **[Installation](installation.md)** - How to install via HACS and configure the integration
+-   **[Installation](installation.md)** - How to install from the Marketplace and configure the integration
 -   **[Configuration](configuration.md)** - Setting up your Tibber API token and price thresholds
 -   **[Period Calculation](period-calculation.md)** - How Best/Peak Price periods are calculated and configured
 -   **[Sensors](sensors-overview.md)** - Available sensors, their states, and attributes
@@ -26,7 +26,7 @@ This is an independent, community-maintained custom integration. It is **not** a
 
 ## 🚀 Quick Start
 
-1. **Install from the Marketplace or HACS** ([how](installation.md))
+1. **Install from the Marketplace** ([how](installation.md))
 2. **Add Integration** in Home Assistant → Settings → Devices & Services
 3. **Enter Tibber API Token** (get yours at [developer.tibber.com](https://developer.tibber.com/))
 4. **Configure Price Thresholds** (optional, defaults work for most users)

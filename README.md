@@ -75,7 +75,7 @@ Most Tibber integrations give you a single price sensor. This one gives you a **
 
 ### Step 1: Install
 
-Home Assistant 2026.11 or newer (built-in Marketplace):
+Home Assistant 2026.12 or newer (built-in Marketplace):
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
 

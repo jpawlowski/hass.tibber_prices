@@ -33,6 +33,7 @@ from custom_components.tibber_prices.api import (
     TibberPricesApiClientError,
     TibberPricesApiClientRateLimitError,
     TibberPricesApiClientTransientError,
+    TibberPricesApiClientUnreachableError,
 )
 from custom_components.tibber_prices.const import DOMAIN, get_default_currency_for_home
 from custom_components.tibber_prices.utils.subscription import (
@@ -45,7 +46,7 @@ from custom_components.tibber_prices.utils.subscription import (
 )
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.redact import partial_redact
-from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed, UpdateFailedUnreachable
 from homeassistant.util import dt as dt_util
 
 from . import cache, helpers
@@ -78,6 +79,11 @@ def bounded_retry_after(error: Exception) -> float | None:
     if not isinstance(error, TibberPricesApiClientRateLimitError) or error.retry_after is None:
         return None
     return float(min(max(error.retry_after, RATE_LIMIT_MIN_RETRY_AFTER), UPDATE_INTERVAL.total_seconds()))
+
+
+def _failure_level(error: Exception) -> int:
+    """Return the log level for a failed fetch that falls back to cached data: info when Tibber did not answer."""
+    return logging.INFO if isinstance(error, TibberPricesApiClientUnreachableError) else logging.WARNING
 
 
 class TibberPricesPriceDataManager:
@@ -404,7 +410,7 @@ class TibberPricesPriceDataManager:
                 self._last_user_update = current_time
                 self._log.debug("User data updated successfully")
             except TibberPricesApiClientTransientError as ex:
-                self._log.warning("Failed to update user data: %s", ex)
+                self._log.log(_failure_level(ex), "Failed to update user data: %s", ex)
                 return False  # Update failed
             else:
                 return True  # User data was updated
@@ -454,15 +460,16 @@ class TibberPricesPriceDataManager:
 
         Raises:
             TibberPricesApiClientRateLimitError: If Tibber rate-limited the request and there is no cached copy.
+            TibberPricesApiClientUnreachableError: If Tibber did not answer and there is no cached copy.
             TibberPricesApiClientError: If there is no cached copy to fall back to.
 
         """
         if self._cached_user_data:
             # An outdated copy still beats failing every cycle; the next update tries again
-            self._log.warning("Could not refresh outdated user data, keeping the cached copy: %s", ex)
+            self._log.log(_failure_level(ex), "Could not refresh outdated user data, keeping the cached copy: %s", ex)
             return False
-        if isinstance(ex, TibberPricesApiClientRateLimitError):
-            # The coordinator reads the type and retry_after for the repair issue and the next refresh.
+        if isinstance(ex, (TibberPricesApiClientRateLimitError, TibberPricesApiClientUnreachableError)):
+            # The coordinator reads the type: retry_after for a rate limit, the log level for an unreachable Tibber.
             raise ex
         msg = f"Failed to fetch user data (required for price fetching): {ex}"
         raise TibberPricesApiClientError(msg) from ex
@@ -743,7 +750,8 @@ class TibberPricesPriceDataManager:
                 translation_key="invalid_access_token",
             ) from error
 
-        raise UpdateFailed(
+        failure = UpdateFailedUnreachable if isinstance(error, TibberPricesApiClientUnreachableError) else UpdateFailed
+        raise failure(
             translation_domain=DOMAIN,
             translation_key="api_request_failed",
             translation_placeholders={"error": str(error)},

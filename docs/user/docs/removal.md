@@ -41,7 +41,7 @@ Restart Home Assistant after editing `configuration.yaml`.
 
 Remove the files the same way you [installed](installation.md) them:
 
-- **Marketplace or HACS:** Go to **Settings** > **Marketplace** (or open HACS on Home Assistant before 2026.11), open **Tibber Prices & Planning** and remove it from there.
+- **Marketplace:** Go to **Settings** > **Marketplace**, open **Tibber Prices & Planning** and remove it from there.
 - **Manual installation:** Delete the folder `custom_components/tibber_prices` from your Home Assistant configuration directory.
 
 Then restart Home Assistant.
