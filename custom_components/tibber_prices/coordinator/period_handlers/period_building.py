@@ -69,14 +69,14 @@ def _trim_trailing_gaps(period: list[dict]) -> list[dict]:
     """Remove trailing gap-tolerance intervals from a period.
 
     Gap-tolerance intervals at the trailing edge of a period represent
-    the transition out of the period's price level (e.g., the first
-    NORMAL interval after a sequence of EXPENSIVE ones).  Keeping them
-    shifts the reported period end by up to gap_count intervals.
-    Interior gaps (surrounded by qualifying intervals on both sides)
-    are kept because they represent brief dips within an otherwise
-    continuous period.
+    the transition out of the period (e.g., the first NORMAL interval
+    after a sequence of EXPENSIVE ones, or the first price below the
+    flex threshold).  Keeping them shifts the reported period end by up
+    to gap_count intervals.  Interior gaps (surrounded by qualifying
+    intervals on both sides) are kept because they represent brief dips
+    within an otherwise continuous period.
     """
-    while period and period[-1].get("is_level_gap", False):
+    while period and (period[-1].get("is_level_gap", False) or period[-1].get("is_flex_gap", False)):
         period = period[:-1]
     return period
 
@@ -96,6 +96,7 @@ def _build_period_interval(price_data: dict, *, time: TibberPricesTimeService) -
         "interval_start": starts_at,
         "smoothing_was_impactful": False,
         "is_level_gap": False,
+        "is_flex_gap": False,
         "geometric_bonus_applied": False,
     }
 
@@ -280,7 +281,8 @@ def build_periods(
         price_context: Dict with ref_prices, avg_prices, flex, min_distance_from_avg
         reverse_sort: True for peak price (high prices), False for best price (low prices)
         level_filter: Level filter string ("cheap", "expensive", "any", None)
-        gap_count: Number of allowed consecutive intervals deviating by exactly 1 level step
+        gap_count: Number of allowed consecutive gap intervals inside a period: intervals deviating by
+            exactly 1 level step, or outside flex while still meeting min_distance
         time: TibberPricesTimeService instance (required)
         time_range: Optional (start_inclusive, end_exclusive) window. When set, only intervals
             within [start, end) are considered as period candidates. Reference prices
@@ -437,14 +439,16 @@ def build_periods(
             )
 
         # Level filter: Check if interval meets level requirement with gap tolerance
-        meets_level, consecutive_gaps, is_level_gap = apply_level_filter(
+        meets_level, _, is_level_gap = apply_level_filter(
             price_data, level_order, consecutive_gaps, gap_count, reverse_sort=reverse_sort
         )
         if not meets_level:
             intervals_filtered_by_level += 1
 
-        # Add to period if all criteria are met
-        if in_flex and meets_min_distance and meets_level:
+        is_flex_gap = not in_flex and bool(current_period) and consecutive_gaps < gap_count
+
+        if (in_flex or is_flex_gap) and meets_min_distance and meets_level:
+            consecutive_gaps = consecutive_gaps + 1 if (is_level_gap or is_flex_gap) else 0
             current_period.append(
                 {
                     "interval_hour": starts_at.hour,
@@ -454,7 +458,8 @@ def build_periods(
                     "interval_start": starts_at,
                     # Only True if smoothing changed whether the interval qualified for period inclusion
                     "smoothing_was_impactful": smoothing_was_impactful,
-                    "is_level_gap": is_level_gap,  # Track if kept due to level gap tolerance
+                    "is_level_gap": is_level_gap,
+                    "is_flex_gap": is_flex_gap,
                     "geometric_bonus_applied": geo_bonus > 0,  # True if interval is in geometric zone
                 }
             )

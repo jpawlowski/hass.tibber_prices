@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from unittest.mock import Mock
 
 import pytest
+from pytest_homeassistant.common import load_json_array_fixture
 
 from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
 from custom_components.tibber_prices.coordinator.period_handlers.relaxation import calculate_periods_with_relaxation
@@ -11,16 +12,6 @@ from custom_components.tibber_prices.coordinator.period_handlers.types import Ti
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from homeassistant.util import dt as dt_util
 
-# 2026-12-06, ct/kWh, one value per quarter hour: a flat day with an evening peak whose 20:00 interval
-# stands out of the falling trend and was smoothed down, cutting the peak in two.
-PRICES_2026_12_06 = (
-    "48.15 47.29 47.00 46.50 47.14 46.35 46.06 45.24 46.23 45.54 45.00 44.80 44.44 44.29 44.23 44.40 "
-    "44.61 44.16 44.18 44.38 44.52 44.82 44.93 44.45 45.74 45.28 44.64 45.06 45.94 45.58 45.40 46.15 "
-    "46.10 46.72 47.06 47.14 48.02 47.87 47.73 47.30 48.24 47.30 47.47 47.28 47.73 47.73 47.69 47.63 "
-    "47.56 47.42 47.73 47.48 47.80 47.52 48.02 48.96 46.78 48.02 49.11 51.31 49.75 52.00 53.80 55.87 "
-    "52.95 55.10 56.45 57.56 58.38 57.79 57.63 57.98 58.02 57.71 57.28 57.09 56.61 56.45 56.23 57.17 "
-    "57.79 57.27 56.03 54.49 55.28 54.10 52.21 50.89 53.77 51.93 51.00 49.58 50.10 48.80 48.47 48.27"
-)
 INDEX_2000 = 80
 
 
@@ -34,7 +25,7 @@ def _day(start: datetime, prices_ct: list[float]) -> list[dict]:
 def _real_day() -> list[dict]:
     start = dt_util.parse_datetime("2026-12-06T00:00:00+01:00")
     assert start is not None
-    return _day(start, [float(p) for p in PRICES_2026_12_06.split()])
+    return _day(start, load_json_array_fixture("prices_2026_12_06.json"))
 
 
 @pytest.mark.unit
