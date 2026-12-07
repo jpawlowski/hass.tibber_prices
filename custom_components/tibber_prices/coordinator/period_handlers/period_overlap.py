@@ -351,8 +351,9 @@ def _rebuild_merged_period_from_raw(
         price_context=price_context,
     )
 
-    if period1.get("relaxation_active") or period2.get("relaxation_active"):
-        merged["relaxation_active"] = True
+    for attr in ("relaxation_active", "geometric_extension_active", "geometric_extension_attempted", "segment_forced"):
+        if period1.get(attr) or period2.get(attr):
+            merged[attr] = True
 
     for attr in (
         "relaxation_level",
@@ -370,6 +371,8 @@ def _rebuild_merged_period_from_raw(
         "period_interval_level_gap_count",
         "period_interval_flex_gap_count",
         "period_interval_smoothed_count",
+        "geometric_extension_intervals",
+        "extension_intervals_added",
     ):
         total = 0
         has_value = False
