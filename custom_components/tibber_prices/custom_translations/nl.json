@@ -1,7 +1,6 @@
 {
   "store": {
-    "marketplace": "de Marketplace",
-    "hacs": "HACS"
+    "marketplace": "de Marketplace"
   },
   "apexcharts": {
     "title_rating_level": "Prijsfasen dagverloop",

@@ -18,7 +18,6 @@ Response: YAML configuration dict for ApexCharts card
 
 from typing import TYPE_CHECKING, Any, Final
 
-from awesomeversion import AwesomeVersion
 import probatio
 
 from custom_components.tibber_prices.const import (
@@ -38,7 +37,6 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.utils.chart_formatters import get_level_translation
 from custom_components.tibber_prices.utils.translations import async_load_translations, get_translation
-from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.entity_registry import EntityRegistry, async_get as async_get_entity_registry
@@ -57,26 +55,19 @@ APEXCHARTS_YAML_SERVICE_NAME: Final = "get_apexcharts_yaml"
 ATTR_DAY: Final = "day"
 ATTR_ENTRY_ID: Final = "entry_id"
 
-# The store that installs custom cards: built in as the Marketplace from 2026.11, HACS before that.
-# store_name() fills the {store} placeholder of the hints, so text and link name the same store.
-# dev0 is the lowest pre-release, so dev builds of 2026.11 count too.
-_HAS_MARKETPLACE: Final = AwesomeVersion(HA_VERSION) >= "2026.11.0.dev0"
-_STORE: Final = "marketplace" if _HAS_MARKETPLACE else "hacs"
-_STORE_REDIRECT: Final = f"{_STORE}_repository"
-
 
 def store_name(language: str) -> str:
     """The store's name as the hints' {store} placeholder takes it (article and case per language)."""
     return (
-        get_translation(["store", _STORE], language)
-        or get_translation(["store", _STORE], "en")
-        or ("the Marketplace" if _HAS_MARKETPLACE else "HACS")
+        get_translation(["store", "marketplace"], language)
+        or get_translation(["store", "marketplace"], "en")
+        or "the Marketplace"
     )
 
 
 def _store_link(owner: str, repository: str) -> str:
     """My link that opens a dashboard card's repository in the store."""
-    return f"https://my.home-assistant.io/redirect/{_STORE_REDIRECT}/?owner={owner}&repository={repository}&category=plugin"
+    return f"https://my.home-assistant.io/redirect/marketplace_repository/?owner={owner}&repository={repository}&category=plugin"
 
 
 # Custom cards the generated YAML can use (resource URL fragment), with their repository in the store
@@ -207,7 +198,7 @@ def _build_entity_map(
 
 def check_custom_cards_installed(hass: Any) -> dict[str, bool]:
     """
-    Check if required custom cards are installed as dashboard resources (Marketplace or HACS).
+    Check if required custom cards are installed as dashboard resources.
 
     Args:
         hass: Home Assistant instance

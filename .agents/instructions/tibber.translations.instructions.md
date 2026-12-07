@@ -34,11 +34,10 @@ this integration's own rules to `haci.translations`, `blueprint.translations` an
   `docs/user/docs/sensor-reference.md` is generated from the translations, and the lint check fails while it is
   stale.
 - **Never write a store name into a string that takes `{store}`.** `store_name()` in
-  `service_actions/get_apexcharts_yaml.py` fills it per Home Assistant version, with the article each language
-  needs, to match the link `_store_link()` builds.
-- **Text that cannot branch on the version — blueprints, service descriptions in `translations/`, the README — keeps
-  the `hacs_repository` My link and names both stores ("the Marketplace or HACS").** That link works on every
-  supported version.
+  `service_actions/get_apexcharts_yaml.py` fills it with the article each language needs, to match the link
+  `_store_link()` builds.
+- **Name only the Marketplace and link it with the `marketplace_repository` My link — never HACS or
+  `hacs_repository`.** Every supported Home Assistant version has the Marketplace built in.
 - **Keep the "Not affiliated with Tibber" notice and the AI development note in the README outside the
   `ha-marketplace:exclude` markers.** Store users must see both before they install.
 - **In user docs, name an entity by its translated display name and add its `translation_key` on first mention in a

@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Laundry Day Pipeline (Home Connect)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
     (custom integration)** · Blueprint v1.0.0
 
     **Device-driven** laundry pipeline — schedule multiple wash + dry
@@ -43,7 +43,7 @@ blueprint:
 
     **Prerequisites:**
 
-    - [Tibber Prices integration](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration) installed
+    - [Tibber Prices integration](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration) installed
 
     - [Home Connect](https://www.home-assistant.io/integrations/home_connect/) integration configured
 

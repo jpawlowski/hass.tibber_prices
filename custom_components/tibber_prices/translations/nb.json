@@ -5698,7 +5698,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Hent dashbord-YAML",
-      "description": "Gir en dashbordvisning for ett hjem som et utgangspunkt: prisvurderingen for nå, diagrammer og dagsforløpet med tider på døgnet, i dag og i morgen. Kopier svaret under `views:` inn i rå konfigurasjonsredigering for et av dashbordene dine, og tilpass det deretter. Ingenting skrives til noe dashbord, og senere oppdateringer endrer ikke kopien. Diagrammene tegnes som standard av integrasjonens eget diagramkort, uten at noe må installeres. Med ApexCharts som diagramkort bruker de ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace eller HACS; uten dem viser svaret et hint i stedet for diagrammene og bare den første fanen i hver fanegruppe.",
+      "description": "Gir en dashbordvisning for ett hjem som et utgangspunkt: prisvurderingen for nå, diagrammer og dagsforløpet med tider på døgnet, i dag og i morgen. Kopier svaret under `views:` inn i rå konfigurasjonsredigering for et av dashbordene dine, og tilpass det deretter. Ingenting skrives til noe dashbord, og senere oppdateringer endrer ikke kopien. Diagrammene tegnes som standard av integrasjonens eget diagramkort, uten at noe må installeres. Med ApexCharts som diagramkort bruker de ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace; uten dem viser svaret et hint i stedet for diagrammene og bare den første fanen i hver fanegruppe.",
       "fields": {
         "entry_id": {
           "name": "Oppførings-ID",
@@ -5718,7 +5718,7 @@
         },
         "chart_card": {
           "name": "Diagramkort",
-          "description": "Hva som tegner diagrammene: integrasjonens eget diagramkort (standard: ingenting å installere, en markør over kurven viser hver pris) eller ApexCharts-diagrammer i faner (ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace eller HACS). ApexCharts Card vedlikeholdes ikke lenger, så velg det bare for eksisterende oppsett."
+          "description": "Hva som tegner diagrammene: integrasjonens eget diagramkort (standard: ingenting å installere, en markør over kurven viser hver pris) eller ApexCharts-diagrammer i faner (ApexCharts Card, Config Template Card og TabDeck Card fra Marketplace). ApexCharts Card vedlikeholdes ikke lenger, så velg det bare for eksisterende oppsett."
         },
         "language": {
           "name": "Språk",

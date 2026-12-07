@@ -5698,7 +5698,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Get dashboard YAML",
-      "description": "Returns a dashboard view for one home as a starting point: the price verdict for now, charts, and the course of the day with its parts, today and tomorrow. Copy the response under `views:` into the raw configuration editor of one of your dashboards, then adapt it. Nothing is written to any dashboard, and later updates don't change the copy. The charts come from the integration's own chart card by default, with nothing to install. With ApexCharts as the chart card, they use ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace or HACS; without them, the response shows a hint in place of the charts and the first tab of each tab group.",
+      "description": "Returns a dashboard view for one home as a starting point: the price verdict for now, charts, and the course of the day with its parts, today and tomorrow. Copy the response under `views:` into the raw configuration editor of one of your dashboards, then adapt it. Nothing is written to any dashboard, and later updates don't change the copy. The charts come from the integration's own chart card by default, with nothing to install. With ApexCharts as the chart card, they use ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace; without them, the response shows a hint in place of the charts and the first tab of each tab group.",
       "fields": {
         "entry_id": {
           "name": "Entry ID",
@@ -5718,7 +5718,7 @@
         },
         "chart_card": {
           "name": "Chart card",
-          "description": "What draws the charts: the integration's own chart card (default: nothing to install, move a cursor across the curve to read each price) or ApexCharts charts in tabs (ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace or HACS). ApexCharts Card is no longer maintained, so choose it only for existing setups."
+          "description": "What draws the charts: the integration's own chart card (default: nothing to install, move a cursor across the curve to read each price) or ApexCharts charts in tabs (ApexCharts Card, Config Template Card and TabDeck Card from the Marketplace). ApexCharts Card is no longer maintained, so choose it only for existing setups."
         },
         "language": {
           "name": "Language",

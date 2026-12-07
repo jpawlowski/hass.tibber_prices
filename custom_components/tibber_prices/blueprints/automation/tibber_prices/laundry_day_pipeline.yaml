@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Laundry Day Pipeline (Smart Plug)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
     (custom integration)** · Blueprint v1.0.0
 
     Schedule multiple wash + dry cycles at the cheapest electricity prices
@@ -23,7 +23,7 @@ blueprint:
 
     **Prerequisites:**
 
-    - [Tibber Prices integration](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration) installed
+    - [Tibber Prices integration](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration) installed
 
     - Two helpers (created in Settings → Helpers):
       - Toggle (`input_boolean`) — starts laundry day when turned on

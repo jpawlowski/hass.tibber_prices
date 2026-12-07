@@ -307,8 +307,8 @@ The examples above enable it for **Today**, **Tomorrow** and **2 days**. For **O
 <summary>Show shell command: Prerequisite for All Modes</summary>
 
   ```bash
-  # Install via HACS
-  HACS → Frontend → Search "ApexCharts Card" → Download
+  # Install from the Marketplace
+  Settings → Marketplace → Search "ApexCharts Card" → Download
   ```
 
 </details>
@@ -320,8 +320,8 @@ The examples above enable it for **Today**, **Tomorrow** and **2 days**. For **O
 <summary>Show shell command: Config Template Card</summary>
 
   ```bash
-  # Install via HACS
-  HACS → Frontend → Search "Config Template Card" → Download
+  # Install from the Marketplace
+  Settings → Marketplace → Search "Config Template Card" → Download
   ```
 
 </details>
@@ -373,7 +373,7 @@ apex_config:
 
 ### Switching Between Modes with Tabs
 
-Instead of placing several charts below each other, put them into tabs. **[TabDeck Card](https://github.com/tempus2016/tabdeck-card)** (HACS) supports per-tab visibility, so the **Tomorrow** tab only appears once tomorrow's prices exist:
+Instead of placing several charts below each other, put them into tabs. **[TabDeck Card](https://github.com/tempus2016/tabdeck-card)** (Marketplace) supports per-tab visibility, so the **Tomorrow** tab only appears once tomorrow's prices exist:
 
 <details>
 <summary>Show YAML: Chart Modes as Tabs</summary>

@@ -215,7 +215,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
 
     @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
-        """Accept an in-place rename (HA 2026.11+)."""
+        """Accept an in-place rename."""
 
     async def async_will_remove_from_hass(self) -> None:
         """When entity will be removed from hass."""

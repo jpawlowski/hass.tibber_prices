@@ -100,7 +100,7 @@ The advantage of `icon_color` is simplicity - if you need complex logic, you los
 
 ### Method 1: Custom Button Card (Recommended)
 
-The [custom:button-card](https://github.com/custom-cards/button-card) from HACS supports dynamic icon colors.
+The [custom:button-card](https://github.com/custom-cards/button-card) from the Marketplace supports dynamic icon colors.
 
 **Example: Icon color only**
 

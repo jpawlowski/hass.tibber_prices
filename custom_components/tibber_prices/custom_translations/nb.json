@@ -1,7 +1,6 @@
 {
   "store": {
-    "marketplace": "Marketplace",
-    "hacs": "HACS"
+    "marketplace": "Marketplace"
   },
   "apexcharts": {
     "title_rating_level": "Prisfaser dagsfremdrift",

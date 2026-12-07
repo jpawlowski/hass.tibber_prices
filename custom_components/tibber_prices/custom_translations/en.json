@@ -1,7 +1,6 @@
 {
   "store": {
-    "marketplace": "the Marketplace",
-    "hacs": "HACS"
+    "marketplace": "the Marketplace"
   },
   "apexcharts": {
     "title_rating_level": "Price Phases Daily Progress",

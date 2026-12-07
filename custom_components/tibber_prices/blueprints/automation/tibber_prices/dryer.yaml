@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Dryer (Smart Plug)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
     (custom integration)** · Blueprint v1.0.0
 
     Automatically run your dryer at the cheapest electricity price
@@ -10,7 +10,7 @@ blueprint:
 
     **Prerequisites:**
 
-    - [Tibber Prices integration](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration) installed
+    - [Tibber Prices integration](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration) installed
 
     - One helper: Date & Time (`input_datetime`) — stores the planned start time
 

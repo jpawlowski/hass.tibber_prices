@@ -1,7 +1,6 @@
 {
   "store": {
-    "marketplace": "dem Marketplace",
-    "hacs": "HACS"
+    "marketplace": "dem Marketplace"
   },
   "apexcharts": {
     "title_rating_level": "Preisphasen Tagesverlauf",
