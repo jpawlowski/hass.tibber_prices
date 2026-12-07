@@ -348,7 +348,7 @@ class TibberPricesIntervalPool:
                     # No cached data for the current interval - we cannot serve valid
                     # prices. Re-raise so the caller can mark the entry as not-ready
                     # (fresh setup) or raise UpdateFailed (running integration).
-                    self._log.error(
+                    self._log.debug(
                         "Tibber API unavailable (%s) and no cached data covers the "
                         "current interval - cannot provide price data",
                         err,

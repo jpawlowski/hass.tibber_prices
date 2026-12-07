@@ -455,6 +455,7 @@ class TibberPricesPriceDataManager:
 
         Raises:
             TibberPricesApiClientRateLimitError: If Tibber rate-limited the request and there is no cached copy.
+            TibberPricesApiClientUnreachableError: If Tibber did not answer and there is no cached copy.
             TibberPricesApiClientError: If there is no cached copy to fall back to.
 
         """
@@ -462,8 +463,8 @@ class TibberPricesPriceDataManager:
             # An outdated copy still beats failing every cycle; the next update tries again
             self._log.warning("Could not refresh outdated user data, keeping the cached copy: %s", ex)
             return False
-        if isinstance(ex, TibberPricesApiClientRateLimitError):
-            # The coordinator reads the type and retry_after for the repair issue and the next refresh.
+        if isinstance(ex, (TibberPricesApiClientRateLimitError, TibberPricesApiClientUnreachableError)):
+            # The coordinator reads the type: retry_after for a rate limit, the log level for an unreachable Tibber.
             raise ex
         msg = f"Failed to fetch user data (required for price fetching): {ex}"
         raise TibberPricesApiClientError(msg) from ex

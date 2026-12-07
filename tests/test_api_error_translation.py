@@ -46,31 +46,22 @@ async def test_authentication_error_raises_translated_auth_failed() -> None:
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    "error",
+    ("error", "expected"),
     [
-        pytest.param(TibberPricesApiClientCommunicationError("timeout"), id="communication"),
-        pytest.param(TibberPricesApiClientPermissionError("forbidden"), id="permission"),
-        pytest.param(TibberPricesApiClientError("Unknown GraphQL error"), id="generic"),
+        pytest.param(TibberPricesApiClientCommunicationError("bad gateway"), UpdateFailed, id="communication"),
+        pytest.param(TibberPricesApiClientPermissionError("forbidden"), UpdateFailed, id="permission"),
+        pytest.param(TibberPricesApiClientError("Unknown GraphQL error"), UpdateFailed, id="generic"),
+        pytest.param(TibberPricesApiClientUnreachableError("timeout"), UpdateFailedUnreachable, id="unreachable"),
     ],
 )
-async def test_other_errors_raise_translated_update_failed(error: TibberPricesApiClientError) -> None:
-    """Every other API error retries with a translated message that carries the cause."""
+async def test_other_errors_raise_translated_update_failed(
+    error: TibberPricesApiClientError, expected: type[UpdateFailed]
+) -> None:
+    """Every other API error retries with a translated message; an unreachable Tibber is logged at info, not error."""
     with pytest.raises(UpdateFailed) as raised:
         await _manager().handle_api_error(error)
 
+    assert type(raised.value) is expected
     assert raised.value.translation_domain == DOMAIN
-    assert raised.value.translation_key == "api_request_failed"
-    assert raised.value.translation_placeholders == {"error": str(error)}
-    assert not isinstance(raised.value, UpdateFailedUnreachable)
-
-
-@pytest.mark.unit
-async def test_unreachable_tibber_raises_update_failed_unreachable() -> None:
-    """When Tibber does not answer at all, Home Assistant logs the first failure at info, not error."""
-    error = TibberPricesApiClientUnreachableError("timeout")
-
-    with pytest.raises(UpdateFailedUnreachable) as raised:
-        await _manager().handle_api_error(error)
-
     assert raised.value.translation_key == "api_request_failed"
     assert raised.value.translation_placeholders == {"error": str(error)}
