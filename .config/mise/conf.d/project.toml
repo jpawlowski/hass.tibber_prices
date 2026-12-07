@@ -3,4 +3,4 @@
 # overrides go in the gitignored mise.local.toml.
 [tools]
 # Docusaurus builds the user documentation site (docs/user/, docusaurus.yml, docs-check.yml).
-node = "26.13.1"
+node = "26.14.0"
