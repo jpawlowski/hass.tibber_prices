@@ -18,8 +18,12 @@ A fresh config directory has no account to mint for. Unless `HA_DEV_USER=0`,
 this module then creates the owner the onboarding would, through the same
 calls (`HassAuthProvider.async_add_auth`, `AuthManager.async_create_user`,
 `async_link_user`): user `dev` by default, with a random password written to
-`config/.storage/dev_password`, and marks the onboarding steps done. A config
-directory that already has any user is never given another one.
+`config/.storage/dev_password`, and marks the onboarding steps done. The
+onboarding's location step is filled from the machine this runs on: its time
+zone (`TZ`, else `/etc/localtime`, else UTC) and the country tzdata assigns that
+zone. Only a zone with a country spares the "country not configured" repair; a
+UTC host, as the dev container is by default, still gets it. A config directory
+that already has any user is never given another one.
 
 Called by `script/setup/seed-auth`, which maps the exit codes below onto the
 project's logging helpers.
@@ -30,6 +34,7 @@ import asyncio
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 import fcntl
+from importlib.resources import files
 import json
 import os
 from pathlib import Path
@@ -49,8 +54,9 @@ from homeassistant.components.onboarding.const import STEPS as ONBOARDING_STEPS
 from homeassistant.config_entries import ConfigEntries
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -161,6 +167,28 @@ async def pick_user(hass: HomeAssistant) -> User | None:
     return None
 
 
+def host_time_zone() -> str:
+    """Return the IANA name of this machine's time zone, or UTC when it has none."""
+    candidates = [os.environ.get("TZ", "").removeprefix(":")]
+    localtime = Path("/etc/localtime")
+    if localtime.is_symlink():
+        candidates.append(str(localtime.readlink()).rpartition("zoneinfo/")[2])
+    return next((name for name in candidates if name and dt_util.get_time_zone(name)), "UTC")
+
+
+def country_of(time_zone: str) -> str | None:
+    """Return the ISO 3166 country tzdata's zone.tab assigns to time_zone, if any."""
+    try:
+        try:
+            table = files("tzdata.zoneinfo").joinpath("zone.tab").read_text(encoding="utf-8")
+        except ModuleNotFoundError:
+            table = Path("/usr/share/zoneinfo/zone.tab").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    rows = (line.split("\t") for line in table.splitlines() if not line.startswith("#"))
+    return next((row[0] for row in rows if row[2] == time_zone), None)
+
+
 async def create_owner(hass: HomeAssistant, username: str) -> User:
     """Create the owner account the onboarding's user step would, and mark the onboarding done.
 
@@ -177,6 +205,9 @@ async def create_owner(hass: HomeAssistant, username: str) -> User:
     await hass.auth.async_link_user(user, await provider.async_get_or_create_credentials({"username": username}))
     write_private(PASSWORD_FILE, password + "\n")
     await Store(hass, ONBOARDING_VERSION, ONBOARDING_KEY, private=True).async_save({"done": list(ONBOARDING_STEPS)})
+    await asyncio.gather(hass.config.async_load(), ir.async_load(hass))
+    time_zone = host_time_zone()
+    await hass.config.async_update(time_zone=time_zone, country=country_of(time_zone))
     return user
 
 
@@ -238,6 +269,7 @@ async def run(client_name: str, lifespan_days: int, revoke: bool, dev_user: str 
         verb = "Rotated" if removed else "Minted"
         if created is not None:
             print(f"Created the owner account {dev_user} (password in {PASSWORD_FILE}) and skipped the onboarding")
+            print(f"Set the time zone to {hass.config.time_zone} and the country to {hass.config.country or 'none'}")
         print(f"{verb} development token for {user.name}, valid until {expires_at:%Y-%m-%d %H:%M} UTC")
         return EXIT_MINTED
     finally:
