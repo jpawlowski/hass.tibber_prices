@@ -28,7 +28,7 @@ _.python.venv = { path = ".venv" }
 [tasks.renovate-dry-run]
 description = "Show what Renovate would raise, without a pull request"
 # @yarnpkg/libzip 3.2.2, a Renovate dependency, lost the provenance 3.2.1 had, which mise's npm trust policy refuses.
-tools = { node = "24.23.0", "npm:renovate" = { version = "45.13.1", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] } }
+tools = { node = "24.23.0", "npm:renovate" = { version = "45.14.1", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] } }
 shell = "bash -c"
 run = '''
 token="${RENOVATE_GITHUB_COM_TOKEN:-$(gh auth token 2>/dev/null)}"
