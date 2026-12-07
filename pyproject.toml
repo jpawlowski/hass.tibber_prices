@@ -81,6 +81,8 @@ exclude_lines = [
 [tool.codespell]
 # German words in docstrings and translation tests; the word list itself is set by the template's scripts.
 ignore-regex = "\\b(?:Sie|ist|vor|Titel)\\b"
+# The cards hold their texts for all five languages in one file.
+skip = "*/frontend/cards/strings.js"
 
 [tool.ruff]
 # Based on https://github.com/home-assistant/core/blob/dev/pyproject.toml
