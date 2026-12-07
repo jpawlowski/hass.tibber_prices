@@ -47,7 +47,7 @@ jobs:
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           # renovate: datasource=github-releases depName=jdx/mise extractVersion=^v(?<version>.+)$
-          version: "2026.12.2"
+          version: "2026.12.3"
 
       - name: Resolve the Home Assistant version
         id: ha_version
