@@ -234,13 +234,20 @@ def _strip_geo_from_edges(period: list[dict]) -> list[dict]:
     Geo-bonus intervals in the MIDDLE of a period are preserved (they represent
     intervals genuinely inside the valley/peak zone, not boundary extensions).
 
+    A flex gap that the stripping leaves at an edge goes too: gap tolerance only bridges
+    intervals inside a period, never at its boundary.
+
     Returns an empty list only when all intervals are geo-bonus (degenerate case).
     """
+
+    def _is_edge_to_strip(interval: dict) -> bool:
+        return interval.get("geometric_bonus_applied", False) or interval.get("is_flex_gap", False)
+
     start = 0
     end = len(period)
-    while start < end and period[start].get("geometric_bonus_applied", False):
+    while start < end and _is_edge_to_strip(period[start]):
         start += 1
-    while end > start and period[end - 1].get("geometric_bonus_applied", False):
+    while end > start and _is_edge_to_strip(period[end - 1]):
         end -= 1
     return period[start:end]
 
@@ -260,6 +267,8 @@ def _add_interval_flag_counts(summary: dict, period: list[dict], *, geo_extensio
         summary["period_interval_smoothed_count"] = count
     if (count := sum(1 for i in period if i.get("is_level_gap", False))) > 0:
         summary["period_interval_level_gap_count"] = count
+    if (count := sum(1 for i in period if i.get("is_flex_gap", False))) > 0:
+        summary["period_interval_flex_gap_count"] = count
     # Geometric extension: distinguish "active" (CV passed) from "attempted" (CV failed → reverted)
     if geo_extension_status == "active":
         count = sum(1 for i in period if i.get("geometric_bonus_applied", False))

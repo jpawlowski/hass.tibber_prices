@@ -38,8 +38,8 @@ period calculation. The design and every filter in detail: [`PERIODS.md`](../../
 - **Statistics and attributes read `_original_price`, never the smoothed `total`.** Smoothing only decides which
   intervals form a period; the prices users see must stay the real ones.
   Source: docs/development/decisions/20261206-period-outlier-smoothing-direction.md
-- **Gap tolerance covers flex too: an interval outside flex that still meets min_distance is a gap, counted against
-  `gap_count` together with level gaps.** Without it a single interval just below the threshold splits a period, and
+- **Gap tolerance covers flex too: an interval at most one `RELAXATION_FLEX_INCREMENT` outside flex that still meets
+  min_distance is a gap, counted against `gap_count` together with level gaps.** Without it a single interval just below the threshold splits a period, and
   relaxation counts the halves as the periods it was asked for.
 - **Judge each interval against its own day's reference (`ref_date = date_key`), not the period's start day.** A
   period across midnight would otherwise lend one day's threshold to the other.

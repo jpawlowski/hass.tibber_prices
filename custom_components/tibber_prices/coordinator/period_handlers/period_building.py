@@ -11,10 +11,10 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 
 from .level_filtering import (
-    apply_level_filter,
     calculate_effective_min_distance,
     calculate_flex_threshold,
     check_interval_criteria,
+    check_level,
     compute_geometric_flex_bonus,
 )
 from .types import (
@@ -22,8 +22,10 @@ from .types import (
     CROSS_DAY_MAX_BRIDGE_GAP_INTERVALS,
     CROSS_DAY_OVERNIGHT_VALIDATION_HOUR,
     CROSS_DAY_SUPERSESSION_START_HOUR,
+    FLEX_GAP_MIN_QUALIFYING_RUN,
     PEAK_MIN_PREMIUM_ABOVE_AVG_PCT,
     PERIOD_MAX_CV,
+    RELAXATION_FLEX_INCREMENT,
     SUPERSESSION_PRICE_IMPROVEMENT_PCT,
     TibberPricesIntervalCriteria,
 )
@@ -79,6 +81,12 @@ def _trim_trailing_gaps(period: list[dict]) -> list[dict]:
     while period and (period[-1].get("is_level_gap", False) or period[-1].get("is_flex_gap", False)):
         period = period[:-1]
     return period
+
+
+def _within_flex_gap_reach(price: float, criteria: TibberPricesIntervalCriteria) -> bool:
+    """Return True when the price would be in flex one relaxation step further out."""
+    threshold = calculate_flex_threshold(criteria._replace(flex=abs(criteria.flex) + RELAXATION_FLEX_INCREMENT))
+    return price >= threshold if criteria.reverse_sort else price <= threshold
 
 
 def _build_period_interval(price_data: dict, *, time: TibberPricesTimeService) -> dict | None:
@@ -282,7 +290,7 @@ def build_periods(
         reverse_sort: True for peak price (high prices), False for best price (low prices)
         level_filter: Level filter string ("cheap", "expensive", "any", None)
         gap_count: Number of allowed consecutive gap intervals inside a period: intervals deviating by
-            exactly 1 level step, or outside flex while still meeting min_distance
+            exactly 1 level step, or outside flex by at most one relaxation step while meeting min_distance
         time: TibberPricesTimeService instance (required)
         time_range: Optional (start_inclusive, end_exclusive) window. When set, only intervals
             within [start, end) are considered as period candidates. Reference prices
@@ -319,7 +327,8 @@ def build_periods(
 
     periods: list[list[dict]] = []
     current_period: list[dict] = []
-    consecutive_gaps = 0  # Track consecutive intervals that deviate by 1 level step
+    consecutive_gaps = 0
+    qualifying_run = 0
     intervals_checked = 0
     intervals_filtered_by_level = 0
     intervals_filtered_by_flex = 0
@@ -411,6 +420,7 @@ def build_periods(
         #
         # In both cases the apparent "extreme" is just a relative shift between adjacent
         # days, not a genuine outlier worth reporting.
+        is_boundary_artifact = False
         if in_flex and starts_at.hour < CROSS_DAY_OVERNIGHT_VALIDATION_HOUR:
             prev_day = date_key - timedelta(days=1)
             prev_criteria = criteria_by_day.get(prev_day)
@@ -419,8 +429,9 @@ def build_periods(
                 in_prev_flex, _ = check_interval_criteria(price_for_criteria, prev_effective)
                 if not in_prev_flex:
                     # Fails against previous day → boundary artifact, treat as not in flex
-                    # (counted as filtered by flex just below)
+                    # (counted as filtered by flex just below); gap tolerance must not bridge it
                     in_flex = False
+                    is_boundary_artifact = True
 
         # Track why intervals are filtered
         if not in_flex:
@@ -439,16 +450,26 @@ def build_periods(
             )
 
         # Level filter: Check if interval meets level requirement with gap tolerance
-        meets_level, _, is_level_gap = apply_level_filter(
-            price_data, level_order, consecutive_gaps, gap_count, reverse_sort=reverse_sort
+        meets_level, level_one_step_off = check_level(price_data, level_order, reverse_sort=reverse_sort)
+        gap_allowed = bool(current_period) and consecutive_gaps < gap_count
+        is_level_gap = not meets_level and level_one_step_off and gap_allowed
+        is_flex_gap = (
+            not in_flex
+            and not is_boundary_artifact
+            and gap_allowed
+            and (consecutive_gaps > 0 or qualifying_run >= FLEX_GAP_MIN_QUALIFYING_RUN)
+            and _within_flex_gap_reach(price_for_criteria, effective_criteria)
         )
-        if not meets_level:
+        if not (meets_level or is_level_gap):
             intervals_filtered_by_level += 1
 
-        is_flex_gap = not in_flex and bool(current_period) and consecutive_gaps < gap_count
-
-        if (in_flex or is_flex_gap) and meets_min_distance and meets_level:
-            consecutive_gaps = consecutive_gaps + 1 if (is_level_gap or is_flex_gap) else 0
+        if (in_flex or is_flex_gap) and meets_min_distance and (meets_level or is_level_gap):
+            if is_level_gap or is_flex_gap:
+                consecutive_gaps += 1
+                qualifying_run = 0
+            else:
+                consecutive_gaps = 0
+                qualifying_run += 1
             current_period.append(
                 {
                     "interval_hour": starts_at.hour,
@@ -472,7 +493,8 @@ def build_periods(
             if current_period:
                 periods.append(current_period)
             current_period = []
-            consecutive_gaps = 0  # Reset gap counter
+            consecutive_gaps = 0
+            qualifying_run = 0
 
     # Add final period if exists
     if current_period:

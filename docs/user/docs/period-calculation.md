@@ -458,7 +458,7 @@ best_price_max_level: cheap    # Only show if at least one interval is CHEAP
 
 #### Gap Tolerance
 
-**What:** Allow some "mediocre" intervals within an otherwise good period: intervals one price level off the level filter, and intervals just outside the flexibility range that still keep the minimum distance from the daily average. The second kind is bridged with or without a level filter, so a single interval a fraction of a cent below the threshold no longer splits a period in two. Gaps at the end of a period are never added.
+**What:** Allow some "mediocre" intervals within an otherwise good period: intervals one price level off the level filter, and intervals no more than 3 % beyond the flexibility setting (one relaxation step) that still keep the minimum distance from the daily average. The second kind is bridged with or without a level filter, so a single interval a fraction of a cent below the threshold no longer splits a period in two. Gaps at the end of a period are never added.
 **Default:** 1
 **Range:** 0-8
 
@@ -798,6 +798,7 @@ relaxation_incomplete: true         # Some days couldn't reach the configured ta
 # Optional (only shown when relevant):
 period_interval_smoothed_count: 2    # Number of price spikes smoothed
 period_interval_level_gap_count: 1   # Number of "mediocre" intervals tolerated
+period_interval_flex_gap_count: 1    # Number of intervals up to 3 % beyond flexibility tolerated
 ```
 
 </details>
