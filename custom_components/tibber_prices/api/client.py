@@ -624,7 +624,7 @@ class TibberPricesApiClient:
                 TibberPricesApiClientCommunicationError.TIMEOUT_ERROR.format(exception=str(error))
             ) from error
 
-        except aiohttp.ClientResponseError as error:
+        except (aiohttp.ClientResponseError, aiohttp.ClientSSLError) as error:
             raise TibberPricesApiClientCommunicationError(
                 TibberPricesApiClientCommunicationError.CONNECTION_ERROR.format(exception=str(error))
             ) from error

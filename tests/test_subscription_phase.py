@@ -469,6 +469,37 @@ async def test_rate_limit_or_silence_without_cache_reaches_the_coordinator_uncha
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    ("kind", "level"),
+    [
+        pytest.param("communication", logging.WARNING, id="communication"),
+        pytest.param("unreachable", logging.INFO, id="unreachable"),
+    ],
+)
+async def test_keeping_the_cached_copy_logs_an_unreachable_tibber_at_info(
+    kind: str, level: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Falling back to outdated user data is a warning, unless Tibber did not answer at all."""
+    from custom_components.tibber_prices.api.exceptions import (  # noqa: PLC0415 - matches this module's other review follow-ups
+        TibberPricesApiClientCommunicationError,
+        TibberPricesApiClientUnreachableError,
+    )
+
+    manager = _manager({"viewer": {"homes": []}})
+    errors = {
+        "communication": TibberPricesApiClientCommunicationError("bad gateway"),
+        "unreachable": TibberPricesApiClientUnreachableError("timeout"),
+    }
+    manager.api.async_get_viewer_details = AsyncMock(side_effect=errors[kind])
+
+    with caplog.at_level(logging.DEBUG):
+        assert await manager._ensure_user_data(NOW) is False  # noqa: SLF001
+
+    [record] = [r for r in caplog.records if "keeping the cached copy" in r.getMessage()]
+    assert record.levelno == level
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize("cached", [pytest.param(False, id="no-cache"), pytest.param(True, id="outdated-cache")])
 async def test_rejected_token_on_user_data_reaches_the_coordinator_unchanged(cached: bool) -> None:
     """A 401 on the account query starts reauth, even where an outdated cached copy could be kept."""

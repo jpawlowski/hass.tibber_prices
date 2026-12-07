@@ -124,6 +124,7 @@ async def test_failing_request_is_raised_once_without_sleeping() -> None:
         pytest.param(aiohttp.ClientConnectionError("down"), True, id="connection"),
         pytest.param(TimeoutError(), True, id="timeout"),
         pytest.param(_server_error(), False, id="http-500"),
+        pytest.param(aiohttp.ClientSSLError(Mock(), OSError("certificate verify failed")), False, id="tls"),
     ],
 )
 async def test_only_a_silent_tibber_counts_as_unreachable(outcome: object, unreachable: bool) -> None:

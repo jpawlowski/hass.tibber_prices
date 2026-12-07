@@ -81,6 +81,11 @@ def bounded_retry_after(error: Exception) -> float | None:
     return float(min(max(error.retry_after, RATE_LIMIT_MIN_RETRY_AFTER), UPDATE_INTERVAL.total_seconds()))
 
 
+def _failure_level(error: Exception) -> int:
+    """Return the log level for a failed fetch that falls back to cached data: info when Tibber did not answer."""
+    return logging.INFO if isinstance(error, TibberPricesApiClientUnreachableError) else logging.WARNING
+
+
 class TibberPricesPriceDataManager:
     """
     Manages price and user data for the coordinator.
@@ -405,7 +410,7 @@ class TibberPricesPriceDataManager:
                 self._last_user_update = current_time
                 self._log.debug("User data updated successfully")
             except TibberPricesApiClientTransientError as ex:
-                self._log.warning("Failed to update user data: %s", ex)
+                self._log.log(_failure_level(ex), "Failed to update user data: %s", ex)
                 return False  # Update failed
             else:
                 return True  # User data was updated
@@ -461,7 +466,7 @@ class TibberPricesPriceDataManager:
         """
         if self._cached_user_data:
             # An outdated copy still beats failing every cycle; the next update tries again
-            self._log.warning("Could not refresh outdated user data, keeping the cached copy: %s", ex)
+            self._log.log(_failure_level(ex), "Could not refresh outdated user data, keeping the cached copy: %s", ex)
             return False
         if isinstance(ex, (TibberPricesApiClientRateLimitError, TibberPricesApiClientUnreachableError)):
             # The coordinator reads the type: retry_after for a rate limit, the log level for an unreachable Tibber.

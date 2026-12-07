@@ -12,6 +12,7 @@ from custom_components.tibber_prices.api.client import extract_home_timezones
 from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientError,
     TibberPricesApiClientTransientError,
+    TibberPricesApiClientUnreachableError,
 )
 from custom_components.tibber_prices.time_travel import build_log_prefix
 from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
@@ -332,7 +333,8 @@ class TibberPricesIntervalPool:
                 # ranges before failing.
                 available_intervals = self._get_cached_intervals(start_time_iso, end_time_iso)
                 if self._covers_current_interval(available_intervals):
-                    self._log.warning(
+                    self._log.log(
+                        logging.INFO if isinstance(err, TibberPricesApiClientUnreachableError) else logging.WARNING,
                         "Tibber API temporarily unavailable (%s) - continuing with "
                         "%d cached intervals that still cover the current interval. "
                         "Will retry on next update cycle",
