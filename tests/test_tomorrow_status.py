@@ -1,8 +1,9 @@
 """
 Tests for the one answer to "are tomorrow's prices there?".
 
-Tomorrow counts as available only once every quarter hour of the local day is
-there - 92, 96 or 100 of them, depending on DST. Everything that decides on it
+Tomorrow counts as available only once every quarter hour of the day Tibber
+publishes is there - 92, 96 or 100 of them, depending on DST - counted in the
+home's timezone, which Home Assistant's may differ from. Everything that decides on it
 (the binary sensor, the fetch, the lifecycle, the repair, the chart window)
 asks `get_tomorrow_status()`.
 """
@@ -15,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, get_tomorrow_status
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
@@ -84,6 +86,29 @@ def test_status_follows_dst(berlin: ZoneInfo, tomorrow: date, length: int, expec
     status = get_tomorrow_status(data, time=_time(reference))
 
     assert status == expected
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("home_timezone", "hour", "tomorrow_count", "expected"),
+    [
+        pytest.param("Europe/Berlin", 18, None, "full", id="home-day-complete"),
+        pytest.param("Europe/Berlin", 18, 95, "partial", id="home-day-one-short"),
+        pytest.param("Europe/Berlin", 23, None, "full", id="home-already-past-midnight"),
+        pytest.param(None, 18, None, "partial", id="without-home-timezone-ha-day"),
+    ],
+)
+def test_status_follows_the_homes_day_when_home_assistant_runs_in_utc(
+    berlin: ZoneInfo, home_timezone: str | None, hour: int, tomorrow_count: int | None, expected: str
+) -> None:
+    """Tibber's Berlin day ends at 23:00 UTC: Home Assistant on UTC still sees a whole day once the home's day is there."""
+    utc = ZoneInfo("UTC")
+    data = {"priceInfo": _day(date(2026, 12, 7), berlin) + _day(date(2026, 12, 8), berlin, count=tomorrow_count)}
+    time = TibberPricesTimeService(
+        datetime(2026, 12, 7, hour, 30, tzinfo=utc), home_timezone=ZoneInfo(home_timezone) if home_timezone else None
+    )
+
+    assert get_tomorrow_status(data, time=time) == expected
 
 
 @pytest.mark.unit
@@ -175,3 +200,24 @@ def test_chart_day_tomorrow_returns_a_partial_day(berlin: ZoneInfo) -> None:
         chart_data.build_chartdata_response(coordinator, {"day": "tomorrow", "metadata": "only"})
 
     assert len(returned[0]) == 48
+
+
+@pytest.mark.unit
+def test_coordinator_clock_carries_the_homes_timezone_from_user_data() -> None:
+    """The coordinator hands the home's timezone from Tibber's user data to every clock it creates."""
+    coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
+    coordinator._time_shift = Mock(resolve=Mock(return_value=None))  # noqa: SLF001
+    coordinator._home_id = "home"  # noqa: SLF001
+    coordinator._home_timezone = None  # noqa: SLF001
+    coordinator._home_timezone_source = None  # noqa: SLF001
+    coordinator._home_timezone_of = TibberPricesDataUpdateCoordinator._home_timezone_of.__get__(coordinator)  # noqa: SLF001
+    user_data = {"viewer": {"homes": [{"id": "home", "timeZone": "Europe/Berlin"}]}}
+    utc = ZoneInfo("UTC")
+
+    with patch(
+        "custom_components.tibber_prices.coordinator.core.dt_util.now",
+        return_value=datetime(2026, 12, 7, 18, 30, tzinfo=utc),
+    ):
+        time = TibberPricesDataUpdateCoordinator._time_service_for(coordinator, user_data)  # noqa: SLF001
+
+    assert time.get_home_day_boundaries(1)[0] == datetime(2026, 12, 8, tzinfo=ZoneInfo("Europe/Berlin"))

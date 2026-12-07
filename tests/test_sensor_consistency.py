@@ -9,6 +9,7 @@ import pytest
 from custom_components.tibber_prices.binary_sensor.core import TibberPricesBinarySensor
 from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator, get_connection_state
 from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
+from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from homeassistant.components.binary_sensor import BinarySensorEntityDescription
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -289,13 +290,7 @@ def test_tomorrow_data_available_normal_operation_full_data() -> None:
     coordinator.data = create_coordinator_data(today=False, tomorrow=True)
     coordinator.last_exception = None
 
-    # Mock time service for expected intervals calculation
-    now_date = dt_util.now().date()
-    time_service = Mock()
-    time_service.now.return_value = dt_util.now()
-    time_service.get_local_date.return_value = now_date
-    time_service.get_expected_intervals_for_day.return_value = 96  # Standard day
-    coordinator.time = time_service
+    coordinator.time = TibberPricesTimeService(dt_util.now())
 
     description = BinarySensorEntityDescription(
         key="tomorrow_data_available",
@@ -314,11 +309,7 @@ def test_tomorrow_data_available_normal_operation_missing_data() -> None:
     coordinator.data = create_coordinator_data(today=True, tomorrow=False)  # No tomorrow data
     coordinator.last_exception = None
 
-    time_service = Mock()
-    time_service.now.return_value = dt_util.now()
-    time_service.get_local_date.return_value = datetime(2025, 11, 23, tzinfo=UTC).date()
-    time_service.get_expected_intervals_for_day.return_value = 96
-    coordinator.time = time_service
+    coordinator.time = TibberPricesTimeService(dt_util.now())
 
     description = BinarySensorEntityDescription(
         key="tomorrow_data_available",
@@ -351,11 +342,7 @@ def test_combined_states_auth_error_scenario() -> None:
     coordinator.data = create_coordinator_data(today=True, tomorrow=True)
     coordinator.last_exception = ConfigEntryAuthFailed("Invalid access token")
 
-    time_service = Mock()
-    time_service.now.return_value = dt_util.now()
-    time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd
-    time_service.get_expected_intervals_for_day.return_value = 96
-    coordinator.time = time_service
+    coordinator.time = TibberPricesTimeService(dt_util.now())
 
     # Test 1: Connection state
     connection_state = get_connection_state(coordinator)
@@ -391,11 +378,7 @@ def test_combined_states_api_error_with_cache_scenario() -> None:
     coordinator.data = create_coordinator_data(today=True, tomorrow=True)
     coordinator.last_exception = UpdateFailed("API timeout after 30s")
 
-    time_service = Mock()
-    time_service.now.return_value = dt_util.now()
-    time_service.get_local_date.return_value = datetime(2025, 11, 22, tzinfo=UTC).date()  # Today is 22nd
-    time_service.get_expected_intervals_for_day.return_value = 96
-    coordinator.time = time_service
+    coordinator.time = TibberPricesTimeService(dt_util.now())
 
     # Test 1: Connection state
     connection_state = get_connection_state(coordinator)
@@ -434,12 +417,7 @@ def test_combined_states_normal_operation_scenario() -> None:
 
     # Mock time (10 minutes after last update = "cached" state)
     now = dt_util.now().replace(hour=10, minute=10, second=0, microsecond=0)
-    time_service = _time_mock()
-    time_service.now.return_value = now
-    time_service.as_local.return_value = now
-    time_service.get_local_date.return_value = now.date()
-    time_service.get_expected_intervals_for_day.return_value = 96
-    coordinator.time = time_service
+    coordinator.time = TibberPricesTimeService(now)
 
     # Test 1: Connection state
     connection_state = get_connection_state(coordinator)
