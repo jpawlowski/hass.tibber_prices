@@ -41,6 +41,14 @@ daily maximum and `1 + min_distance/100`.
 3. **Level**: the interval's price level is within the configured maximum (best) or minimum (peak) level, with the
    gap tolerance in `level_filtering.py`.
 
+**Gap tolerance** (`gap_count`, the _Gap tolerance_ option) lets up to `gap_count` consecutive intervals inside a period
+miss the level filter by one step, flex by at most `RELAXATION_FLEX_INCREMENT` (`_within_flex_gap_reach()`), or both,
+while still meeting min_distance; `build_periods()` keeps one counter for both kinds. A gap never opens a period, a flex
+gap needs `FLEX_GAP_MIN_QUALIFYING_RUN` qualifying intervals in a row before it, an overnight interval rejected against
+the previous day is never a gap, and gaps at the trailing edge are trimmed (`_trim_trailing_gaps()`). The flex gap
+applies with any level filter, `any` included. Without it, an interval a fraction of a cent below the flex threshold
+split a single peak in two, and relaxation counted the halves towards `min_periods`.
+
 Each interval is judged against **its own day's** reference prices (`ref_date = date_key` in `build_periods()`),
 also inside a period that started the day before. Why: [day boundaries](decisions/20261123-period-day-boundaries.md).
 

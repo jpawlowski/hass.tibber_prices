@@ -130,6 +130,7 @@ def _merge_adjacent_periods_from_summaries(period1: dict, period2: dict) -> dict
     - relaxation_threshold_original_percent
     - relaxation_threshold_applied_percent
     - period_interval_level_gap_count
+    - period_interval_flex_gap_count
     - period_interval_smoothed_count
 
     """
@@ -186,6 +187,7 @@ def _merge_adjacent_periods_from_summaries(period1: dict, period2: dict) -> dict
         "relaxation_threshold_original_percent",
         "relaxation_threshold_applied_percent",
         "period_interval_level_gap_count",
+        "period_interval_flex_gap_count",
         "period_interval_smoothed_count",
     ]
 
@@ -366,6 +368,7 @@ def _rebuild_merged_period_from_raw(
 
     for attr in (
         "period_interval_level_gap_count",
+        "period_interval_flex_gap_count",
         "period_interval_smoothed_count",
     ):
         total = 0

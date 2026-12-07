@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, load_json_array_fixture
 
 from custom_components.tibber_prices.api import TibberPricesApiClient
 from custom_components.tibber_prices.api.queries import TibberPricesQueryType
@@ -100,6 +100,16 @@ def berlin() -> Iterator[ZoneInfo]:
     dt_util.set_default_time_zone(zone)
     yield zone
     dt_util.set_default_time_zone(previous)
+
+
+@pytest.fixture
+def prices_2026_12_06() -> list[dict]:
+    """The quarter-hour prices of 2026-12-06 in Germany: a flat day with one evening peak around 17:00-20:30."""
+    start = datetime(2026, 12, 6, tzinfo=ZoneInfo("Europe/Berlin"))
+    return [
+        {"startsAt": start + timedelta(minutes=15 * i), "total": price / 100, "level": "NORMAL"}
+        for i, price in enumerate(load_json_array_fixture("prices_2026_12_06.json"))
+    ]
 
 
 @pytest.fixture

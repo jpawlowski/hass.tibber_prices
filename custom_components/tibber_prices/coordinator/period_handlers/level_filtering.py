@@ -34,80 +34,27 @@ MIN_DISTANCE_SCALE_FLOOR = 0.25  # conflict scaling never cuts min_distance belo
 LOW_PRICE_AVG_THRESHOLD = 0.10  # EUR/NOK major unit (= 10 ct/øre in subunit)
 
 
-def check_level_with_gap_tolerance(
-    interval_level: int,
-    level_order: int,
-    consecutive_gaps: int,
-    gap_count: int,
-    *,
-    reverse_sort: bool,
-) -> tuple[bool, bool, int]:
+def check_level(price_data: dict, level_order: int | None, *, reverse_sort: bool) -> tuple[bool, bool]:
     """
-    Check if interval meets level requirement with gap tolerance.
-
-    Args:
-        interval_level: Level value of current interval (from PRICE_LEVEL_MAPPING)
-        level_order: Required level value
-        consecutive_gaps: Current count of consecutive gap intervals
-        gap_count: Maximum allowed consecutive gap intervals
-        reverse_sort: True for peak price, False for best price
-
-    Returns:
-        Tuple of (meets_level, is_gap, new_consecutive_gaps):
-        - meets_level: True if interval qualifies (exact match or within gap tolerance)
-        - is_gap: True if this is a gap interval (deviates by exactly 1 step)
-        - new_consecutive_gaps: Updated gap counter
-
-    """
-    if reverse_sort:
-        # Peak price: interval must be >= level_order (e.g., EXPENSIVE or higher)
-        meets_level_exact = interval_level >= level_order
-        # Gap: exactly 1 step below (e.g., NORMAL when expecting EXPENSIVE)
-        is_gap = interval_level == level_order - 1
-    else:
-        # Best price: interval must be <= level_order (e.g., CHEAP or lower)
-        meets_level_exact = interval_level <= level_order
-        # Gap: exactly 1 step above (e.g., NORMAL when expecting CHEAP)
-        is_gap = interval_level == level_order + 1
-
-    # Apply gap tolerance
-    if meets_level_exact:
-        return True, False, 0  # Meets level, not a gap, reset counter
-    if is_gap and consecutive_gaps < gap_count:
-        return True, True, consecutive_gaps + 1  # Allowed gap, increment counter
-    return False, False, 0  # Doesn't meet level, reset counter
-
-
-def apply_level_filter(
-    price_data: dict,
-    level_order: int | None,
-    consecutive_gaps: int,
-    gap_count: int,
-    *,
-    reverse_sort: bool,
-) -> tuple[bool, int, bool]:
-    """
-    Apply level filter to a single interval.
+    Check an interval against the level filter.
 
     Args:
         price_data: Price data dict with "level" key
         level_order: Required level value (from PRICE_LEVEL_MAPPING) or None if disabled
-        consecutive_gaps: Current count of consecutive gap intervals
-        gap_count: Maximum allowed consecutive gap intervals
-        reverse_sort: True for peak price, False for best price
+        reverse_sort: True for peak price (level at or above), False for best price (at or below)
 
     Returns:
-        Tuple of (meets_level, new_consecutive_gaps, is_gap)
+        Tuple of (meets_level, one_step_off): one_step_off is True when the interval misses the
+        required level by exactly one step, which gap tolerance may bridge.
 
     """
     if level_order is None:
-        return True, consecutive_gaps, False
+        return True, False
 
     interval_level = PRICE_LEVEL_MAPPING.get(price_data.get("level", "NORMAL"), 0)
-    meets_level, is_gap, new_consecutive_gaps = check_level_with_gap_tolerance(
-        interval_level, level_order, consecutive_gaps, gap_count, reverse_sort=reverse_sort
-    )
-    return meets_level, new_consecutive_gaps, is_gap
+    if reverse_sort:
+        return interval_level >= level_order, interval_level == level_order - 1
+    return interval_level <= level_order, interval_level == level_order + 1
 
 
 def calculate_flex_threshold(criteria: TibberPricesIntervalCriteria) -> float:

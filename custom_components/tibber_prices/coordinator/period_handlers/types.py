@@ -34,6 +34,7 @@ LOW_PRICE_QUALITY_BYPASS_THRESHOLD = 0.10  # EUR/NOK major unit (= 10 ct/øre)
 # Key principle: requires periods on BOTH sides — a period ending at 21:30
 # will not be bridged because it ended naturally, not due to midnight.
 CROSS_DAY_MAX_BRIDGE_GAP_INTERVALS = 4  # Max gap: 4 intervals (1 hour) to bridge across midnight
+FLEX_GAP_MIN_QUALIFYING_RUN = 2  # Qualifying intervals in a row before a flex gap may start
 CROSS_DAY_EARLY_MORNING_HOUR = 8  # Don't extend beyond 08:00 next day (covers typical night low)
 
 # Cross-Day Supersession: When tomorrow data arrives, late-night periods that are

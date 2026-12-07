@@ -456,11 +456,11 @@ best_price_max_level: cheap    # Only show if at least one interval is CHEAP
 
 **ℹ️ Volatility Thresholds:** The level filter also supports volatility-based levels (`volatility_low`, `volatility_medium`, `volatility_high`). These use **fixed internal thresholds** (LOW < 10%, MEDIUM < 20%, HIGH ≥ 20%) that are separate from the sensor volatility thresholds you configure in the UI. This separation ensures that changing sensor display preferences doesn't affect period calculation behavior.
 
-#### Gap Tolerance (for Level Filter)
+#### Gap Tolerance
 
-**What:** Allow some "mediocre" intervals within an otherwise good period
-**Default:** 0 (strict)
-**Range:** 0-10
+**What:** Allow some "mediocre" intervals within an otherwise good period: intervals one price level off the level filter, and intervals no more than 3 % beyond the flexibility setting (one relaxation step) that still keep the minimum distance from the daily average. The second kind is bridged with or without a level filter, so a single interval a fraction of a cent below the threshold no longer splits a period in two. Gaps at the end of a period are never added.
+**Default:** 1
+**Range:** 0-8
 
 <details>
 <summary>Show YAML: Gap Tolerance</summary>
@@ -740,7 +740,7 @@ Relaxation tried all configured attempts but couldn't reach your target. Options
 
 **Common Solutions:**
 
-1. **If using level filter, add gap tolerance**
+1. **Raise the gap tolerance**
   <details>
   <summary>Show YAML example (level gap tolerance)</summary>
 
@@ -798,6 +798,7 @@ relaxation_incomplete: true         # Some days couldn't reach the configured ta
 # Optional (only shown when relevant):
 period_interval_smoothed_count: 2    # Number of price spikes smoothed
 period_interval_level_gap_count: 1   # Number of "mediocre" intervals tolerated
+period_interval_flex_gap_count: 1    # Number of intervals up to 3 % beyond flexibility tolerated
 ```
 
 </details>
