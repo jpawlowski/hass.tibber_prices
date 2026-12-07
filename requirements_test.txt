@@ -15,4 +15,4 @@
 # Install with: uv pip install -r requirements_test.txt
 
 # Home Assistant's own test fixtures; each release matches one Home Assistant version
-pytest-homeassistant==2026.11.3
+pytest-homeassistant==2026.12.0
