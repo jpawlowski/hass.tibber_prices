@@ -683,23 +683,33 @@ class TibberPricesTimeService:
 
     def get_home_day_boundaries(self, offset_days: int = 0) -> tuple[datetime, datetime]:
         """
-        Get start and end of a day as Tibber publishes it, in the home's timezone.
+        Get start and end of the day Tibber publishes for Home Assistant's day at an offset.
 
-        Home Assistant may run in another timezone than the home, Docker's UTC
-        default for one; its days then cut Tibber's days apart.
+        Tibber's days follow the home's timezone, which may differ from Home
+        Assistant's (Docker's UTC default, for one); Home Assistant's day then
+        overlaps two of them. The one holding its noon counts, which stays the
+        same all day for any difference up to twelve hours.
 
         Args:
-            offset_days: Days from the home's current date. 0 = today, 1 = tomorrow.
+            offset_days: Days from Home Assistant's today. 0 = today, 1 = tomorrow.
 
         Returns:
             Midnight of that day and of the next one (exclusive), in the home's timezone.
 
         """
-        tz = self._home_timezone or self._reference_time.tzinfo
-        day = self._reference_time.astimezone(tz).date() + timedelta(days=offset_days)
+        tz = self._home_tz()
+        day = (self.get_local_midnight(offset_days) + timedelta(hours=12)).astimezone(tz).date()
         start = datetime.combine(day, datetime.min.time(), tzinfo=tz)
         end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=tz)
         return start, end
+
+    def _home_tz(self) -> tzinfo:
+        """Return the home's timezone, or Home Assistant's when Tibber did not name one."""
+        tz = self._home_timezone or self._reference_time.tzinfo
+        if tz is None:
+            msg = "Reference time has no timezone information"
+            raise ValueError(msg)
+        return tz
 
     def get_expected_intervals_for_day(self, day_date: date | None = None) -> int:
         """
@@ -711,19 +721,15 @@ class TibberPricesTimeService:
         - Fall back (gain 1 hour): 100 intervals (25 hours * 4)
 
         Args:
-            day_date: Date to check. If None, uses reference date.
+            day_date: Date to check, in the home's timezone (Home Assistant's
+                     without one). If None, uses reference date.
 
         Returns:
             Expected number of 15-minute intervals for that day.
 
         """
         target_date = day_date if day_date is not None else self._reference_time.date()
-
-        tz = self._reference_time.tzinfo  # Get timezone from reference time
-        if tz is None:
-            # Should never happen - dt_util.now() always returns timezone-aware datetime
-            msg = "Reference time has no timezone information"
-            raise ValueError(msg)
+        tz = self._home_tz()
 
         # Create naive datetimes for midnight of target and next day
         start_naive = datetime.combine(target_date, datetime.min.time())
@@ -834,4 +840,4 @@ class TibberPricesTimeService:
             future_service = time_service.with_reference_time(simulated_time)
 
         """
-        return TibberPricesTimeService(reference_time=new_time)
+        return TibberPricesTimeService(reference_time=new_time, home_timezone=self._home_timezone)

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
-    from datetime import datetime, tzinfo
+    from datetime import datetime
 
     from .time_service import TibberPricesTimeService
 
@@ -148,26 +148,15 @@ def get_tomorrow_coverage(
 ) -> tuple[int, Literal["none", "partial", "full"]]:
     """Count tomorrow's intervals and tell what share of the day they cover, as `get_tomorrow_status` does."""
     start, end = time.get_home_day_boundaries(1)
-    count = 0
-    for interval in (coordinator_data or {}).get("priceInfo") or []:
-        starts_at = interval.get("startsAt")
-        if isinstance(starts_at, str):
-            starts_at = dt_util.parse_datetime(starts_at)
-        if starts_at is not None and start <= starts_at < end:
-            count += 1
+    count = sum(
+        1
+        for interval in (coordinator_data or {}).get("priceInfo") or []
+        if (starts_at := time.get_interval_time(interval)) is not None and start <= starts_at < end
+    )
     if not count:
         return 0, "none"
-    expected = (end.astimezone(dt_util.UTC) - start.astimezone(dt_util.UTC)) // time.get_interval_duration()
+    expected = time.get_expected_intervals_for_day(start.date())
     return count, "full" if count >= expected else "partial"
-
-
-def find_home_timezone(user_data: dict[str, Any] | None, home_id: str) -> tzinfo | None:
-    """Return the home's timezone from the viewer query, or None when it is missing or unknown."""
-    viewer = (user_data or {}).get("viewer") or {}
-    for home in viewer.get("homes") or []:
-        if home.get("id") == home_id and (name := home.get("timeZone")):
-            return dt_util.get_time_zone(name)
-    return None
 
 
 def parse_all_timestamps(price_data: dict[str, Any], *, time: TibberPricesTimeService) -> dict[str, Any]:

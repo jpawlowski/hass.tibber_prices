@@ -24,6 +24,7 @@ from custom_components.tibber_prices.api import (
     TibberPricesApiClientRateLimitError,
     TibberPricesApiClientTransientError,
 )
+from custom_components.tibber_prices.api.client import extract_home_timezones
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.time_travel import (
     QUARTER_HOURLY_SINCE,
@@ -322,8 +323,9 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if last_interval is not None and reference > last_interval:
             reference = dt_util.as_local(last_interval)
 
+        home_timezone = extract_home_timezones(user_data).get(self._home_id) if user_data else None
         return TibberPricesTimeService(
-            reference_time=reference, home_timezone=helpers.find_home_timezone(user_data, self._home_id)
+            reference_time=reference, home_timezone=dt_util.get_time_zone(home_timezone) if home_timezone else None
         )
 
     def _propagate_time_service(self, time_service: TibberPricesTimeService) -> None:

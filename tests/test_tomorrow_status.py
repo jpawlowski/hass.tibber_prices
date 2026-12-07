@@ -89,21 +89,22 @@ def test_status_follows_dst(berlin: ZoneInfo, tomorrow: date, length: int, expec
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    ("home_timezone", "tomorrow_count", "expected"),
+    ("home_timezone", "hour", "tomorrow_count", "expected"),
     [
-        pytest.param("Europe/Berlin", None, "full", id="home-day-complete"),
-        pytest.param("Europe/Berlin", 95, "partial", id="home-day-one-short"),
-        pytest.param(None, None, "partial", id="without-home-timezone-ha-day"),
+        pytest.param("Europe/Berlin", 18, None, "full", id="home-day-complete"),
+        pytest.param("Europe/Berlin", 18, 95, "partial", id="home-day-one-short"),
+        pytest.param("Europe/Berlin", 23, None, "full", id="home-already-past-midnight"),
+        pytest.param(None, 18, None, "partial", id="without-home-timezone-ha-day"),
     ],
 )
 def test_status_follows_the_homes_day_when_home_assistant_runs_in_utc(
-    berlin: ZoneInfo, home_timezone: str | None, tomorrow_count: int | None, expected: str
+    berlin: ZoneInfo, home_timezone: str | None, hour: int, tomorrow_count: int | None, expected: str
 ) -> None:
     """Tibber's Berlin day ends at 23:00 UTC: Home Assistant on UTC still sees a whole day once the home's day is there."""
     utc = ZoneInfo("UTC")
     data = {"priceInfo": _day(date(2026, 12, 7), berlin) + _day(date(2026, 12, 8), berlin, count=tomorrow_count)}
     time = TibberPricesTimeService(
-        datetime(2026, 12, 7, 18, 0, tzinfo=utc), home_timezone=ZoneInfo(home_timezone) if home_timezone else None
+        datetime(2026, 12, 7, hour, 30, tzinfo=utc), home_timezone=ZoneInfo(home_timezone) if home_timezone else None
     )
 
     assert get_tomorrow_status(data, time=time) == expected
