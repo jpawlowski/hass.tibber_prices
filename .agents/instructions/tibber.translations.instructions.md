@@ -1,6 +1,6 @@
 ---
 name: "Tibber Translations and User Docs"
-description: "Five languages, the two translation folders, generated attribute names and sensor reference, store names, user docs"
+description: "Five languages, the two translation folders, generated attribute names and sensor reference, the Marketplace, user docs"
 applyTo: "custom_components/tibber_prices/translations/**, custom_components/tibber_prices/custom_translations/**, custom_components/tibber_prices/blueprints/**, script/i18n/**, docs/user/docs/**, README.md"
 paths:
   - "custom_components/tibber_prices/translations/**"
@@ -24,7 +24,7 @@ this integration's own rules to `haci.translations`, `blueprint.translations` an
   purpose — German "Sie wurde entfernt" or "ihr Zuhause" refer to a feminine noun, Dutch "u" can be "uur" — so
   rephrase a sentence that reads like formal address at a glance even when the test passes.
 - **`translations/` holds only what Home Assistant's schema allows; everything else — entity descriptions, usage
-  tips, store names, hints of the service actions — goes into `custom_translations/`.** Both are loaded at setup with
+  tips, hints of the service actions — goes into `custom_translations/`.** Both are loaded at setup with
   `async_load_translations()` — the standard strings through Home Assistant's translation helper — and read
   synchronously with `get_translation()` from `utils/translations.py`; never open a translation file at runtime.
 - **Never edit `state_attributes` in `translations/*.json` by hand; change `script/i18n/attribute-names.json` and run
@@ -33,9 +33,6 @@ this integration's own rules to `haci.translations`, `blueprint.translations` an
 - **After adding or renaming an entity or changing its name, run `python3 script/docs/generate-sensor-reference.py`.**
   `docs/user/docs/sensor-reference.md` is generated from the translations, and the lint check fails while it is
   stale.
-- **Never write a store name into a string that takes `{store}`.** `store_name()` in
-  `service_actions/get_apexcharts_yaml.py` fills it with the article each language needs, to match the link
-  `_store_link()` builds.
 - **Name only the Marketplace and link it with the `marketplace_repository` My link — never HACS or
   `hacs_repository`.** Every supported Home Assistant version has the Marketplace built in.
 - **Keep the "Not affiliated with Tibber" notice and the AI development note in the README outside the

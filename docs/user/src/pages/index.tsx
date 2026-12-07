@@ -89,9 +89,9 @@ function HomepageFeatures() {
           </div>
           <div className={clsx('col col--4')}>
             <div className="text--center padding-horiz--md">
-              <h3>🔧 HACS Integration</h3>
+              <h3>🔧 Marketplace Install</h3>
               <p>
-                Easy installation via Home Assistant Community Store. Regular updates and
+                Easy installation from the Marketplace built into Home Assistant. Regular updates and
                 active development with comprehensive documentation.
               </p>
             </div>

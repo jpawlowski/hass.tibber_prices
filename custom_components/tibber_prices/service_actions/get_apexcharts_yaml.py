@@ -56,25 +56,13 @@ ATTR_DAY: Final = "day"
 ATTR_ENTRY_ID: Final = "entry_id"
 
 
-def store_name(language: str) -> str:
-    """The store's name as the hints' {store} placeholder takes it (article and case per language)."""
-    return (
-        get_translation(["store", "marketplace"], language)
-        or get_translation(["store", "marketplace"], "en")
-        or "the Marketplace"
-    )
+_MARKETPLACE_REPOSITORY: Final = "https://my.home-assistant.io/redirect/marketplace_repository/?category=plugin"
 
-
-def _store_link(owner: str, repository: str) -> str:
-    """My link that opens a dashboard card's repository in the store."""
-    return f"https://my.home-assistant.io/redirect/marketplace_repository/?owner={owner}&repository={repository}&category=plugin"
-
-
-# Custom cards the generated YAML can use (resource URL fragment), with their repository in the store
+# Custom cards the generated YAML can use (resource URL fragment), with their repository in the Marketplace
 CUSTOM_CARDS: Final = {
-    "apexcharts-card": _store_link("RomRider", "apexcharts-card"),
-    "config-template-card": _store_link("iantrich", "config-template-card"),
-    "tabdeck-card": _store_link("tempus2016", "tabdeck-card"),
+    "apexcharts-card": f"{_MARKETPLACE_REPOSITORY}&owner=RomRider&repository=apexcharts-card",
+    "config-template-card": f"{_MARKETPLACE_REPOSITORY}&owner=iantrich&repository=config-template-card",
+    "tabdeck-card": f"{_MARKETPLACE_REPOSITORY}&owner=tempus2016&repository=tabdeck-card",
 }
 
 # Service schema
@@ -268,12 +256,10 @@ def _get_missing_cards_notification(language: str, missing_cards: list[str]) -> 
         message = (
             "The following custom cards are required but not installed:\n"
             "{cards}\n\n"
-            "Please click the links above to install them from {store}."
+            "Please click the links above to install them from the Marketplace."
         )
 
-    # Replace {cards} and {store} placeholders
-    cards_list = "\n".join(missing_cards)
-    message = message.replace("{cards}", cards_list).replace("{store}", store_name(language))
+    message = message.replace("{cards}", "\n".join(missing_cards))
 
     return {"title": title, "message": message}
 
