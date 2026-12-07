@@ -13,9 +13,10 @@ TZ = ZoneInfo("Europe/Berlin")
 BASE = datetime(2025, 4, 25, tzinfo=TZ)
 
 
-def _two_peaks(gap_price: float) -> list[dict]:
-    """Peaks 17:00-17:30 and 18:00-18:30 at 40, joined by two very expensive intervals at gap_price."""
-    prices = {(17, 0): 40.0, (17, 15): 40.0, (17, 30): gap_price, (17, 45): gap_price, (18, 0): 40.0, (18, 15): 40.0}
+def _peaks(gap_price: float, hours: tuple[int, ...] = (17, 18)) -> list[dict]:
+    """Half-hour peaks at 40 starting on each of the hours, joined by very expensive intervals at gap_price."""
+    prices = {(h, m): 40.0 if m < 30 else gap_price for h in hours for m in (0, 15, 30, 45)}
+    del prices[hours[-1], 30], prices[hours[-1], 45]
     return [
         {
             "startsAt": BASE.replace(hour=h, minute=m),
@@ -50,4 +51,10 @@ def _periods(intervals: list[dict]) -> list[tuple[str, str]]:
 )
 def test_extended_periods_do_not_overlap(gap_price: float, expected: list[tuple[str, str]]) -> None:
     """Regression for 2026-12-03: each extension reached into its neighbour and three peaks overlapped."""
-    assert _periods(_two_peaks(gap_price)) == expected
+    assert _periods(_peaks(gap_price)) == expected
+
+
+@pytest.mark.unit
+def test_chain_of_extended_periods_becomes_one() -> None:
+    """Three peaks one gap apart, as on 2026-12-03, merge into a single period."""
+    assert _periods(_peaks(30.0, hours=(16, 17, 18))) == [("16:00", "18:30")]

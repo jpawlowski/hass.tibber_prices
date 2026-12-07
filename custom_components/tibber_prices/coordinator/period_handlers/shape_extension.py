@@ -31,6 +31,7 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.utils.price import aggregate_period_levels, aggregate_period_ratings
 
+from .period_overlap import check_merge_quality_gate, merge_adjacent_periods
 from .period_statistics import (
     calculate_aggregated_rating_difference,
     calculate_period_price_diff,
@@ -70,8 +71,12 @@ def extend_periods_for_shape(
 
     Only intervals that are directly contiguous with the period and carry the
     required level are added.  At most *max_extension_intervals* are consumed on
-    each side independently.  Period statistics are fully recalculated after
-    any extension.
+    each side independently, and no extension reaches into a neighbouring
+    period: the earlier period takes the intervals between them.  Period
+    statistics are fully recalculated after any extension.
+
+    Periods the extension makes touch are merged when the result passes the
+    merge quality gate.
 
     Args:
         periods: Period summary dicts from ``extract_period_summaries``.
@@ -83,8 +88,9 @@ def extend_periods_for_shape(
         time: Time-service instance used to resolve ``startsAt`` timestamps.
 
     Returns:
-        Updated list of period dicts, potentially with extended boundaries and
-        recalculated statistics.  Unmodified periods are returned as-is.
+        Updated list of period dicts in chronological order, potentially with
+        extended boundaries and recalculated statistics.  Unmodified periods
+        are returned as-is.
 
     """
     if not periods or max_extension_intervals <= 0:
@@ -104,18 +110,40 @@ def extend_periods_for_shape(
         if t is not None:
             interval_index[t] = iv
 
-    return [
-        _extend_period_edges(
-            period,
-            interval_index,
-            primary_level=primary_level,
-            fallback_level=fallback_level,
-            max_intervals=max_extension_intervals,
-            thresholds=thresholds,
-            price_context=price_context,
+    ordered = sorted(periods, key=lambda period: period["start"])
+    extended: list[dict[str, Any]] = []
+    for idx, period in enumerate(ordered):
+        extended.append(
+            _extend_period_edges(
+                period,
+                interval_index,
+                primary_level=primary_level,
+                fallback_level=fallback_level,
+                max_intervals=max_extension_intervals,
+                left_limit=extended[-1]["end"] if extended else None,
+                right_limit=ordered[idx + 1]["start"] if idx + 1 < len(ordered) else None,
+                thresholds=thresholds,
+                price_context=price_context,
+            )
         )
-        for period in periods
-    ]
+
+    merge_context = {
+        "interval_duration": _INTERVAL_DURATION,
+        "interval_lookup": interval_index,
+        "price_context": price_context,
+        "thresholds": thresholds,
+    }
+    merged: list[dict[str, Any]] = [extended[0]]
+    for idx in range(1, len(extended)):
+        period = extended[idx]
+        made_touch = period["start"] == extended[idx - 1]["end"] and (
+            period["start"] != ordered[idx]["start"] or extended[idx - 1]["end"] != ordered[idx - 1]["end"]
+        )
+        if made_touch and check_merge_quality_gate([merged[-1]], period):
+            merged[-1] = merge_adjacent_periods(merged[-1], period, merge_context=merge_context)
+        else:
+            merged.append(period)
+    return merged
 
 
 # ── private helpers ────────────────────────────────────────────────────────────
@@ -229,6 +257,8 @@ def _extend_period_edges(
     primary_level: str,
     fallback_level: str,
     max_intervals: int,
+    left_limit: datetime | None,
+    right_limit: datetime | None,
     thresholds: TibberPricesThresholdConfig,
     price_context: dict[str, Any],
 ) -> dict[str, Any]:
@@ -249,6 +279,8 @@ def _extend_period_edges(
         primary_level: Preferred level (``"VERY_CHEAP"`` or ``"VERY_EXPENSIVE"``).
         fallback_level: Fallback level (``"CHEAP"`` or ``"EXPENSIVE"``).
         max_intervals: Maximum intervals that may be added on each side.
+        left_limit: End of the previous period after its extension; the left walk stops there.
+        right_limit: Start of the next period; the right walk stops there.
         thresholds: Threshold config for aggregation helpers.
         price_context: Reference prices / averages per calendar day.
 
@@ -274,9 +306,12 @@ def _extend_period_edges(
     if not reverse_sort and _contains_negative_core(original_intervals):
         return period
 
+    left_max = max_intervals if left_limit is None else min(max_intervals, (start - left_limit) // _INTERVAL_DURATION)
+    right_max = max_intervals if right_limit is None else min(max_intervals, (right_limit - end) // _INTERVAL_DURATION)
+
     # ── walk LEFT (earlier than period start) ─────────────────────────────────
     left_cursor = start - _INTERVAL_DURATION
-    left_additions = _walk_contiguous(interval_index, left_cursor, backward_step, primary_level, max_intervals)
+    left_additions = _walk_contiguous(interval_index, left_cursor, backward_step, primary_level, left_max)
     left_used_fallback = False
     if not left_additions:
         # Fallback: only if the period interior is not predominantly primary_level.
@@ -284,7 +319,7 @@ def _extend_period_edges(
         # (e.g. CHEAP) inside the period, adding fallback edges dilutes the
         # period's character.  Rely on the geometric flex bonus instead.
         if not _fallback_blocked_by_majority(original_intervals, primary_level, fallback_level):
-            left_additions = _walk_contiguous(interval_index, left_cursor, backward_step, fallback_level, max_intervals)
+            left_additions = _walk_contiguous(interval_index, left_cursor, backward_step, fallback_level, left_max)
             left_used_fallback = bool(left_additions)
 
     # Look-beyond guard (fallback only): if the interval immediately outside the
@@ -297,12 +332,12 @@ def _extend_period_edges(
             left_additions = []
 
     # ── walk RIGHT (later than period end) ────────────────────────────────────
-    right_additions = _walk_contiguous(interval_index, end, forward_step, primary_level, max_intervals)
+    right_additions = _walk_contiguous(interval_index, end, forward_step, primary_level, right_max)
     right_used_fallback = False
     if not right_additions:
         # Fallback: same majority gate as left side.
         if not _fallback_blocked_by_majority(original_intervals, primary_level, fallback_level):
-            right_additions = _walk_contiguous(interval_index, end, forward_step, fallback_level, max_intervals)
+            right_additions = _walk_contiguous(interval_index, end, forward_step, fallback_level, right_max)
             right_used_fallback = bool(right_additions)
 
     # Look-beyond guard (fallback only).

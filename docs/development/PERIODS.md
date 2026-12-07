@@ -97,9 +97,8 @@ only**:
 New periods are merged into the existing ones by `resolve_period_overlaps()` (`period_overlap.py`), which refuses a
 merge whose combined coefficient of variation would exceed `PERIOD_MAX_CV` (25 %).
 
-The optional shape extension (`extend_to_extreme`) widens each period on its own, so two periods a few intervals
-apart can grow into each other. `merge_extension_overlaps()` merges such periods under the same gate; where the gate
-refuses, the earlier period's extension stops at the later period's original start.
+The optional shape extension (`extend_to_extreme`) never reaches into a neighbouring period: the earlier period takes
+the intervals between them. Periods it makes touch are merged under the same gate.
 
 ### Flat-day target
 
@@ -123,7 +122,7 @@ in the currency's major unit (0.10 = 10 ct / øre / öre). Why they are not opti
 
 - **Min_distance scaling** (`level_filtering.py`): below `LOW_PRICE_AVG_THRESHOLD` the min_distance shrinks linearly
   with the daily average, to zero at an average of zero. Otherwise 5 % of 2 ct would require a tenth of a cent.
-- **Quality gate bypass** (`_check_period_quality()` in `relaxation.py`, `_check_merge_quality_gate()` in
+- **Quality gate bypass** (`_check_period_quality()` in `relaxation.py`, `check_merge_quality_gate()` in
   `period_overlap.py`): a period whose mean is below `LOW_PRICE_QUALITY_BYPASS_THRESHOLD` skips the CV check. Prices of
   0.5–4 ct show a large relative spread but differ by fractions of a cent.
 

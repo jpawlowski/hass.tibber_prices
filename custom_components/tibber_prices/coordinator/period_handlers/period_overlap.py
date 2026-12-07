@@ -290,45 +290,8 @@ def _rebuild_merged_period_from_raw(
     merge_context: dict[str, Any],
 ) -> dict | None:
     """Rebuild merged period statistics from the raw interval union."""
-    merged = _rebuild_period_from_raw(
-        min(period1["start"], period2["start"]),
-        max(period1["end"], period2["end"]),
-        (period1, period2),
-        merge_context,
-    )
-    if merged is None:
-        return None
-
-    merged["merged_from"] = {
-        "period1_start": period1["start"].isoformat(),
-        "period1_end": period1["end"].isoformat(),
-        "period2_start": period2["start"].isoformat(),
-        "period2_end": period2["end"].isoformat(),
-    }
-
-    _LOGGER_DETAILS.debug(
-        "%sMerged periods from raw intervals: %s-%s + %s-%s → %s-%s (intervals: %d, mean: %s)",
-        INDENT_L2,
-        period1["start"].strftime("%H:%M"),
-        period1["end"].strftime("%H:%M"),
-        period2["start"].strftime("%H:%M"),
-        period2["end"].strftime("%H:%M"),
-        merged["start"].strftime("%H:%M"),
-        merged["end"].strftime("%H:%M"),
-        merged.get("period_interval_count"),
-        merged.get("price_mean"),
-    )
-
-    return merged
-
-
-def _rebuild_period_from_raw(
-    merged_start: Any,
-    merged_end: Any,
-    sources: tuple[dict, ...],
-    merge_context: dict[str, Any],
-) -> dict | None:
-    """Build a period summary for a span from the raw intervals, carrying attributes over from its sources."""
+    merged_start = min(period1["start"], period2["start"])
+    merged_end = max(period1["end"], period2["end"])
     period_price_data = _collect_period_price_data(merged_start, merged_end, merge_context)
 
     if not period_price_data:
@@ -388,7 +351,7 @@ def _rebuild_period_from_raw(
         price_context=price_context,
     )
 
-    if any(period.get("relaxation_active") for period in sources):
+    if period1.get("relaxation_active") or period2.get("relaxation_active"):
         merged["relaxation_active"] = True
 
     for attr in (
@@ -398,19 +361,44 @@ def _rebuild_period_from_raw(
         "duration_fallback_active",
         "duration_fallback_min_length",
     ):
-        for period in reversed(sources):
-            if attr in period:
-                merged[attr] = period[attr]
-                break
+        if attr in period2:
+            merged[attr] = period2[attr]
+        elif attr in period1:
+            merged[attr] = period1[attr]
 
     for attr in (
         "period_interval_level_gap_count",
         "period_interval_flex_gap_count",
         "period_interval_smoothed_count",
     ):
-        values = [int(value) for period in sources if (value := period.get(attr)) is not None]
-        if values:
-            merged[attr] = sum(values)
+        total = 0
+        has_value = False
+        for period in (period1, period2):
+            if (value := period.get(attr)) is not None:
+                total += int(value)
+                has_value = True
+        if has_value:
+            merged[attr] = total
+
+    merged["merged_from"] = {
+        "period1_start": period1["start"].isoformat(),
+        "period1_end": period1["end"].isoformat(),
+        "period2_start": period2["start"].isoformat(),
+        "period2_end": period2["end"].isoformat(),
+    }
+
+    _LOGGER_DETAILS.debug(
+        "%sMerged periods from raw intervals: %s-%s + %s-%s → %s-%s (intervals: %d, mean: %s)",
+        INDENT_L2,
+        period1["start"].strftime("%H:%M"),
+        period1["end"].strftime("%H:%M"),
+        period2["start"].strftime("%H:%M"),
+        period2["end"].strftime("%H:%M"),
+        merged_start.strftime("%H:%M"),
+        merged_end.strftime("%H:%M"),
+        merged.get("period_interval_count"),
+        merged.get("price_mean"),
+    )
 
     return merged
 
@@ -445,7 +433,7 @@ def merge_adjacent_periods(
     return _merge_adjacent_periods_from_summaries(period1, period2)
 
 
-def _check_merge_quality_gate(periods_to_merge: list[tuple[int, dict]], relaxed: dict) -> bool:
+def check_merge_quality_gate(periods_to_merge: list[dict], relaxed: dict) -> bool:
     """
     Check if merging would create a period that's too heterogeneous.
 
@@ -454,7 +442,7 @@ def _check_merge_quality_gate(periods_to_merge: list[tuple[int, dict]], relaxed:
     relaxed_start = relaxed["start"]
     relaxed_end = relaxed["end"]
 
-    for _idx, existing in periods_to_merge:
+    for existing in periods_to_merge:
         # Low absolute price bypass: if the combined price level is very cheap,
         # the quality gate is bypassed (same logic as in _check_period_quality).
         # Estimated combined mean = (combined_min + combined_max) / 2
@@ -656,7 +644,7 @@ def resolve_period_overlaps(
             continue
 
         # Quality Gate: Check if merging would create a period that's too heterogeneous
-        should_merge = _check_merge_quality_gate(periods_to_merge, relaxed)
+        should_merge = check_merge_quality_gate([existing for _idx, existing in periods_to_merge], relaxed)
 
         if not should_merge:
             # Don't merge - add as separate period instead
@@ -691,78 +679,3 @@ def resolve_period_overlaps(
     merged.sort(key=lambda p: p["start"])
 
     return merged, periods_added
-
-
-def merge_extension_overlaps(
-    original_starts: list[Any],
-    extended: list[dict],
-    all_prices: list[dict],
-    config: TibberPricesPeriodConfig,
-    *,
-    time: TibberPricesTimeService,
-) -> list[dict]:
-    """
-    Resolve periods that the shape extension grew into each other.
-
-    Extended periods that overlap or touch are merged when the result passes the
-    quality gate. Otherwise the earlier period's extension stops at the later
-    period's original start, and the later period starts where the earlier one ends.
-
-    Args:
-        original_starts: Start of each period before the extension, in the order of ``extended``
-        extended: Periods as the shape extension returned them
-        all_prices: Raw interval data for rebuilding the statistics
-        config: Period config used to rebuild the statistics
-        time: Time service for interval alignment
-
-    """
-    if len(extended) < 2:
-        return extended
-
-    pairs = sorted(zip(original_starts, extended, strict=True), key=lambda pair: pair[1]["start"])
-    merge_context: dict[str, Any] | None = None
-    result: list[dict] = []
-    current = pairs[0][1]
-
-    for original_start, period in pairs[1:]:
-        if period["start"] > current["end"]:
-            result.append(current)
-            current = period
-            continue
-
-        if merge_context is None:
-            merge_context = _build_raw_merge_context(all_prices, config, time=time)
-
-        if _check_merge_quality_gate([(0, current)], period):
-            _LOGGER.debug(
-                "%sExtended periods %s-%s and %s-%s touch: merged",
-                INDENT_L1,
-                current["start"].strftime("%H:%M"),
-                current["end"].strftime("%H:%M"),
-                period["start"].strftime("%H:%M"),
-                period["end"].strftime("%H:%M"),
-            )
-            current = merge_adjacent_periods(current, period, merge_context=merge_context)
-            continue
-
-        current_end = min(current["end"], original_start)
-        result.append(_with_span(current, current["start"], current_end, merge_context))
-        current = _with_span(period, max(period["start"], current_end), period["end"], merge_context)
-
-    result.append(current)
-    return result
-
-
-def _with_span(period: dict, start: Any, end: Any, merge_context: dict[str, Any] | None) -> dict:
-    """Return the period cut to ``start``-``end``, its statistics rebuilt from the raw intervals."""
-    if (start, end) == (period["start"], period["end"]) or merge_context is None:
-        return period
-    _LOGGER.debug(
-        "%sExtended period %s-%s cut to %s-%s at its neighbour",
-        INDENT_L1,
-        period["start"].strftime("%H:%M"),
-        period["end"].strftime("%H:%M"),
-        start.strftime("%H:%M"),
-        end.strftime("%H:%M"),
-    )
-    return _rebuild_period_from_raw(start, end, (period,), merge_context) or period
