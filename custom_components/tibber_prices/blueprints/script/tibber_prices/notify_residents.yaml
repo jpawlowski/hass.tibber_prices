@@ -60,7 +60,7 @@ blueprint:
   domain: script
   author: jpawlowski
   homeassistant:
-    min_version: 2024.6.0
+    min_version: "2026.12.0"
 
   input:
     presence_settings:

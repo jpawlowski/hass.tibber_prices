@@ -76,5 +76,6 @@ def test_missing_cards_notification_fills_every_placeholder(language: str) -> No
         message = get_apexcharts_yaml._get_missing_cards_notification(language, [card])["message"]  # noqa: SLF001 - Notice builder
 
     assert card in message
-    assert "redirect/marketplace_repository/" in message
+    assert "redirect/marketplace_repository/" in card
+    assert "Marketplace" in message.replace(card, "")
     assert not re.search(r"\{\w+\}", message)

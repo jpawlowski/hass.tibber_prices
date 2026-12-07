@@ -60,7 +60,7 @@ blueprint:
   domain: automation
   author: jpawlowski
   homeassistant:
-    min_version: "2024.11.0"
+    min_version: "2026.12.0"
   source_url: https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect.yaml
   input:
     washer:
