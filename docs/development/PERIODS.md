@@ -138,13 +138,15 @@ period in two:
   driven by the day's CV (`DAILY_CV_LOW`, `DAILY_CV_HIGH`): wider on flat days, narrower on volatile ones;
 - `SYMMETRY_THRESHOLD` keeps asymmetric moves (a real shift, a morning ramp) unsmoothed;
 - `RELATIVE_VOLATILITY_THRESHOLD` rejects zigzag clusters;
+- only against the period's direction: dips for peak price, spikes for best price; a spike in the period's own
+  direction already passes the filters, and smoothing it could only cut the period in two;
 - a spike is only smoothed when the averages before and after differ by at most `CONTEXT_STABILITY_RATIO` (15 %) of
   the price before, independent of flex;
 - prices within `EXTREMES_PROTECTION_TOLERANCE` of the daily minimum or maximum are never smoothed.
 
 The original price stays in `_original_price`; every statistic and attribute uses it. The smoothed count per period is
 `period_interval_smoothed_count`. Why regression and a fixed ratio:
-[outlier smoothing](decisions/20261123-period-outlier-smoothing.md).
+[outlier smoothing](decisions/20261206-period-outlier-smoothing-direction.md).
 
 ## Debugging
 

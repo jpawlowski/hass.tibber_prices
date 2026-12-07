@@ -30,10 +30,14 @@ period calculation. The design and every filter in detail: [`PERIODS.md`](../../
   Source: docs/development/decisions/20261123-period-flex-min-distance-relaxation.md
 - **Outlier smoothing uses `CONTEXT_STABILITY_RATIO`, never flex.** Tied to flex, changing or relaxing flex silently
   changed which spikes were smoothed.
-  Source: docs/development/decisions/20261123-period-outlier-smoothing.md
+  Source: docs/development/decisions/20261206-period-outlier-smoothing-direction.md
+- **Pass `reverse_sort` to `filter_price_outliers()` for periods: peak price smooths only dips, best price only
+  spikes.** A spike in the period's own direction already passes flex and min_distance; smoothing it can only cut the
+  period in two.
+  Source: docs/development/decisions/20261206-period-outlier-smoothing-direction.md
 - **Statistics and attributes read `_original_price`, never the smoothed `total`.** Smoothing only decides which
   intervals form a period; the prices users see must stay the real ones.
-  Source: docs/development/decisions/20261123-period-outlier-smoothing.md
+  Source: docs/development/decisions/20261206-period-outlier-smoothing-direction.md
 - **Judge each interval against its own day's reference (`ref_date = date_key`), not the period's start day.** A
   period across midnight would otherwise lend one day's threshold to the other.
   Source: docs/development/decisions/20261123-period-day-boundaries.md

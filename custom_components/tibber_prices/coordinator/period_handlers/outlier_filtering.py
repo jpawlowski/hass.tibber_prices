@@ -409,7 +409,7 @@ def _is_daily_extreme(
     return price <= min_threshold or price >= max_threshold
 
 
-def filter_price_outliers(intervals: list[dict]) -> list[dict]:
+def filter_price_outliers(intervals: list[dict], *, reverse_sort: bool | None = None) -> list[dict]:
     """
     Filter single-interval price spikes within stable sequences.
 
@@ -423,8 +423,13 @@ def filter_price_outliers(intervals: list[dict]) -> list[dict]:
     otherwise break continuous periods. Original prices are preserved for all
     statistics.
 
+    With ``reverse_sort`` set, only spikes against the period's direction are smoothed:
+    dips for peak price (True), spikes for best price (False). A spike in the period's own
+    direction already passes the criteria; smoothing it could only cut a period in two.
+
     Args:
         intervals: Price intervals to filter (typically 96 for yesterday/today/tomorrow)
+        reverse_sort: True for peak price, False for best price, None to smooth both directions
 
     Returns:
         Intervals with smoothed prices (marked with _smoothed flag)
@@ -501,6 +506,17 @@ def filter_price_outliers(intervals: list[dict]) -> list[dict]:
         # Not a spike if within tolerance
         if residual <= tolerance:
             result.append(current)
+            continue
+
+        if reverse_sort is not None and (current_price > expected_price) == reverse_sort:
+            result.append(current)
+            _LOGGER_DETAILS.debug(
+                "%sSpike at %s kept: %.2f ct/kWh lies in the %s direction",
+                INDENT_L0,
+                current.get("startsAt", f"index {i}"),
+                current_price * 100,
+                "peak price" if reverse_sort else "best price",
+            )
             continue
 
         # SPIKE CANDIDATE DETECTED - Now validate
