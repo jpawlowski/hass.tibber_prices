@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Notify Residents"
   description: >
     **Companion script blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
     appliance blueprints** · Blueprint v1.0.0
 
 
@@ -60,7 +60,7 @@ blueprint:
   domain: script
   author: jpawlowski
   homeassistant:
-    min_version: 2024.6.0
+    min_version: "2026.12.0"
 
   input:
     presence_settings:

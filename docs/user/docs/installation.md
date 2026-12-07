@@ -34,7 +34,7 @@ A new release can take a few hours to appear. Want to try a pre-release? Turn on
 
 ## Manual Installation
 
-If you prefer not to use the Marketplace or HACS:
+If you prefer not to use the Marketplace:
 
 1. Download the [latest release](https://github.com/jpawlowski/hass.tibber_prices/releases/latest) from GitHub
 2. Extract the `custom_components/tibber_prices/` folder

@@ -2,12 +2,12 @@ blueprint:
   name: "Tibber Prices: Laundry Day Pipeline (Home Connect Alt)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
     (custom integration)** · Blueprint v1.0.0
 
     **Device-driven** laundry pipeline — schedule multiple wash + dry
     cycles at the cheapest electricity prices using **Home Connect Alt**
-    ([custom integration by ekutner](https://my.home-assistant.io/redirect/hacs_repository/?owner=ekutner&repository=home-connect-hass&category=integration)).
+    ([custom integration by ekutner](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ekutner&repository=home-connect-hass&category=integration)).
 
     **How it works:**
 
@@ -45,9 +45,9 @@ blueprint:
 
     **Prerequisites:**
 
-    - [Tibber Prices integration](https://my.home-assistant.io/redirect/hacs_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration) installed
+    - [Tibber Prices integration](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration) installed
 
-    - [Home Connect Alt](https://my.home-assistant.io/redirect/hacs_repository/?owner=ekutner&repository=home-connect-hass&category=integration) integration configured
+    - [Home Connect Alt](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ekutner&repository=home-connect-hass&category=integration) integration configured
 
     - Remote Start enabled on your appliances
 
@@ -62,7 +62,7 @@ blueprint:
   domain: automation
   author: jpawlowski
   homeassistant:
-    min_version: "2024.11.0"
+    min_version: "2026.12.0"
   source_url: https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect_alt.yaml
   input:
     washer:
