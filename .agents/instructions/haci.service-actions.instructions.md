@@ -6,7 +6,7 @@ paths:
   - "custom_components/**/service_actions/**/*.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-service-action/references/rules.md sha256:b73894350e2b7218 — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-build/skills/haci-service-action/references/rules.md sha256:6cb2672af099f13f — written by script/haci-vendor, do not edit -->
 
 # Service action rules
 
@@ -47,6 +47,8 @@ for adding, changing or removing an action, and the `services.yaml` half of the 
 
 Use `probatio` with `homeassistant.helpers.config_validation` for parameter validation. Home Assistant validates with
 `probatio`, and service registration is typed against `probatio.Schema` — a `voluptuous` schema fails type checking.
+`deprecations.md` of `haci-modern-apis` carries the release that replaced `voluptuous`, for a project still on an
+older Home Assistant.
 
 ```python
 import probatio

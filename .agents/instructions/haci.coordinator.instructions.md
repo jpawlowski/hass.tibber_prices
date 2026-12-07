@@ -7,7 +7,7 @@ paths:
   - "custom_components/**/api/**/*.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-coordinator-debug/references/rules.md sha256:5918d9d864deda1e — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-build/skills/haci-coordinator-debug/references/rules.md sha256:5780df460fb5016b — written by script/haci-vendor, do not edit -->
 
 # Coordinator and API client rules
 
@@ -88,14 +88,24 @@ same way.
 
 Translate API exceptions into Home Assistant ones here, and only here:
 
-| API exception         | Raise                                       | Home Assistant behaviour    |
-| --------------------- | ------------------------------------------- | --------------------------- |
-| `AuthenticationError` | `ConfigEntryAuthFailed`                     | Triggers the reauth flow    |
-| `RateLimitError`      | `UpdateFailed(retry_after=err.retry_after)` | Next poll waits that long   |
-| `CommunicationError`  | `UpdateFailed("message")`                   | Retry at the usual interval |
+| API exception                           | Raise                                       | Home Assistant behaviour                       |
+| --------------------------------------- | ------------------------------------------- | ---------------------------------------------- |
+| `AuthenticationError`                   | `ConfigEntryAuthFailed`                     | Triggers the reauth flow                       |
+| `RateLimitError`                        | `UpdateFailed(retry_after=err.retry_after)` | Next poll waits that long                      |
+| `CommunicationError`, nothing answering | `UpdateFailedUnreachable("message")`        | Retry at the usual interval, logged at `info`  |
+| `CommunicationError`, anything else     | `UpdateFailed("message")`                   | Retry at the usual interval, logged at `error` |
 
 A failure that will not resolve on its own — a closed account, unsupported firmware — raises `ConfigEntryError`, which
 stops the retry loop.
+
+**`UpdateFailedUnreachable` is `UpdateFailed` with a quieter log**, and nothing else: a subclass taking the same
+arguments, `retry_after` included. Entities still go unavailable and the next poll still runs at its usual time; only
+the first failure is logged, as `<name> is unavailable: <message>` at `info` instead of `Error fetching <name> data` at
+`error`. Raise it when there is simply nothing at the other end — a refused connection, a host that does not answer, a
+device switched off — and keep plain `UpdateFailed` for a fault that deserves an error line: a malformed payload, an
+unexpected status, a contract the service broke. It arrived in Home Assistant 2026.12, so importing it sets the
+project's minimum version; that decision is the project's, and without it the `info`/`error` split is simply not
+available.
 
 Catch `RateLimitError` before the communication error it subclasses; Home Assistant honours `retry_after` during
 `async_config_entry_first_refresh()` too. A rate limit outside the coordinator during setup raises

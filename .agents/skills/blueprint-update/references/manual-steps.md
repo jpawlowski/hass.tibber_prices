@@ -4,6 +4,18 @@ What an integration repository has to do by hand because template sync cannot do
 for the `skipped` list in `.agents/blueprint-update.json`, the date it entered the blueprint, and a check that passes
 once it is done. Run the check from the repository root.
 
+## `local-bootstrap-in-hook` — 2026-12-07
+
+**Check:** `! grep -q 'only reports a checkout that still' AGENTS.md`
+
+On a developer's own machine the session-start hook now runs `script/setup/bootstrap` in the background for a
+checkout without a venv, such as each new worktree an agent opens, instead of only telling the agent to run it. The
+sync brings the hook; `AGENTS.md` is excluded from it:
+
+1. In `AGENTS.md` › _Outside the dev container_, replace the _On someone's own machine_ bullet with the blueprint's,
+   which tells the agent to say the setup runs and to wait for `.local/bootstrap.status`; `script/blueprint-update`
+   shows its wording.
+
 ## `blueprint-ha-floor` — 2026-12-06
 
 **Check:** `python3 -c 'import json, pathlib, sys, tomllib; p = pathlib.Path(".config/mise/conf.d/project.toml"); env = tomllib.loads(p.read_text(encoding="utf-8")).get("env", {}) if p.exists() else {}; sys.exit(tuple(map(int, json.load(open("hacs.json"))["homeassistant"].split(".")[:2])) < (2026, 11) and not (isinstance(env, dict) and env.get("HA_BLUEPRINT_FLOOR_ACCEPTED") == "2026.11"))'`

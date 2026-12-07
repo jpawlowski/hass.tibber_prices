@@ -6,7 +6,7 @@ paths:
   - "**/services.yaml"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-service-action/references/rules.services-yaml.md sha256:047eb9d1869f5da8 — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-build/skills/haci-service-action/references/rules.services-yaml.md sha256:047eb9d1869f5da8 — written by script/haci-vendor, do not edit -->
 
 # services.yaml rules
 
