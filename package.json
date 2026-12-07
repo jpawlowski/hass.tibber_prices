@@ -6,7 +6,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "@github/copilot": "1.0.119",
+    "@github/copilot": "1.0.120",
     "markdownlint-cli2": "0.24.2",
     "prettier": "3.10.2",
     "pyright": "1.1.414"
