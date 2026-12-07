@@ -1,5 +1,6 @@
 """Tests for script/.lib/seed_auth.py against Home Assistant's real auth store, in a throwaway config directory."""
 
+import importlib
 import json
 import os
 from pathlib import Path
@@ -30,7 +31,7 @@ def _store(config: Path, key: str) -> dict:
 @pytest.mark.unit
 def test_a_fresh_config_gets_an_owner_a_password_and_a_token(tmp_path: Path) -> None:
     """script/ha works on a new instance without anyone completing the onboarding in a browser."""
-    result = _seed(tmp_path)
+    result = _seed(tmp_path, TZ="Europe/Berlin")
 
     assert result.returncode == 0, result.stdout + result.stderr
     users = [user for user in _store(tmp_path, "auth")["users"] if not user["system_generated"]]
@@ -41,6 +42,23 @@ def test_a_fresh_config_gets_an_owner_a_password_and_a_token(tmp_path: Path) -> 
     assert password.stat().st_mode & 0o777 == 0o600
     assert len(password.read_text(encoding="utf-8").strip()) >= 20
     assert (tmp_path / ".storage" / "dev_access_token").is_file()
+    core = _store(tmp_path, "core.config")
+    assert (core["time_zone"], core["country"]) == ("Europe/Berlin", "DE")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("tz", "country"), [("Europe/Berlin", "DE"), (":America/New_York", "US"), ("UTC", None)])
+def test_the_location_step_follows_the_host_time_zone(
+    monkeypatch: pytest.MonkeyPatch, tz: str, country: str | None
+) -> None:
+    """A fresh instance raises no "country not configured" repair when the machine's time zone names a country."""
+    monkeypatch.syspath_prepend(str(LIB))
+    seed_auth = importlib.import_module("seed_auth")
+    monkeypatch.setenv("TZ", tz)
+
+    time_zone = seed_auth.host_time_zone()
+
+    assert (time_zone, seed_auth.country_of(time_zone)) == (tz.removeprefix(":"), country)
 
 
 @pytest.mark.unit
