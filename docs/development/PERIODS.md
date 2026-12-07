@@ -97,6 +97,10 @@ only**:
 New periods are merged into the existing ones by `resolve_period_overlaps()` (`period_overlap.py`), which refuses a
 merge whose combined coefficient of variation would exceed `PERIOD_MAX_CV` (25 %).
 
+The optional shape extension (`extend_to_extreme`) widens each period on its own, so two periods a few intervals
+apart can grow into each other. `merge_extension_overlaps()` merges such periods under the same gate; where the gate
+refuses, the earlier period's extension stops at the later period's original start.
+
 ### Flat-day target
 
 `_compute_day_effective_min()` lowers a day's target to one period when its prices are flat: IQR % at most

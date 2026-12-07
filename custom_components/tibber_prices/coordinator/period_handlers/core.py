@@ -23,6 +23,7 @@ from .period_building import (
     filter_weak_peak_periods,
     split_intervals_by_day,
 )
+from .period_overlap import merge_extension_overlaps
 from .period_statistics import extract_period_summaries
 from .shape_extension import extend_periods_for_shape
 from .types import (
@@ -242,13 +243,19 @@ def calculate_periods(
     # This is an opt-in feature (disabled by default) that adds contiguous
     # extreme-level intervals on each side of an already-found period.
     if config.extend_to_extreme and config.max_extension_intervals > 0:
-        period_summaries = extend_periods_for_shape(
-            period_summaries,
+        period_summaries = merge_extension_overlaps(
+            [period["start"] for period in period_summaries],
+            extend_periods_for_shape(
+                period_summaries,
+                all_prices_sorted,
+                price_context,
+                reverse_sort=reverse_sort,
+                max_extension_intervals=config.max_extension_intervals,
+                thresholds=thresholds,
+                time=time,
+            ),
             all_prices_sorted,
-            price_context,
-            reverse_sort=reverse_sort,
-            max_extension_intervals=config.max_extension_intervals,
-            thresholds=thresholds,
+            config,
             time=time,
         )
 
