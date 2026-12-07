@@ -351,8 +351,9 @@ def _rebuild_merged_period_from_raw(
         price_context=price_context,
     )
 
-    if period1.get("relaxation_active") or period2.get("relaxation_active"):
-        merged["relaxation_active"] = True
+    for attr in ("relaxation_active", "geometric_extension_active", "geometric_extension_attempted", "segment_forced"):
+        if period1.get(attr) or period2.get(attr):
+            merged[attr] = True
 
     for attr in (
         "relaxation_level",
@@ -370,6 +371,8 @@ def _rebuild_merged_period_from_raw(
         "period_interval_level_gap_count",
         "period_interval_flex_gap_count",
         "period_interval_smoothed_count",
+        "geometric_extension_intervals",
+        "extension_intervals_added",
     ):
         total = 0
         has_value = False
@@ -433,7 +436,7 @@ def merge_adjacent_periods(
     return _merge_adjacent_periods_from_summaries(period1, period2)
 
 
-def _check_merge_quality_gate(periods_to_merge: list[tuple[int, dict]], relaxed: dict) -> bool:
+def check_merge_quality_gate(periods_to_merge: list[dict], relaxed: dict) -> bool:
     """
     Check if merging would create a period that's too heterogeneous.
 
@@ -442,7 +445,7 @@ def _check_merge_quality_gate(periods_to_merge: list[tuple[int, dict]], relaxed:
     relaxed_start = relaxed["start"]
     relaxed_end = relaxed["end"]
 
-    for _idx, existing in periods_to_merge:
+    for existing in periods_to_merge:
         # Low absolute price bypass: if the combined price level is very cheap,
         # the quality gate is bypassed (same logic as in _check_period_quality).
         # Estimated combined mean = (combined_min + combined_max) / 2
@@ -644,7 +647,7 @@ def resolve_period_overlaps(
             continue
 
         # Quality Gate: Check if merging would create a period that's too heterogeneous
-        should_merge = _check_merge_quality_gate(periods_to_merge, relaxed)
+        should_merge = check_merge_quality_gate([existing for _idx, existing in periods_to_merge], relaxed)
 
         if not should_merge:
             # Don't merge - add as separate period instead
