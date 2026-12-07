@@ -33,6 +33,7 @@ from custom_components.tibber_prices.api import (
     TibberPricesApiClientError,
     TibberPricesApiClientRateLimitError,
     TibberPricesApiClientTransientError,
+    TibberPricesApiClientUnreachableError,
 )
 from custom_components.tibber_prices.const import DOMAIN, get_default_currency_for_home
 from custom_components.tibber_prices.utils.subscription import (
@@ -45,7 +46,7 @@ from custom_components.tibber_prices.utils.subscription import (
 )
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.redact import partial_redact
-from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed, UpdateFailedUnreachable
 from homeassistant.util import dt as dt_util
 
 from . import cache, helpers
@@ -743,7 +744,8 @@ class TibberPricesPriceDataManager:
                 translation_key="invalid_access_token",
             ) from error
 
-        raise UpdateFailed(
+        failure = UpdateFailedUnreachable if isinstance(error, TibberPricesApiClientUnreachableError) else UpdateFailed
+        raise failure(
             translation_domain=DOMAIN,
             translation_key="api_request_failed",
             translation_placeholders={"error": str(error)},

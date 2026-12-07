@@ -13,7 +13,11 @@ import aiohttp
 from homeassistant.helpers.redact import async_redact_data, partial_redact
 from homeassistant.util import dt as dt_util
 
-from .exceptions import TibberPricesApiClientCommunicationError, TibberPricesApiClientError
+from .exceptions import (
+    TibberPricesApiClientCommunicationError,
+    TibberPricesApiClientError,
+    TibberPricesApiClientUnreachableError,
+)
 from .helpers import flatten_price_info, prepare_headers, verify_graphql_response, verify_response_or_raise
 from .queries import TibberPricesQueryType
 from .redaction import REDACT_KEYS
@@ -616,24 +620,29 @@ class TibberPricesApiClient:
             return response_json["data"]
 
         except TimeoutError as error:
-            raise TibberPricesApiClientCommunicationError(
+            raise TibberPricesApiClientUnreachableError(
                 TibberPricesApiClientCommunicationError.TIMEOUT_ERROR.format(exception=str(error))
             ) from error
 
-        except aiohttp.ClientError as error:
+        except aiohttp.ClientResponseError as error:
             raise TibberPricesApiClientCommunicationError(
                 TibberPricesApiClientCommunicationError.CONNECTION_ERROR.format(exception=str(error))
             ) from error
 
+        except aiohttp.ClientError as error:
+            raise TibberPricesApiClientUnreachableError(
+                TibberPricesApiClientCommunicationError.CONNECTION_ERROR.format(exception=str(error))
+            ) from error
+
         except socket.gaierror as error:
-            raise TibberPricesApiClientCommunicationError(
+            raise TibberPricesApiClientUnreachableError(
                 TibberPricesApiClientCommunicationError.CONNECTION_ERROR.format(
                     exception=self._describe_dns_error(error)
                 )
             ) from error
 
         except OSError as error:
-            raise TibberPricesApiClientCommunicationError(
+            raise TibberPricesApiClientUnreachableError(
                 TibberPricesApiClientCommunicationError.CONNECTION_ERROR.format(
                     exception=self._describe_network_error(error)
                 )

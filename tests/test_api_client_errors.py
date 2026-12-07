@@ -13,6 +13,7 @@ from custom_components.tibber_prices.api import (
     TibberPricesApiClientCommunicationError,
     TibberPricesApiClientPermissionError,
     TibberPricesApiClientRateLimitError,
+    TibberPricesApiClientUnreachableError,
 )
 from custom_components.tibber_prices.api.helpers import parse_retry_after
 from custom_components.tibber_prices.coordinator.constants import RATE_LIMIT_MIN_RETRY_AFTER, UPDATE_INTERVAL
@@ -31,6 +32,12 @@ def _response(status: int = 200, headers: dict[str, str] | None = None, body: An
     response.headers = headers or {}
     response.json = AsyncMock(return_value=body)
     response.raise_for_status = Mock()
+    return response
+
+
+def _server_error() -> Mock:
+    response = _response(status=500)
+    response.raise_for_status.side_effect = aiohttp.ClientResponseError(Mock(), (), status=500)
     return response
 
 
@@ -108,6 +115,25 @@ async def test_failing_request_is_raised_once_without_sleeping() -> None:
 
     request.assert_awaited_once()
     sleep.assert_not_awaited()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("outcome", "unreachable"),
+    [
+        pytest.param(aiohttp.ClientConnectionError("down"), True, id="connection"),
+        pytest.param(TimeoutError(), True, id="timeout"),
+        pytest.param(_server_error(), False, id="http-500"),
+    ],
+)
+async def test_only_a_silent_tibber_counts_as_unreachable(outcome: object, unreachable: bool) -> None:
+    """No answer at all is unreachable; an error status from Tibber is an answer."""
+    client, _ = _client(outcome)
+
+    with pytest.raises(TibberPricesApiClientCommunicationError) as raised:
+        await client.async_get_viewer_details()
+
+    assert isinstance(raised.value, TibberPricesApiClientUnreachableError) is unreachable
 
 
 @pytest.mark.unit

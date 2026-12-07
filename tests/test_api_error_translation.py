@@ -11,12 +11,13 @@ from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
     TibberPricesApiClientPermissionError,
+    TibberPricesApiClientUnreachableError,
 )
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
 from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed, UpdateFailedUnreachable
 
 _LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 
@@ -58,5 +59,18 @@ async def test_other_errors_raise_translated_update_failed(error: TibberPricesAp
         await _manager().handle_api_error(error)
 
     assert raised.value.translation_domain == DOMAIN
+    assert raised.value.translation_key == "api_request_failed"
+    assert raised.value.translation_placeholders == {"error": str(error)}
+    assert not isinstance(raised.value, UpdateFailedUnreachable)
+
+
+@pytest.mark.unit
+async def test_unreachable_tibber_raises_update_failed_unreachable() -> None:
+    """When Tibber does not answer at all, Home Assistant logs the first failure at info, not error."""
+    error = TibberPricesApiClientUnreachableError("timeout")
+
+    with pytest.raises(UpdateFailedUnreachable) as raised:
+        await _manager().handle_api_error(error)
+
     assert raised.value.translation_key == "api_request_failed"
     assert raised.value.translation_placeholders == {"error": str(error)}

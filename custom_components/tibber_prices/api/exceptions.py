@@ -28,6 +28,10 @@ class TibberPricesApiClientCommunicationError(TibberPricesApiClientTransientErro
     CONNECTION_ERROR = "Error fetching information - {exception}"
 
 
+class TibberPricesApiClientUnreachableError(TibberPricesApiClientCommunicationError):
+    """Exception to indicate that Tibber did not answer at all: timeout, connection or DNS failure."""
+
+
 class TibberPricesApiClientRateLimitError(TibberPricesApiClientCommunicationError):
     """Exception to indicate that Tibber rate-limited the request."""
 

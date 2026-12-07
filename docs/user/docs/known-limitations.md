@@ -38,6 +38,6 @@ The currency of a home is set by Tibber and cannot be changed. You can only choo
 
 Tibber switched to quarter-hourly prices on 1 October 2025, and the integration cannot use the older hourly data, so a time-travel view cannot look further back. How much history Tibber still serves is up to Tibber. See [Time-travel views: limits](time-travel.md#limits).
 
-## Home Assistant 2026.11 or newer
+## Home Assistant 2026.12 or newer
 
-The integration needs Home Assistant 2026.11.0 or newer. See [Installation](installation.md#prerequisites).
+The integration needs Home Assistant 2026.12.0 or newer. See [Installation](installation.md#prerequisites).
