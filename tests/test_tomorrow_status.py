@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, get_tomorrow_status
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
@@ -199,3 +200,24 @@ def test_chart_day_tomorrow_returns_a_partial_day(berlin: ZoneInfo) -> None:
         chart_data.build_chartdata_response(coordinator, {"day": "tomorrow", "metadata": "only"})
 
     assert len(returned[0]) == 48
+
+
+@pytest.mark.unit
+def test_coordinator_clock_carries_the_homes_timezone_from_user_data() -> None:
+    """The coordinator hands the home's timezone from Tibber's user data to every clock it creates."""
+    coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
+    coordinator._time_shift = Mock(resolve=Mock(return_value=None))  # noqa: SLF001
+    coordinator._home_id = "home"  # noqa: SLF001
+    coordinator._home_timezone = None  # noqa: SLF001
+    coordinator._home_timezone_source = None  # noqa: SLF001
+    coordinator._home_timezone_of = TibberPricesDataUpdateCoordinator._home_timezone_of.__get__(coordinator)  # noqa: SLF001
+    user_data = {"viewer": {"homes": [{"id": "home", "timeZone": "Europe/Berlin"}]}}
+    utc = ZoneInfo("UTC")
+
+    with patch(
+        "custom_components.tibber_prices.coordinator.core.dt_util.now",
+        return_value=datetime(2026, 12, 7, 18, 30, tzinfo=utc),
+    ):
+        time = TibberPricesDataUpdateCoordinator._time_service_for(coordinator, user_data)  # noqa: SLF001
+
+    assert time.get_home_day_boundaries(1)[0] == datetime(2026, 12, 8, tzinfo=ZoneInfo("Europe/Berlin"))

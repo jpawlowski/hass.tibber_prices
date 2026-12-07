@@ -697,8 +697,13 @@ class TibberPricesTimeService:
             Midnight of that day and of the next one (exclusive), in the home's timezone.
 
         """
+        local_noon = datetime.combine(
+            self._reference_time.date() + timedelta(days=offset_days),
+            datetime.min.time(),
+            tzinfo=self._reference_time.tzinfo,
+        ) + timedelta(hours=12)
         tz = self._home_tz()
-        day = (self.get_local_midnight(offset_days) + timedelta(hours=12)).astimezone(tz).date()
+        day = local_noon.astimezone(tz).date()
         start = datetime.combine(day, datetime.min.time(), tzinfo=tz)
         end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=tz)
         return start, end

@@ -1,6 +1,6 @@
 """Enhanced coordinator for fetching Tibber price data with comprehensive caching."""
 
-from datetime import timedelta
+from datetime import timedelta, tzinfo
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -232,6 +232,8 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Initialize time service (single source of truth for all time operations).
         # Always create through _time_service_for() so the time-travel offset is
         # applied consistently everywhere; no user data is loaded yet.
+        self._home_timezone: tzinfo | None = None
+        self._home_timezone_source: dict[str, Any] | None = None
         self.time = self._time_service_for(None)
 
         # Initialize helper modules
@@ -323,10 +325,17 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if last_interval is not None and reference > last_interval:
             reference = dt_util.as_local(last_interval)
 
-        home_timezone = extract_home_timezones(user_data).get(self._home_id) if user_data else None
         return TibberPricesTimeService(
-            reference_time=reference, home_timezone=dt_util.get_time_zone(home_timezone) if home_timezone else None
+            reference_time=reference, home_timezone=self._home_timezone_of(user_data) if user_data else None
         )
+
+    def _home_timezone_of(self, user_data: dict[str, Any]) -> tzinfo | None:
+        """Return the home's timezone named in `user_data`, resolved once per user data object."""
+        if user_data is not self._home_timezone_source:
+            name = extract_home_timezones(user_data).get(self._home_id)
+            self._home_timezone = dt_util.get_time_zone(name) if name else None
+            self._home_timezone_source = user_data
+        return self._home_timezone
 
     def _propagate_time_service(self, time_service: TibberPricesTimeService) -> None:
         """
