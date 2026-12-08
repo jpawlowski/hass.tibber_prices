@@ -36,9 +36,9 @@ A new release can take a few hours to appear. Want to try a pre-release? Turn on
 
 If you prefer not to use the Marketplace:
 
-1. Download the [latest release](https://github.com/jpawlowski/hass.tibber_prices/releases/latest) from GitHub
-2. Extract the `custom_components/tibber_prices/` folder
-3. Copy it to your Home Assistant `config/custom_components/` directory:
+1. Download `tibber_prices.zip` from the [latest release](https://github.com/jpawlowski/hass.tibber_prices/releases/latest) on GitHub
+2. Create the folder `config/custom_components/tibber_prices/` in Home Assistant
+3. Unpack the ZIP into that folder:
 
 <details>
 <summary>Show example: Folder Structure</summary>

@@ -5,9 +5,9 @@ cloud sessions of coding agents, with the same tool versions, because `mise.toml
 
 ## On your own machine
 
-**You need** git, bash, Node.js (any current LTS) and [mise](https://mise.jdx.dev/getting-started.html). The scripts
-are written for Linux and macOS; on Windows, work inside WSL2. Without mise the scripts fall back to whatever tools are on your `PATH`, which
-works as long as their versions happen to fit.
+**You need** git, bash 4.4 or newer, Node.js (any current LTS) and [mise](https://mise.jdx.dev/getting-started.html). The scripts
+are written for Linux and macOS; on Windows, work inside WSL2. Without mise you need at least [uv](https://docs.astral.sh/uv/); the scripts then fall
+back to whatever other tools are on your `PATH`, which works as long as their versions happen to fit.
 
 ```bash
 script/setup/bootstrap   # mise's tools, a venv with Home Assistant and the test dependencies, the git hooks

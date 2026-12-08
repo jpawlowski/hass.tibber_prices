@@ -122,8 +122,8 @@ Click the button below to open this repository in the Marketplace:
 
 If you prefer not to use the Marketplace:
 
-1. Download the [latest release](https://github.com/jpawlowski/hass.tibber_prices/releases/latest) and take the `custom_components/tibber_prices/` folder from it
-2. Copy it to your Home Assistant's `custom_components/` directory
+1. Download `tibber_prices.zip` from the [latest release](https://github.com/jpawlowski/hass.tibber_prices/releases/latest)
+2. Unpack it into `custom_components/tibber_prices/` in your Home Assistant configuration directory
 3. Restart Home Assistant
 
 </details>
@@ -334,7 +334,7 @@ Develop directly in your browser without installing anything locally!
 2. Switch to the **"Codespaces"** tab
 3. Click **"Create codespace on main"**
 4. **Wait for setup** (2-3 minutes first time) — everything installs automatically
-5. **Review and commit** your changes in the Source Control panel (`Ctrl+Shift+G`)
+5. **Create a branch** before you change anything
 
 > [!TIP]
 > Codespaces gives you **60 hours/month free** for personal accounts. When you start Home Assistant (`script/develop`), port 8123 forwards automatically.
@@ -386,7 +386,7 @@ You'll need these installed locally:
 
 2. Wait for the container to build (2-3 minutes first time)
 
-3. **Review and commit** changes in Source Control (`Ctrl+Shift+G`)
+3. **Create a branch** before you change anything
 
 4. **Start developing**:
 
@@ -404,8 +404,8 @@ cloud environments. When a session starts, the agent's hook prepares the checkou
 installs everything by itself, and Codex cloud picks up the install command from `AGENTS.md`. Nothing has to be
 configured in the cloud environment.
 
-On your own machine, install [mise](https://mise.jdx.dev/getting-started.html) for the pinned tool versions (optional,
-the scripts fall back to what is on your `PATH`) and run:
+On your own machine you need git, bash 4.4 or newer, Node.js and [mise](https://mise.jdx.dev/getting-started.html)
+(or at least [uv](https://docs.astral.sh/uv/)); on Windows, work inside WSL2. Then run:
 
 ```bash
 script/setup/bootstrap  # Python, the tools from mise.toml, Home Assistant and the test dependencies
