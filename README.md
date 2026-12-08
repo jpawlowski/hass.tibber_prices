@@ -77,7 +77,8 @@ Most Tibber integrations give you a single price sensor. This one gives you a **
 - **Dynamic icons & colors** — Every sensor adapts its icon and color to the current price state — cheap prices glow green, expensive ones turn red ([icon guide](https://jpawlowski.github.io/hass.tibber_prices/user/dynamic-icons))
 - **Chart data export** — Flexible data API with filtering, resolution control, and multiple output formats for any visualization card
 
-### 📈 Understand Your Market
+<details>
+<summary><strong>📈 Understand Your Market</strong></summary>
 
 - **Volatility analysis** — Know if today's prices are stable or wild (low/moderate/high/very_high)
 - **Daily & rolling statistics** — Min, max, average, median for today, tomorrow, trailing 24h, and leading 24h
@@ -85,12 +86,17 @@ Most Tibber integrations give you a single price sensor. This one gives you a **
 - **Multi-currency support** — EUR, NOK, SEK, DKK, USD, GBP with configurable base/subunit display (€ vs ct, kr vs øre)
 - **Time-travel views** — Add a second device showing the same home as it was 7 days ago, or on the same date last year. Its clock runs at normal speed, so you can rehearse an automation against a day you already know the outcome of — including the moment tomorrow's prices originally appeared ([guide](https://jpawlowski.github.io/hass.tibber_prices/user/time-travel))
 
-### 🛡️ Built for Reliability
+</details>
+
+<details>
+<summary><strong>🛡️ Built for Reliability</strong></summary>
 
 - **Intelligent caching** — Multi-layer caching minimizes API calls, survives HA restarts, auto-invalidates at midnight
 - **High-performance interval pool** — O(1) timestamp lookups, gap detection, auto-fetching of missing data
 - **Quarter-hour precision updates** — Sensors refresh at :00/:15/:30/:45 boundaries, independent of API polling
 - **Official API only** — Uses Tibber's [`priceInfo`](https://developer.tibber.com/docs/reference#priceinfo) and [`priceInfoRange`](https://developer.tibber.com/docs/reference#subscription) endpoints. All ratings and statistics are calculated locally.
+
+</details>
 
 **This integration sets up the following platforms.**
 
@@ -236,7 +242,8 @@ Want this dashboard? The `tibber_prices.get_dashboard_yaml` action builds it for
 
 ## 🤖 Automation Examples
 
-**Run appliances when electricity is cheapest:**
+<details>
+<summary><strong>Run appliances when electricity is cheapest</strong></summary>
 
 ```yaml
 automation:
@@ -251,7 +258,10 @@ automation:
           entity_id: switch.dishwasher
 ```
 
-**Reduce heating while the price is rated high:**
+</details>
+
+<details>
+<summary><strong>Reduce heating while the price is rated high</strong></summary>
 
 ```yaml
 automation:
@@ -267,6 +277,8 @@ automation:
         data:
           temperature: 19
 ```
+
+</details>
 
 📖 **[More automations →](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples)** — EV charging, heat pump control, price notifications, and more
 
@@ -291,7 +303,8 @@ Open **Settings** → **Devices & Services** → **Tibber Prices & Planning** �
 
 If your API token stops working, Home Assistant asks you to reauthenticate. Open the integration under **Settings** → **Devices & Services** and enter a new token.
 
-### Enable Debug Logging
+<details>
+<summary><strong>Enable debug logging</strong></summary>
 
 Add the following to your `configuration.yaml` and restart Home Assistant:
 
@@ -302,9 +315,14 @@ logger:
     custom_components.tibber_prices: debug
 ```
 
-### Diagnostics
+</details>
+
+<details>
+<summary><strong>Download diagnostics</strong></summary>
 
 For a bug report, attach the diagnostics file: **Settings** → **Devices & Services** → **Tibber Prices & Planning** → three-dot menu → **Download diagnostics**. Sensitive data is redacted.
+
+</details>
 
 ### More Help
 
