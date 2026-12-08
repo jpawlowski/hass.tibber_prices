@@ -261,17 +261,17 @@ its plugin:
   (`false` under `enabledPlugins` in `.claude/settings.local.json`), work their own way. Otherwise, in Claude Code, read
   its `SKILL.md` under `~/.claude/plugins/marketplaces/*/plugins/*/skills/` and follow it — a cloud session never adds
   it to the list later, and a local one only in its first moments.
-- **On someone's own machine** a checkout without a venv — every new worktree an agent opens — runs
-  `script/setup/bootstrap` in the background for that checkout alone; tell the developer it runs, and wait for
-  `.local/bootstrap.status` to read `done` as in the cloud. A checkout already set up only gets the pinned tools
-  checked. A failed bootstrap is reported, not retried — fix it and run it again. Never install mise there unasked.
+- **On someone's own machine** the hook runs `script/setup/bootstrap` in the background for a checkout without a venv,
+  such as a new worktree: tell the developer and wait for `.local/bootstrap.status` to read `done`. Where neither mise
+  nor uv is installed, nothing starts: ask the developer to install mise, never install it unasked. A failed bootstrap
+  is not retried for you: report the reason from `.local/bootstrap.log`, fix it, then run it again.
 - **In Codex cloud**, whose environment asks for a setup script, the script is `script/setup/codex-cloud`. Nothing
   else needs configuring.
 
 ## Home Assistant test instance
 
 ```bash
-./script/develop   # start, or restart: it stops this checkout's own instance first
+./script/develop   # start or restart
 ```
 
 Restart after changing Python files, `manifest.json`, `services.yaml`, translations or the config flow. Logs are live
@@ -297,7 +297,8 @@ from one step to the next; `script/ha status` reports it along with `uptime`, wh
 not perform. Finding it in a different state than you left it is normal: adapt in one step, never go through `ps` or
 the process tree looking for an explanation.
 
-**`./script/develop` is a takeover, not "start if not running"** — it kills this checkout's running instance.
+**`./script/develop` is a takeover, not "start if not running"** — it kills this checkout's running instance. Never `pkill` `hass` or
+`debugpy` by name: other checkouts run theirs on the same host.
 Check `script/ha status` first, announce a restart, and announce **beforehand** when you need the instance
 exclusively. The rest of the run-loop rules: [`blueprint-dev-instance`](.agents/skills/blueprint-dev-instance/SKILL.md); reading the
 log and triaging a failure: `haci-coordinator-debug` (plugin `haci-build`).
