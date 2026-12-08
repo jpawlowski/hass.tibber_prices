@@ -51,60 +51,41 @@ AI tools help build this. Deciding what goes in and keeping it working still tak
 
 📚 **[Documentation](https://jpawlowski.github.io/hass.tibber_prices/user/)** · [Installation](https://jpawlowski.github.io/hass.tibber_prices/user/installation) · [Sensor Reference](https://jpawlowski.github.io/hass.tibber_prices/user/sensor-reference) · [Dashboard Cards](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards) · [Automations](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples) · [FAQ](https://jpawlowski.github.io/hass.tibber_prices/user/faq) · [Changelog](https://github.com/jpawlowski/hass.tibber_prices/releases)
 
-## ✨ Features
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/dashboard-overview-dark.jpg">
+  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/dashboard-overview.jpg" width="800" alt="Dashboard with the now card as a gauge, today and tomorrow, the coming hours and parts of the day, and the price chart below">
+</picture>
 
-Most Tibber integrations give you a single price sensor. This one gives you a **complete energy optimization toolkit**:
+Want this dashboard? The `tibber_prices.get_dashboard_yaml` action builds it for your home, ready to paste into one of your dashboards: **[Complete Dashboard as a Starting Point →](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-examples#complete-dashboard-as-a-starting-point)**
 
-### 🔮 Know What's Coming
+## 🧩 Dashboard Cards
 
-- **Quarter-hourly precision** — 15-minute interval prices, not just hourly averages
-- **Price forecasts** — See average prices for the next 1h, 2h, 3h, ... up to 12h ahead
-- **Trend analysis** — Know if prices are rising, falling, or stable — and when the next trend change happens
-- **Price trajectory** — Detect turning points before they happen (first-half vs second-half window comparison)
-- **Price outlook** — Instantly see if the next hours will be cheaper or more expensive than now
+The integration brings its own cards. Add them from the card picker, pick your home, done.
 
-### ⚡ Automate Smartly
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/now-dark.jpg">
+  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/now.jpg" width="800" alt="Now card as a tile among Home Assistant's tiles, as a gauge on today's scale and as a clock of the coming twelve hours">
+</picture>
 
-- **Best Price & Peak Price Periods** — Intelligent binary sensors that detect the cheapest and most expensive periods of the day, with configurable flexibility, relaxation strategies, and gap tolerance ([how it works](https://jpawlowski.github.io/hass.tibber_prices/user/period-calculation))
-- **Period timing sensors** — Duration, end time, remaining minutes, progress percentage, and countdown to next period — everything you need for advanced automations
-- **Runtime configuration** — Adjust period detection parameters on the fly via switches and number entities, without restarting — perfect for automations that adapt to your schedule
-- **5-level price classification** — VERY_CHEAP, CHEAP, NORMAL, EXPENSIVE, VERY_EXPENSIVE from Tibber's API
-- **3-level price ratings** — LOW, NORMAL, HIGH based on 24h trailing average comparison
+**Now Card** — the price now and what to make of it: a best price period running, cheap until, the next best price. As a tile, a gauge or a clock of the coming twelve hours, with the trend in the corner. A tap opens the details, or the whole forecast card in a window.
 
-### 📊 Visualize Beautifully
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/forecast-dark.jpg">
+  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/forecast.jpg" width="800" alt="Forecast card with the price now, the coming hours as bars, the parts of the day as spans, and today and tomorrow">
+</picture>
 
-- **Dashboard cards of its own** — Nothing to install, a visual editor, and you only pick your home: [Forecast, Now and Chart Card](#-dashboard-cards)
-- **Dynamic icons & colors** — Every sensor adapts its icon and color to the current price state — cheap prices glow green, expensive ones turn red ([icon guide](https://jpawlowski.github.io/hass.tibber_prices/user/dynamic-icons))
-- **Chart data export** — Flexible data API with filtering, resolution control, and multiple output formats for any visualization card
+**Forecast Card** — the coming hours and parts of the day like a weather forecast, in the price level's colors, with best and peak price periods underlined, and today and tomorrow on one scale. Tap any hour, part of the day or day for its details.
 
-<details>
-<summary><strong>📈 Understand Your Market</strong></summary>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/chart-dark.jpg">
+  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/chart.jpg" width="800" alt="Chart card: the price curve in the price level's colors, with the price at the cursor in the line on top">
+</picture>
 
-- **Volatility analysis** — Know if today's prices are stable or wild (low/moderate/high/very_high)
-- **Daily & rolling statistics** — Min, max, average, median for today, tomorrow, trailing 24h, and leading 24h
-- **Energy & tax breakdown** — See spot price vs. tax components as sensor attributes
-- **Multi-currency support** — EUR, NOK, SEK, DKK, USD, GBP with configurable base/subunit display (€ vs ct, kr vs øre)
-- **Time-travel views** — Add a second device showing the same home as it was 7 days ago, or on the same date last year. Its clock runs at normal speed, so you can rehearse an automation against a day you already know the outcome of — including the moment tomorrow's prices originally appeared ([guide](https://jpawlowski.github.io/hass.tibber_prices/user/time-travel))
+**Chart Card** — the price curve for the outlook, today, tomorrow or both days, in 15 or 60 minutes. Slide across it (or hold and drag on a phone) to read each price, its level and how far it lies from the average, in a line or a ring on top. Several styles to switch between, including the simple one of Tibber's app.
 
-</details>
+**Cards inside cards** — a now tile on your main dashboard opens the whole forecast with a tap and the price chart from a small icon; the editor shows each card held this way one level down, as Home Assistant's own stack cards do.
 
-<details>
-<summary><strong>🛡️ Built for Reliability</strong></summary>
-
-- **Intelligent caching** — Multi-layer caching minimizes API calls, survives HA restarts, auto-invalidates at midnight
-- **High-performance interval pool** — O(1) timestamp lookups, gap detection, auto-fetching of missing data
-- **Quarter-hour precision updates** — Sensors refresh at :00/:15/:30/:45 boundaries, independent of API polling
-- **Official API only** — Uses Tibber's [`priceInfo`](https://developer.tibber.com/docs/reference#priceinfo) and [`priceInfoRange`](https://developer.tibber.com/docs/reference#subscription) endpoints. All ratings and statistics are calculated locally.
-
-</details>
-
-**This integration sets up the following platforms.**
-
-| Platform           | Description                                                                |
-| ------------------ | -------------------------------------------------------------------------- |
-| `sensor`           | Prices, statistics, forecasts, trends, volatility, ratings and diagnostics |
-| `binary_sensor`    | Best and peak price periods, tomorrow's data, API connection               |
-| `switch`, `number` | Runtime configuration of the period detection                              |
+📖 **[Dashboard Cards →](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards)** — every option, the tile feature, and how to read the cards
 
 ## 🚀 Quick Start
 
@@ -166,45 +147,68 @@ See [Configuration Options](#️-configuration-options). All settings have defau
 
 Key sensors are enabled by default, advanced ones are ready to enable. Find all entities in **Settings** → **Devices & Services** → **Tibber Prices & Planning**.
 
-## 🧩 Dashboard Cards
+## ✨ Features
 
-The integration brings its own cards. Add them from the card picker, pick your home, done.
+Most Tibber integrations give you a single price sensor. This one gives you a **complete energy optimization toolkit**:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/now-dark.jpg">
-  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/now.jpg" width="800" alt="Now card as a tile among Home Assistant's tiles, as a gauge on today's scale and as a clock of the coming twelve hours">
-</picture>
+### 🔮 Know What's Coming
 
-**Now Card** — the price now and what to make of it: a best price period running, cheap until, the next best price. As a tile, a gauge or a clock of the coming twelve hours, with the trend in the corner. A tap opens the details, or the whole forecast card in a window.
+- **Quarter-hourly precision** — 15-minute interval prices, not just hourly averages
+- **Price forecasts** — See average prices for the next 1h, 2h, 3h, ... up to 12h ahead
+- **Trend analysis** — Know if prices are rising, falling, or stable — and when the next trend change happens
+- **Price trajectory** — Detect turning points before they happen (first-half vs second-half window comparison)
+- **Price outlook** — Instantly see if the next hours will be cheaper or more expensive than now
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/forecast-dark.jpg">
-  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/forecast.jpg" width="800" alt="Forecast card with the price now, the coming hours as bars, the parts of the day as spans, and today and tomorrow">
-</picture>
+### ⚡ Automate Smartly
 
-**Forecast Card** — the coming hours and parts of the day like a weather forecast, in the price level's colors, with best and peak price periods underlined, and today and tomorrow on one scale. Tap any hour, part of the day or day for its details.
+- **Best Price & Peak Price Periods** — Intelligent binary sensors that detect the cheapest and most expensive periods of the day, with configurable flexibility, relaxation strategies, and gap tolerance ([how it works](https://jpawlowski.github.io/hass.tibber_prices/user/period-calculation))
+- **Period timing sensors** — Duration, end time, remaining minutes, progress percentage, and countdown to next period — everything you need for advanced automations
+- **Runtime configuration** — Adjust period detection parameters on the fly via switches and number entities, without restarting — perfect for automations that adapt to your schedule
+- **5-level price classification** — VERY_CHEAP, CHEAP, NORMAL, EXPENSIVE, VERY_EXPENSIVE from Tibber's API
+- **3-level price ratings** — LOW, NORMAL, HIGH based on 24h trailing average comparison
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/chart-dark.jpg">
-  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/cards/chart.jpg" width="800" alt="Chart card: the price curve in the price level's colors, with the price at the cursor in the line on top">
-</picture>
+### 📊 Visualize Beautifully
 
-**Chart Card** — the price curve for the outlook, today, tomorrow or both days, in 15 or 60 minutes. Slide across it (or hold and drag on a phone) to read each price, its level and how far it lies from the average, in a line or a ring on top. Several styles to switch between, including the simple one of Tibber's app.
+- **Dashboard cards of its own** — Nothing to install, a visual editor, and you only pick your home: [Forecast, Now and Chart Card](#-dashboard-cards)
+- **Dynamic icons & colors** — Every sensor adapts its icon and color to the current price state — cheap prices glow green, expensive ones turn red ([icon guide](https://jpawlowski.github.io/hass.tibber_prices/user/dynamic-icons))
+- **Chart data export** — Flexible data API with filtering, resolution control, and multiple output formats for any visualization card
 
-**Cards inside cards** — a now tile on your main dashboard opens the whole forecast with a tap and the price chart from a small icon; the editor shows each card held this way one level down, as Home Assistant's own stack cards do.
+<details>
+<summary><strong>📈 Understand Your Market</strong></summary>
 
-📖 **[Dashboard Cards →](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards)** — every option, the tile feature, and how to read the cards
+- **Volatility analysis** — Know if today's prices are stable or wild (low/moderate/high/very_high)
+- **Daily & rolling statistics** — Min, max, average, median for today, tomorrow, trailing 24h, and leading 24h
+- **Energy & tax breakdown** — See spot price vs. tax components as sensor attributes
+- **Multi-currency support** — EUR, NOK, SEK, DKK, USD, GBP with configurable base/subunit display (€ vs ct, kr vs øre)
+- **Time-travel views** — Add a second device showing the same home as it was 7 days ago, or on the same date last year. Its clock runs at normal speed, so you can rehearse an automation against a day you already know the outcome of — including the moment tomorrow's prices originally appeared ([guide](https://jpawlowski.github.io/hass.tibber_prices/user/time-travel))
+
+</details>
+
+<details>
+<summary><strong>🛡️ Built for Reliability</strong></summary>
+
+- **Intelligent caching** — Multi-layer caching minimizes API calls, survives HA restarts, auto-invalidates at midnight
+- **Self-healing price data** — Missing intervals are detected and fetched automatically
+- **Quarter-hour precision updates** — Sensors refresh at :00/:15/:30/:45 boundaries, independent of API polling
+- **Official API only** — Uses Tibber's [`priceInfo`](https://developer.tibber.com/docs/reference#priceinfo) and [`priceInfoRange`](https://developer.tibber.com/docs/reference#subscription) endpoints. All ratings and statistics are calculated locally.
+
+</details>
+
+<!-- ha-marketplace:exclude-start -->
+
+**This integration sets up the following platforms.**
+
+| Platform           | Description                                                                |
+| ------------------ | -------------------------------------------------------------------------- |
+| `sensor`           | Prices, statistics, forecasts, trends, volatility, ratings and diagnostics |
+| `binary_sensor`    | Best and peak price periods, tomorrow's data, API connection               |
+| `switch`, `number` | Runtime configuration of the period detection                              |
+
+<!-- ha-marketplace:exclude-end -->
 
 ## 📊 Available Entities
 
 The integration provides **100+ entities** across sensors, binary sensors, switches, and number entities. Here are the highlights — all key sensors are **enabled by default**:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/dashboard-overview-dark.jpg">
-  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/dashboard-overview.jpg" width="800" alt="Dashboard with the now card as a gauge, today and tomorrow, the coming hours and parts of the day, and the price chart below">
-</picture>
-
-Want this dashboard? The `tibber_prices.get_dashboard_yaml` action builds it for your home, ready to paste into one of your dashboards: **[Complete Dashboard as a Starting Point →](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-examples#complete-dashboard-as-a-starting-point)**
 
 | Category                | Highlights                                                                    | Count |
 | ----------------------- | ----------------------------------------------------------------------------- | ----- |
