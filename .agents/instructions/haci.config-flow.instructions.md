@@ -7,7 +7,7 @@ paths:
   - "custom_components/**/config_flow.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-config-flow/references/rules.md sha256:36b26a41a6a4e2f6 — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-build/skills/haci-config-flow/references/rules.md sha256:879587740f14b391 — written by script/haci-vendor, do not edit -->
 
 # Config flow rules
 
@@ -37,44 +37,33 @@ from users, the other types `entry.runtime_data`.
 
 ## Data Entry Flow Fundamentals
 
-Every step method must return one of these result types (see [Data Entry Flow docs](https://contributors.home-assistant.io/core/integrations/flow-steps/)):
+Every step method returns one of the result types — `FORM`, `CREATE_ENTRY`, `ABORT`, `SHOW_MENU`, `EXTERNAL_STEP`,
+`SHOW_PROGRESS` — each built by its `async_*` helper. The signatures and the OAuth2 and progress sequences are in the
+[Data Entry Flow docs](https://contributors.home-assistant.io/core/integrations/flow-steps/); read them there rather
+than from memory. What they do not tell you:
 
-**Result Types:**
-
-- `FORM` - Show form: `async_show_form(step_id, data_schema, errors={}, description_placeholders={})`
-- `CREATE_ENTRY` - Create entry: `async_create_entry(title, data={}, options={})`
-- `ABORT` - Stop flow: `async_abort(reason="...")`
-- `SHOW_MENU` - Navigation menu: `async_show_menu(step_id, menu_options=[...])`
-- `EXTERNAL_STEP` - OAuth2 redirect: `async_external_step(step_id, url)` then `async_external_step_done(next_step_id)`
-- `SHOW_PROGRESS` - Long tasks: `async_show_progress(step_id, progress_action, progress_task)` then `async_show_progress_done(next_step_id)`
-  - Report a fraction with `self.async_update_progress(0.5)` (0–1)
-  - While the task is still running, call `async_show_progress` again — never start a second task
-
-**Always pass `step_id`** to `async_show_form`, `async_show_menu`, `async_show_progress` and `async_external_step`:
-the name of the step method you are in, without `async_step_`. Leaving it out is deprecated, and the
-inferred ID is wrong whenever one step method calls another.
+- **Always pass `step_id`** to `async_show_form`, `async_show_menu`, `async_show_progress` and `async_external_step`:
+  the name of the step method you are in, without `async_step_`. Leaving it out is deprecated, and the inferred ID is
+  wrong whenever one step method calls another.
+- **Never return a plain string as the result type.** `{"type": "form"}` instead of `FlowResultType.FORM` raises a
+  `TypeError` and drops the flow from the manager's progress list. Use the helpers and this cannot happen.
+- **While a progress task is still running, call `async_show_progress` again** — never start a second task.
 
 ### Form Schemas
 
-Schemas are written with Probatio (`import probatio`), the validation library Home Assistant uses — not voluptuous.
+Schemas are written with Probatio (`import probatio`), the validation library Home Assistant uses — not voluptuous
+(`deprecations.md` in `haci-modern-apis` carries the version this changed in). Fields get a
+[selector](https://contributors.home-assistant.io/glossary/selector/) rather than a bare type, and
+`read_only=True` in a selector's config renders a field the user cannot change.
 
-**Simple fields** - `probatio.Required("field"): str`, `probatio.Optional("field", default=value): int`
+**Sections** — `probatio.Required("advanced"): section(probatio.Schema({...}), {"collapsed": True})`:
 
-**Rich UI** - Use [selectors](https://contributors.home-assistant.io/glossary/selector/): `TextSelector`,
-`NumberSelector`, `EntitySelector`, `DeviceClassSelector`, `StateClassSelector`, etc.
-
-**Sections** - Group with `section()`:
-`probatio.Required("advanced"): section(probatio.Schema({...}), {"collapsed": True})`
-
-- Only **one level** — a section inside a section is not allowed.
+- Only **one level**; a section inside a section is not allowed.
 - A section **nests the submitted data**: `{"host": …, "advanced": {"port": …}}`. Read it accordingly. (Sections in
   `services.yaml` do the opposite and leave the data flat — see `haci-service-action`.)
-- Icons for a section go under `config.step.<step>.sections.<name>`.
+- Icons go under `config.step.<step>.sections.<name>`.
 - Options most users never need go in a collapsed section. **Never read `self.show_advanced_options`** — it is
   deprecated and always returns `True`.
-
-**Fields that depend on another field** — `visible=` and the device-class-driven unit selector: the flow-types
-reference of `haci-config-flow`.
 
 **Schema hygiene:**
 
@@ -86,49 +75,29 @@ reference of `haci-config-flow`.
 - Wrap the key of a password, token or PIN in `probatio.Secret(...)` —
   `probatio.Required(probatio.Secret(CONF_PASSWORD))` — so a validation error never echoes the value.
 - A `probatio.In(...)` field with no `default` pre-selects the first option in the frontend.
+- Pre-fill with a `default=` the user can overwrite, a `description={"suggested_value": …}` that is not stored as a
+  default, or `self.add_suggested_values_to_schema(schema, entry.options)` for a whole form.
+- Browser autofill works by field name (`username`, `password`); anything else needs
+  `TextSelectorConfig(autocomplete="current-password")` and its kin.
 
-**Menus** - `async_show_menu(..., sort=True)` sorts entries by their translated label; per-entry help text comes from
+**Fields that depend on another field** — `visible=` and the device-class-driven unit selector: the flow-types
+reference of `haci-config-flow`.
+
+**Menus** — `async_show_menu(..., sort=True)` sorts entries by their translated label; per-entry help text comes from
 `menu_option_descriptions` in the translations.
 
 **Do not use `SchemaConfigFlowHandler`.** It writes every value into `options`, which contradicts the data/options
 split below, so it cannot hold connection data or credentials.
 
-**Pre-filling:**
-
-- Default values: `probatio.Optional("field", default="value")`
-- Suggested values: `probatio.Optional("field", description={"suggested_value": "value"})`
-- Merge from existing: `self.add_suggested_values_to_schema(schema, entry.options)`
-
-**Read-only fields** - Set `read_only=True` in selector config (e.g., `EntitySelectorConfig(read_only=True)`)
-
 ### Validation and Error Handling
 
-**Return errors dict for validation failures** - Use translation keys. Attach an error to the field that caused it —
-`errors={CONF_HOST: "invalid_host"}` — and use `"base"` only for what concerns the whole form:
-`errors={"base": "cannot_connect"}`.
+Return an errors dict keyed by translation key, attached to the field that caused it — `errors={CONF_HOST:
+"invalid_host"}` — and use `"base"` only for what concerns the whole form: `errors={"base": "cannot_connect"}`. The
+common keys are `cannot_connect`, `invalid_auth` and `unknown`.
 
-**Common error keys:** `cannot_connect`, `invalid_auth`, `unknown`. `already_configured` is an **abort** reason, not
-an error — `_abort_if_unique_id_configured()` ends the flow with it.
-
-**Pattern:** Try validation → catch exceptions → set errors → re-show form
-
-**MUST log unexpected exceptions:** `_LOGGER.exception("Unexpected exception")`
-
-### Multi-Step Flows
-
-**Store data between steps** - Save to instance: `self.step_data = user_input`
-
-**Forward to next step** - Return: `return await self.async_step_next_step()`
-
-**Access previous data** - Read from instance: `self.step_data`
-
-### Browser Autofill
-
-**Option 1:** Use recognized field names (`username`, `password` → auto-mapped)
-
-**Option 2:** Explicit autocomplete in selectors: `TextSelectorConfig(autocomplete="username")`
-
-**Common values:** `username`, `current-password`, `email`, `tel`, `postal-code`
+- **`already_configured` is an abort reason, not an error** — `_abort_if_unique_id_configured()` ends the flow with it.
+- **Log unexpected exceptions** with `_LOGGER.exception("Unexpected exception")` before turning them into `unknown`.
+- Data carried between steps lives on the handler instance; a step hands over by awaiting the next step method.
 
 ## File Organization
 

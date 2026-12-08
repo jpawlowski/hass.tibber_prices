@@ -6,7 +6,7 @@ paths:
   - "tests/**/*.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-quality/skills/haci-testing/references/rules.md sha256:37bb7f5873cc89b5 — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-quality/skills/haci-testing/references/rules.md sha256:37bb7f5873cc89b5 — written by script/haci-vendor, do not edit -->
 
 # Home Assistant test rules
 

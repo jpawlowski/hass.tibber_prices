@@ -6,7 +6,7 @@ paths:
   - "custom_components/**/diagnostics.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-coordinator-debug/references/rules.diagnostics.md sha256:5fa758b83203f9d1 — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-build/skills/haci-coordinator-debug/references/rules.diagnostics.md sha256:5fa758b83203f9d1 — written by script/haci-vendor, do not edit -->
 
 # Diagnostics rules
 

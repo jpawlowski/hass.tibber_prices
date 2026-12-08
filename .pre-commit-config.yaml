@@ -75,10 +75,14 @@ repos:
         pass_filenames: false
         always_run: true
 
-      # Shell script linting
+      # Shell script linting. shellcheck and shfmt come from mise, not the venv,
+      # and a hook inherits no `mise env` of its own — so outside the dev
+      # container, whose remoteEnv puts mise's shims on PATH, `mise exec` is what
+      # finds them. Without it a commit dies on "No such file or directory" while
+      # script/shell-check passes.
       - id: shellcheck
         name: shellcheck
-        entry: shellcheck -x
+        entry: bash -c 'if command -v shellcheck &>/dev/null; then shellcheck -x "$@"; exit $?; fi; if command -v mise &>/dev/null; then mise exec -- shellcheck -x "$@"; exit $?; fi; echo "⚠️  Skipping shellcheck (toolchain not ready)"; exit 0' --
         language: system
         types: [shell]
         files: ^(script/|\.devcontainer/)
@@ -87,7 +91,7 @@ repos:
       # Shell script formatting
       - id: shfmt
         name: shfmt
-        entry: shfmt -i 4 -w
+        entry: bash -c 'if command -v shfmt &>/dev/null; then shfmt -i 4 -w "$@"; exit $?; fi; if command -v mise &>/dev/null; then mise exec -- shfmt -i 4 -w "$@"; exit $?; fi; echo "⚠️  Skipping shfmt (toolchain not ready)"; exit 0' --
         language: system
         types: [shell]
         files: ^(script/|\.devcontainer/)

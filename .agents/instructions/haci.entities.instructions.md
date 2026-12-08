@@ -38,7 +38,7 @@ paths:
   - "custom_components/**/entity_utils/**/*.py"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-entity-platform/references/rules.md sha256:6ac8fec6bd232216 — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-build/skills/haci-entity-platform/references/rules.md sha256:6ac8fec6bd232216 — written by script/haci-vendor, do not edit -->
 
 # Entity platforms
 

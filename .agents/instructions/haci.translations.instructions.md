@@ -6,7 +6,7 @@ paths:
   - "**/translations/*.json"
 ---
 
-<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.0.0 plugins/haci-build/skills/haci-translations/references/rules.md sha256:04ac4545b33243ae — written by script/haci-vendor, do not edit -->
+<!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-build/skills/haci-translations/references/rules.md sha256:04ac4545b33243ae — written by script/haci-vendor, do not edit -->
 
 # Home Assistant translation rules
 
