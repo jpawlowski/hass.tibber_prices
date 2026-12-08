@@ -58,7 +58,7 @@ def test_checks_untracked_banned_filename(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_checks_multiple_packages_without_following_package_symlinks(tmp_path: Path) -> None:
-    """Every real package is checked without traversing a HACS-style directory symlink."""
+    """Every real package is checked without traversing an installed integration's directory symlink."""
     subprocess.run(["git", "init", "--quiet"], cwd=tmp_path, check=True)
     first_source = tmp_path / "custom_components" / "first" / "sensor.py"
     second_source = tmp_path / "custom_components" / "second" / "sensor.py"
@@ -72,7 +72,7 @@ def test_checks_multiple_packages_without_following_package_symlinks(tmp_path: P
         encoding="utf-8",
     )
     linked_source.write_text('raise RuntimeError("must not be scanned")\n', encoding="utf-8")
-    (tmp_path / "custom_components" / "hacs").symlink_to(linked_source.parent, target_is_directory=True)
+    (tmp_path / "custom_components" / "third_party").symlink_to(linked_source.parent, target_is_directory=True)
     subprocess.run(
         ["git", "add", str(first_source.relative_to(tmp_path)), str(second_source.relative_to(tmp_path))],
         cwd=tmp_path,
@@ -89,7 +89,7 @@ def test_checks_multiple_packages_without_following_package_symlinks(tmp_path: P
 
     assert result.returncode == 1
     assert "custom_components/second/sensor.py" in result.stdout
-    assert "custom_components/hacs" not in result.stdout
+    assert "custom_components/third_party" not in result.stdout
     assert "1 architecture finding(s) in 2 file(s)." in result.stdout
 
 

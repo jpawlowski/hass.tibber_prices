@@ -1,7 +1,9 @@
 """Tests for script/.lib/output.sh, the library every script sources."""
 
+import json
 import os
 from pathlib import Path
+import pty
 import shutil
 import signal
 import subprocess
@@ -12,11 +14,18 @@ import pytest
 LIBRARY = Path(__file__).parents[1] / ".lib" / "output.sh"
 
 
-def _bash(cwd: Path, path: str, script: str, **env: str) -> subprocess.CompletedProcess[str]:
+def _bash(cwd: Path, path: str, script: str, *, tty: int | None = None, **env: str) -> subprocess.CompletedProcess[str]:
     base = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
     base.update({"HOME": str(cwd), "PATH": path, **env})
     return subprocess.run(
-        ["bash", "-c", f'source "{LIBRARY}"; {script}'], cwd=cwd, capture_output=True, text=True, env=base, check=False
+        ["bash", "-c", f'source "{LIBRARY}"; {script}'],
+        cwd=cwd,
+        stdout=subprocess.PIPE if tty is None else tty,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=base,
+        check=False,
+        timeout=60,
     )
 
 
@@ -152,3 +161,52 @@ def test_the_run_lock_decides_where_the_pid_cannot(tmp_path: Path, system_path: 
         holder.wait()
 
     assert _bash(tmp_path, system_path, "run_state setup").stdout == "failed"
+
+
+def _dev_config(tmp_path: Path) -> Path:
+    storage = tmp_path / ".storage"
+    storage.mkdir()
+    (storage / "dev_password").write_text("not-a-real-password\n", encoding="utf-8")
+    users = {"data": {"users": [{"username": "dev"}]}}
+    (storage / "auth_provider.homeassistant").write_text(json.dumps(users), encoding="utf-8")
+    return tmp_path
+
+
+def _login_on_terminal(cwd: Path, path: str, *, ai_agent: str = "", claudecode: str = "") -> str:
+    master, slave = pty.openpty()
+    try:
+        script = f'show_dev_login "{_dev_config(cwd)}"'
+        result = _bash(cwd, path, script, tty=slave, AI_AGENT=ai_agent, CLAUDECODE=claudecode)
+        assert result.returncode == 0, result.stderr
+        os.set_blocking(master, False)
+        try:
+            return os.read(master, 4096).decode()
+        except BlockingIOError:
+            return ""
+    finally:
+        os.close(slave)
+        os.close(master)
+
+
+@pytest.mark.unit
+def test_a_developer_terminal_shows_the_login(tmp_path: Path, system_path: str) -> None:
+    """Nobody has to open the password file to sign in to the UI."""
+    assert "dev / not-a-real-password" in _login_on_terminal(tmp_path, system_path)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("marker", ["claudecode", "ai_agent"])
+def test_an_agent_is_not_shown_the_password(tmp_path: Path, system_path: str, marker: str) -> None:
+    """Agents are denied the password file, so the start output must not hand it to them."""
+    agent = {"claudecode": "", "ai_agent": "", marker: "1"}
+
+    assert _login_on_terminal(tmp_path, system_path, **agent) == ""
+
+
+@pytest.mark.unit
+def test_captured_output_holds_no_password(tmp_path: Path, system_path: str) -> None:
+    """A pipe, a preview server's log or CI keeps what it receives."""
+    script = f'show_dev_login "{_dev_config(tmp_path)}"'
+    result = _bash(tmp_path, system_path, script, AI_AGENT="", CLAUDECODE="")
+
+    assert (result.returncode, result.stdout) == (0, "")

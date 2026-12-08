@@ -1,12 +1,12 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Marketplace and HACS Repository Manifest (hacs.json)",
+  "title": "Marketplace Repository Manifest (hacs.json)",
   "description": "JSON schema for the hacs.json file that the Home Assistant Marketplace (2026.11+) and HACS read for repository metadata, release settings, and distribution options of custom integrations, dashboard plugins, themes, and templates.\nhttps://contributors.home-assistant.io/marketplace/reference/hacs-json/",
   "type": "object",
   "properties": {
     "name": {
       "type": "string",
-      "description": "The display name shown in the Marketplace and HACS"
+      "description": "The display name shown in the Marketplace"
     },
     "content_in_root": {
       "type": "boolean",
@@ -18,7 +18,7 @@
     },
     "filename": {
       "type": "string",
-      "description": "Name of the file HACS should look for (only applies to single item types: plugin, theme, template, python_scripts, zip_release)"
+      "description": "Name of the file the Marketplace should look for (only applies to single item types: plugin, theme, template, python_scripts, zip_release)"
     },
     "hide_default_branch": {
       "type": "boolean",

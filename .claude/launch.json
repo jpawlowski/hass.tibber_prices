@@ -4,6 +4,7 @@
     {
       "name": "Home Assistant",
       "runtimeExecutable": "script/develop",
+      "env": { "HA_PORT": "8123" },
       "port": 8123,
       "autoPort": false
     },
@@ -11,6 +12,7 @@
       "name": "Home Assistant (latest)",
       "runtimeExecutable": "script/develop",
       "runtimeArgs": ["--env", "latest"],
+      "env": { "HA_PORT": "8123" },
       "port": 8123,
       "autoPort": false
     },
@@ -18,6 +20,7 @@
       "name": "Home Assistant (beta)",
       "runtimeExecutable": "script/develop",
       "runtimeArgs": ["--env", "beta"],
+      "env": { "HA_PORT": "8123" },
       "port": 8123,
       "autoPort": false
     }

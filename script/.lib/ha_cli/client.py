@@ -9,10 +9,11 @@ import asyncio
 import json
 import os
 from typing import TYPE_CHECKING, Any, Self
+from urllib.parse import urlsplit
 
 import aiohttp
 
-from .instance import CONFIG_DIR
+from .instance import CONFIG_DIR, develop_run, run_state
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -24,7 +25,8 @@ EXIT_UNREACHABLE = 2
 EXIT_AUTH = 3
 
 TOKEN_FILE = CONFIG_DIR / ".storage" / "dev_access_token"
-DEFAULT_URL = "http://127.0.0.1:8123"
+DEFAULT_PORT = 8123
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 _UNREACHABLE_HINT = "Home Assistant is not reachable at {url} — start it with ./script/develop"
 _NO_TOKEN_HINT = (
@@ -34,6 +36,12 @@ _NO_TOKEN_HINT = (
 _BAD_TOKEN_HINT = (
     "the development token was rejected — rotate it with `script/ha token --rotate` (Home Assistant stopped)"
 )
+_OTHER_INSTANCE_HINT = (
+    "this checkout's Home Assistant is not running, and what answers at {url} rejected its token — start it with "
+    "./script/develop"
+)
+_REMOTE_UNREACHABLE_HINT = "Home Assistant is not reachable at {url} — check HA_URL or --url"
+_REMOTE_TOKEN_HINT = "{url} rejected the token — set HA_TOKEN to an access token of that instance"
 
 
 class HaError(Exception):
@@ -44,6 +52,35 @@ class HaError(Exception):
         super().__init__(message)
         self.code = code
         self.status = status
+
+
+def default_url() -> str:
+    """Return HA_URL, else the instance on the port script/develop recorded, else on 8123."""
+    if url := os.environ.get("HA_URL"):
+        return url
+    port = develop_run().get("port")
+    return f"http://127.0.0.1:{port if isinstance(port, int) else DEFAULT_PORT}"
+
+
+def _is_local(url: str) -> bool:
+    return urlsplit(url).hostname in LOCAL_HOSTS
+
+
+def unreachable(url: str) -> HaError:
+    """Explain a failed connection: script/develop only helps with an instance on this machine."""
+    hint = _UNREACHABLE_HINT if _is_local(url) else _REMOTE_UNREACHABLE_HINT
+    return HaError(hint.format(url=url), EXIT_UNREACHABLE)
+
+
+def rejected_token(url: str) -> HaError:
+    """Explain a rejected token: a remote instance, a stale token, or another local instance that answered."""
+    if not _is_local(url):
+        hint = _REMOTE_TOKEN_HINT
+    elif run_state().running:
+        hint = _BAD_TOKEN_HINT
+    else:
+        hint = _OTHER_INSTANCE_HINT
+    return HaError(hint.format(url=url), EXIT_AUTH)
 
 
 def read_token() -> str:
@@ -120,7 +157,7 @@ class HaClient:
             ) as response:
                 body = await response.text()
                 if response.status in (401, 403):
-                    raise HaError(_BAD_TOKEN_HINT, EXIT_AUTH)
+                    raise rejected_token(self.url)
                 if response.status == 404:
                     raise HaError(f"not found: {path}", status=404)
                 if response.status >= 400:
@@ -132,7 +169,7 @@ class HaClient:
                     return body
                 return json.loads(body) if body else None
         except aiohttp.ClientConnectionError as err:
-            raise HaError(_UNREACHABLE_HINT.format(url=self.url), EXIT_UNREACHABLE) from err
+            raise unreachable(self.url) from err
         except TimeoutError as err:
             raise HaError(f"timed out talking to {self.url}", EXIT_UNREACHABLE) from err
 
@@ -144,7 +181,7 @@ class HaClient:
         try:
             ws = await self.session.ws_connect(ws_url)
         except aiohttp.ClientConnectionError as err:
-            raise HaError(_UNREACHABLE_HINT.format(url=self.url), EXIT_UNREACHABLE) from err
+            raise unreachable(self.url) from err
 
         # auth_required -> auth -> auth_ok, per homeassistant/components/websocket_api/auth.py
         await ws.receive_json()
@@ -152,7 +189,7 @@ class HaClient:
         result = await ws.receive_json()
         if result.get("type") != "auth_ok":
             await ws.close()
-            raise HaError(_BAD_TOKEN_HINT, EXIT_AUTH)
+            raise rejected_token(self.url)
         self._ws = ws
         return ws
 

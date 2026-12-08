@@ -35,7 +35,11 @@ this project adds.
 
 ## UI text style
 
-The rules are in `haci.translations` (_UI text style_). Here they also cover:
+The rules are in `haci.translations` (_UI text style_). On top of them, with a minimum of 2026.11 or later in
+`hacs.json`, name and link only the Marketplace as the store: `my.home-assistant.io/redirect/marketplace_repository/`,
+never `hacs_repository`, and no placeholder that switches the store name by Home Assistant version.
+
+The UI text style also covers:
 
 - `docs/user/` pages — see [`blueprint.markdown`](blueprint.markdown.instructions.md#user-documentation-docsuser).
 - The release notes prompt in `script/release-notes` (Rule 8), which carries a condensed copy for the update dialog.

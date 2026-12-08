@@ -737,3 +737,44 @@ def test_install_falls_back_to_the_pinned_fixtures_on_the_same_or_a_newer_releas
 
     assert result.returncode == 0, result.stderr
     assert f"homeassistant=={version}" in (workdir / "uv.calls").read_text(encoding="utf-8")
+
+
+@pytest.mark.unit
+def test_a_venv_root_linked_into_an_environment_that_is_gone_is_dropped(workdir: Path) -> None:
+    """A checkout bootstrapped in the dev container leaves that link behind, and `mkdir -p` cannot get past it."""
+    root = _root(workdir)
+    root.parent.mkdir(parents=True)
+    root.symlink_to("/home/vscode/ha-venv")
+
+    result = _bash(workdir, 'ha_envs_drop_dead_root; mkdir -p "$(ha_venv_preferred_path)"')
+
+    assert result.returncode == 0, result.stderr
+    assert root.is_dir() and not root.is_symlink()
+    assert "/home/vscode/ha-venv" in result.stdout
+
+
+@pytest.mark.unit
+def test_a_venv_root_whose_target_exists_is_left_alone(workdir: Path) -> None:
+    """In the dev container that link is the intended result, so only a target that is gone makes it wrong."""
+    target = workdir / "elsewhere" / "ha-venv"
+    target.mkdir(parents=True)
+    root = _root(workdir)
+    root.parent.mkdir(parents=True)
+    root.symlink_to(target)
+
+    result = _bash(workdir, "ha_envs_drop_dead_root")
+
+    assert result.returncode == 0, result.stderr
+    assert root.is_symlink() and root.readlink() == target
+
+
+@pytest.mark.unit
+def test_a_venv_root_that_is_a_directory_is_left_alone(workdir: Path) -> None:
+    """The ordinary case: the root holds the environments, and dropping it would delete every one of them."""
+    root = _root(workdir)
+    (root / "versions" / "2026.11.2").mkdir(parents=True)
+
+    result = _bash(workdir, "ha_envs_drop_dead_root")
+
+    assert result.returncode == 0, result.stderr
+    assert (root / "versions" / "2026.11.2").is_dir()

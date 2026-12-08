@@ -3,8 +3,8 @@
 # script/reset: Reset development environment to fresh state
 #
 # Removes all HA-generated files in the active Home Assistant environment's config directory (config/ for minimum,
-# .local/ha-config/<slot>/ for the others; script/ha-env) and re-runs complete setup (dependencies, optional HACS,
-# symlinks). configuration.yaml stays by default; --full also resets it from git. Asks for confirmation; --yes skips
+# .local/ha-config/<slot>/ for the others; script/ha-env) and re-runs complete setup (dependencies).
+# configuration.yaml stays by default; --full also resets it from git. Asks for confirmation; --yes skips
 # the question, and without a terminal to ask in the script stops instead of waiting.
 #
 # Usage:
@@ -57,7 +57,7 @@ else
     log_step "Deleting: .storage/, custom_components/, logs, .HA_VERSION, etc."
     log_step "Keeping: configuration.yaml (your local settings preserved)"
 fi
-log_step "Then re-run: Complete setup (bootstrap + optional HACS + symlinks)"
+log_step "Then re-run: Complete setup"
 echo ""
 if [[ $ASSUME_YES == true ]]; then
     log_info "Continuing without asking (--yes)"
@@ -104,7 +104,7 @@ log_success "Config directory cleaned"
 # Re-run complete setup
 echo ""
 log_header "Running complete setup"
-log_info "This will install dependencies, optional HACS, and create symlinks"
+log_info "This will install the dependencies again"
 echo ""
 
 "$SCRIPT_DIR/setup" || {

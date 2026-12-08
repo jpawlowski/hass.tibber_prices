@@ -55,13 +55,8 @@ echo ""
 printf "%b%b Quick start:%b %bscript/develop%b -> %bscript/check%b -> %bscript/test%b\n" "$CYAN" "$INFO" "$NC" "$BOLD" "$NC" "$BOLD" "$NC" "$BOLD" "$NC"
 printf "%b%b Logs:%b live in develop terminal, file at %bconfig/home-assistant.log%b\n" "$CYAN" "$INFO" "$NC" "$BOLD" "$NC"
 
-if [[ "$RUNTIME_MODE" == "Codespaces" ]]; then
-    printf "%b%b Access:%b use forwarded port 8123 (Ports panel if browser does not open)\n" "$CYAN" "$INFO" "$NC"
-elif [[ "$RUNTIME_MODE" == "Remote SSH" ]]; then
-    printf "%b%b Access:%b localhost:8123 requires SSH/VS Code port forwarding\n" "$CYAN" "$INFO" "$NC"
-else
-    printf "%b%b Access:%b open %bhttp://localhost:8123%b\n" "$CYAN" "$INFO" "$NC" "$BOLD" "$NC"
-fi
+printf "%b%b Access:%b open %b%s%b\n" "$CYAN" "$INFO" "$NC" "$BOLD" "$(ha_ui_url 8123)" "$NC"
+log_ui_hint 8123
 echo ""
 
 "$SCRIPT_DIR/../script/help"

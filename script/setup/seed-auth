@@ -87,7 +87,7 @@ case "$status" in
 12)
     log_warning "Development token skipped - $message"
     log_step "A token written now would be discarded when Home Assistant next saves its auth store"
-    log_step "Stop it first: pkill -f \"hass --config\""
+    log_step "Stop it first, this checkout's only: Ctrl-C where script/develop runs, or pkill -f \"hass --config $PWD/(config|\\.local/ha-config/)\""
     ;;
 14)
     log_info "$message"

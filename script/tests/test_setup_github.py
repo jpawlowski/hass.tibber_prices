@@ -5,11 +5,14 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from typing import Any
 
 import pytest
 
 SCRIPT_DIR = Path(__file__).parents[1]
 ROOT = SCRIPT_DIR.parent
+
+TOPIC = "built-on-ha-integration-blueprint"
 
 # A gh that records every write and answers the few reads the script makes.
 FAKE_GH = """#!/usr/bin/env bash
@@ -19,7 +22,7 @@ case "$1 $2" in
 esac
 if [[ $1 == api && $2 != -X ]]; then
     case "$2" in
-    repos/owner/repo) echo "$PRIVATE" ;;
+    repos/owner/repo) echo "{\\"private\\": $PRIVATE, \\"topics\\": $TOPICS}" ;;
     repos/owner/repo/rulesets) echo "${EXISTING:-[]}" ;;
     repos/owner/repo/issues*) [[ $RENOVATE == yes ]] && echo 1 || echo 0 ;;
     */contents/.github/workflows/codeql.yml) [[ $CODEQL == yes ]] || exit 1 ;;
@@ -48,9 +51,15 @@ def repository(tmp_path: Path) -> Path:
     return repo
 
 
-def _setup(
-    repo: Path, *args: str, private: bool = False, existing: str = "", codeql: bool = False, renovate: bool = False
-) -> tuple[list[str], str]:
+def _run(
+    repo: Path,
+    *args: str,
+    private: bool = False,
+    existing: str = "",
+    codeql: bool = False,
+    renovate: bool = False,
+    topics: str = "[]",
+) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     calls = repo.parent / "calls"
     env = {
         **os.environ,
@@ -60,12 +69,28 @@ def _setup(
         "EXISTING": existing,
         "CODEQL": "yes" if codeql else "no",
         "RENOVATE": "yes" if renovate else "no",
+        "TOPICS": topics,
     }
     result = subprocess.run(
-        ["bash", "script/setup/github", *args], cwd=repo, capture_output=True, text=True, env=env, check=False
+        ["bash", "script/setup/github", *args],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        check=False,
     )
+    return result, calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+
+
+def _setup(repo: Path, *args: str, **options: Any) -> tuple[list[str], str]:
+    result, calls = _run(repo, *args, **options)
     assert result.returncode == 0, result.stdout + result.stderr
-    return (calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []), result.stdout
+    return calls, result.stdout
+
+
+def _topic_writes(calls: list[str]) -> list[list[str]]:
+    return [json.loads(call.split("--input - ", 1)[1])["names"] for call in calls if "repos/owner/repo/topics" in call]
 
 
 @pytest.mark.unit
@@ -139,3 +164,69 @@ def test_reports_whether_renovate_is_active(repository: Path) -> None:
     output = _setup(repository, "--dry-run", renovate=True)[1]
     assert "Renovate is active" in output
     assert "Install the Renovate app" not in output
+
+
+@pytest.mark.unit
+def test_topics_stay_untouched_without_the_flag(repository: Path) -> None:
+    """Nobody's repository is listed unasked; the script only says how to do it."""
+    calls, output = _setup(repository, topics='["home-assistant"]')
+
+    assert _topic_writes(calls) == []
+    assert "--built-on-topic" in output
+
+
+@pytest.mark.unit
+def test_the_flag_adds_the_topic_and_keeps_the_others(repository: Path) -> None:
+    """GitHub replaces the whole list, so the existing topics go back in with the new one."""
+    calls, output = _setup(repository, "--built-on-topic", topics='["home-assistant", "mqtt"]')
+
+    assert _topic_writes(calls) == [["home-assistant", "mqtt", TOPIC]]
+    assert "Optional:" not in output
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("args", [(), ("--built-on-topic",)])
+def test_a_topic_already_set_is_left_alone(repository: Path, args: tuple[str, ...]) -> None:
+    """A second run writes nothing and does not offer what is there."""
+    calls, output = _setup(repository, *args, topics=json.dumps([TOPIC]))
+
+    assert _topic_writes(calls) == []
+    assert "Optional:" not in output
+
+
+@pytest.mark.unit
+def test_a_dry_run_only_names_the_topics_it_would_set(repository: Path) -> None:
+    """--dry-run with the flag writes nothing."""
+    calls, output = _setup(repository, "--dry-run", "--built-on-topic", topics='["mqtt"]')
+
+    assert calls == []
+    assert f'would PUT repos/owner/repo/topics {{"names":["mqtt","{TOPIC}"]}}' in output
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("topics", ["null", json.dumps([f"topic-{number}" for number in range(20)])])
+def test_the_flag_stops_before_any_change_when_it_cannot_keep_the_topics(repository: Path, topics: str) -> None:
+    """Missing topics would be overwritten and a twenty-first is refused, so nothing at all is changed."""
+    result, calls = _run(repository, "--built-on-topic", topics=topics)
+
+    assert result.returncode != 0
+    assert calls == []
+
+
+@pytest.mark.unit
+def test_missing_topics_do_not_stop_a_run_without_the_flag(repository: Path) -> None:
+    """The settings do not depend on the topics."""
+    calls, _ = _setup(repository, topics="null")
+
+    assert calls
+
+
+@pytest.mark.unit
+def test_the_flag_is_refused_before_initialisation(repository: Path) -> None:
+    """The template itself, or a copy not yet initialised, is not an integration built from it."""
+    (repository / "initialize.sh").write_text("", encoding="utf-8")
+
+    result, calls = _run(repository, "--built-on-topic")
+
+    assert result.returncode != 0
+    assert calls == []

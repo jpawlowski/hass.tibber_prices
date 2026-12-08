@@ -14,7 +14,7 @@ description: >-
 
 # The development instance
 
-This repository runs one Home Assistant instance against `config/`, and `script/ha` reads and controls it. This skill
+A checkout runs one Home Assistant instance against its `config/`, and `script/ha` reads and controls it. This skill
 is how to use the two here; the debugging procedure itself — reading the log, localising a failure, the coordinator
 failure contract, blocking calls — is `haci-coordinator-debug` (plugin `haci-build`). Every `script/ha` command and
 option: [`ha-cli.md`](../blueprint-tooling/references/ha-cli.md).
@@ -25,14 +25,15 @@ option: [`ha-cli.md`](../blueprint-tooling/references/ha-cli.md).
 ./script/develop
 ```
 
-Start it in the background — it runs until stopped. If Home Assistant is unresponsive or the port is held:
+Start it in the background — it runs until stopped. If Home Assistant is unresponsive, run it again: it stops this
+checkout's own instance first. Never `pkill` `hass` or `debugpy` by name — other checkouts run theirs on the same host.
 
-```bash
-pkill -f "hass --config" || true && pkill -f "debugpy.*5678" || true && ./script/develop
-```
+**The port is not always 8123.** When something else answers there, `script/develop` takes the next free one, debugpy
+likewise from 5678. Take the URL from the start banner, `script/ha status` or `.local/ha-develop.json`;
+`HA_PORT=<port>` asks for exactly one. In a dev container, and for a port set under Settings > System > Network, a
+taken port ends the start. Never stop the process that holds it.
 
-Never a hand-rolled `hass` or `pip` invocation: `script/develop` sets up the venv, `PYTHONPATH`, port cleanup and
-debugpy. Restart after **any** change to Python files, `manifest.json`, `services.yaml`, translations, or the config
+Never a hand-rolled `hass` or `pip` invocation: `script/develop` sets up the venv, `PYTHONPATH`, ports and debugpy. Restart after **any** change to Python files, `manifest.json`, `services.yaml`, translations, or the config
 flow. `script/ha reload` reloads the config entry without restarting the instance when the change is confined to entry
 data or options — it does **not** re-import Python.
 
@@ -57,8 +58,8 @@ script/ha status    # exit 0 up, exit 2 down; `started` and `uptime` reveal a re
   started it. Do not go through `ps`, the process tree, or the log looking for an explanation — start it, or re-run
   your command, and carry on.
 - **Spend at most one re-check on it.** If it still does not add up, say what you observed and continue with the task.
-- **`./script/develop` takes the instance over — it is not "start it if it is not running".** It kills whatever is
-  already bound to `config/` and starts its own, by design, because the log has to stream into the terminal that
+- **`./script/develop` takes the instance over — it is not "start it if it is not running".** It kills this checkout's
+  running instance and starts its own, by design, because the log has to stream into the terminal that
   launched it. So the developer's terminal falls silent, and the live log they were watching is gone. Check
   `script/ha status` first and simply use the instance that is already there. Run `script/develop` only when it is
   genuinely down, or when a change forces a restart — and say that you are doing it. Never restart to tidy up.
@@ -86,7 +87,7 @@ here:
 - The recorder's `commit_interval` is 30 s in `config/configuration.yaml`.
 - `script/setup/seed-auth` takes Home Assistant's own `.ha_run.lock` before it writes into `config/.storage/`.
 - `config/.storage/auth`, `dev_access_token` and `dev_password` are read-denied: they are credentials, not debugging
-  material.
+  material. `script/develop` shows the dev login on the developer's terminal; never read or quote it from there.
 
 | Question                                           | Use                                         |
 | -------------------------------------------------- | ------------------------------------------- |
@@ -152,7 +153,7 @@ script/test
 Restart, reproduce the original scenario, and confirm the log is clean:
 
 ```bash
-pkill -f "hass --config" && ./script/develop     # any change to a .py file needs this
+./script/develop                                  # restarts; any change to a .py file needs this
 script/ha entries                                 # state: loaded, reason: -
 script/ha states                                  # the values you expected
 script/ha logs --level warning                    # nothing new

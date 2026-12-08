@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Home Assistant Custom Integration manifest for the Marketplace",
-  "description": "The manifest.json schema for Home Assistant custom integrations distributed through the Marketplace or HACS. Extends the official Home Assistant manifest schema with the version and issue_tracker fields a custom integration requires.",
+  "description": "The manifest.json schema for Home Assistant custom integrations distributed through the Marketplace. Extends the official Home Assistant manifest schema with the version and issue_tracker fields a custom integration requires.",
   "type": "object",
   "if": {
     "properties": {

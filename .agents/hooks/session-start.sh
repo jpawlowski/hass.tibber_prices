@@ -19,6 +19,10 @@
 #     plugins this checkout installed fell behind the pin, it brings them up to date in the background, and it says
 #     when the haci rules files are older than the release the pinned major tag points at.
 #
+# Started by a bash older than 4.4, such as a Mac's /bin/bash, it runs itself again under a Homebrew bash and puts a
+# link to that one, and nothing else of its directory, first on PATH for the session and for what it starts. mise is
+# kept from reading configs above the checkout, such as the main checkout's around a nested worktree.
+#
 # A run already in progress, such as the dev container's own setup, is waited for rather than started again. Plain
 # stdout becomes context for the agent; everything else goes to stderr. Never fails a session: exits 0.
 #
@@ -27,6 +31,23 @@
 #   .agents/hooks/session-start.sh               # by hand, in the current checkout
 
 set -euo pipefail
+
+bash_is_current() {
+    ((BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4)))
+}
+
+# The agents start this hook as `bash <file>`, which on a Mac is bash 3.2. Re-exec before stdin is read, so the
+# payload passes through untouched; only an answer of "current" counts, so a candidate that cannot run is skipped too.
+bash_candidates=(/opt/homebrew/bin/bash /usr/local/bin/bash)
+
+if ! bash_is_current && [[ -z ${SESSION_START_BASH:-} ]]; then
+    for candidate in "${bash_candidates[@]}"; do
+        [[ -x $candidate ]] || continue
+        "$candidate" -c "$(declare -f bash_is_current); bash_is_current" 2>/dev/null || continue
+        # shellcheck disable=SC2093 # replacing this shell is the point; nothing after it should run
+        SESSION_START_BASH="$candidate" exec "$candidate" "$0" "$@"
+    done
+fi
 
 manual=0
 dir=""
@@ -61,19 +82,45 @@ if [[ ! -x script/setup/bootstrap ]]; then
     exit 0
 fi
 
-if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))); then
-    echo "The scripts under script/ need bash 4.4 or newer, and the bash on PATH is $BASH_VERSION;" \
-        "on macOS, brew install bash and put /opt/homebrew/bin before /bin in PATH."
+if ! bash_is_current; then
+    echo "The scripts under script/ need bash 4.4 or newer, the bash running this hook is $BASH_VERSION, and" \
+        "none of ${bash_candidates[*]} holds a newer one; on macOS, brew install bash."
     exit 0
+fi
+
+# A worktree nested under another checkout makes mise read both. Exported before output.sh is sourced, because that
+# applies `mise env` and marks the environment applied, which every background run below inherits instead of asking.
+ceiling="$(dirname "$top")"
+export MISE_CEILING_PATHS="$ceiling${MISE_CEILING_PATHS:+:$MISE_CEILING_PATHS}"
+
+# The scripts started below resolve `#!/usr/bin/env bash` through PATH, where the 3.2 this hook left behind still comes
+# first. A link to the bash it re-executed under, and to nothing else of that directory, puts it ahead of them.
+if [[ -n ${SESSION_START_BASH:-} ]]; then
+    # Renamed in from a name of this process: `ln -sfn` unlinks first, and another session's script here may be
+    # resolving bash through this directory just then. Both write the same target, so losing the race costs nothing.
+    if mkdir -p .local/hook-bash &&
+        ln -sfn "$SESSION_START_BASH" ".local/hook-bash/bash.$$" &&
+        mv -f ".local/hook-bash/bash.$$" .local/hook-bash/bash; then
+        export PATH="$top/.local/hook-bash:$PATH"
+    else
+        rm -f ".local/hook-bash/bash.$$"
+    fi
 fi
 
 # shellcheck source=script/.lib/output.sh
 source script/.lib/output.sh
 
 if [[ -n ${CLAUDE_ENV_FILE:-} ]]; then
-    # shellcheck disable=SC2016 # expands when the agent reads the file, before each command
-    echo 'PATH="$HOME/.local/bin:$PATH"; eval "$(MISE_HIDE_UPDATE_WARNING=1 mise env -s bash 2>/dev/null)"' \
-        >>"$CLAUDE_ENV_FILE"
+    {
+        # Assigned rather than appended: the agent reads this file before every command of the session.
+        printf 'export MISE_CEILING_PATHS=%q\n' "$ceiling"
+        # shellcheck disable=SC2016 # $PATH expands when the agent reads the file, not now
+        if [[ -n ${SESSION_START_BASH:-} ]]; then
+            printf 'PATH=%q:"$PATH"\n' "$top/.local/hook-bash"
+        fi
+        # shellcheck disable=SC2016 # expands when the agent reads the file, before each command
+        echo 'PATH="$HOME/.local/bin:$PATH"; eval "$(MISE_HIDE_UPDATE_WARNING=1 mise env -s bash 2>/dev/null)"'
+    } >>"$CLAUDE_ENV_FILE"
 fi
 
 in_background() {
