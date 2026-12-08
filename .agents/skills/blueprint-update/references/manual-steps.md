@@ -4,6 +4,48 @@ What an integration repository has to do by hand because template sync cannot do
 for the `skipped` list in `.agents/blueprint-update.json`, the date it entered the blueprint, and a check that passes
 once it is done. Run the check from the repository root.
 
+## `side-by-side-instances` — 2026-12-08
+
+**Check:** `! grep -q 'debugpy\.\*5678' AGENTS.md && { ! grep -qs '^debugpy:' config/configuration.yaml || grep -qs 'HA_DEBUGPY_PORT' config/configuration.yaml; }`
+
+`script/develop` now takes the next free port when 8123 or 5678 is taken, so several checkouts can run Home Assistant
+at once, and stops only its own instance. The sync brings the scripts; `config/` and `AGENTS.md` are excluded from it:
+
+1. Under `debugpy:` in `config/configuration.yaml`, add `port: !env_var HA_DEBUGPY_PORT 5678`. Without it debugpy
+   stays on 5678.
+2. In `AGENTS.md` › _Home Assistant test instance_, remove the force-restart line with `pkill`, which stops every
+   checkout's instance: `script/develop` alone restarts. `script/blueprint-update` shows the blueprint's wording.
+
+## `built-on-topic` — 2026-12-08
+
+**Check:** `gh api "repos/{owner}/{repo}/topics" --jq '.names[]' | grep -qx built-on-ha-integration-blueprint`
+
+Integrations built from the blueprint can list themselves under a shared GitHub topic, so people find them among the
+many on GitHub. Ask the developer, and say that the topic is public, self-declared and no quality mark. Add it only
+after a yes; this keeps the topics already there and changes no other setting:
+
+```bash
+gh repo edit --add-topic built-on-ha-integration-blueprint
+```
+
+On a no, or for a private repository, record the step as skipped.
+
+## `marketplace-only` — 2026-12-07
+
+**Check:** `! grep -qs '^HA_INSTALL_HACS=' .devcontainer/.env && ! grep -q '"hacs":' hacs.json && ! grep -qsE 'hacsbadge|hacs_repository|### Via HACS' README.md docs/user/GETTING_STARTED.md && ! grep -q 'publishing-through-hacs-here' AGENTS.md`
+
+From Home Assistant 2026.11 the Marketplace is built in, so the blueprint no longer serves HACS before it. The sync
+removes the HACS install from `script/setup/setup`; these files are yours. A repository that stays below 2026.11
+(`HA_BLUEPRINT_FLOOR_ACCEPTED`) does step 3, records this step as skipped, and
+installs HACS into its development instance from `script/hooks/setup/setup.post.sh` where it needs it.
+
+1. Remove the `"hacs"` key from `hacs.json`, and `HA_INSTALL_HACS` from `.devcontainer/.env`.
+2. In `README.md` and `docs/user/`, remove the HACS badge and the instructions for installing through HACS. Keep or
+   add one sentence that an installation made through HACS earlier carries over to the Marketplace on its own. Link
+   `my.home-assistant.io/redirect/marketplace_repository/`, never `hacs_repository`.
+3. In `AGENTS.md`, change the link `#publishing-through-hacs-here` to `#publishing-in-the-marketplace-here`; the
+   section in `blueprint-release` was renamed.
+
 ## `local-bootstrap-in-hook` — 2026-12-07
 
 **Check:** `! grep -q 'only reports a checkout that still' AGENTS.md`

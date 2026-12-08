@@ -17,6 +17,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+from typing import Any
 
 # script/ha exports the config directory of the active Home Assistant environment.
 CONFIG_DIR = Path(os.environ.get("HA_CONFIG_DIR", "config"))
@@ -45,12 +46,13 @@ class RunState:
         return f"{seconds // 3600}h {(seconds % 3600) // 60}m"
 
 
-def run_state() -> RunState:
+def run_state(lock_file: Path | None = None) -> RunState:
     """Return whether a local Home Assistant currently holds its run lock."""
-    if not LOCK_FILE.is_file():
+    lock_file = lock_file or LOCK_FILE
+    if not lock_file.is_file():
         return RunState(running=False)
     try:
-        with LOCK_FILE.open("a+", encoding="utf-8") as handle:
+        with lock_file.open("a+", encoding="utf-8") as handle:
             try:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -72,8 +74,8 @@ def run_state() -> RunState:
     return RunState(running=True, pid=info.get("pid"), started=started)
 
 
-def develop_run() -> dict[str, str]:
-    """Return what script/develop recorded about the instance it last started: environment, version, who."""
+def develop_run() -> dict[str, Any]:
+    """Return what script/develop recorded about the instance it last started: environment, version, ports, who."""
     try:
         return json.loads(DEVELOP_RUN.read_text(encoding="utf-8"))
     except OSError, ValueError:

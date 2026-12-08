@@ -285,6 +285,16 @@ for build in builds:
     return 0
 }
 
+# Drop a venv root that is a symlink with no target, as a checkout bootstrapped in the dev container leaves behind on
+# the host. `mkdir -p` does not get past such a link, so bootstrap stops before it builds anything.
+ha_envs_drop_dead_root() {
+    local root
+    root="$(ha_venv_preferred_path)"
+    [[ -L $root && ! -e $root ]] || return 0
+    log_warning "Removing $root: it links to $(readlink "$root"), which does not exist here"
+    rm -f "$root"
+}
+
 # Clear a venv root that still holds the single venv of the old layout; the slots are rebuilt from scratch.
 ha_envs_migrate() {
     local root

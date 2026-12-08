@@ -36,7 +36,7 @@ if [[ -f "$_hook_file" ]]; then
 fi
 unset _hook_file
 
-# Sync Marketplace- and HACS-installed integrations to custom_components/ on every
+# Sync Marketplace-installed integrations to custom_components/ on every
 # container start, in case something was installed or removed while stopped.
 script/setup/sync-hacs
 

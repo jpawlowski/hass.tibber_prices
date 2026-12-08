@@ -13,7 +13,7 @@
 # Listings are scoped to this repository's integration. Pass --all to widen them.
 #
 # Environment:
-#   HA_URL    instance URL (default http://127.0.0.1:8123)
+#   HA_URL    instance URL (default: the port script/develop recorded in .local/ha-develop.json, else 8123)
 #   HA_TOKEN  access token, overriding config/.storage/dev_access_token
 #
 # Exit codes:

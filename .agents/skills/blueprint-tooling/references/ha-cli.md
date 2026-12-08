@@ -25,13 +25,16 @@ every start, so there is nothing to set up and nothing to paste.
 
 ## Global options
 
-| Option / variable  | Default                 | Effect                                                      |
-| ------------------ | ----------------------- | ----------------------------------------------------------- |
-| `--json`           | off                     | raw JSON instead of a table — pipe it into `jq`             |
-| `--all`            | off                     | widen a listing from this integration to the whole instance |
-| `--timeout N`      | `10`                    | request timeout in seconds                                  |
-| `--url` / `HA_URL` | `http://127.0.0.1:8123` | target another instance                                     |
-| `HA_TOKEN`         | the seeded token file   | authenticate as someone else                                |
+| Option / variable  | Default               | Effect                                                      |
+| ------------------ | --------------------- | ----------------------------------------------------------- |
+| `--json`           | off                   | raw JSON instead of a table — pipe it into `jq`             |
+| `--all`            | off                   | widen a listing from this integration to the whole instance |
+| `--timeout N`      | `10`                  | request timeout in seconds                                  |
+| `--url` / `HA_URL` | see below             | target another instance                                     |
+| `HA_TOKEN`         | the seeded token file | authenticate as someone else                                |
+
+Without `--url` or `HA_URL`, the instance is `127.0.0.1` on the port `script/develop` recorded in
+`.local/ha-develop.json`, else on 8123.
 
 **Listings are scoped to this repository's integration by default.** The domain comes from `manifest.json`, so nothing
 has to be passed.
@@ -137,7 +140,7 @@ script/ha template '{{ integration_entities("<domain>") | count }}'
 re-import Python.** After editing any `.py` file, restart:
 
 ```bash
-pkill -f "hass --config" && ./script/develop
+./script/develop    # stops this checkout's instance first
 ```
 
 There is deliberately no `script/ha restart`: `script/develop` runs Home Assistant in the foreground with no

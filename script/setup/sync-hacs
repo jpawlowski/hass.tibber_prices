@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
-# script/sync-hacs: Sync Marketplace- and HACS-installed integrations to custom_components/
+# script/sync-hacs: Sync Marketplace-installed integrations to custom_components/
 #
 # Creates symlinks from workspace custom_components/ to integrations the
-# Marketplace (Home Assistant 2026.11+) or HACS installed in config/custom_components/,
+# Marketplace installed in config/custom_components/,
 # and removes links whose target is gone. Keeps the development workspace in sync
 # with the test Home Assistant instance.
 #
@@ -23,7 +23,7 @@ source "$SCRIPT_DIR/../.lib/output.sh"
 
 run_hook "setup/sync-hacs" "pre"
 
-log_header "Syncing Marketplace- and HACS-installed integrations"
+log_header "Syncing Marketplace-installed integrations"
 
 # Check if config/custom_components exists
 if [[ ! -d "$SCRIPT_DIR/../../config/custom_components" ]]; then

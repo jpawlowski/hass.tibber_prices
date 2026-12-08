@@ -64,6 +64,7 @@ log_header "Preparing the Home Assistant environments"
 VENV_PATH="$(ha_venv_preferred_path)"
 VENV_IS_EXTERNAL=false
 [[ $VENV_PATH == "$HOME/ha-venv" ]] && VENV_IS_EXTERNAL=true
+ha_envs_drop_dead_root
 mkdir -p "$VENV_PATH"
 ha_envs_migrate
 

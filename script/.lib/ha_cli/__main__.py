@@ -17,7 +17,7 @@ import os
 import sys
 
 from . import commands, flows
-from .client import DEFAULT_URL, EXIT_ERROR, EXIT_OK, HaClient, HaError, read_token
+from .client import EXIT_ERROR, EXIT_OK, HaClient, HaError, default_url, read_token
 
 DESCRIPTION = "Talk to the development Home Assistant instance."
 EPILOG = (
@@ -35,7 +35,7 @@ def build_parser(domain: str) -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--json", action="store_true", help="emit raw JSON instead of a table")
-    parser.add_argument("--url", default=os.environ.get("HA_URL", DEFAULT_URL), help="instance URL")
+    parser.add_argument("--url", default=default_url(), help="instance URL")
     parser.add_argument("--timeout", type=float, default=10.0, help="request timeout in seconds")
     parser.add_argument("--domain", default=domain, help="integration domain to scope to")
     sub = parser.add_subparsers(dest="command", required=True)

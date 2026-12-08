@@ -5,9 +5,11 @@
 # Settings live on github.com, not in the repository, so a repository made from the blueprint starts without them.
 # Applies each one with gh, the same every time it runs; docs/development/REPOSITORY_SETUP.md lists what and why.
 # --dry-run prints the calls without making them. Needs gh, signed in with admin rights on the repository.
+# --built-on-topic also adds the topic under which integrations built from the blueprint find each other; pass it
+# only when the maintainer agreed. Without it the repository's topics are never changed.
 #
 # Usage:
-#   ./script/setup/github [--dry-run] [--repo <owner/name>]
+#   ./script/setup/github [--dry-run] [--built-on-topic] [--repo <owner/name>]
 #
 # Examples:
 #   ./script/setup/github --dry-run
@@ -21,20 +23,29 @@ cd "$SCRIPT_DIR/.."
 # shellcheck source=script/.lib/output.sh
 source "$SCRIPT_DIR/.lib/output.sh"
 
+# initialize.sh must leave this file unrenamed, or the topic would take the integration's repository name.
+BUILT_ON_TOPIC="built-on-ha-integration-blueprint"
+
 dry_run=0
+add_topic=0
 repo=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
     --dry-run) dry_run=1 ;;
+    --built-on-topic) add_topic=1 ;;
     --repo)
         [[ -n ${2:-} ]] || die "--repo needs <owner/name>"
         repo=$2
         shift
         ;;
-    *) die "Unknown option: $1 (expected --dry-run or --repo <owner/name>)" ;;
+    *) die "Unknown option: $1 (expected --dry-run, --built-on-topic or --repo <owner/name>)" ;;
     esac
     shift
 done
+
+if [[ $add_topic -eq 1 && -f initialize.sh ]]; then
+    die "--built-on-topic is for an integration built from the blueprint; run ./initialize.sh first"
+fi
 
 run_hook "setup/github" "pre"
 
@@ -58,8 +69,18 @@ change() {
     fi
 }
 
-private="$(gh api "repos/$repo" --jq .private)"
+info="$(gh api "repos/$repo")"
+private="$(jq -r .private <<<"$info")"
 log_header "GitHub settings for $repo ($([[ $private == "true" ]] && echo private || echo public))"
+
+# GitHub only replaces the whole list of topics, so stop before any change if the current one cannot be kept.
+topics="$(jq -c '.topics' <<<"$info")"
+has_topic="$(jq --arg topic "$BUILT_ON_TOPIC" 'index($topic) != null' <<<"$topics")"
+if [[ $add_topic -eq 1 && $has_topic == "false" ]]; then
+    [[ $topics != "null" ]] || die "GitHub did not return the topics of $repo, so --built-on-topic cannot keep them"
+    [[ $(jq length <<<"$topics") -lt 20 ]] ||
+        die "$repo already has 20 topics, GitHub's maximum; remove one before --built-on-topic"
+fi
 
 log_step "Dependabot alerts"
 change PUT "repos/$repo/vulnerability-alerts"
@@ -108,6 +129,16 @@ if [[ $private != "true" ]] && gh api "repos/$repo/contents/.github/workflows/co
     change PATCH "repos/$repo/code-scanning/default-setup" '{"state": "not-configured"}'
 fi
 
+if [[ $add_topic -eq 1 ]]; then
+    if [[ $has_topic == "true" ]]; then
+        log_step "Topic $BUILT_ON_TOPIC is already set"
+    else
+        log_step "Topic $BUILT_ON_TOPIC, keeping the others"
+        change PUT "repos/$repo/topics" "$(jq -c --arg topic "$BUILT_ON_TOPIC" '{names: (. + [$topic])}' <<<"$topics")"
+    fi
+    [[ $private != "true" ]] || log_info "$repo is private, so only people with access find it under the topic"
+fi
+
 run_hook "setup/github" "post"
 
 echo ""
@@ -123,5 +154,8 @@ log_info "Still yours to do on github.com:"
 if [[ ${renovate_active:-0} -eq 0 ]]; then
     log_step "Install the Renovate app for this repository: https://github.com/apps/renovate"
     log_step "Installed already but nothing from Renovate here yet? Check that the app's repository access includes it"
+fi
+if [[ $add_topic -eq 0 && $has_topic == "false" && $private != "true" && ! -f initialize.sh ]]; then
+    log_step "Optional: list it under the topic $BUILT_ON_TOPIC with script/setup/github --built-on-topic"
 fi
 log_step "For workflow updates through the template sync, add a TEMPLATE_SYNC_TARGET_PAT secret (docs/development/CUSTOMIZATION.md)"

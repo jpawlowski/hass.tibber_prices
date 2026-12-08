@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import re
 import shutil
 import subprocess
 import time
@@ -13,6 +14,7 @@ import pytest
 
 ROOT = Path(__file__).parents[2]
 HOOK = ROOT / ".agents" / "hooks" / "session-start.sh"
+CURRENT_BASH_CANDIDATES = ("/opt/homebrew/bin/bash", "/usr/local/bin/bash")
 SETUP_STUB = "#!/usr/bin/env bash\nset -euo pipefail\nsource script/.lib/output.sh\ntrack_run {name}\n{body}\n"
 
 
@@ -56,12 +58,51 @@ def _environment(home: Path, path: str, **env: str) -> dict[str, str]:
     return {"HOME": str(home), "PATH": path, "MISE_DATA_DIR": str(home / "mise"), "LANG": "C.UTF-8", **env}
 
 
-def _run(cwd: Path | None, home: Path, path: str, **env: str) -> subprocess.CompletedProcess[str]:
+def _run(
+    cwd: Path | None, home: Path, path: str, *, shell: str = "bash", **env: str
+) -> subprocess.CompletedProcess[str]:
     """Run the hook with a SessionStart payload and an environment free of the dev container's markers."""
     payload = json.dumps({"hook_event_name": "SessionStart", **({"cwd": str(cwd)} if cwd else {})})
     return subprocess.run(
-        ["bash", str(HOOK)],
+        [shell, str(HOOK)],
         input=payload,
+        capture_output=True,
+        text=True,
+        env=_environment(home, path, **env),
+        check=False,
+        timeout=30,
+    )
+
+
+def _bash_is_old(binary: str) -> bool:
+    """True when this binary runs and reports a version older than 4.4, the one the scripts need."""
+    check = "((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4)))"
+    try:
+        return subprocess.run([binary, "-c", check], check=False, timeout=10).returncode == 0
+    except OSError:
+        return False
+
+
+OLD_BASH = "/bin/bash"
+CURRENT_BASH = shutil.which("bash")
+needs_old_bash = pytest.mark.skipif(not _bash_is_old(OLD_BASH), reason=f"{OLD_BASH} is 4.4 or newer, as on Linux")
+needs_current_bash = pytest.mark.skipif(
+    CURRENT_BASH is None or _bash_is_old(CURRENT_BASH), reason="no bash 4.4 or newer on PATH to hand over to"
+)
+
+
+def _run_searching(
+    repository: Path, home: Path, path: str, *candidates: str, **env: str
+) -> subprocess.CompletedProcess[str]:
+    """Run a copy of the hook under the old bash, searching only these paths for a current one."""
+    source = HOOK.read_text(encoding="utf-8")
+    shipped = f"bash_candidates=({' '.join(CURRENT_BASH_CANDIDATES)})"
+    assert shipped in source, "the hook no longer searches the candidate list these tests replace"
+    hook = home / "session-start.sh"
+    hook.write_text(source.replace(shipped, f"bash_candidates=({' '.join(candidates)})"), encoding="utf-8")
+    return subprocess.run(
+        [OLD_BASH, str(hook)],
+        input=json.dumps({"hook_event_name": "SessionStart", "cwd": str(repository)}),
         capture_output=True,
         text=True,
         env=_environment(home, path, **env),
@@ -453,3 +494,122 @@ def test_a_failed_setup_the_snapshot_carried_is_retried(repository: Path, tmp_pa
 
     assert "background run of script/setup/bootstrap failed" not in result.stdout
     assert "brought up to date in the background" in result.stdout
+
+
+@pytest.mark.unit
+def test_the_hook_searches_exactly_the_paths_these_tests_replace() -> None:
+    """A candidate added or dropped has to fail here, not quietly change which paths the tests below stand in for."""
+    found = re.search(r"^bash_candidates=\((.+)\)$", HOOK.read_text(encoding="utf-8"), re.MULTILINE)
+
+    assert found is not None
+    assert tuple(found.group(1).split()) == CURRENT_BASH_CANDIDATES
+
+
+@pytest.mark.unit
+@needs_old_bash
+@needs_current_bash
+def test_an_old_bash_hands_the_session_over_to_a_current_one(repository: Path, tmp_path: Path) -> None:
+    """The payload survives the re-exec, and what the hook starts finds the current bash ahead of the old one."""
+    assert CURRENT_BASH is not None
+    env_file = tmp_path / "claude-env"
+
+    result = _run_searching(
+        repository, tmp_path, _with_uv(tmp_path, "/usr/bin:/bin"), CURRENT_BASH, CLAUDE_ENV_FILE=str(env_file)
+    )
+
+    assert result.returncode == 0
+    assert "bash 4.4 or newer" not in result.stdout
+    assert "being set up in the background" in result.stdout
+    link = repository / ".local" / "hook-bash" / "bash"
+    assert link.resolve() == Path(CURRENT_BASH).resolve()
+    assert str(link.parent) in env_file.read_text(encoding="utf-8")
+    _wait_for(_reads(repository / ".local" / "bootstrap.status", "done"))
+
+
+@pytest.mark.unit
+@needs_old_bash
+def test_a_candidate_that_cannot_run_is_skipped_like_one_that_is_too_old(repository: Path, tmp_path: Path) -> None:
+    """An executable candidate that fails to start is not exec'd: an Intel bash without Rosetta, a broken wrapper."""
+    broken = tmp_path / "broken-bash"
+    broken.write_text("#!/nonexistent/interpreter\n", encoding="utf-8")
+    broken.chmod(0o755)
+
+    result = _run_searching(repository, tmp_path, "/usr/bin:/bin", str(broken))
+
+    assert result.returncode == 0
+    assert result.stdout.count("need bash 4.4 or newer") == 1
+
+
+@pytest.mark.unit
+@needs_old_bash
+@pytest.mark.parametrize("candidate", ["/nonexistent/bash", OLD_BASH], ids=["missing", "too-old"])
+def test_an_old_bash_with_no_current_one_says_so_and_exits_zero(
+    repository: Path, tmp_path: Path, candidate: str
+) -> None:
+    """Nothing loops: a candidate that is missing, or as old as the shell itself, leaves only the message."""
+    result = _run_searching(repository, tmp_path, "/usr/bin:/bin", candidate)
+
+    assert result.returncode == 0
+    assert result.stdout.count("need bash 4.4 or newer") == 1
+    assert candidate in result.stdout
+
+
+@pytest.mark.unit
+@needs_old_bash
+@needs_current_bash
+def test_the_carried_path_stops_a_second_re_execution(repository: Path, tmp_path: Path) -> None:
+    """Already in the environment, it says a re-exec happened, so not even a current candidate is exec'd again."""
+    assert CURRENT_BASH is not None
+
+    result = _run_searching(repository, tmp_path, "/usr/bin:/bin", CURRENT_BASH, SESSION_START_BASH=CURRENT_BASH)
+
+    assert result.returncode == 0
+    assert result.stdout.count("need bash 4.4 or newer") == 1
+
+
+@pytest.mark.unit
+@needs_current_bash
+def test_a_re_executed_session_is_pointed_at_the_bash_that_was_found(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
+    """Both the link and its PATH line hang on the carried path, so they hold where no old bash exists to re-exec."""
+    assert CURRENT_BASH is not None
+    env_file = tmp_path / "claude-env"
+
+    _run(
+        repository,
+        tmp_path,
+        _with_uv(tmp_path, system_path),
+        CLAUDE_ENV_FILE=str(env_file),
+        SESSION_START_BASH=CURRENT_BASH,
+    )
+
+    link = repository / ".local" / "hook-bash" / "bash"
+    assert link.resolve() == Path(CURRENT_BASH).resolve()
+    assert list(link.parent.glob("bash.*")) == []
+    assert str(link.parent) in env_file.read_text(encoding="utf-8")
+    _wait_for(_reads(repository / ".local" / "bootstrap.status", "done"))
+
+
+@pytest.mark.unit
+def test_the_session_environment_keeps_mise_inside_this_checkout(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
+    """A worktree nested under its main checkout must not pick up that checkout's mise config or its venv."""
+    env_file = tmp_path / "claude-env"
+
+    _run(repository, tmp_path, _with_uv(tmp_path, system_path), CLAUDE_ENV_FILE=str(env_file))
+
+    written = env_file.read_text(encoding="utf-8")
+    assert written.index("MISE_CEILING_PATHS") < written.index("mise env -s bash")
+    sourced = subprocess.run(
+        # Sourced twice, as the agent does before every command: the ceiling must not grow an entry each time.
+        ["bash", "-c", 'source "$1"; source "$1"; printf "%s" "$MISE_CEILING_PATHS"', "--", str(env_file)],
+        capture_output=True,
+        text=True,
+        env=_environment(tmp_path, system_path),
+        check=True,
+        timeout=30,
+    )
+    assert sourced.stdout == str(repository.parent)
+    _wait_for(_reads(repository / ".local" / "bootstrap.status", "done"))

@@ -131,6 +131,35 @@ ha_venv_preferred_path() {
     fi
 }
 
+# Print the address a browser opens for Home Assistant on port $1. Never an IP address.
+ha_ui_url() {
+    if [[ -n ${CODESPACES:-} && -n ${CODESPACE_NAME:-} && -n ${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-} ]]; then
+        printf 'https://%s-%s.%s' "$CODESPACE_NAME" "$1" "$GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN"
+    else
+        printf 'http://localhost:%s' "$1"
+    fi
+}
+
+# Print what to check when that address does not answer for port $1, or nothing on a local machine.
+ha_ui_hint() {
+    if [[ -n ${CODESPACES:-} ]]; then
+        printf 'If it does not answer, open port %s from the Ports view' "$1"
+    elif [[ -n ${SSH_CONNECTION:-} ]]; then
+        printf 'Over SSH this needs port %s forwarded, by SSH or by VS Code' "$1"
+    elif [[ -n ${REMOTE_CONTAINERS:-} ]]; then
+        # The container does not learn which host port VS Code forwards to it.
+        printf 'If it does not answer, the Ports view shows where port %s is forwarded to' "$1"
+    fi
+}
+
+log_ui_hint() {
+    local hint
+    hint="$(ha_ui_hint "$1")"
+    if [[ -n $hint ]]; then
+        log_step "$hint"
+    fi
+}
+
 # Print the active Home Assistant environment (script/ha-env), or nothing for a venv without environments.
 ha_current_slot() {
     local venv_path link
@@ -165,6 +194,7 @@ ha_running_slot() {
 }
 
 # Print who runs this script: an agent where the agent says so in its environment, the developer otherwise.
+# show_dev_login also relies on it to withhold a password, so a new agent marker belongs here.
 ha_actor() {
     if [[ -n ${AI_AGENT:-} ]]; then
         printf 'agent (%s)' "${AI_AGENT%%_*}"
@@ -173,6 +203,15 @@ ha_actor() {
     else
         printf 'developer'
     fi
+}
+
+# Show the UI login of the account seed-auth created in config directory $1, not into captured output (preview
+# servers, CI, pipes) and, best effort, not to an agent: agents are denied the password file.
+show_dev_login() {
+    local storage="$1/.storage" user
+    [[ -t 1 && $(ha_actor) == developer && -s $storage/dev_password ]] || return 0
+    user="$(jq -er '.data.users[0].username | select(length > 0)' "$storage/auth_provider.homeassistant" 2>/dev/null)" || return 0
+    log_info "UI login as first created: ${user} / $(<"$storage/dev_password")"
 }
 
 # Print the config directory of the active Home Assistant environment, relative to the repository root:

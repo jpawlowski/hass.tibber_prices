@@ -63,7 +63,7 @@ concisely by design, so this only matters for `script/test`, the one command her
 ### Other scripts
 
 ```bash
-script/develop           # take over Home Assistant on :8123, debugpy on :5678 (see below)
+script/develop           # take over this checkout's Home Assistant, on :8123 or the next free port (see below)
 script/ha                # query and control the running instance (see below)
 script/ha-env            # Home Assistant environments: list, add/remove latest, beta or a pinned custom, use one, refresh
 script/setup/seed-auth   # mint the token script/ha uses — run by script/develop
@@ -80,7 +80,7 @@ script/ha-version-sync   # align the pinned Home Assistant version across config
 script/setup/toolchain   # install the tools mise.toml pins (--install-mise: mise itself too) — run by bootstrap
 script/setup/agent-plugins # install the haci plugins at the tag .claude/settings.json pins (--check: the 3 agents agree)
 script/haci-vendor       # copy the haci rules of the release v1 points at into .agents/instructions/ (--check)
-script/setup/github      # apply the GitHub settings and .github/rulesets/ (--dry-run first) — see REPOSITORY_SETUP.md
+script/setup/github      # apply the GitHub settings and .github/rulesets/ (--dry-run first; --built-on-topic: only with the developer's yes) — see REPOSITORY_SETUP.md
 script/secret-scan       # betterleaks over --staged changes (the commit hook), a --range, or --all of the history
 script/clean             # remove caches, logs, build artifacts
 script/prune-blueprint   # list (--apply: remove) blueprint-only leftovers; ignore them and project-owned paths in .templatesyncignore
@@ -257,7 +257,6 @@ Two layers, both sourced by the lifecycle scripts:
 | ----------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `HA_VERSION`            | `minimum` | `latest` or `beta`: the environment bootstrap builds and activates instead; one particular release only by hand, `script/ha-env add custom <version>`                      |
 | `HA_ENVS`               | `minimum` | environments bootstrap installs, e.g. `minimum latest beta` — [testing a newer release](../../../docs/development/CUSTOMIZATION.md#testing-against-a-newer-home-assistant) |
-| `HA_INSTALL_HACS`       | `1`       | `0` skips the HACS install; ignored from 2026.11, which has the Marketplace built in                                                                                       |
 | `APT_UPDATE`            | `0`       | `1` runs `apt-get update && upgrade` during setup                                                                                                                          |
 | `INSTALL_AGENT_PLUGINS` | `1`       | `0` stops bootstrap installing the agent plugins the repository enables; the check that the agents' settings agree still runs                                              |
 
@@ -267,12 +266,14 @@ Changes require **Dev Containers: Rebuild Container**. These files are not visib
 Scripts under `script/` read the **process** environment and do not source these files. Variables that steer them are
 therefore set in a hook — `script/hooks/develop.pre.sh` for anything `script/develop` runs:
 
-| Variable            | Default                 | Effect                                              |
-| ------------------- | ----------------------- | --------------------------------------------------- |
-| `HA_DEV_TOKEN`      | `1`                     | `0` skips minting the `script/ha` token entirely    |
-| `HA_DEV_TOKEN_DAYS` | `30`                    | token lifetime; it rotates once under 7 days remain |
-| `HA_URL`            | `http://127.0.0.1:8123` | which instance `script/ha` talks to                 |
-| `HA_TOKEN`          | the seeded token file   | authenticate `script/ha` as someone else            |
+| Variable            | Default                | Effect                                              |
+| ------------------- | ---------------------- | --------------------------------------------------- |
+| `HA_DEV_TOKEN`      | `1`                    | `0` skips minting the `script/ha` token entirely    |
+| `HA_DEV_TOKEN_DAYS` | `30`                   | token lifetime; it rotates once under 7 days remain |
+| `HA_PORT`           | `8123`, else next free | exactly this HTTP port, or the start fails          |
+| `HA_DEBUGPY_PORT`   | `5678`, else next free | the same for debugpy                                |
+| `HA_URL`            | the recorded port      | which instance `script/ha` talks to                 |
+| `HA_TOKEN`          | the seeded token file  | authenticate `script/ha` as someone else            |
 
 ## Template sync
 
