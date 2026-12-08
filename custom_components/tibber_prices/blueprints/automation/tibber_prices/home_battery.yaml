@@ -2,8 +2,7 @@ blueprint:
   name: "Tibber Prices: Home Battery — Charge Cheap, Discharge Expensive"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
-    (custom integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
 
     Optimize your home battery by charging from the grid during cheap
     prices and discharging during expensive periods.

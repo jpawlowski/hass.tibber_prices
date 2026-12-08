@@ -2,8 +2,7 @@ blueprint:
   name: "Tibber Prices: Heat Pump — Smart Boost with Trend Awareness"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
-    (custom integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
 
     Advanced heat pump optimization that extends the boost window
     beyond the detected Best Price Period using trend sensors.

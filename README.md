@@ -73,7 +73,7 @@ Most Tibber integrations give you a single price sensor. This one gives you a **
 
 ### 📊 Visualize Beautifully
 
-- **Dashboard cards of its own** — Nothing to install, a visual editor, and you only pick your home: the **Forecast Card** shows the price now, the coming hours, the parts of the day and today and tomorrow like a weather forecast, with details on every tap; the **Now Card** puts the price now on today's scale as a tile, a gauge or a 12-hour clock; the **Chart Card** draws the price curve, read by sliding a cursor across it. They open each other in windows ([see the cards](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards))
+- **Dashboard cards of its own** — Nothing to install, a visual editor, and you only pick your home: [Forecast, Now and Chart Card](#-dashboard-cards)
 - **Dynamic icons & colors** — Every sensor adapts its icon and color to the current price state — cheap prices glow green, expensive ones turn red ([icon guide](https://jpawlowski.github.io/hass.tibber_prices/user/dynamic-icons))
 - **Chart data export** — Flexible data API with filtering, resolution control, and multiple output formats for any visualization card
 
@@ -94,12 +94,11 @@ Most Tibber integrations give you a single price sensor. This one gives you a **
 
 **This integration sets up the following platforms.**
 
-| Platform        | Description                                                                |
-| --------------- | -------------------------------------------------------------------------- |
-| `sensor`        | Prices, statistics, forecasts, trends, volatility, ratings and diagnostics |
-| `binary_sensor` | Best and peak price periods, tomorrow's data, API connection               |
-| `switch`        | Runtime configuration of the period detection                              |
-| `number`        | Runtime configuration of the period detection                              |
+| Platform           | Description                                                                |
+| ------------------ | -------------------------------------------------------------------------- |
+| `sensor`           | Prices, statistics, forecasts, trends, volatility, ratings and diagnostics |
+| `binary_sensor`    | Best and peak price periods, tomorrow's data, API connection               |
+| `switch`, `number` | Runtime configuration of the period detection                              |
 
 ## 🚀 Quick Start
 
@@ -150,6 +149,8 @@ Follow the setup wizard:
 2. Select **+ Add Integration**
 3. Search for "Tibber Prices & Planning"
 4. Follow the same setup steps as Option 1
+
+📖 **[Full installation guide →](https://jpawlowski.github.io/hass.tibber_prices/user/installation)**
 
 ### Step 3: Adjust Settings (Optional)
 
@@ -235,8 +236,6 @@ Want this dashboard? The `tibber_prices.get_dashboard_yaml` action builds it for
 
 ## 🤖 Automation Examples
 
-> See the **[full automation examples guide](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples)** for more recipes.
-
 **Run appliances when electricity is cheapest:**
 
 ```yaml
@@ -259,7 +258,7 @@ automation:
   - alias: "Reduce Heating During High Prices"
     triggers:
       - trigger: state
-        entity_id: sensor.tibber_current_interval_price_rating # Disabled by default, enable it first
+        entity_id: sensor.tibber_current_price_rating # Disabled by default, enable it first
         to: "high"
     actions:
       - action: climate.set_temperature
@@ -318,7 +317,7 @@ For a bug report, attach the diagnostics file: **Settings** → **Devices & Serv
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please open an issue or pull request if you have suggestions or improvements. See the [Contributing Guidelines](CONTRIBUTING.md), the [Architecture Guide](docs/development/ARCHITECTURE.md) and [Release Management](docs/development/RELEASE.md).
+Contributions are welcome! Please open an issue or pull request if you have suggestions or improvements. See the [Contributing Guidelines](CONTRIBUTING.md), the [Architecture Guide](docs/development/ARCHITECTURE.md), [Release Management](docs/development/RELEASE.md), and for the environment itself [Local Setup](docs/development/LOCAL_SETUP.md) and [Codespaces](docs/development/CODESPACES.md).
 
 There are three ways to set up a development environment — expand below for full details.
 

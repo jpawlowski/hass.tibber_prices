@@ -217,7 +217,6 @@ Values in `.env.local` always win over `.env`. Both files use standard shell var
 
 ```bash
 HA_VERSION=beta
-HA_INSTALL_HACS=1
 APT_UPDATE=0
 ```
 
@@ -230,7 +229,6 @@ such as `HA_VERSION` and `HA_ENVS`, take effect with the next `script/setup/boot
 | ----------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `HA_VERSION`      | `minimum` | `latest` or `beta`: the environment bootstrap builds and activates instead of `minimum`. One particular release is pinned by hand: `script/ha-env add custom`.      |
 | `HA_ENVS`         | `minimum` | Home Assistant environments bootstrap installs, e.g. `minimum latest beta` — see [Testing against a newer Home Assistant](#testing-against-a-newer-home-assistant). |
-| `HA_INSTALL_HACS` | `1`       | Set to `0` to skip HACS installation (speeds up first-time setup). Ignored from Home Assistant 2026.11, which ships HACS as the built-in Marketplace.               |
 | `APT_UPDATE`      | `0`       | Set to `1` to run `apt-get update && apt-get upgrade` during setup.                                                                                                 |
 | `BOOTSTRAP_HOOKS` | unset     | Set to `1` to install the git hooks from a linked worktree too. Without it bootstrap skips them there, because every checkout of the repository shares them.        |
 

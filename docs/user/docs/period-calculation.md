@@ -924,6 +924,7 @@ automation:
     condition:
       - condition: numeric_state
         entity_id: sensor.<home_name>_today_s_price_volatility
+        attribute: price_coefficient_variation_percent
         above: 15  # Only act if volatility > 15%
     action:
       - service: switch.turn_on

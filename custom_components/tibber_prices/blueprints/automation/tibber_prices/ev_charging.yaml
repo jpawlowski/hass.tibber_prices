@@ -2,8 +2,7 @@ blueprint:
   name: "Tibber Prices: EV Charging — Cheapest Hours Overnight"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
-    (custom integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
 
     Automatically charge your electric vehicle during the cheapest hours
     overnight. Uses `find_cheapest_hours` to select the cheapest
