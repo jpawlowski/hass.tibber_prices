@@ -477,7 +477,7 @@ def check_merge_quality_gate(periods_to_merge: list[dict], relaxed: dict) -> boo
     return True
 
 
-def _is_close_to_mean(start: datetime, mean: float, merge_context: dict[str, Any], *, reverse_sort: bool) -> bool:
+def _is_close_to_mean(start: datetime, mean: float, merge_context: dict[str, Any]) -> bool:
     """Return True when the interval lies at most `RELAXED_EXTENSION_REACH` of flex beyond the period mean.
 
     The reach is measured like flex, on the interval's own day: as a share of the gap between that
@@ -491,7 +491,7 @@ def _is_close_to_mean(start: datetime, mean: float, merge_context: dict[str, Any
         return False
     reach = RELAXED_EXTENSION_REACH * abs(price_context["avg_prices"][day] - price_context["ref_prices"][day])
     price = float(price_data["total"])
-    return price >= mean - reach if reverse_sort else price <= mean + reach
+    return price >= mean - reach if merge_context["thresholds"].reverse_sort else price <= mean + reach
 
 
 def _extend_toward_candidate(
@@ -501,7 +501,6 @@ def _extend_toward_candidate(
     *,
     left_limit: datetime | None,
     right_limit: datetime | None,
-    reverse_sort: bool,
 ) -> dict:
     """
     Grow a period into the relaxed candidate that overlaps or touches it, by close-in-price intervals only.
@@ -520,19 +519,17 @@ def _extend_toward_candidate(
     upper = relaxed["end"] if right_limit is None else min(relaxed["end"], right_limit - duration)
 
     start, end = period["start"], period["end"]
-    while start - duration >= lower and _is_close_to_mean(
-        start - duration, mean, merge_context, reverse_sort=reverse_sort
-    ):
+    while start - duration >= lower and _is_close_to_mean(start - duration, mean, merge_context):
         start -= duration
-    while end + duration <= upper and _is_close_to_mean(end, mean, merge_context, reverse_sort=reverse_sort):
+    while end + duration <= upper and _is_close_to_mean(end, mean, merge_context):
         end += duration
 
     added = (period["start"] - start + end - period["end"]) // duration
     if not added:
         return period
-    return merge_adjacent_periods(
-        period, {**relaxed, "start": start, "end": end, "period_interval_count": added}, merge_context=merge_context
-    )
+    extension = {attr: relaxed[attr] for attr in RELAXATION_ATTRIBUTES if attr in relaxed}
+    extension |= {"start": start, "end": end, "period_interval_count": added}
+    return merge_adjacent_periods(period, extension, merge_context=merge_context)
 
 
 def _find_adjacent_or_overlapping(relaxed: dict, existing_periods: list[dict]) -> list[tuple[int, dict]]:
@@ -568,10 +565,10 @@ def resolve_period_overlaps(
     existing_periods: list[dict],
     new_relaxed_periods: list[dict],
     *,
-    all_prices: list[dict] | None = None,
-    config: TibberPricesPeriodConfig | None = None,
-    time: TibberPricesTimeService | None = None,
-) -> tuple[list[dict], int]:
+    all_prices: list[dict],
+    config: TibberPricesPeriodConfig,
+    time: TibberPricesTimeService,
+) -> list[dict]:
     """
     Add the periods a relaxation phase found to the ones found before.
 
@@ -582,21 +579,15 @@ def resolve_period_overlaps(
     for more periods, so an extension never joins two periods: it stops one interval short of the
     neighbour.
 
-    This function is called incrementally after each relaxation phase:
-    - Phase 1: existing = baseline, new = first relaxation
-    - Phase 2: existing = baseline + phase 1, new = second relaxation
-    - Phase 3: existing = baseline + phase 1 + phase 2, new = third relaxation
-
     Args:
         existing_periods: All previously found periods (baseline + earlier relaxation phases)
         new_relaxed_periods: Periods found in the current relaxation phase
-        all_prices: Raw interval data; without it, candidates touching a period are dropped
-        config: Period config, needed with all_prices
-        time: Time service, needed with all_prices
+        all_prices: Raw interval data the extension reads prices from
+        config: Period config (direction and thresholds)
+        time: Time service for interval alignment
 
     Returns:
-        Tuple of (periods, added_count): all periods sorted by start time, and how many
-        candidates were added as periods of their own.
+        All periods, sorted by start time.
 
     """
     _LOGGER_DETAILS.debug(
@@ -607,17 +598,13 @@ def resolve_period_overlaps(
     )
 
     merged = sorted(existing_periods, key=lambda period: period["start"])
-    merge_context = None
-    if all_prices is not None and config is not None and time is not None:
-        merge_context = _build_raw_merge_context(all_prices, config, time=time)
-    periods_added = 0
+    merge_context: dict[str, Any] | None = None
 
     for relaxed in sorted(new_relaxed_periods, key=lambda period: period["start"]):
         touching = _find_adjacent_or_overlapping(relaxed, merged)
         if not touching:
             merged.append(relaxed)
             merged.sort(key=lambda period: period["start"])
-            periods_added += 1
             _LOGGER_DETAILS.debug(
                 "%sAdded new period %s-%s (no overlap/adjacency)",
                 INDENT_L1,
@@ -625,7 +612,7 @@ def resolve_period_overlaps(
                 relaxed["end"].strftime("%H:%M"),
             )
             continue
-        if merge_context is None or config is None:
+        if merge_context is None and (merge_context := _build_raw_merge_context(all_prices, config, time=time)) is None:
             continue
 
         for idx, period in touching:
@@ -635,7 +622,6 @@ def resolve_period_overlaps(
                 merge_context,
                 left_limit=merged[idx - 1]["end"] if idx > 0 else None,
                 right_limit=merged[idx + 1]["start"] if idx + 1 < len(merged) else None,
-                reverse_sort=config.reverse_sort,
             )
 
-    return merged, periods_added
+    return merged

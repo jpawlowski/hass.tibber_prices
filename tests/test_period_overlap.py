@@ -72,7 +72,7 @@ def _spans(periods: list[dict]) -> list[tuple[str, str]]:
     return [(period["start"].strftime("%H:%M"), period["end"].strftime("%H:%M")) for period in periods]
 
 
-def _resolve(existing: list[dict], candidate: dict) -> tuple[list[dict], int]:
+def _resolve(existing: list[dict], candidate: dict) -> list[dict]:
     return resolve_period_overlaps(existing, [candidate], all_prices=_plateau_day(), config=CONFIG, time=TIME)
 
 
@@ -87,10 +87,9 @@ def _resolve(existing: list[dict], candidate: dict) -> tuple[list[dict], int]:
 )
 def test_candidate_extends_the_period_however_it_is_cut(candidate: dict) -> None:
     """The period grows into the plateau and stops at the shoulder, whichever way the candidate overlaps."""
-    periods, added = _resolve([_period(_at(17), _at(18))], candidate)
+    periods = _resolve([_period(_at(17), _at(18))], candidate)
 
     assert _spans(periods) == [("17:00", "19:45")]
-    assert added == 0
 
 
 @pytest.mark.unit
@@ -98,7 +97,7 @@ def test_extension_keeps_one_interval_to_the_neighbour() -> None:
     """Relaxation looks for more periods, so it never joins two of them."""
     existing = [_period(_at(17), _at(18)), _period(_at(19), _at(19, 45))]
 
-    periods, _added = _resolve(existing, _period(_at(17, 30), _at(19, 15), **RELAXED))
+    periods = _resolve(existing, _period(_at(17, 30), _at(19, 15), **RELAXED))
 
     assert _spans(periods) == [("17:00", "18:45"), ("19:00", "19:45")]
 
@@ -106,20 +105,18 @@ def test_extension_keeps_one_interval_to_the_neighbour() -> None:
 @pytest.mark.unit
 def test_candidate_far_from_the_period_mean_adds_nothing() -> None:
     """A candidate reaching only into the shoulder and the flat day leaves the period as it is."""
-    periods, added = _resolve([_period(_at(17), _at(19, 45))], _period(_at(19), _at(21), **RELAXED))
+    periods = _resolve([_period(_at(17), _at(19, 45))], _period(_at(19), _at(21), **RELAXED))
 
     assert _spans(periods) == [("17:00", "19:45")]
     assert "relaxation_active" not in periods[0]
-    assert added == 0
 
 
 @pytest.mark.unit
 def test_candidate_without_overlap_becomes_a_period() -> None:
     """Relaxation still adds periods elsewhere on the day."""
-    periods, added = _resolve([_period(_at(17), _at(18))], _period(_at(8), _at(9), **RELAXED))
+    periods = _resolve([_period(_at(17), _at(18))], _period(_at(8), _at(9), **RELAXED))
 
     assert _spans(periods) == [("08:00", "09:00"), ("17:00", "18:00")]
-    assert added == 1
 
 
 @pytest.mark.unit
@@ -132,7 +129,7 @@ def test_candidate_without_overlap_becomes_a_period() -> None:
 )
 def test_merged_period_takes_the_relaxation_of_its_larger_part(relaxed_end: datetime, expected_relaxed: bool) -> None:
     """A period found at the configured flex stays unrelaxed when relaxation only added a little to it."""
-    periods, _added = _resolve([_period(_at(17), _at(18))], _period(_at(17), relaxed_end, **RELAXED))
+    periods = _resolve([_period(_at(17), _at(18))], _period(_at(17), relaxed_end, **RELAXED))
 
     assert periods[0].get("relaxation_active", False) is expected_relaxed
     assert ("relaxation_level" in periods[0]) is expected_relaxed
@@ -160,7 +157,7 @@ def test_summary_merge_takes_the_relaxation_of_its_larger_part(relaxed_count: in
 def test_raw_merge_recomputes_the_statistics() -> None:
     """With raw intervals the merged period's statistics come from the interval union."""
     merge_context_prices = _plateau_day()
-    periods, _added = resolve_period_overlaps(
+    periods = resolve_period_overlaps(
         [_period(_at(17), _at(18))],
         [_period(_at(17, 30), _at(20), **RELAXED)],
         all_prices=merge_context_prices,

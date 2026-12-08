@@ -427,9 +427,7 @@ def _try_min_duration_fallback(
                 break
 
     if fallback_periods:
-        # Merge with existing periods
-        # resolve_period_overlaps merges adjacent/overlapping periods
-        merged_periods, _new_count = resolve_period_overlaps(
+        merged_periods = resolve_period_overlaps(
             existing_periods,
             fallback_periods,
             all_prices=all_prices,
@@ -996,7 +994,7 @@ def relax_all_prices(
             )
 
             # Resolve overlaps between existing and new periods
-            combined, standalone_count = resolve_period_overlaps(
+            combined = resolve_period_overlaps(
                 existing_periods=existing_periods,
                 new_relaxed_periods=new_periods,
                 all_prices=all_prices,
