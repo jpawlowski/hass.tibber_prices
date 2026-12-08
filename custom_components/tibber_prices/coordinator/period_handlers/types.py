@@ -64,6 +64,11 @@ CROSS_DAY_OVERNIGHT_VALIDATION_HOUR = 6  # Validate 00:00-05:59 against previous
 # cause runaway escalation, e.g. base 40% × 1.25 → 50% in a single step).
 RELAXATION_FLEX_INCREMENT = 0.03
 
+# How far beyond an existing period's mean a relaxed candidate's interval may lie to extend
+# that period: two relaxation steps of flex on the interval's own day, enough for a price
+# plateau's noise and too little to grow a period into the shoulders around it.
+RELAXED_EXTENSION_REACH = 2 * RELAXATION_FLEX_INCREMENT
+
 # Log indentation levels for visual hierarchy
 INDENT_L0 = ""  # Top level (calculate_periods_with_relaxation)
 INDENT_L1 = "  "  # Per-day loop

@@ -20,12 +20,15 @@ from .period_statistics import (
 from .types import (
     LOW_PRICE_QUALITY_BYPASS_THRESHOLD,
     PERIOD_MAX_CV,
+    RELAXED_EXTENSION_REACH,
     TibberPricesPeriodData,
     TibberPricesPeriodStatistics,
     TibberPricesThresholdConfig,
 )
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 
     from .types import TibberPricesPeriodConfig
@@ -73,6 +76,45 @@ def _estimate_merged_cv(period1: dict, period2: dict) -> float | None:
     return (price_range / 3.46) / combined_mean * 100
 
 
+RELAXATION_ATTRIBUTES = (
+    "relaxation_active",
+    "relaxation_level",
+    "relaxation_threshold_original_percent",
+    "relaxation_threshold_applied_percent",
+    "duration_fallback_active",
+    "duration_fallback_min_length",
+)
+INTERVAL_COUNT_ATTRIBUTES = (
+    "period_interval_level_gap_count",
+    "period_interval_flex_gap_count",
+    "period_interval_smoothed_count",
+)
+
+
+def _apply_relaxation_of_larger_part(merged: dict, period1: dict, period2: dict) -> None:
+    """Give the merged period the relaxation attributes of the part with more intervals (period1 on a tie)."""
+    larger = (
+        period2
+        if (period2.get("period_interval_count") or 0) > (period1.get("period_interval_count") or 0)
+        else period1
+    )
+    for attr in RELAXATION_ATTRIBUTES:
+        if attr in larger:
+            merged[attr] = larger[attr]
+        else:
+            merged.pop(attr, None)
+
+
+def _sum_interval_counts(
+    merged: dict, period1: dict, period2: dict, attributes: tuple[str, ...] = INTERVAL_COUNT_ATTRIBUTES
+) -> None:
+    """Add up the per-interval counters both parts carry."""
+    for attr in attributes:
+        values = [int(value) for period in (period1, period2) if (value := period.get(attr)) is not None]
+        if values:
+            merged[attr] = sum(values)
+
+
 def recalculate_period_metadata(periods: list[dict], *, time: TibberPricesTimeService) -> None:
     """
     Recalculate period metadata after merging periods.
@@ -107,8 +149,9 @@ def _merge_adjacent_periods_from_summaries(period1: dict, period2: dict) -> dict
     """
     Merge two adjacent or overlapping periods from summary data only.
 
-    The newer period's relaxation attributes override the older period's.
-    Takes the earliest start time and latest end time.
+    Takes the earliest start time and latest end time. The relaxation attributes come from
+    the part with more intervals (see `_apply_relaxation_of_larger_part()`), and the gap and
+    smoothing counters of both parts are added up.
 
     Price statistics are recombined from both periods so the merged period
     reflects the actual span (rather than only period1's stats):
@@ -123,15 +166,6 @@ def _merge_adjacent_periods_from_summaries(period1: dict, period2: dict) -> dict
     recomputed because they cannot be derived from summary stats. They retain
     period1's values; downstream consumers must treat them as approximate for
     merged periods (the `merged_from` marker indicates this).
-
-    Relaxation attributes from the newer period (period2) override those from period1:
-    - relaxation_active
-    - relaxation_level
-    - relaxation_threshold_original_percent
-    - relaxation_threshold_applied_percent
-    - period_interval_level_gap_count
-    - period_interval_flex_gap_count
-    - period_interval_smoothed_count
 
     """
     # Take earliest start and latest end
@@ -180,20 +214,8 @@ def _merge_adjacent_periods_from_summaries(period1: dict, period2: dict) -> dict
     if p1_iv is not None and p2_iv is not None:
         merged["period_interval_count"] = int(p1_iv) + int(p2_iv)
 
-    # Override with period2's relaxation attributes (newer/higher flex wins)
-    relaxation_attrs = [
-        "relaxation_active",
-        "relaxation_level",
-        "relaxation_threshold_original_percent",
-        "relaxation_threshold_applied_percent",
-        "period_interval_level_gap_count",
-        "period_interval_flex_gap_count",
-        "period_interval_smoothed_count",
-    ]
-
-    for attr in relaxation_attrs:
-        if attr in period2:
-            merged[attr] = period2[attr]
+    _apply_relaxation_of_larger_part(merged, period1, period2)
+    _sum_interval_counts(merged, period1, period2)
 
     # Mark as merged (for debugging) - downstream consumers can detect that
     # price_median / price_coefficient_variation_percent are approximate.
@@ -351,37 +373,17 @@ def _rebuild_merged_period_from_raw(
         price_context=price_context,
     )
 
-    for attr in ("relaxation_active", "geometric_extension_active", "geometric_extension_attempted", "segment_forced"):
+    for attr in ("geometric_extension_active", "geometric_extension_attempted", "segment_forced"):
         if period1.get(attr) or period2.get(attr):
             merged[attr] = True
 
-    for attr in (
-        "relaxation_level",
-        "relaxation_threshold_original_percent",
-        "relaxation_threshold_applied_percent",
-        "duration_fallback_active",
-        "duration_fallback_min_length",
-    ):
-        if attr in period2:
-            merged[attr] = period2[attr]
-        elif attr in period1:
-            merged[attr] = period1[attr]
-
-    for attr in (
-        "period_interval_level_gap_count",
-        "period_interval_flex_gap_count",
-        "period_interval_smoothed_count",
-        "geometric_extension_intervals",
-        "extension_intervals_added",
-    ):
-        total = 0
-        has_value = False
-        for period in (period1, period2):
-            if (value := period.get(attr)) is not None:
-                total += int(value)
-                has_value = True
-        if has_value:
-            merged[attr] = total
+    _apply_relaxation_of_larger_part(merged, period1, period2)
+    _sum_interval_counts(
+        merged,
+        period1,
+        period2,
+        (*INTERVAL_COUNT_ATTRIBUTES, "geometric_extension_intervals", "extension_intervals_added"),
+    )
 
     merged["merged_from"] = {
         "period1_start": period1["start"].isoformat(),
@@ -475,61 +477,62 @@ def check_merge_quality_gate(periods_to_merge: list[dict], relaxed: dict) -> boo
     return True
 
 
-def _would_swallow_existing(relaxed: dict, existing_periods: list[dict]) -> bool:
+def _is_close_to_mean(start: datetime, mean: float, merge_context: dict[str, Any], *, reverse_sort: bool) -> bool:
+    """Return True when the interval lies at most `RELAXED_EXTENSION_REACH` of flex beyond the period mean.
+
+    The reach is measured like flex, on the interval's own day: as a share of the gap between that
+    day's mean and its reference price.
     """
-    Check if the relaxed period would "swallow" any existing period.
+    if (price_data := merge_context["interval_lookup"].get(start)) is None:
+        return False
+    price_context = merge_context["price_context"]
+    day = start.date()
+    if day not in price_context["avg_prices"] or day not in price_context["ref_prices"]:
+        return False
+    reach = RELAXED_EXTENSION_REACH * abs(price_context["avg_prices"][day] - price_context["ref_prices"][day])
+    price = float(price_data["total"])
+    return price >= mean - reach if reverse_sort else price <= mean + reach
 
-    A period is "swallowed" if the new relaxed period completely contains it.
-    In this case, we should NOT merge - the existing smaller period is more
-    homogeneous and should be preserved.
 
-    This prevents relaxation from replacing good small periods with larger,
-    more heterogeneous ones.
-
-    Returns:
-        True if any existing period would be swallowed (merge should be blocked)
-        False if safe to proceed with merge evaluation
-
+def _extend_toward_candidate(
+    period: dict,
+    relaxed: dict,
+    merge_context: dict[str, Any],
+    *,
+    left_limit: datetime | None,
+    right_limit: datetime | None,
+    reverse_sort: bool,
+) -> dict:
     """
-    relaxed_start = relaxed["start"]
-    relaxed_end = relaxed["end"]
+    Grow a period into the relaxed candidate that overlaps or touches it, by close-in-price intervals only.
 
-    for existing in existing_periods:
-        existing_start = existing["start"]
-        existing_end = existing["end"]
+    Walks outward from each edge while the next interval lies inside the candidate, at least one
+    interval away from the neighbouring period, and close to the period's mean
+    (`_is_close_to_mean()`). The rest of the candidate is dropped, however its overlap with the
+    period is cut.
+    """
+    period_price_data = _collect_period_price_data(period["start"], period["end"], merge_context)
+    if not period_price_data:
+        return period
+    mean = sum(float(price_data["total"]) for price_data in period_price_data) / len(period_price_data)
+    duration = merge_context["interval_duration"]
+    lower = relaxed["start"] if left_limit is None else max(relaxed["start"], left_limit + duration)
+    upper = relaxed["end"] if right_limit is None else min(relaxed["end"], right_limit - duration)
 
-        # Check if relaxed completely contains existing
-        if relaxed_start <= existing_start and relaxed_end >= existing_end:
-            _LOGGER.debug(
-                "Blocking merge: %s-%s would swallow %s-%s (keeping smaller period)",
-                relaxed_start.strftime("%H:%M"),
-                relaxed_end.strftime("%H:%M"),
-                existing_start.strftime("%H:%M"),
-                existing_end.strftime("%H:%M"),
-            )
-            return True
+    start, end = period["start"], period["end"]
+    while start - duration >= lower and _is_close_to_mean(
+        start - duration, mean, merge_context, reverse_sort=reverse_sort
+    ):
+        start -= duration
+    while end + duration <= upper and _is_close_to_mean(end, mean, merge_context, reverse_sort=reverse_sort):
+        end += duration
 
-    return False
-
-
-def _is_duplicate_period(relaxed: dict, existing_periods: list[dict], tolerance_seconds: int = 60) -> bool:
-    """Check if relaxed period is a duplicate of any existing period."""
-    relaxed_start = relaxed["start"]
-    relaxed_end = relaxed["end"]
-
-    for existing in existing_periods:
-        if (
-            abs((relaxed_start - existing["start"]).total_seconds()) < tolerance_seconds
-            and abs((relaxed_end - existing["end"]).total_seconds()) < tolerance_seconds
-        ):
-            _LOGGER_DETAILS.debug(
-                "%sSkipping duplicate period %s-%s (already exists)",
-                INDENT_L1,
-                relaxed_start.strftime("%H:%M"),
-                relaxed_end.strftime("%H:%M"),
-            )
-            return True
-    return False
+    added = (period["start"] - start + end - period["end"]) // duration
+    if not added:
+        return period
+    return merge_adjacent_periods(
+        period, {**relaxed, "start": start, "end": end, "period_interval_count": added}, merge_context=merge_context
+    )
 
 
 def _find_adjacent_or_overlapping(relaxed: dict, existing_periods: list[dict]) -> list[tuple[int, dict]]:
@@ -570,14 +573,14 @@ def resolve_period_overlaps(
     time: TibberPricesTimeService | None = None,
 ) -> tuple[list[dict], int]:
     """
-    Resolve overlaps between existing periods and newly found relaxed periods.
+    Add the periods a relaxation phase found to the ones found before.
 
-    Adjacent or overlapping periods are merged into single continuous periods.
-    The newer period's relaxation attributes override the older period's.
-
-    Quality Gate: Merging is blocked if the combined period would have
-    an estimated CV above PERIOD_MAX_CV (25%), to prevent creating
-    periods with excessive internal price variation.
+    A relaxed candidate that neither overlaps nor touches an existing period is added as it is.
+    One that does - partly, completely or by containing it - never replaces the existing period:
+    the existing period only grows by the candidate's intervals that lie close in price to its own
+    mean (`_extend_toward_candidate()`), and the rest of the candidate is dropped. Relaxation looks
+    for more periods, so an extension never joins two periods: it stops one interval short of the
+    neighbour.
 
     This function is called incrementally after each relaxation phase:
     - Phase 1: existing = baseline, new = first relaxation
@@ -586,15 +589,14 @@ def resolve_period_overlaps(
 
     Args:
         existing_periods: All previously found periods (baseline + earlier relaxation phases)
-        new_relaxed_periods: Periods found in current relaxation phase (will be merged if adjacent)
-        all_prices: Optional raw interval data for exact merged-summary recomputation
-        config: Optional period config used to rebuild merged summaries from raw data
-        time: Optional time service for interval alignment during raw recomputation
+        new_relaxed_periods: Periods found in the current relaxation phase
+        all_prices: Raw interval data; without it, candidates touching a period are dropped
+        config: Period config, needed with all_prices
+        time: Time service, needed with all_prices
 
     Returns:
-        Tuple of (merged_periods, new_periods_count):
-        - merged_periods: All periods after merging, sorted by start time
-        - new_periods_count: Number of new periods added (some may have been merged)
+        Tuple of (periods, added_count): all periods sorted by start time, and how many
+        candidates were added as periods of their own.
 
     """
     _LOGGER_DETAILS.debug(
@@ -604,81 +606,36 @@ def resolve_period_overlaps(
         len(new_relaxed_periods),
     )
 
-    if not new_relaxed_periods:
-        return existing_periods.copy(), 0
-
-    if not existing_periods:
-        # No existing periods - return all new periods
-        return new_relaxed_periods.copy(), len(new_relaxed_periods)
-
-    merged = existing_periods.copy()
-    periods_added = 0
+    merged = sorted(existing_periods, key=lambda period: period["start"])
     merge_context = None
-
     if all_prices is not None and config is not None and time is not None:
         merge_context = _build_raw_merge_context(all_prices, config, time=time)
+    periods_added = 0
 
-    for relaxed in new_relaxed_periods:
-        relaxed_start = relaxed["start"]
-        relaxed_end = relaxed["end"]
-
-        # Check if this period is duplicate (exact match within tolerance)
-        if _is_duplicate_period(relaxed, merged):
-            continue
-
-        # Check if this period would "swallow" an existing smaller period
-        # In that case, skip it - the smaller existing period is more homogeneous
-        if _would_swallow_existing(relaxed, merged):
-            continue
-
-        # Find periods that are adjacent or overlapping (should be merged)
-        periods_to_merge = _find_adjacent_or_overlapping(relaxed, merged)
-
-        if not periods_to_merge:
-            # No merge needed - add as new period
+    for relaxed in sorted(new_relaxed_periods, key=lambda period: period["start"]):
+        touching = _find_adjacent_or_overlapping(relaxed, merged)
+        if not touching:
             merged.append(relaxed)
+            merged.sort(key=lambda period: period["start"])
             periods_added += 1
             _LOGGER_DETAILS.debug(
                 "%sAdded new period %s-%s (no overlap/adjacency)",
                 INDENT_L1,
-                relaxed_start.strftime("%H:%M"),
-                relaxed_end.strftime("%H:%M"),
+                relaxed["start"].strftime("%H:%M"),
+                relaxed["end"].strftime("%H:%M"),
             )
             continue
-
-        # Quality Gate: Check if merging would create a period that's too heterogeneous
-        should_merge = check_merge_quality_gate([existing for _idx, existing in periods_to_merge], relaxed)
-
-        if not should_merge:
-            # Don't merge - add as separate period instead
-            merged.append(relaxed)
-            periods_added += 1
-            _LOGGER_DETAILS.debug(
-                "%sAdded new period %s-%s separately (merge blocked by CV gate)",
-                INDENT_L1,
-                relaxed_start.strftime("%H:%M"),
-                relaxed_end.strftime("%H:%M"),
-            )
+        if merge_context is None or config is None:
             continue
 
-        # Merge with all adjacent/overlapping periods
-        # Start with the new relaxed period
-        merged_period = relaxed.copy()
-
-        # Remove old periods (in reverse order to maintain indices)
-        for idx, existing in reversed(periods_to_merge):
-            merged_period = merge_adjacent_periods(existing, merged_period, merge_context=merge_context)
-            merged.pop(idx)
-
-        # Add the merged result
-        merged.append(merged_period)
-
-        # Count as added if we merged exactly one existing period
-        # (means we extended/merged, not replaced multiple)
-        if len(periods_to_merge) == 1:
-            periods_added += 1
-
-    # Sort all periods by start time
-    merged.sort(key=lambda p: p["start"])
+        for idx, period in touching:
+            merged[idx] = _extend_toward_candidate(
+                period,
+                relaxed,
+                merge_context,
+                left_limit=merged[idx - 1]["end"] if idx > 0 else None,
+                right_limit=merged[idx + 1]["start"] if idx + 1 < len(merged) else None,
+                reverse_sort=config.reverse_sort,
+            )
 
     return merged, periods_added

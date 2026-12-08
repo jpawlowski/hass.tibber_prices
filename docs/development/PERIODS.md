@@ -94,8 +94,11 @@ only**:
 3. At each flex level the original level filter is tried first, then `level_filter="any"`.
 4. The day stops as soon as it reaches its target.
 
-New periods are merged into the existing ones by `resolve_period_overlaps()` (`period_overlap.py`), which refuses a
-merge whose combined coefficient of variation would exceed `PERIOD_MAX_CV` (25 %).
+`resolve_period_overlaps()` (`period_overlap.py`) adds a relaxed candidate that neither overlaps nor touches an
+existing period as a period of its own. One that does only extends that period: outward from its edges, by intervals
+within `RELAXED_EXTENSION_REACH` (two relaxation steps of flex, on the interval's own day) of the period's mean, and one
+interval short of the next period. The rest of the candidate is dropped. A merged period takes the relaxation
+attributes of its part with more intervals.
 
 The optional shape extension (`extend_to_extreme`) never reaches into a neighbouring period: the earlier period takes
 the intervals between them. Periods it makes touch are merged under the same gate.
