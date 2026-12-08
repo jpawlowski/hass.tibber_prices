@@ -107,7 +107,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title="Home"
-      description="Custom integration for Home Assistant: plan your electricity use around Tibber prices">
+      description="Plan your electricity use around Tibber prices in Home Assistant">
       <HomepageHeader />
       <main>
         <HomepageFeatures />
