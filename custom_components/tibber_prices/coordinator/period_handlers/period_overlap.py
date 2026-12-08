@@ -525,6 +525,15 @@ def _extend_toward_candidate(
         end += duration
 
     added = (period["start"] - start + end - period["end"]) // duration
+    _LOGGER_DETAILS.debug(
+        "%sCandidate %s-%s extends %s-%s by %d interval(s) close to its mean",
+        INDENT_L2,
+        relaxed["start"].strftime("%H:%M"),
+        relaxed["end"].strftime("%H:%M"),
+        period["start"].strftime("%H:%M"),
+        period["end"].strftime("%H:%M"),
+        added,
+    )
     if not added:
         return period
     extension = {attr: relaxed[attr] for attr in RELAXATION_ATTRIBUTES if attr in relaxed}
@@ -559,6 +568,11 @@ def _find_adjacent_or_overlapping(relaxed: dict, existing_periods: list[dict]) -
             )
 
     return periods_to_merge
+
+
+def touches_any_period(period: dict, periods: list[dict]) -> bool:
+    """Return True when the period overlaps or touches one of the periods."""
+    return any(period["start"] <= other["end"] and period["end"] >= other["start"] for other in periods)
 
 
 def resolve_period_overlaps(

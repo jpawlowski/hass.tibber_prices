@@ -14,7 +14,7 @@ from custom_components.tibber_prices.utils.price import calculate_coefficient_of
 
 from .core import calculate_periods
 from .period_building import filter_superseded_periods
-from .period_overlap import recalculate_period_metadata, resolve_period_overlaps
+from .period_overlap import recalculate_period_metadata, resolve_period_overlaps, touches_any_period
 from .types import (
     INDENT_L0,
     INDENT_L1,
@@ -392,7 +392,13 @@ def _try_min_duration_fallback(
                     day_patterns_by_date=day_patterns_by_date,
                 )
 
-                day_periods = day_result.get("periods", [])
+                # Only a period of the day's own counts: one touching a neighbouring day's period
+                # would merely extend that period, and the day would stay without one.
+                day_periods = [
+                    period
+                    for period in day_result.get("periods", [])
+                    if not touches_any_period(period, existing_periods)
+                ]
                 if day_periods:
                     # Mark periods with fallback metadata
                     for period in day_periods:
@@ -441,7 +447,7 @@ def _try_min_duration_fallback(
 
         _LOGGER.info(
             "Min duration fallback complete: Added %d period(s), total now %d",
-            len(fallback_periods),
+            len(merged_periods) - len(existing_periods),
             len(merged_periods),
         )
 

@@ -1,13 +1,13 @@
 """Overlap resolution: relaxed candidates extend existing periods only by close-in-price intervals."""
 
 from datetime import datetime, timedelta
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
 from pytest_homeassistant.common import load_json_array_fixture
 
-from custom_components.tibber_prices.coordinator.period_handlers import TibberPricesPeriodConfig
+from custom_components.tibber_prices.coordinator.period_handlers import TibberPricesPeriodConfig, relaxation
 from custom_components.tibber_prices.coordinator.period_handlers.period_overlap import (
     merge_adjacent_periods,
     resolve_period_overlaps,
@@ -88,6 +88,21 @@ def _resolve(existing: list[dict], candidate: dict) -> list[dict]:
 def test_candidate_extends_the_period_however_it_is_cut(candidate: dict) -> None:
     """The period grows into the plateau and stops at the shoulder, whichever way the candidate overlaps."""
     periods = _resolve([_period(_at(17), _at(18))], candidate)
+
+    assert _spans(periods) == [("17:00", "19:45")]
+
+
+@pytest.mark.unit
+def test_best_price_candidate_extends_the_period_into_the_valley() -> None:
+    """For best price the reach lies above the period mean: the period grows over the valley and stops at its rim."""
+    valley = [price_data | {"total": 60.0 - price_data["total"]} for price_data in _plateau_day()]
+    periods = resolve_period_overlaps(
+        [_period(_at(17), _at(18))],
+        [_period(_at(17, 30), _at(20), **RELAXED)],
+        all_prices=valley,
+        config=CONFIG._replace(reverse_sort=False),
+        time=TIME,
+    )
 
     assert _spans(periods) == [("17:00", "19:45")]
 
@@ -216,3 +231,33 @@ def test_recorded_plateau_grows_by_relaxation() -> None:
 def test_recorded_period_keeps_its_baseline_character() -> None:
     """Regression for 2026-11-27 (#367): one interval added at 50 % flex no longer marks the whole period relaxed."""
     assert _recorded_peak_periods("2026-11-27") == [("07:15", "10:00", None)]
+
+
+NEXT_DAY_PERIOD = _period(_at(0) + timedelta(days=1), _at(1) + timedelta(days=1))
+TOUCHING_NEXT_DAY = _period(_at(23, 30), _at(0) + timedelta(days=1))
+OWN_PERIOD = _period(_at(10), _at(10, 30))
+
+
+def _duration_fallback(candidates: list[dict]) -> list[tuple[str, str]] | None:
+    prices = _plateau_day()
+    with patch.object(relaxation, "calculate_periods", return_value={"periods": candidates}):
+        result, _metadata = relaxation._try_min_duration_fallback(  # noqa: SLF001 - Fallback under test
+            config=CONFIG._replace(min_period_length=60),
+            existing_periods=[NEXT_DAY_PERIOD],
+            all_prices=prices,
+            prices_by_day={DAY.date(): prices},
+            time=TIME,
+        )
+    return _spans(result["periods"]) if result else None
+
+
+@pytest.mark.unit
+def test_duration_fallback_ignores_a_candidate_touching_the_next_day() -> None:
+    """A candidate that would only extend the neighbouring day's period leaves the empty day without one."""
+    assert _duration_fallback([TOUCHING_NEXT_DAY]) is None
+
+
+@pytest.mark.unit
+def test_duration_fallback_keeps_the_day_s_own_period() -> None:
+    """The empty day gets its own fallback period; the touching candidate is dropped."""
+    assert _duration_fallback([TOUCHING_NEXT_DAY, OWN_PERIOD]) == [("10:00", "10:30"), ("00:00", "01:00")]
