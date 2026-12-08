@@ -299,10 +299,6 @@ Open **Settings** → **Devices & Services** → **Tibber Prices & Planning** �
 
 ## 🔧 Troubleshooting
 
-### Reauthentication
-
-If your API token stops working, Home Assistant asks you to reauthenticate. Open the integration under **Settings** → **Devices & Services** and enter a new token.
-
 <details>
 <summary><strong>Enable debug logging</strong></summary>
 
@@ -317,12 +313,13 @@ logger:
 
 </details>
 
-<details>
-<summary><strong>Download diagnostics</strong></summary>
+### Reauthentication
+
+If your API token stops working, Home Assistant asks you to reauthenticate. Open the integration under **Settings** → **Devices & Services** and enter a new token.
+
+### Diagnostics
 
 For a bug report, attach the diagnostics file: **Settings** → **Devices & Services** → **Tibber Prices & Planning** → three-dot menu → **Download diagnostics**. Sensitive data is redacted.
-
-</details>
 
 ### More Help
 
