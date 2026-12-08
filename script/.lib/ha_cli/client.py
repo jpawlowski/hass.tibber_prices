@@ -9,9 +9,9 @@ import asyncio
 import json
 import os
 from typing import TYPE_CHECKING, Any, Self
-from urllib.parse import urlsplit
 
 import aiohttp
+from yarl import URL
 
 from .instance import CONFIG_DIR, develop_run, run_state
 
@@ -32,6 +32,10 @@ _UNREACHABLE_HINT = "Home Assistant is not reachable at {url} — start it with 
 _NO_TOKEN_HINT = (
     "no development token yet — restart Home Assistant with ./script/develop, which mints it; with HA_DEV_USER=0 "
     "complete the onboarding in the browser first"
+)
+_REMOTE_NEEDS_TOKEN_HINT = (
+    "{url} is not this machine, so the development token is not sent there — set HA_TOKEN to a long-lived access "
+    "token of that instance"
 )
 _BAD_TOKEN_HINT = (
     "the development token was rejected — rotate it with `script/ha token --rotate` (Home Assistant stopped)"
@@ -62,10 +66,6 @@ def default_url() -> str:
     return f"http://127.0.0.1:{port if isinstance(port, int) else DEFAULT_PORT}"
 
 
-def _is_local(url: str) -> bool:
-    return urlsplit(url).hostname in LOCAL_HOSTS
-
-
 def unreachable(url: str) -> HaError:
     """Explain a failed connection: script/develop only helps with an instance on this machine."""
     hint = _UNREACHABLE_HINT if _is_local(url) else _REMOTE_UNREACHABLE_HINT
@@ -83,10 +83,17 @@ def rejected_token(url: str) -> HaError:
     return HaError(hint.format(url=url), EXIT_AUTH)
 
 
-def read_token() -> str:
-    """Return the access token, preferring HA_TOKEN over the seeded file."""
+def _is_local(url: str) -> bool:
+    # yarl is what aiohttp connects with; another parser could disagree with it about the host.
+    return URL(url).host in LOCAL_HOSTS
+
+
+def read_token(url: str) -> str:
+    """Return HA_TOKEN, else the seeded token if url points at this machine."""
     if token := os.environ.get("HA_TOKEN"):
         return token.strip()
+    if not _is_local(url):
+        raise HaError(_REMOTE_NEEDS_TOKEN_HINT.format(url=url), EXIT_AUTH)
     if not TOKEN_FILE.is_file():
         raise HaError(_NO_TOKEN_HINT, EXIT_AUTH)
     token = TOKEN_FILE.read_text(encoding="utf-8").strip()
@@ -106,6 +113,14 @@ class HaClient:
         self._session: aiohttp.ClientSession | None = None
         self._ws: aiohttp.ClientWebSocketResponse | None = None
         self._ws_id = 0
+
+    @property
+    def uses_dev_token(self) -> bool:
+        """Whether requests carry the token seeded into this checkout's config/.storage.
+
+        Only an instance holding a copy of that storage accepts it.
+        """
+        return TOKEN_FILE.is_file() and self._token == TOKEN_FILE.read_text(encoding="utf-8").strip()
 
     async def __aenter__(self) -> Self:
         """Open the HTTP session.

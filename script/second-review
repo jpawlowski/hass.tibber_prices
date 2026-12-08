@@ -110,7 +110,11 @@ git log -p --no-merges "$base..$head" ${main[@]+"${main[@]}"} >"$export_dir/.sec
 
 report="$SCRATCH_DIR/second-review-${head:0:12}.md"
 log_header "Second review by $AGENT_NAME of ${base:0:12}..${head:0:12}" >&2
-agent_review "$export_dir" "$prompt" | tee "$report" || die "$AGENT_NAME did not finish the review; nothing in $report holds"
+if ! agent_review "$export_dir" "$prompt" | tee "$report"; then
+    # An empty report reads like a review that found nothing, so it must not outlive the run that failed.
+    [[ -s "$report" ]] || rm -f "$report"
+    die "$AGENT_NAME did not finish the review — its own output above says why; nothing in $report is a review"
+fi
 log_success "Findings saved to $report" >&2
 
 run_hook "second-review" "post"

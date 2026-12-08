@@ -10,6 +10,15 @@ import pytest
 ROOT = Path(__file__).parents[2]
 BRIEF_TEXT = "# Reviewer brief\n\nYou review a change to this repository.\n"
 
+# A codex stand-in whose last message is ANSWER, for the runs that care only about the answer's content.
+QUIET_CODEX = """#!/usr/bin/env bash
+[[ "$1" == login ]] && exit 0
+for arg in "$@"; do
+    case "$prev" in --output-last-message) printf '%s' "$ANSWER" >"$arg"; exit 0 ;; esac
+    prev="$arg"
+done
+"""
+
 # A codex stand-in: writes where it ran and the prompt's range line as its last message.
 CODEX = """#!/usr/bin/env bash
 [[ "$1" == login ]] && exit 0
@@ -52,7 +61,7 @@ def _run(repository: Path, tmp_path: Path, *args: str, **env: str) -> subprocess
     brief = tmp_path / "reviewer-brief.md"
     brief.write_text(BRIEF_TEXT, encoding="utf-8")
     stub = folder / "codex"
-    stub.write_text(CODEX, encoding="utf-8")
+    stub.write_text(env.pop("STUB", CODEX), encoding="utf-8")
     stub.chmod(0o755)
     environment = {
         **{key: value for key, value in os.environ.items() if key not in {"CLAUDECODE", "AI_AGENT", "AGENT_CLI"}},
@@ -107,3 +116,31 @@ def test_the_brief_is_required(repository: Path) -> None:
 
     assert result.returncode != 0
     assert "--brief is required" in result.stderr + result.stdout
+
+
+@pytest.mark.parametrize("answer", [pytest.param("", id="empty"), pytest.param("\n  \t\n", id="whitespace-only")])
+@pytest.mark.unit
+def test_a_review_without_content_leaves_no_report_behind(repository: Path, tmp_path: Path, answer: str) -> None:
+    """An empty report is indistinguishable from a clean review, so the run fails and the file does not survive."""
+    head = _git(repository, "rev-parse", "HEAD")
+
+    result = _run(repository, tmp_path, "--base", "HEAD~1", AGENT_CLI="codex", ANSWER=answer, STUB=QUIET_CODEX)
+
+    assert result.returncode != 0
+    assert "did not finish the review" in result.stderr
+    assert not (repository / ".agents" / "scratch" / f"second-review-{head[:12]}.md").exists()
+
+
+@pytest.mark.unit
+def test_a_short_review_is_saved_and_reported(repository: Path, tmp_path: Path) -> None:
+    """A clean review can be one line long; the content check must not turn that into a failure."""
+    head = _git(repository, "rev-parse", "HEAD")
+
+    result = _run(
+        repository, tmp_path, "--base", "HEAD~1", AGENT_CLI="codex", ANSWER="No findings.\n", STUB=QUIET_CODEX
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "No findings.\n"
+    report = repository / ".agents" / "scratch" / f"second-review-{head[:12]}.md"
+    assert report.read_text(encoding="utf-8") == "No findings.\n"

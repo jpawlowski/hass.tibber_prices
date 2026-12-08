@@ -13,16 +13,30 @@
 #
 # Set after agent_resolve:
 #   AGENT_NAME   the chosen CLI's name
-#   AGENT_BIN    the command that runs it
+#   AGENT_BIN    the absolute path that runs it
 
 AGENT_CLIS=(claude codex copilot opencode)
 
-# _agent_bin NAME: print the command for one CLI, or nothing when it is not installed.
+# _agent_path: print PATH with its absolute entries only. A relative or empty one is looked up from the current
+# directory, which for a review holds the code under review. Never prints an empty PATH, which means that directory.
+_agent_path() {
+    local entry entries=() kept=""
+    IFS=: read -r -a entries <<<"$PATH"
+    for entry in ${entries[@]+"${entries[@]}"}; do
+        if [[ "$entry" == /* ]]; then
+            kept="${kept:+$kept:}$entry"
+        fi
+    done
+    echo "${kept:-/usr/bin:/bin}"
+}
+
+# _agent_bin NAME: print the absolute path of one CLI, or nothing when it is not installed.
 _agent_bin() {
+    # The developer's own install in the caller's checkout, never in the export under review.
     if [[ "$1" == copilot && -x "$PWD/node_modules/.bin/copilot" ]]; then
         echo "$PWD/node_modules/.bin/copilot"
-    elif command -v "$1" >/dev/null 2>&1; then
-        echo "$1"
+    else
+        PATH="$(_agent_path)" type -P "$1" || true
     fi
 }
 
@@ -129,7 +143,7 @@ agent_resolve() {
         fi
         bin="$(_agent_bin "$AGENT_CLI")"
         if [[ -z "$bin" ]]; then
-            echo "AGENT_CLI=$AGENT_CLI, but $AGENT_CLI is not installed" >&2
+            echo "AGENT_CLI=$AGENT_CLI, but $AGENT_CLI is not installed (relative PATH entries do not count)" >&2
             return 1
         fi
         if [[ -z "$any" ]]; then
@@ -199,17 +213,31 @@ agent_resolve() {
 # session hooks. MODE "review" runs it in DIR with its agent instructions and lets it read, but run and write
 # nothing: no shell, since git and rg take options that write files or run commands, and for Claude Code none of the
 # project's settings or MCP servers, which would widen that. The caller writes the diff into a file in DIR, and
-# makes DIR no git checkout, so no session-start hook acts there.
+# makes DIR no git checkout, so no session-start hook acts there. The directory each mode cds into also goes on
+# MISE_IGNORED_CONFIG_PATHS, since a CLI installed as a mise shim loads its working directory's configs first.
+# The CLI inherits PATH from _agent_path, so its own lookups (`#!/usr/bin/env node`) find nothing there either.
+#
+# The answer is collected before any of it is printed, and an answer with nothing but whitespace in it fails instead:
+# a CLI that starts and says nothing leaves a report that reads exactly like a review that found nothing.
 _AGENT_CODEX_NO_SANDBOX='bwrap: .*(namespace|Operation not permitted)'
 _agent_codex_no_sandbox() {
     echo "Codex cannot start its read-only sandbox here (bubblewrap needs unprivileged user namespaces), so it could review nothing — pick another AGENT_CLI" >&2
 }
 
 _agent_run() {
-    local mode="$1" dir="$2" prompt_file work answer status=0
+    local mode="$1" dir="$2" prompt_file work answer path status=0
+    path="$(_agent_path)"
+    local -x PATH="$path"
     prompt_file="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"
     work="$(mktemp -d)"
+    answer="$work/answer.md"
     [[ "$mode" == prompt ]] && dir="$work"
+    dir="$(cd "$dir" && pwd)"
+    # A shim is a symlink to the mise binary, so it refuses a config at a path mise has never seen even with no mise
+    # on PATH. Ignoring rather than trusting also leaves an `[env] _.source` of the code under review unrun.
+    local -x MISE_IGNORED_CONFIG_PATHS="${MISE_IGNORED_CONFIG_PATHS:+$MISE_IGNORED_CONFIG_PATHS:}$dir"
+    # No ignore list covers the dotenv file mise's env_file setting loads, so a review switches the setting off.
+    [[ "$mode" == review ]] && local -x MISE_ENV_FILE=""
     set --
     if [[ -n "${AGENT_MODEL:-}" ]]; then
         set -- --model "$AGENT_MODEL"
@@ -222,10 +250,9 @@ _agent_run() {
         else
             set -- --tools "" "$@"
         fi
-        (cd "$dir" && "$AGENT_BIN" --print "$@") <"$prompt_file" || status=$?
+        (cd "$dir" && "$AGENT_BIN" --print "$@") <"$prompt_file" >"$answer" || status=$?
         ;;
     codex)
-        answer="$work/answer.md"
         if [[ $mode == review ]] && grep -qE "$_AGENT_CODEX_NO_SANDBOX" <<<"$("$AGENT_BIN" sandbox -- true 2>&1)"; then
             _agent_codex_no_sandbox
             rm -rf "$work"
@@ -240,24 +267,28 @@ _agent_run() {
             _agent_codex_no_sandbox
             status=1
         fi
-        if [[ $status -eq 0 ]]; then
-            cat "$answer"
-        fi
         ;;
     copilot)
         if [[ "$mode" == review ]]; then
             (cd "$dir" && "$AGENT_BIN" --silent --trust-folder --deny-tool='write' --deny-tool='shell' "$@") \
-                <"$prompt_file" || status=$?
+                <"$prompt_file" >"$answer" || status=$?
         else
             "$AGENT_BIN" --silent --no-custom-instructions --deny-tool='write' --deny-tool='shell' "$@" \
-                <"$prompt_file" || status=$?
+                <"$prompt_file" >"$answer" || status=$?
         fi
         ;;
     opencode)
         (cd "$dir" && "$AGENT_BIN" run --agent plan --archived "$@" --file "$prompt_file" \
-            "Follow the instructions in the attached file and reply with nothing else.") || status=$?
+            "Follow the instructions in the attached file and reply with nothing else.") >"$answer" || status=$?
         ;;
     esac
+    if [[ $status -eq 0 ]] && ! grep -q '[^[:space:]]' "$answer" 2>/dev/null; then
+        echo "$AGENT_NAME started but answered nothing — its own messages above say why; there is no answer to use" >&2
+        status=1
+    fi
+    if [[ $status -eq 0 ]]; then
+        cat "$answer"
+    fi
     rm -rf "$work"
     return "$status"
 }

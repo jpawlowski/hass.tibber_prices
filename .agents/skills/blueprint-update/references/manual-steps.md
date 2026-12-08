@@ -4,6 +4,75 @@ What an integration repository has to do by hand because template sync cannot do
 for the `skipped` list in `.agents/blueprint-update.json`, the date it entered the blueprint, and a check that passes
 once it is done. Run the check from the repository root.
 
+## `codeql-port-probe-alert` — 2026-12-08
+
+**Check:** `open="$(gh api --paginate 'repos/{owner}/{repo}/code-scanning/alerts?state=open&per_page=100' --jq '.[] | select(.rule.id == "py/bind-socket-all-network-interfaces" and .most_recent_instance.location.path == "script/.lib/dev_ports.py") | .number')" && test -z "$open"`
+
+CodeQL reports `script/.lib/dev_ports.py` for binding all network interfaces. This is a false positive: the bind only
+tests whether a port is taken, and no inline comment closes the alert. Ask the developer, then dismiss it as
+"false positive" under Security > Code scanning. A repository without code scanning records the step as skipped.
+
+## `sync-manual-steps-notice` — 2026-12-08
+
+**Check:** `test -f .github/workflows/template-sync-manual-steps.yml`
+
+A new workflow comments on each template sync pull request which of these steps are still open. It reaches a repository
+through the sync only with `TEMPLATE_SYNC_TARGET_PAT`; without one, copy it from the blueprint. It follows the sync
+workflow by name, so keep that name, or change it in both. `template-sync.yml` needs no change.
+
+## `readme-seals` — 2026-12-08
+
+**Check:** `grep -qs 'docs/blueprint/BUILT_ON.md' README.md`
+
+The blueprint offers two optional seals, [explained on its own page](https://github.com/jpawlowski/ha-integration-blueprint/blob/main/docs/blueprint/BUILT_ON.md).
+A new repository is asked by `initialize.sh`; an existing one is not, and the sync touches neither file. Ask the
+developer, and say that the seals are self-declared, load from the blueprint's repository and appear under every
+release's notes too. Add them only after a yes; otherwise record the step as skipped.
+
+1. Put this block under the title of `README.md`. The sentence is the developer's to change or drop; the seals stay
+   unchanged:
+
+   <!-- prettier-ignore -->
+   ```html
+   <!-- blueprint-origin:start -->
+   <!-- Optional: move or delete this block. If you keep the seals, leave them unchanged; the sentence is yours.
+        The release notes get them from .github/release-notes/footer.md. -->
+   <a href="https://github.com/jpawlowski/ha-integration-blueprint/blob/main/docs/blueprint/BUILT_ON.md#cared-for">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/cared-for-dark.svg">
+       <img src="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/cared-for-light.svg" alt="Cared for by a person" width="120" height="120" align="right">
+     </picture>
+   </a>
+   <a href="https://github.com/jpawlowski/ha-integration-blueprint/blob/main/docs/blueprint/BUILT_ON.md#built-to-last">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/built-to-last-dark.svg">
+       <img src="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/built-to-last-light.svg" alt="Built to last, HA Blueprint" width="120" height="120" align="right">
+     </picture>
+   </a>
+
+   AI tools help build this. Deciding what goes in and keeping it working still takes a person's time.
+   <!-- blueprint-origin:end -->
+   ```
+
+2. Unless `.github/release-notes/footer.md` shows the seals already, append this to it, after a blank line where the
+   file has text:
+
+   <!-- prettier-ignore -->
+   ```html
+   <a href="https://github.com/jpawlowski/ha-integration-blueprint/blob/main/docs/blueprint/BUILT_ON.md#built-to-last">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/built-to-last-dark.svg">
+       <img src="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/built-to-last-light.svg" alt="Built to last, HA Blueprint" width="96" height="96">
+     </picture>
+   </a>
+   <a href="https://github.com/jpawlowski/ha-integration-blueprint/blob/main/docs/blueprint/BUILT_ON.md#cared-for">
+     <picture>
+       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/cared-for-dark.svg">
+       <img src="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/cared-for-light.svg" alt="Cared for by a person" width="96" height="96">
+     </picture>
+   </a>
+   ```
+
 ## `side-by-side-instances` — 2026-12-08
 
 **Check:** `! grep -q 'debugpy\.\*5678' AGENTS.md && { ! grep -qs '^debugpy:' config/configuration.yaml || grep -qs 'HA_DEBUGPY_PORT' config/configuration.yaml; }`
@@ -48,15 +117,17 @@ installs HACS into its development instance from `script/hooks/setup/setup.post.
 
 ## `local-bootstrap-in-hook` — 2026-12-07
 
-**Check:** `! grep -q 'only reports a checkout that still' AGENTS.md`
+**Check:** `! grep -q 'only reports a checkout that still' AGENTS.md && ! grep -qsE 'reports a checkout that still|tells the agent when the checkout still needs' docs/development/AI_AGENTS.md docs/development/LOCAL_SETUP.md`
 
-On a developer's own machine the session-start hook now runs `script/setup/bootstrap` in the background for a
-checkout without a venv, such as each new worktree an agent opens, instead of only telling the agent to run it. The
-sync brings the hook; `AGENTS.md` is excluded from it:
+On a developer's own machine with mise or uv installed, the session-start hook now runs `script/setup/bootstrap` in
+the background for a checkout without a venv, such as each new worktree an agent opens, instead of only telling the
+agent to run it. The sync brings the hook; `AGENTS.md` and `docs/` are excluded from it:
 
 1. In `AGENTS.md` › _Outside the dev container_, replace the _On someone's own machine_ bullet with the blueprint's,
    which tells the agent to say the setup runs and to wait for `.local/bootstrap.status`; `script/blueprint-update`
    shows its wording.
+2. In `docs/development/AI_AGENTS.md` › _Session start_ and `docs/development/LOCAL_SETUP.md` › _With a coding agent_,
+   replace the text saying that such a checkout is only reported with the blueprint's.
 
 ## `blueprint-ha-floor` — 2026-12-06
 

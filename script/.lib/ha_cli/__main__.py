@@ -16,7 +16,7 @@ import asyncio
 import os
 import sys
 
-from . import commands, flows
+from . import commands, entries, flows
 from .client import EXIT_ERROR, EXIT_OK, HaClient, HaError, default_url, read_token
 
 DESCRIPTION = "Talk to the development Home Assistant instance."
@@ -24,6 +24,17 @@ EPILOG = (
     "Listings are scoped to this integration; pass --all to widen them.\n"
     "Set HA_URL and HA_TOKEN to target an instance other than the local one."
 )
+
+
+def _adder(subparsers):
+    """Return a function that registers one command on a group of subcommands."""
+
+    def add(name: str, handler, help_text: str) -> argparse.ArgumentParser:
+        child = subparsers.add_parser(name, help=help_text, description=help_text)
+        child.set_defaults(func=handler)
+        return child
+
+    return add
 
 
 def build_parser(domain: str) -> argparse.ArgumentParser:
@@ -40,10 +51,7 @@ def build_parser(domain: str) -> argparse.ArgumentParser:
     parser.add_argument("--domain", default=domain, help="integration domain to scope to")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    def add(name: str, handler, help_text: str) -> argparse.ArgumentParser:
-        child = sub.add_parser(name, help=help_text, description=help_text)
-        child.set_defaults(func=handler)
-        return child
+    add = _adder(sub)
 
     add("status", commands.cmd_status, "Show whether Home Assistant is up and what it runs")
 
@@ -61,11 +69,36 @@ def build_parser(domain: str) -> argparse.ArgumentParser:
     devices = add("devices", commands.cmd_devices, "List devices owned by this integration")
     devices.add_argument("--all", action="store_true", help="every device in the instance")
 
-    entries = add("entries", commands.cmd_entries, "Show config entry state and failure reason")
-    entries.add_argument("--all", action="store_true", help="every config entry in the instance")
+    entry_list = add("entries", commands.cmd_entries, "Show config entry state and failure reason")
+    entry_list.add_argument("--all", action="store_true", help="every config entry in the instance")
 
     reload_ = add("reload", commands.cmd_reload, "Reload a config entry instead of restarting")
     reload_.add_argument("entry_id", nargs="?", help="defaults to this integration's only entry")
+
+    real_instance_help = "delete although the target is not this checkout's development instance"
+
+    delete = add("delete", entries.cmd_delete, "Delete a config entry with its devices and entities")
+    delete.add_argument("entry_id", nargs="?", help="defaults to this integration's only entry")
+    delete.add_argument("--real-instance", action="store_true", help=real_instance_help)
+
+    disable = add("disable", entries.cmd_disable, "Disable a config entry, keeping its configuration")
+    disable.add_argument("entry_id", nargs="?", help="defaults to this integration's only entry")
+
+    enable = add("enable", entries.cmd_enable, "Enable a disabled config entry")
+    enable.add_argument("entry_id", nargs="?", help="defaults to this integration's only entry")
+
+    subentries = sub.add_parser("subentries", help="List and delete config subentries")
+    subentries_sub = subentries.add_subparsers(dest="subentries_command", required=True)
+
+    add_subentries = _adder(subentries_sub)
+
+    subentry_list = add_subentries("list", entries.cmd_subentries_list, "List the subentries of a config entry")
+    subentry_list.add_argument("entry_id", nargs="?", help="defaults to this integration's only entry")
+
+    subentry_delete = add_subentries("delete", entries.cmd_subentries_delete, "Delete one subentry")
+    subentry_delete.add_argument("subentry_id")
+    subentry_delete.add_argument("--entry", help="config entry id, defaults to this integration's only entry")
+    subentry_delete.add_argument("--real-instance", action="store_true", help=real_instance_help)
 
     diagnostics = add("diagnostics", commands.cmd_diagnostics, "Download config entry or device diagnostics")
     diagnostics.add_argument("entry_id", nargs="?", help="defaults to this integration's only entry")
@@ -105,13 +138,10 @@ def build_parser(domain: str) -> argparse.ArgumentParser:
     token.add_argument("--rotate", action="store_true", help="mint a new token (Home Assistant must be stopped)")
     token.add_argument("--revoke", action="store_true", help="revoke the token (Home Assistant must be stopped)")
 
-    flow = sub.add_parser("flow", help="Drive config, options, and reconfigure flows")
+    flow = sub.add_parser("flow", help="Drive config, options, reconfigure, and subentry flows")
     flow_sub = flow.add_subparsers(dest="flow_command", required=True)
 
-    def add_flow(name: str, handler, help_text: str) -> argparse.ArgumentParser:
-        child = flow_sub.add_parser(name, help=help_text, description=help_text)
-        child.set_defaults(func=handler)
-        return child
+    add_flow = _adder(flow_sub)
 
     flow_handlers = add_flow("handlers", flows.cmd_flow_handlers, "List integrations that offer a config flow")
     flow_handlers.add_argument("--all", action="store_true", help="every handler in the instance")
@@ -127,6 +157,11 @@ def build_parser(domain: str) -> argparse.ArgumentParser:
 
     flow_options = add_flow("options", flows.cmd_flow_options, "Start an options flow")
     flow_options.add_argument("entry_id", nargs="?", help="defaults to this integration's only entry")
+
+    flow_subentry = add_flow("subentry", flows.cmd_flow_subentry, "Start a flow that adds or reconfigures a subentry")
+    flow_subentry.add_argument("subentry_type", nargs="?", help="defaults to the entry's only subentry type")
+    flow_subentry.add_argument("--entry", help="config entry id, defaults to this integration's only entry")
+    flow_subentry.add_argument("--reconfigure", metavar="SUBENTRY_ID", help="reconfigure an existing subentry")
 
     flow_show = add_flow("show", flows.cmd_flow_show, "Show the current step of a running flow")
     flow_show.add_argument("flow_id")
@@ -145,7 +180,8 @@ def build_parser(domain: str) -> argparse.ArgumentParser:
 
 async def dispatch(args: argparse.Namespace) -> int:
     """Open a client and run the selected command."""
-    async with HaClient(args.url, read_token(), args.timeout) as client:
+    token = "" if args.func is commands.cmd_token else read_token(args.url)
+    async with HaClient(args.url, token, args.timeout) as client:
         return await args.func(client, args)
 
 

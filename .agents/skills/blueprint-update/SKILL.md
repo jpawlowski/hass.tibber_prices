@@ -28,9 +28,9 @@ still has `initialize.sh`, there is nothing to update from — `script/blueprint
 
 1. **Merge the open template sync pull request first**, after reviewing it as usual. It brings this skill, the
    manual-steps list and `script/blueprint-update` up to date; working from an older copy misses the newest steps.
-2. **Go through the manual steps.** For each entry in [`references/manual-steps.md`](references/manual-steps.md), run
-   its check. A step whose check passes is done, and so is one listed under `skipped` in
-   `.agents/blueprint-update.json`. Present the remaining ones to the developer one at a time — what it does and why,
+2. **Go through the manual steps.** `script/manual-steps` runs the check of each entry in
+   [`references/manual-steps.md`](references/manual-steps.md) and names the open ones. A step whose check passes is
+   done, and so is one listed under `skipped` in `.agents/blueprint-update.json`. Present the remaining ones to the developer one at a time — what it does and why,
    in their words rather than the blueprint's — and apply what they accept. A step they decline goes into `skipped`
    with its id, so the next run does not ask again.
 3. **Review the watched files.** `script/blueprint-update` prints, per file, what the blueprint changed since the

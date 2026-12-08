@@ -266,14 +266,14 @@ Changes require **Dev Containers: Rebuild Container**. These files are not visib
 Scripts under `script/` read the **process** environment and do not source these files. Variables that steer them are
 therefore set in a hook — `script/hooks/develop.pre.sh` for anything `script/develop` runs:
 
-| Variable            | Default                | Effect                                              |
-| ------------------- | ---------------------- | --------------------------------------------------- |
-| `HA_DEV_TOKEN`      | `1`                    | `0` skips minting the `script/ha` token entirely    |
-| `HA_DEV_TOKEN_DAYS` | `30`                   | token lifetime; it rotates once under 7 days remain |
-| `HA_PORT`           | `8123`, else next free | exactly this HTTP port, or the start fails          |
-| `HA_DEBUGPY_PORT`   | `5678`, else next free | the same for debugpy                                |
-| `HA_URL`            | the recorded port      | which instance `script/ha` talks to                 |
-| `HA_TOKEN`          | the seeded token file  | authenticate `script/ha` as someone else            |
+| Variable            | Default                              | Effect                                              |
+| ------------------- | ------------------------------------ | --------------------------------------------------- |
+| `HA_DEV_TOKEN`      | `1`                                  | `0` skips minting the `script/ha` token entirely    |
+| `HA_DEV_TOKEN_DAYS` | `30`                                 | token lifetime; it rotates once under 7 days remain |
+| `HA_PORT`           | `8123`, else next free               | exactly this HTTP port, or the start fails          |
+| `HA_DEBUGPY_PORT`   | `5678`, else next free               | the same for debugpy                                |
+| `HA_URL`            | the recorded port                    | which instance `script/ha` talks to                 |
+| `HA_TOKEN`          | the seeded token file, loopback only | authenticate `script/ha` as someone else            |
 
 ## Template sync
 
@@ -294,6 +294,8 @@ Review before merging.
   step of `template-sync.yml`, and listed in `.templatesyncignore` — the same copy-by-hand caveat applies.
 - Changes the sync cannot deliver — to excluded files such as `AGENTS.md`, or steps a repository has to take itself —
   are carried over with [`blueprint-update`](../blueprint-update/SKILL.md) and `script/blueprint-update`.
+- `template-sync-manual-steps.yml` comments on the sync pull request which manual steps are open;
+  `script/manual-steps` names them locally.
 
 Background, recovery procedures, and the default exclusion list are in
 [`docs/development/CUSTOMIZATION.md`](../../../docs/development/CUSTOMIZATION.md).

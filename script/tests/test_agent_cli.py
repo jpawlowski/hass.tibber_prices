@@ -8,7 +8,8 @@ import pytest
 
 LIB = Path(__file__).parents[1] / ".lib" / "agent_cli.sh"
 
-# Answers the sign-in checks from STUB_SIGNED_IN, echoes every other call and its stdin.
+# Answers the sign-in checks from STUB_SIGNED_IN, echoes every other call, what it was told about mise's configs and
+# dotenv file, and its stdin.
 STUB = """#!/usr/bin/env bash
 name="$(basename "$0")"
 signed_in=0
@@ -20,6 +21,8 @@ case "$name $1 $2" in
 esac
 echo "$name $*"
 echo "cwd: $PWD"
+echo "mise ignores: ${MISE_IGNORED_CONFIG_PATHS-}"
+echo "mise env file: ${MISE_ENV_FILE-unset}"
 for arg in "$@"; do
     case "$prev" in --output-last-message) echo "codex answer" >"$arg" ;; esac
     prev="$arg"
@@ -42,6 +45,14 @@ def _bin(tmp_path: Path, *names: str) -> Path:
         stub.write_text(STUB, encoding="utf-8")
         stub.chmod(0o755)
     return folder
+
+
+def _ignored(result: subprocess.CompletedProcess[str]) -> str:
+    return result.stdout.split("mise ignores: ")[1].splitlines()[0]
+
+
+def _cwd(result: subprocess.CompletedProcess[str]) -> str:
+    return result.stdout.split("cwd: ")[1].splitlines()[0]
 
 
 def _run(tmp_path: Path, folder: Path, script: str, **env: str) -> subprocess.CompletedProcess[str]:
@@ -362,3 +373,228 @@ def test_a_codex_prompt_needs_no_sandbox(tmp_path: Path) -> None:
     result = _blocked_codex(tmp_path, "agent_prompt prompt.md")
 
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.unit
+def test_a_review_tells_mise_to_ignore_the_directory_it_reviews(tmp_path: Path) -> None:
+    """A CLI installed as a mise shim refuses an unknown config, so the reviewed directory's are ignored."""
+    folder = _bin(tmp_path, "claude")
+    (tmp_path / "repo").mkdir()
+
+    result = _run(tmp_path, folder, "agent_resolve && agent_review repo prompt.md", STUB_SIGNED_IN="claude")
+
+    assert result.returncode == 0, result.stderr
+    assert _ignored(result) == str(tmp_path / "repo")
+
+
+@pytest.mark.unit
+def test_a_prompt_ignores_the_work_directory_only_it_knows(tmp_path: Path) -> None:
+    """The prompt's directory is made in here and never returned, so no caller could name it."""
+    folder = _bin(tmp_path, "claude")
+
+    result = _run(tmp_path, folder, "agent_resolve && agent_prompt prompt.md", STUB_SIGNED_IN="claude")
+
+    assert result.returncode == 0, result.stderr
+    assert _ignored(result) == _cwd(result)
+    assert _ignored(result) != str(tmp_path)
+
+
+@pytest.mark.unit
+def test_an_ignore_list_the_developer_set_is_kept(tmp_path: Path) -> None:
+    """The directory is appended to what the environment already ignores, never put in its place."""
+    folder = _bin(tmp_path, "claude")
+    (tmp_path / "repo").mkdir()
+
+    result = _run(
+        tmp_path,
+        folder,
+        "agent_resolve && agent_review repo prompt.md",
+        STUB_SIGNED_IN="claude",
+        MISE_IGNORED_CONFIG_PATHS="/opt/elsewhere",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert _ignored(result) == f"/opt/elsewhere:{tmp_path / 'repo'}"
+
+
+@pytest.mark.unit
+def test_the_directory_is_ignored_with_no_mise_on_path(tmp_path: Path) -> None:
+    """A shim is a symlink to the mise binary, so it refuses an unknown config with no mise on PATH to find."""
+    folder = _bin(tmp_path, "claude")
+    (tmp_path / "repo").mkdir()
+    assert not shutil.which("mise", path=f"{folder}:/usr/bin:/bin")
+
+    result = _run(tmp_path, folder, "agent_resolve && agent_review repo prompt.md", STUB_SIGNED_IN="claude")
+
+    assert result.returncode == 0, result.stderr
+    assert _ignored(result) == str(tmp_path / "repo")
+
+
+@pytest.mark.unit
+def test_the_ignore_list_does_not_outlive_the_call(tmp_path: Path) -> None:
+    """It belongs to the CLI's invocation, so it reaches no later command and does not grow over two calls."""
+    folder = _bin(tmp_path, "claude")
+    (tmp_path / "repo").mkdir()
+
+    result = _run(
+        tmp_path,
+        folder,
+        "agent_resolve && agent_review repo prompt.md && agent_review repo prompt.md"
+        ' && echo "after: ${MISE_IGNORED_CONFIG_PATHS-unset}"',
+        STUB_SIGNED_IN="claude",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count(f"mise ignores: {tmp_path / 'repo'}\n") == 2
+    assert "after: unset" in result.stdout
+
+
+# Signed in to every CLI, and its whole answer is ANSWER: a CLI that starts and may answer nothing.
+QUIET = """#!/usr/bin/env bash
+case "$1 $2" in
+"login status") exit 0 ;;
+"auth list") echo "anthropic oauth"; exit 0 ;;
+"auth status") echo '{"loggedIn": true}'; exit 0 ;;
+esac
+[[ $1 == sandbox ]] && exit 0
+for arg in "$@"; do
+    case "$prev" in --output-last-message) printf '%s' "$ANSWER" >"$arg"; exit 0 ;; esac
+    prev="$arg"
+done
+printf '%s' "$ANSWER"
+"""
+
+
+def _quiet(tmp_path: Path, cli: str, answer: str, script: str) -> subprocess.CompletedProcess[str]:
+    """Run script with a CLI whose whole answer is answer, and a folder to review."""
+    folder = _bin(tmp_path)
+    (folder / cli).write_text(QUIET, encoding="utf-8")
+    (folder / cli).chmod(0o755)
+    (tmp_path / "export").mkdir(exist_ok=True)
+    return _run(tmp_path, folder, f"agent_resolve && {script}", AGENT_CLI=cli, ANSWER=answer)
+
+
+@pytest.mark.parametrize("cli", ["claude", "codex", "copilot", "opencode"])
+@pytest.mark.parametrize("answer", [pytest.param("", id="empty"), pytest.param("\n  \t\n", id="whitespace-only")])
+@pytest.mark.unit
+def test_an_answer_with_no_content_fails_the_run(tmp_path: Path, cli: str, answer: str) -> None:
+    """A report holding nothing reads like a review that found nothing, so the CLI's silence has to fail."""
+    result = _quiet(tmp_path, cli, answer, "agent_review export prompt.md")
+
+    assert result.returncode != 0
+    assert f"{cli} started but answered nothing" in result.stderr
+    assert result.stdout == ""
+
+
+@pytest.mark.parametrize("cli", ["claude", "codex", "copilot", "opencode"])
+@pytest.mark.unit
+def test_a_short_answer_still_passes(tmp_path: Path, cli: str) -> None:
+    """A clean review says no more than "No findings.", so no length threshold may reject it."""
+    result = _quiet(tmp_path, cli, "No findings.\n", "agent_review export prompt.md")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "No findings.\n"
+
+
+@pytest.mark.unit
+def test_a_prompt_with_no_answer_fails_too(tmp_path: Path) -> None:
+    """Release notes come from agent_prompt, where an empty answer would silently blank them."""
+    result = _quiet(tmp_path, "claude", "", "agent_prompt prompt.md")
+
+    assert result.returncode != 0
+    assert "claude started but answered nothing" in result.stderr
+
+
+@pytest.mark.unit
+def test_a_review_switches_mise_env_file_off_for_its_call_only(tmp_path: Path) -> None:
+    """The reviewed head's dotenv file would reach a shimmed CLI, so a review overrides the developer's env_file."""
+    folder = _bin(tmp_path, "claude")
+    (tmp_path / "repo").mkdir()
+
+    result = _run(
+        tmp_path,
+        folder,
+        'agent_resolve && agent_review repo prompt.md && echo "after: $MISE_ENV_FILE"',
+        STUB_SIGNED_IN="claude",
+        MISE_ENV_FILE=".env",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "mise env file: \n" in result.stdout
+    assert "after: .env\n" in result.stdout
+
+
+def _plant(folder: Path, name: str) -> None:
+    """Put an executable in the reviewed directory that says it ran, as a branch under review could."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_text("#!/bin/sh\necho PLANTED\n", encoding="utf-8")
+    (folder / name).chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    ("entry", "planted_in"),
+    [
+        pytest.param(".", ".", id="dot"),
+        pytest.param("", ".", id="empty"),
+        pytest.param("node_modules/.bin", "node_modules/.bin", id="relative-folder"),
+    ],
+)
+@pytest.mark.parametrize(
+    "planted",
+    [
+        pytest.param("claude", id="as-the-cli"),
+        pytest.param("bash", id="as-the-interpreter-of-the-cli"),
+    ],
+)
+@pytest.mark.unit
+def test_a_review_runs_nothing_from_the_directory_it_reviews(
+    tmp_path: Path, entry: str, planted_in: str, planted: str
+) -> None:
+    """A relative PATH entry is looked up where the CLI starts, so neither it nor the CLI's own lookups keep one."""
+    folder = _bin(tmp_path, "claude")
+    _plant(tmp_path / "repo" / planted_in, planted)
+
+    result = _run(
+        tmp_path,
+        folder,
+        "agent_resolve && agent_review repo prompt.md",
+        PATH=f"{entry}:{folder}:/usr/bin:/bin",
+        STUB_SIGNED_IN="claude",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "PLANTED" not in result.stdout
+    assert result.stdout.startswith("claude --print")
+
+
+@pytest.mark.unit
+def test_a_cli_reachable_only_through_a_relative_entry_is_not_installed(tmp_path: Path) -> None:
+    """The caller's directory is a checkout too, so a relative entry finds no CLI there either."""
+    folder = _bin(tmp_path)
+    _plant(tmp_path / "node_modules" / ".bin", "claude")
+
+    result = _run(
+        tmp_path, folder, "agent_resolve --any", PATH=f"node_modules/.bin:{folder}:/usr/bin:/bin", AGENT_CLI="claude"
+    )
+
+    assert result.returncode == 1
+    assert "claude is not installed" in result.stderr
+
+
+@pytest.mark.unit
+def test_the_chosen_cli_is_an_absolute_path_and_path_stays_the_callers(tmp_path: Path) -> None:
+    """AGENT_BIN names one file wherever it is run from, and the trimmed PATH ends with the call."""
+    folder = _bin(tmp_path, "claude")
+    (tmp_path / "repo").mkdir()
+    path = f".:{folder}:/usr/bin:/bin"
+
+    result = _run(
+        tmp_path,
+        folder,
+        'agent_resolve && agent_review repo prompt.md >/dev/null && echo "$AGENT_BIN" && echo "$PATH"',
+        PATH=path,
+        STUB_SIGNED_IN="claude",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [str(folder / "claude"), path]
