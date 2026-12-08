@@ -41,6 +41,13 @@ period calculation. The design and every filter in detail: [`PERIODS.md`](../../
 - **Gap tolerance covers flex too: an interval at most one `RELAXATION_FLEX_INCREMENT` outside flex that still meets
   min_distance is a gap, counted against `gap_count` together with level gaps.** Without it a single interval just below the threshold splits a period, and
   relaxation counts the halves as the periods it was asked for.
+- **A relaxed candidate that overlaps, touches or contains a period only extends it, by intervals within
+  `RELAXED_EXTENSION_REACH` of the period's mean and one interval short of the next period; never merge the candidate
+  whole or drop it for containing the period.** Either way the result depended on how the candidates were cut.
+  Source: docs/development/decisions/20261208-relaxation-extends-periods-by-price.md
+- **A merged period takes the relaxation attributes of its larger part (`_apply_relaxation_of_larger_part()`), never
+  the newer part's.** Otherwise one interval added at 50 % flex marks a period found at the configured flex relaxed.
+  Source: docs/development/decisions/20261208-relaxation-extends-periods-by-price.md
 - **Stop the shape extension at the neighbouring period (`left_limit`, `right_limit`).** Extended on its own, each
   period grows into the next, and overlapping periods count twice towards `min_periods`.
 - **Judge each interval against its own day's reference (`ref_date = date_key`), not the period's start day.** A

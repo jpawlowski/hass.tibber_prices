@@ -310,7 +310,8 @@ flowchart LR
 - Each day is evaluated independently — a day that already has enough periods is skipped
 - On **flat days** (price variation < 10%), the target is automatically reduced to 1 period
 - Hard limit: flex never exceeds 50%
-- The `relaxation_active` and `relaxation_level` attributes show if and how relaxation was applied
+- A period found next to or over an existing period does not replace it: the existing period only grows by the neighboring intervals priced close to its own average
+- The `relaxation_active` and `relaxation_level` attributes show if and how relaxation was applied; for a period that grew, they describe the larger part of it
 
 **See [Relaxation Guide](period-relaxation.md)** for a deep dive.
 
