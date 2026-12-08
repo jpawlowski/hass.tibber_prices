@@ -22,7 +22,7 @@
 
     <!-- Centered content group -->
     <g transform="translate(640, 320)">
-        <!-- Custom Integration Logo (scaled larger for social preview) -->
+        <!-- Integration logo (scaled larger for social preview) -->
         <g transform="translate(-380, -100) scale(0.8)">
             <!-- Lightning bolt -->
             <path d="M 100 20 L 70 90 L 100 85 L 80 150 L 140 80 L 110 85 Z"
@@ -56,7 +56,7 @@
               font-size="32"
               font-weight="normal"
               fill="#666666"
-              text-anchor="middle">Custom Integration for Home Assistant</text>
+              text-anchor="middle">for Home Assistant</text>
 
         <!-- Divider line -->
         <line x1="-200" y1="60" x2="200" y2="60"

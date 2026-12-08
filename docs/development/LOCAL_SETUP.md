@@ -5,9 +5,9 @@ cloud sessions of coding agents, with the same tool versions, because `mise.toml
 
 ## On your own machine
 
-**You need** git, bash, Node.js (any current LTS) and [mise](https://mise.jdx.dev/getting-started.html). The scripts
-are written for Linux and macOS; on Windows, work inside WSL2. Without mise the scripts fall back to whatever tools are on your `PATH`, which
-works as long as their versions happen to fit.
+**You need** git, bash 4.4 or newer, Node.js (any current LTS) and [mise](https://mise.jdx.dev/getting-started.html). The scripts
+are written for Linux and macOS; on Windows, work inside WSL2. Without mise you need at least [uv](https://docs.astral.sh/uv/); the scripts then fall
+back to whatever other tools are on your `PATH`, which works as long as their versions happen to fit.
 
 ```bash
 script/setup/bootstrap   # mise's tools, a venv with Home Assistant and the test dependencies, the git hooks
@@ -42,8 +42,8 @@ When a session starts, `.agents/hooks/session-start.sh` prepares the checkout â€
 background and reports in `.local/<script>.status` and `.local/<script>.log`.
 
 - **On your machine** it checks the pinned tools, updates the agent plugins in the background after a pull that moved
-  their pin or a new release under their major tag, and tells the agent when the checkout still needs
-  `script/setup/bootstrap`. It never installs mise there.
+  their pin or a new release under their major tag, and runs `script/setup/bootstrap` in the background for a
+  checkout without a venv. It never installs mise there.
 - **In a Claude Code cloud session** it first installs the agent plugins, which takes seconds, then runs
   `script/setup/bootstrap` in the background. Nothing has to be configured in the cloud environment; wait for
   `.local/bootstrap.status` to read `done` before running tests.

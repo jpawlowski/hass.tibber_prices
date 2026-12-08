@@ -2,8 +2,7 @@ blueprint:
   name: "Tibber Prices: Dishwasher (Smart Plug)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
-    (custom integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
 
     Automatically run your dishwasher at the cheapest electricity price
     overnight using a smart plug.

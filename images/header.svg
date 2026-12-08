@@ -2,7 +2,7 @@
     <!-- Background -->
     <rect width="600" height="100" fill="transparent"/>
 
-    <!-- Custom Integration Logo (left side) -->
+    <!-- Integration logo (left side) -->
     <defs>
         <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" style="stop-color:#00D4FF;stop-opacity:1" />
@@ -42,11 +42,11 @@
               font-weight="700"
               fill="#777777">Tibber Prices</text>
 
-        <text x="90" y="65"
+        <text x="90" y="72"
               font-family="Arial, sans-serif"
-              font-size="12"
-              font-weight="normal"
-              fill="#777777">Custom Integration</text>
+              font-size="24"
+              font-weight="700"
+              fill="#777777">&amp; Planning</text>
 
         <!-- Vertical Divider -->
         <line x1="270" y1="25" x2="270" y2="75"

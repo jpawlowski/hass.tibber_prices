@@ -1,103 +1,62 @@
-# Tibber Prices & Planning – Custom Integration for Home Assistant
+# Tibber Prices & Planning
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/images/header.svg" alt="Tibber Prices & Planning" width="600">
 </div>
+
+<!-- blueprint-origin:start -->
+<!-- Optional: move or delete this block. If you keep the seals, leave them unchanged; the sentence is yours.
+     The release notes get them from .github/release-notes/footer.md. -->
+<a href="https://github.com/jpawlowski/ha-integration-blueprint/blob/main/docs/blueprint/BUILT_ON.md#cared-for">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/cared-for-dark.svg">
+    <img src="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/cared-for-light.svg" alt="Cared for by a person" width="120" height="120" align="right">
+  </picture>
+</a>
+<a href="https://github.com/jpawlowski/ha-integration-blueprint/blob/main/docs/blueprint/BUILT_ON.md#built-to-last">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/built-to-last-dark.svg">
+    <img src="https://raw.githubusercontent.com/jpawlowski/ha-integration-blueprint/main/docs/blueprint/assets/built-to-last-light.svg" alt="Built to last, HA Blueprint" width="120" height="120" align="right">
+  </picture>
+</a>
+
+AI tools help build this. Deciding what goes in and keeping it working still takes a person's time.
+<!-- blueprint-origin:end -->
 
 <!-- ha-marketplace:exclude-start -->
 
 [![GitHub Release][releases-shield]][releases]
 [![GitHub Activity][commits-shield]][commits]
 [![License][license-shield]](LICENSE)
+
 [![Project Maintenance][maintenance-shield]][user_profile]
+[![Checks][checks-shield]][checks]
 
 <a href="https://www.buymeacoffee.com/jpawlowski" target="_blank"><img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/images/bmc-button.svg" alt="Buy Me A Coffee" height="41" width="174"></a>
 
 <!-- ha-marketplace:exclude-end -->
 
+<!-- ha-marketplace:exclude-start -->
+
+**✨ Develop in the cloud:** Want to contribute or customize this integration? Open it directly in GitHub Codespaces - no local setup required!
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/jpawlowski/hass.tibber_prices?quickstart=1)
+
+<!-- ha-marketplace:exclude-end -->
+
 > **⚠️ Not affiliated with Tibber**
-> This is an independent, community-maintained custom integration for Home Assistant. It is **not** an official Tibber product and is **not** affiliated with or endorsed by Tibber AS.
+> This is an independent, community-maintained integration for Home Assistant. It is **not** an official Tibber product and is **not** affiliated with or endorsed by Tibber AS.
 
 **Plan your electricity use around Tibber's quarter-hourly prices.** 100+ sensors with price levels and ratings, best and peak price periods, forecasts, trends and volatility, plus scheduling actions, ready-made blueprints and dashboard cards of its own – all from one integration.
 
-## 📖 Documentation
+📚 **[Documentation](https://jpawlowski.github.io/hass.tibber_prices/user/)** · [Installation](https://jpawlowski.github.io/hass.tibber_prices/user/installation) · [Sensor Reference](https://jpawlowski.github.io/hass.tibber_prices/user/sensor-reference) · [Dashboard Cards](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards) · [Automations](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples) · [FAQ](https://jpawlowski.github.io/hass.tibber_prices/user/faq) · [Changelog](https://github.com/jpawlowski/hass.tibber_prices/releases)
 
-**[📚 Complete Documentation](https://jpawlowski.github.io/hass.tibber_prices/)** — Installation, guides, examples, and full sensor reference:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/dashboard-overview-dark.jpg">
+  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/dashboard-overview.jpg" width="800" alt="Dashboard with the now card as a gauge, today and tomorrow, the coming hours and parts of the day, and the price chart below">
+</picture>
 
-- **[👤 User Documentation](https://jpawlowski.github.io/hass.tibber_prices/user/)** — Setup, sensors, automations, dashboards
-- **[🔧 Developer Documentation](https://github.com/jpawlowski/hass.tibber_prices/tree/main/docs/development)** — Architecture, contributing, development
-
-**Quick Links:**
-[Installation](https://jpawlowski.github.io/hass.tibber_prices/user/installation) · [Sensor Reference](https://jpawlowski.github.io/hass.tibber_prices/user/sensor-reference) · [Dashboard Cards](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards) · [Automations](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples) · [FAQ](https://jpawlowski.github.io/hass.tibber_prices/user/faq) · [Changelog](https://github.com/jpawlowski/hass.tibber_prices/releases)
-
-## ✨ Why This Integration?
-
-Most Tibber integrations give you a single price sensor. This one gives you a **complete energy optimization toolkit**:
-
-### 🔮 Know What's Coming
-
-- **Quarter-hourly precision** — 15-minute interval prices, not just hourly averages
-- **Price forecasts** — See average prices for the next 1h, 2h, 3h, ... up to 12h ahead
-- **Trend analysis** — Know if prices are rising, falling, or stable — and when the next trend change happens
-- **Price trajectory** — Detect turning points before they happen (first-half vs second-half window comparison)
-- **Price outlook** — Instantly see if the next hours will be cheaper or more expensive than now
-
-### ⚡ Automate Smartly
-
-- **Best Price & Peak Price Periods** — Intelligent binary sensors that detect the cheapest and most expensive periods of the day, with configurable flexibility, relaxation strategies, and gap tolerance ([how it works](https://jpawlowski.github.io/hass.tibber_prices/user/period-calculation))
-- **Period timing sensors** — Duration, end time, remaining minutes, progress percentage, and countdown to next period — everything you need for advanced automations
-- **Runtime configuration** — Adjust period detection parameters on the fly via switches and number entities, without restarting — perfect for automations that adapt to your schedule
-- **5-level price classification** — VERY_CHEAP, CHEAP, NORMAL, EXPENSIVE, VERY_EXPENSIVE from Tibber's API
-- **3-level price ratings** — LOW, NORMAL, HIGH based on 24h trailing average comparison
-
-### 📊 Visualize Beautifully
-
-- **Dashboard cards of its own** — Nothing to install, a visual editor, and you only pick your home: the **Forecast Card** shows the price now, the coming hours, the parts of the day and today and tomorrow like a weather forecast, with details on every tap; the **Now Card** puts the price now on today's scale as a tile, a gauge or a 12-hour clock; the **Chart Card** draws the price curve, read by sliding a cursor across it. They open each other in windows ([see the cards](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards))
-- **Dynamic icons & colors** — Every sensor adapts its icon and color to the current price state — cheap prices glow green, expensive ones turn red ([icon guide](https://jpawlowski.github.io/hass.tibber_prices/user/dynamic-icons))
-- **Chart data export** — Flexible data API with filtering, resolution control, and multiple output formats for any visualization card
-
-### 📈 Understand Your Market
-
-- **Volatility analysis** — Know if today's prices are stable or wild (low/moderate/high/very_high)
-- **Daily & rolling statistics** — Min, max, average, median for today, tomorrow, trailing 24h, and leading 24h
-- **Energy & tax breakdown** — See spot price vs. tax components as sensor attributes
-- **Multi-currency support** — EUR, NOK, SEK, DKK, USD, GBP with configurable base/subunit display (€ vs ct, kr vs øre)
-- **Time-travel views** — Add a second device showing the same home as it was 7 days ago, or on the same date last year. Its clock runs at normal speed, so you can rehearse an automation against a day you already know the outcome of — including the moment tomorrow's prices originally appeared ([guide](https://jpawlowski.github.io/hass.tibber_prices/user/time-travel))
-
-### 🛡️ Built for Reliability
-
-- **Intelligent caching** — Multi-layer caching minimizes API calls, survives HA restarts, auto-invalidates at midnight
-- **High-performance interval pool** — O(1) timestamp lookups, gap detection, auto-fetching of missing data
-- **Quarter-hour precision updates** — Sensors refresh at :00/:15/:30/:45 boundaries, independent of API polling
-- **Official API only** — Uses Tibber's [`priceInfo`](https://developer.tibber.com/docs/reference#priceinfo) and [`priceInfoRange`](https://developer.tibber.com/docs/reference#subscription) endpoints. All ratings and statistics are calculated locally.
-
-## 🚀 Quick Start
-
-### Step 1: Install
-
-Requires Home Assistant 2026.12 or newer.
-
-[![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
-
-Click "Download" to install.
-
-### Step 2: Configure
-
-[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=tibber_prices)
-
-1. Enter your Tibber API token ([get one here](https://developer.tibber.com/settings/access-token))
-2. Select your Tibber home
-3. Configure price thresholds (optional — sensible defaults are provided)
-
-Or manually: **Settings** → **Devices & Services** → **+ Add Integration** → search "Tibber Prices & Planning"
-
-### Step 3: Done!
-
-- **100+ sensors** are now available (key sensors enabled by default, advanced ones ready to enable)
-- Explore entities in **Settings** → **Devices & Services** → **Tibber Prices & Planning**
-- Start building automations, dashboards, and energy-saving workflows
-
-📖 **[Full Installation Guide →](https://jpawlowski.github.io/hass.tibber_prices/user/installation)**
+Want this dashboard? The `tibber_prices.get_dashboard_yaml` action builds it for your home, ready to paste into one of your dashboards: **[Complete Dashboard as a Starting Point →](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-examples#complete-dashboard-as-a-starting-point)**
 
 ## 🧩 Dashboard Cards
 
@@ -128,16 +87,128 @@ The integration brings its own cards. Add them from the card picker, pick your h
 
 📖 **[Dashboard Cards →](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards)** — every option, the tile feature, and how to read the cards
 
-## 📊 What You Get
+## 🚀 Quick Start
+
+### Step 1: Install the Integration
+
+**Prerequisites:** Home Assistant 2026.12 or newer, which has the Marketplace built in (**Settings** → **Marketplace**), and a [Tibber API token](https://developer.tibber.com/settings/access-token).
+
+In the Marketplace, open this repository and select **Download**. It loads right away, without a restart.
+
+<!-- ha-marketplace:exclude-start -->
+
+Click the button below to open this repository in the Marketplace:
+
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)
+
+> [!NOTE]
+> The My Home Assistant redirect will first take you to a landing page. Click the button there to open your Home Assistant instance.
+
+<details>
+<summary><strong>Manual Installation (Advanced)</strong></summary>
+
+If you prefer not to use the Marketplace:
+
+1. Download `tibber_prices.zip` from the [latest release](https://github.com/jpawlowski/hass.tibber_prices/releases/latest)
+2. Unpack it into `custom_components/tibber_prices/` in your Home Assistant configuration directory
+3. Restart Home Assistant
+
+</details>
+<!-- ha-marketplace:exclude-end -->
+
+### Step 2: Add and Configure the Integration
+
+**Important:** Install the integration first (see Step 1).
+
+#### Option 1: One-Click Setup (Quick)
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=tibber_prices)
+
+Follow the setup wizard:
+
+1. Enter your [Tibber API token](https://developer.tibber.com/settings/access-token)
+2. Select your Tibber home
+3. Select **Submit**
+
+#### Option 2: Manual Configuration
+
+1. Go to **Settings** → **Devices & Services**
+2. Select **+ Add Integration**
+3. Search for "Tibber Prices & Planning"
+4. Follow the same setup steps as Option 1
+
+📖 **[Full installation guide →](https://jpawlowski.github.io/hass.tibber_prices/user/installation)**
+
+### Step 3: Adjust Settings (Optional)
+
+See [Configuration Options](#️-configuration-options). All settings have defaults.
+
+### Step 4: Start Using!
+
+Key sensors are enabled by default, advanced ones are ready to enable. Find all entities in **Settings** → **Devices & Services** → **Tibber Prices & Planning**.
+
+## ✨ Features
+
+Most Tibber integrations give you a single price sensor. This one gives you a **complete energy optimization toolkit**:
+
+### 🔮 Know What's Coming
+
+- **Quarter-hourly precision** — 15-minute interval prices, not just hourly averages
+- **Price forecasts** — See average prices for the next 1h, 2h, 3h, ... up to 12h ahead
+- **Trend analysis** — Know if prices are rising, falling, or stable — and when the next trend change happens
+- **Price trajectory** — Detect turning points before they happen (first-half vs second-half window comparison)
+- **Price outlook** — Instantly see if the next hours will be cheaper or more expensive than now
+
+### ⚡ Automate Smartly
+
+- **Best Price & Peak Price Periods** — Intelligent binary sensors that detect the cheapest and most expensive periods of the day, with configurable flexibility, relaxation strategies, and gap tolerance ([how it works](https://jpawlowski.github.io/hass.tibber_prices/user/period-calculation))
+- **Period timing sensors** — Duration, end time, remaining minutes, progress percentage, and countdown to next period — everything you need for advanced automations
+- **Runtime configuration** — Adjust period detection parameters on the fly via switches and number entities, without restarting — perfect for automations that adapt to your schedule
+- **5-level price classification** — VERY_CHEAP, CHEAP, NORMAL, EXPENSIVE, VERY_EXPENSIVE from Tibber's API
+- **3-level price ratings** — LOW, NORMAL, HIGH based on 24h trailing average comparison
+
+### 📊 Visualize Beautifully
+
+- **Dashboard cards of its own** — Nothing to install, a visual editor, and you only pick your home: [Forecast, Now and Chart Card](#-dashboard-cards)
+- **Dynamic icons & colors** — Every sensor adapts its icon and color to the current price state — cheap prices glow green, expensive ones turn red ([icon guide](https://jpawlowski.github.io/hass.tibber_prices/user/dynamic-icons))
+- **Chart data export** — Flexible data API with filtering, resolution control, and multiple output formats for any visualization card
+
+<details>
+<summary><strong>📈 Understand Your Market</strong></summary>
+
+- **Volatility analysis** — Know if today's prices are stable or wild (low/moderate/high/very_high)
+- **Daily & rolling statistics** — Min, max, average, median for today, tomorrow, trailing 24h, and leading 24h
+- **Energy & tax breakdown** — See spot price vs. tax components as sensor attributes
+- **Multi-currency support** — EUR, NOK, SEK, DKK, USD, GBP with configurable base/subunit display (€ vs ct, kr vs øre)
+- **Time-travel views** — Add a second device showing the same home as it was 7 days ago, or on the same date last year. Its clock runs at normal speed, so you can rehearse an automation against a day you already know the outcome of — including the moment tomorrow's prices originally appeared ([guide](https://jpawlowski.github.io/hass.tibber_prices/user/time-travel))
+
+</details>
+
+<details>
+<summary><strong>🛡️ Built for Reliability</strong></summary>
+
+- **Intelligent caching** — Multi-layer caching minimizes API calls, survives HA restarts, auto-invalidates at midnight
+- **Self-healing price data** — Missing intervals are detected and fetched automatically
+- **Quarter-hour precision updates** — Sensors refresh at :00/:15/:30/:45 boundaries, independent of API polling
+- **Official API only** — Uses Tibber's [`priceInfo`](https://developer.tibber.com/docs/reference#priceinfo) and [`priceInfoRange`](https://developer.tibber.com/docs/reference#subscription) endpoints. All ratings and statistics are calculated locally.
+
+</details>
+
+<!-- ha-marketplace:exclude-start -->
+
+**This integration sets up the following platforms.**
+
+| Platform           | Description                                                                |
+| ------------------ | -------------------------------------------------------------------------- |
+| `sensor`           | Prices, statistics, forecasts, trends, volatility, ratings and diagnostics |
+| `binary_sensor`    | Best and peak price periods, tomorrow's data, API connection               |
+| `switch`, `number` | Runtime configuration of the period detection                              |
+
+<!-- ha-marketplace:exclude-end -->
+
+## 📊 Available Entities
 
 The integration provides **100+ entities** across sensors, binary sensors, switches, and number entities. Here are the highlights — all key sensors are **enabled by default**:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/dashboard-overview-dark.jpg">
-  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/dashboard-overview.jpg" width="800" alt="Dashboard with the now card as a gauge, today and tomorrow, the coming hours and parts of the day, and the price chart below">
-</picture>
-
-Want this dashboard? The `tibber_prices.get_dashboard_yaml` action builds it for your home, ready to paste into one of your dashboards: **[Complete Dashboard as a Starting Point →](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-examples#complete-dashboard-as-a-starting-point)**
 
 | Category                | Highlights                                                                    | Count |
 | ----------------------- | ----------------------------------------------------------------------------- | ----- |
@@ -156,35 +227,54 @@ Want this dashboard? The `tibber_prices.get_dashboard_yaml` action builds it for
 
 📖 **[Complete Sensor Reference →](https://jpawlowski.github.io/hass.tibber_prices/user/sensor-reference)** — All entities with descriptions, attributes, and multi-language lookup
 
-## 🤖 Automation Sneak Peek
+## 🛠️ Actions
 
-> See the **[full automation examples guide](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples)** for more recipes.
+| Action                                    | What it does                                               |
+| ----------------------------------------- | ---------------------------------------------------------- |
+| `tibber_prices.find_cheapest_block`       | Cheapest contiguous window                                 |
+| `tibber_prices.find_cheapest_hours`       | Cheapest hours, not necessarily contiguous                 |
+| `tibber_prices.find_cheapest_schedule`    | Several appliances without overlap                         |
+| `tibber_prices.find_most_expensive_block` | Most expensive contiguous window                           |
+| `tibber_prices.find_most_expensive_hours` | Most expensive hours                                       |
+| `tibber_prices.plan_charging`             | Battery or EV charging from state of charge (experimental) |
+| `tibber_prices.get_price`                 | Price intervals for a time range                           |
+| `tibber_prices.get_chartdata`             | Price data in chart-friendly formats                       |
+| `tibber_prices.get_dashboard_yaml`        | A complete dashboard view to paste into your dashboard     |
+| `tibber_prices.refresh_user_data`         | Refresh homes and subscriptions from Tibber                |
 
-**Run appliances when electricity is cheapest:**
+📖 **[Actions reference →](https://jpawlowski.github.io/hass.tibber_prices/user/actions)**
+
+## 🤖 Automation Examples
+
+<details>
+<summary><strong>Run appliances when electricity is cheapest</strong></summary>
 
 ```yaml
 automation:
   - alias: "Start Dishwasher During Best Price Period"
-    trigger:
-      - platform: state
+    triggers:
+      - trigger: state
         entity_id: binary_sensor.tibber_best_price_period
         to: "on"
-    action:
+    actions:
       - action: switch.turn_on
         target:
           entity_id: switch.dishwasher
 ```
 
-**Reduce heating when prices spike above average:**
+</details>
+
+<details>
+<summary><strong>Reduce heating while the price is rated high</strong></summary>
 
 ```yaml
 automation:
   - alias: "Reduce Heating During High Prices"
-    trigger:
-      - platform: numeric_state
-        entity_id: sensor.tibber_current_interval_price_rating
-        above: 20 # More than 20% above 24h average
-    action:
+    triggers:
+      - trigger: state
+        entity_id: sensor.tibber_current_price_rating # Disabled by default, enable it first
+        to: "high"
+    actions:
       - action: climate.set_temperature
         target:
           entity_id: climate.living_room
@@ -192,23 +282,50 @@ automation:
           temperature: 19
 ```
 
+</details>
+
 📖 **[More automations →](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples)** — EV charging, heat pump control, price notifications, and more
 
-## 📈 ApexCharts for Existing Setups
+## ⚙️ Configuration Options
 
-> [!CAUTION]
-> [ApexCharts Card](https://github.com/RomRider/apexcharts-card) has been archived since December 2026 and gets no more fixes, so we no longer recommend starting with it. For new dashboards, use the integration's own [Chart Card](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards#chart-card) ([details](https://jpawlowski.github.io/hass.tibber_prices/user/chart-examples)).
+### During Setup
 
-If your dashboards already use ApexCharts, the integration still generates price charts for it with a single action call: dynamic Y-axis, color-coded price levels, and multiple chart modes. `get_dashboard_yaml` builds the whole dashboard with them, too (`chart_card: apexcharts`).
+| Name             | Required | Description                                                                     |
+| ---------------- | -------- | ------------------------------------------------------------------------------- |
+| Tibber API token | Yes      | From [developer.tibber.com](https://developer.tibber.com/settings/access-token) |
+| Tibber home      | Yes      | The home whose prices you want                                                  |
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/charts/two-days-dark.jpg">
-  <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/docs/user/static/img/charts/two-days.jpg" width="600" alt="48-hour price chart colored by price level, with best price periods highlighted">
-</picture>
+### After Setup (Options)
 
-📖 **[Chart examples & setup →](https://jpawlowski.github.io/hass.tibber_prices/user/chart-examples)** | **[Actions reference →](https://jpawlowski.github.io/hass.tibber_prices/user/actions)**
+Open **Settings** → **Devices & Services** → **Tibber Prices & Planning** → **Configure**. There you set general and currency display options, the thresholds for price rating, price level, volatility and trend, and how best and peak price periods are found.
 
-## ❓ Help & Support
+📖 **[Configuration guide →](https://jpawlowski.github.io/hass.tibber_prices/user/configuration)**
+
+## 🔧 Troubleshooting
+
+<details>
+<summary><strong>Enable debug logging</strong></summary>
+
+Add the following to your `configuration.yaml` and restart Home Assistant:
+
+```yaml
+logger:
+  default: warning
+  logs:
+    custom_components.tibber_prices: debug
+```
+
+</details>
+
+### Reauthentication
+
+If your API token stops working, Home Assistant asks you to reauthenticate. Open the integration under **Settings** → **Devices & Services** and enter a new token.
+
+### Diagnostics
+
+For a bug report, attach the diagnostics file: **Settings** → **Devices & Services** → **Tibber Prices & Planning** → three-dot menu → **Download diagnostics**. Sensitive data is redacted.
+
+### More Help
 
 - 📖 **[FAQ](https://jpawlowski.github.io/hass.tibber_prices/user/faq)** — Common questions answered
 - 🔧 **[Troubleshooting](https://jpawlowski.github.io/hass.tibber_prices/user/troubleshooting)** — Solving common issues
@@ -219,19 +336,123 @@ If your dashboards already use ApexCharts, the integration still generates price
 
 ## 🤝 Contributing
 
-Contributions are welcome! See the [Contributing Guidelines](CONTRIBUTING.md) and [Developer Documentation](https://github.com/jpawlowski/hass.tibber_prices/tree/main/docs/development) to get started.
+Contributions are welcome! Please open an issue or pull request if you have suggestions or improvements. See the [Contributing Guidelines](CONTRIBUTING.md), the [Architecture Guide](docs/development/ARCHITECTURE.md), [Release Management](docs/development/RELEASE.md), and for the environment itself [Local Setup](docs/development/LOCAL_SETUP.md) and [Codespaces](docs/development/CODESPACES.md).
 
-- **[Developer Setup](https://github.com/jpawlowski/hass.tibber_prices/blob/main/docs/development/LOCAL_SETUP.md)** — Development environment, in the dev container or on your own machine
-- **[Architecture Guide](https://github.com/jpawlowski/hass.tibber_prices/blob/main/docs/development/ARCHITECTURE.md)** — Understand the codebase
-- **[Release Management](https://github.com/jpawlowski/hass.tibber_prices/blob/main/docs/development/RELEASE.md)** — Release process and versioning
+There are three ways to set up a development environment — expand below for full details.
+
+<details>
+<summary><strong>Development Setup</strong></summary>
+
+Codespaces and the local Dev Container provide the same fully-configured environment with Home Assistant, Python 3.14, Node.js LTS, and all necessary tools.
+
+### Option 1: GitHub Codespaces (Recommended) ☁️
+
+Develop directly in your browser without installing anything locally!
+
+1. Click the green **"Code"** button in this repository
+2. Switch to the **"Codespaces"** tab
+3. Click **"Create codespace on main"**
+4. **Wait for setup** (2-3 minutes first time) — everything installs automatically
+5. **Create a branch** before you change anything
+
+> [!TIP]
+> Codespaces gives you **60 hours/month free** for personal accounts. When you start Home Assistant (`script/develop`), port 8123 forwards automatically.
+
+### Option 2: Local Development with VS Code 💻
+
+#### Prerequisites
+
+You'll need these installed locally:
+
+- **A Docker-compatible container engine** — see options by platform:
+
+  | Option                                                                                                                   | 🍎 macOS | 🐧 Linux | 🪟 Windows | Notes                                                                                                                                                                                                                                     |
+  | ------------------------------------------------------------------------------------------------------------------------ | :------: | :------: | :--------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | [Docker Desktop](https://www.docker.com/products/docker-desktop/)                                                        |    ✅    |    ✅    |     ✅     | **Easiest starting point for all platforms.** GUI-based, well-documented, one installer. Uses WSL2 as default backend on Windows (Hyper-V also available). Installation requires admin rights; daily use does not. Free for personal use. |
+  | [OrbStack](https://orbstack.dev/) ⭐                                                                                     |    ✅    |    —     |     —      | **Recommended for macOS** once Docker Desktop feels slow. Starts in ~2s, much lighter on RAM/CPU, full Docker API compatibility. Free for personal use.                                                                                   |
+  | [Docker CE](https://docs.docker.com/engine/install/) (native) ⭐                                                         |    —     |    ✅    |     —      | **Recommended for Linux.** Install directly via your package manager — no VM, no GUI, no overhead. Free.                                                                                                                                  |
+  | [WSL2](https://learn.microsoft.com/windows/wsl/install) + [Docker CE](https://docs.docker.com/engine/install/ubuntu/) ⭐ |    —     |    —     |     ✅     | **Recommended for Windows** once you're comfortable with WSL2. Docker runs natively inside WSL2 — no GUI overhead. Requires one-time WSL2 setup. Free.                                                                                    |
+  | [Rancher Desktop](https://rancherdesktop.io/)                                                                            |    ✅    |    ✅    |     ✅     | Open source by SUSE. GUI-based, uses WSL2 on Windows. Good alternative to Docker Desktop. Free.                                                                                                                                           |
+  | [Colima](https://github.com/abiosoft/colima)                                                                             |    ✅    |    ✅    |     —      | CLI-only, very lightweight. Good for terminal-focused workflows. Free.                                                                                                                                                                    |
+
+- **VS Code** with the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)
+- **Git** — macOS and Linux usually have it already; see below if not, or to get a newer version:
+  - **🍎 macOS:** The system Git (`xcode-select --install`) works fine. Recommended: `brew install git` ([Homebrew](https://brew.sh/)) for a current version.
+  - **🐧 Linux:** Usually pre-installed. If not: `sudo apt install git` (or your distro's equivalent).
+  - **🪟 Windows + WSL2 ⭐:** Install Git _inside WSL2_ with `sudo apt install git`. Git on Windows itself is not needed — VS Code clones and operates entirely within WSL2.
+  - **🪟 Windows + Docker Desktop:** Install via `winget install Git.Git` or download [Git for Windows](https://git-scm.com/download/win).
+- **Hardware** — the devcontainer runs a full Home Assistant instance including Python tooling:
+
+  |          | Minimum    | Recommended                           |
+  | -------- | ---------- | ------------------------------------- |
+  | **RAM**  | 8 GB       | 16 GB or more                         |
+  | **CPU**  | 4 cores    | 8 cores or more                       |
+  | **Disk** | 10 GB free | 20 GB free (SSD strongly recommended) |
+
+> [!TIP]
+> **Not sure which Docker option to pick?** Start with [Docker Desktop](https://www.docker.com/products/docker-desktop/) — it works on all platforms, has a GUI, and needs no extra setup. The ⭐ options are faster alternatives once you're comfortable. macOS and Linux offer the best devcontainer experience — containers run with no extra VM layer and file I/O is fast. Windows works well too; this integration uses named container volumes (files live inside WSL2, not on the Windows drive) to keep performance acceptable.
+
+> [!NOTE]
+> **New to Dev Containers?** See the [VS Code Dev Containers documentation](https://code.visualstudio.com/docs/devcontainers/containers#_system-requirements) for system requirements and how to install the extension. **Once the extension is installed, you're done** — this repository already ships a complete devcontainer configuration. You don't need to follow the rest of the VS Code guide; the setup steps below are all that's needed.
+
+#### Setup Steps
+
+1. **Clone in a Dev Container:**
+
+   **🍎 macOS / 🐧 Linux:** Clone the repository and open the folder in VS Code → click **"Reopen in Container"** when prompted (or `F1` → **"Dev Containers: Reopen in Container"**).
+
+   **🪟 Windows:** In VS Code, press `F1` → **"Dev Containers: Clone Repository in Named Container Volume..."** and enter the repository URL. This keeps files inside WSL2 for best I/O performance.
+
+2. Wait for the container to build (2-3 minutes first time)
+
+3. **Create a branch** before you change anything
+
+4. **Start developing**:
+
+   ```bash
+   script/develop  # Home Assistant runs at http://localhost:8123
+   ```
+
+> [!NOTE]
+> Both Codespaces and local DevContainer provide the exact same experience. The only difference is where the container runs (GitHub's cloud vs. your machine).
+
+### Option 3: Without a Dev Container 🧑‍💻
+
+Claude Code, Codex, OpenCode or GitHub Copilot can work on the repository directly — on your machine or in their
+cloud environments. When a session starts, the agent's hook prepares the checkout: in a Claude Code cloud session it
+installs everything by itself, and Codex cloud picks up the install command from `AGENTS.md`. Nothing has to be
+configured in the cloud environment.
+
+On your own machine you need git, bash 4.4 or newer, Node.js and [mise](https://mise.jdx.dev/getting-started.html)
+(or at least [uv](https://docs.astral.sh/uv/)); on Windows, work inside WSL2. Then run:
+
+```bash
+script/setup/bootstrap  # Python, the tools from mise.toml, Home Assistant and the test dependencies
+script/develop          # Home Assistant runs at http://localhost:8123
+```
+
+</details>
 
 <!-- ha-marketplace:exclude-end -->
 
-## 🤖 Development Note
+---
 
-This integration is developed with extensive AI assistance (GitHub Copilot, Claude, and other AI tools). While AI enables rapid development, it's possible that some edge cases haven't been discovered yet. If you encounter any issues, please [open an issue](https://github.com/jpawlowski/hass.tibber_prices/issues/new) — we'll fix them (with AI help, of course! 😊).
+## 🤖 AI-Assisted Development
 
-Quality is ensured through automated linting (Ruff), static type checking (Pyright), and real-world testing.
+> [!NOTE]
+> **Transparency Notice:** This integration is developed with AI coding agents (GitHub Copilot, Claude, and others).
+> AI assistance by itself neither guarantees nor rules out software quality. See [`AI_POLICY.md`](AI_POLICY.md).
+>
+> - **AI assistance:** predominant
+> - **Human review:** partial
+> - **Automated tests:** linting (Ruff), type checking (Pyright), hassfest and a pytest suite in CI
+> - **Real-device or service testing:** runs daily in the maintainer's own Home Assistant with a real Tibber account
+> - **Work behind it:** in development since April 2025, released since November 2025
+> - **Maturity and known limitations:** before 1.0, so breaking changes can happen; `plan_charging` is experimental; see [Known limitations](https://jpawlowski.github.io/hass.tibber_prices/user/known-limitations)
+>
+> If you encounter unexpected behavior, please [open an issue](https://github.com/jpawlowski/hass.tibber_prices/issues/new) on GitHub.
+
+---
 
 ## 📄 License
 
@@ -239,6 +460,12 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 ---
 
+**Made with ❤️ by [@jpawlowski][user_profile]**
+
+---
+
+[checks]: https://github.com/jpawlowski/hass.tibber_prices/actions/workflows/lint.yml
+[checks-shield]: https://img.shields.io/github/actions/workflow/status/jpawlowski/hass.tibber_prices/lint.yml?branch=main&label=checks&style=for-the-badge
 [releases]: https://github.com/jpawlowski/hass.tibber_prices/releases
 [releases-shield]: https://img.shields.io/github/release/jpawlowski/hass.tibber_prices.svg?style=for-the-badge
 [commits-shield]: https://img.shields.io/github/commit-activity/y/jpawlowski/hass.tibber_prices.svg?style=for-the-badge

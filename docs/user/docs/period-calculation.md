@@ -922,9 +922,10 @@ automation:
         entity_id: binary_sensor.<home_name>_best_price_period
         to: "on"
     condition:
-      - condition: numeric_state
-        entity_id: sensor.<home_name>_today_s_price_volatility
-        above: 15  # Only act if volatility > 15%
+      - condition: template
+        value_template: >
+          {{ state_attr('sensor.<home_name>_today_s_price_volatility', 'price_volatility')
+             in ['high', 'very_high'] }}
     action:
       - service: switch.turn_on
         entity_id: switch.dishwasher

@@ -1,6 +1,6 @@
 ---
 name: "Feature request"
-description: "Suggest an idea for this custom integration"
+description: "Suggest an idea for this integration"
 labels: ["Feature request"]
 body:
   - type: markdown
