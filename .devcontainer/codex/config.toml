@@ -2,3 +2,5 @@
 sandbox_mode = "danger-full-access"
 approval_policy = "on-request"
 approvals_reviewer = "user"
+# As in .codex/config.toml, which Codex reads only in a trusted project.
+project_doc_max_bytes = 65536

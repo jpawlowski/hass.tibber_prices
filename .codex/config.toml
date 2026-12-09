@@ -1,3 +1,6 @@
+# Codex cuts project instructions off at 32 KiB; this leaves AGENTS.md room to grow. Read only once the project is trusted.
+project_doc_max_bytes = 65536
+
 [marketplaces.ha-custom-integration-skills]
 source_type = "git"
 source = "https://github.com/jpawlowski/ha-custom-integration-skills.git"

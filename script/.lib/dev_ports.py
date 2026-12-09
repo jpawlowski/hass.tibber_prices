@@ -45,6 +45,8 @@ def is_free(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
+            # Must stay the wildcard, as Home Assistant and debugpy bind it: a narrower address misses taken ports.
+            # CodeQL's py/bind-socket-all-network-interfaces is a false positive here, as nothing ever listens.
             server.bind(("0.0.0.0", port))
         except OSError:
             return False

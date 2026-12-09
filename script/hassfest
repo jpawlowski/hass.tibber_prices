@@ -27,10 +27,13 @@ cd "$SCRIPT_DIR/.."
 
 # shellcheck source=script/.lib/output.sh
 source "$SCRIPT_DIR/.lib/output.sh"
-# shellcheck source=script/.lib/ha_version.sh
-source "$SCRIPT_DIR/.lib/ha_version.sh"
+# shellcheck source=script/.lib/ha_envs.sh
+source "$SCRIPT_DIR/.lib/ha_envs.sh"
 # shellcheck source=script/.lib/integration.sh
 source "$SCRIPT_DIR/.lib/integration.sh"
+
+activate_venv
+ha_envs_require_minimum
 
 # Configuration
 # In DevContainer/Codespaces: clone to $HOME/.local/ha-core (Container FS, off bind mount)
@@ -156,8 +159,6 @@ if [[ "$(cat "$HA_CORE_DIR/.git/info/sparse-checkout")" != "$sparse_paths" ]]; t
     printf '%s\n' "$sparse_paths" >"$HA_CORE_DIR/.git/info/sparse-checkout"
     git -C "$HA_CORE_DIR" read-tree -mu HEAD
 fi
-
-activate_venv
 
 # Check if we have required dependencies
 log_info "Checking dependencies..."
