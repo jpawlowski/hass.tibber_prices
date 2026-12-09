@@ -337,17 +337,55 @@ ha_envs_prepare_config() {
     cp config/.HA_VERSION "$dir/.HA_VERSION"
 }
 
+# ha_envs_backup_taken DIR SUFFIX ITEM... — whether any ITEM already has a backup named with SUFFIX in DIR.
+ha_envs_backup_taken() {
+    local dir="$1" suffix="$2" item
+    shift 2
+    for item; do
+        [[ -e $dir/$item.$suffix || -L $dir/$item.$suffix ]] && return 0
+    done
+    return 1
+}
+
 # ha_envs_guard_config DIR VERSION — move aside what a newer Home Assistant than VERSION migrated in DIR.
 ha_envs_guard_config() {
-    local dir="$1" version="$2" ran item
+    local dir="$1" version="$2" ran item suffix count=1
+    local items=(.storage home-assistant_v2.db home-assistant_v2.db-shm home-assistant_v2.db-wal)
     [[ -f $dir/.HA_VERSION ]] || return 0
     ran=$(<"$dir/.HA_VERSION")
     ha_version_newer "$ran" "$version" || return 0
     log_warning "$dir was last run by Home Assistant $ran, newer than $version — moving its state aside"
-    for item in .storage home-assistant_v2.db home-assistant_v2.db-shm home-assistant_v2.db-wal; do
-        [[ -e $dir/$item ]] && mv "$dir/$item" "$dir/$item.$ran.bak"
+    # One suffix free for every item: mv would put .storage inside an existing backup of it and overwrite a database.
+    suffix="$ran.bak"
+    while ha_envs_backup_taken "$dir" "$suffix" "${items[@]}"; do
+        suffix="$ran.$((++count)).bak"
+    done
+    for item in "${items[@]}"; do
+        [[ -e $dir/$item ]] && mv "$dir/$item" "$dir/$item.$suffix"
     done
     return 0
+}
+
+# Stop when the activated venv holds a Home Assistant older than hacs.json's minimum; call after activate_venv.
+# A pre-release counts as its release train, a venv that records no version passes.
+ha_envs_require_minimum() {
+    local venv="${VIRTUAL_ENV:-}" installed minimum have want slot fix
+    installed=$(cat "$venv/current/.ha-version" 2>/dev/null || cat "$venv/.ha-version" 2>/dev/null) || return 0
+    minimum=$(hacs_min_ha_version 2>/dev/null) || return 0
+    have=$installed want=$minimum
+    if ha_version_is_prerelease "$installed"; then
+        have=$(ha_release_train "$installed") want=$(ha_release_train "$minimum")
+    fi
+    ha_version_newer "$want" "$have" || return 0
+    slot=$(ha_current_slot)
+    case "$slot" in
+    "") fix="script/setup/bootstrap" ;;
+    custom) fix="script/ha-env add custom <version>" ;;
+    *) fix="script/ha-env refresh $slot" ;;
+    esac
+    log_error "Home Assistant $installed is installed here, older than $minimum, the minimum in hacs.json — nothing was checked"
+    log_error "Run: $fix"
+    exit 1
 }
 
 # Print what is stale, without the network: a latest or beta not refreshed for a week, a minimum on another release

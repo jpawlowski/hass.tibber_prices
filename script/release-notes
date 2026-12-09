@@ -307,10 +307,10 @@ log_success "Context gathered"
 
 build_prompt() {
     cat <<'PROMPT_HEADER'
-You are writing a GitHub release announcement for a Home Assistant custom integration.
+You are writing a GitHub release announcement for a Home Assistant integration.
 
 ## YOUR AUDIENCE
-Home Assistant users — people who install custom integrations from the Marketplace, build automations,
+Home Assistant users — people who install integrations from the Marketplace, build automations,
 and configure dashboards. They are NOT developers. They do not understand terms like:
 coordinator, entity, async, refactor, TypedDict, module, class, dataclass, config entry,
 state machine, MRO, or any Python/software engineering jargon.
@@ -405,7 +405,7 @@ PROMPT_RULES
 
 ## Context
 
-This is a Home Assistant custom integration called '${INTEGRATION_TITLE:-${DOMAIN}}'.
+This is a Home Assistant integration called '${INTEGRATION_TITLE:-${DOMAIN}}'.
 Domain: $DOMAIN
 Current version: $CURRENT_VERSION
 

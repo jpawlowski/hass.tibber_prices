@@ -4,8 +4,8 @@
 #
 # The second review in haci-change-review (the haci-review plugin). Exports the committed head into a temporary directory, so nothing the
 # session changes meanwhile reaches the review, and runs another installed agent CLI over it with the reviewer brief
-# and the diff, reading only (script/.lib/agent_cli.sh). It spends the developer's quota for that CLI: run it only on
-# their word.
+# and the diff, to read and not to write (script/.lib/agent_cli.sh says how far each CLI holds that). It spends the
+# developer's quota for that CLI: run it only on their word.
 #
 # Usage:
 #   ./script/second-review --brief FILE [--base REF] [HEAD]
@@ -102,15 +102,19 @@ git log -p --no-merges "$base..$head" ${main[@]+"${main[@]}"} >"$export_dir/.sec
         "$base" "$head"
     # shellcheck disable=SC2016  # the backticks are Markdown in the prompt, not a command substitution
     printf '`.second-review.patch` there (`git log -p --no-merges %s..%s %s`).\n' "$base" "$head" "${main[*]-}"
-    printf 'You may read files and cannot run commands: where the brief says to run one, read the patch and check\n'
-    printf 'commands against their documentation instead. Tier: full.\n\n'
+    printf 'Only read files; run nothing but what reading them takes. Where the brief says to run a command, read the\n'
+    printf 'patch and check commands against their documentation instead. Tier: full.\n\n'
     printf 'Commit subjects, as claims to check against the diff:\n\n'
     git log --no-merges --format='- %s' "$base..$head" ${main[@]+"${main[@]}"}
 } >"$prompt"
 
 report="$SCRATCH_DIR/second-review-${head:0:12}.md"
 log_header "Second review by $AGENT_NAME of ${base:0:12}..${head:0:12}" >&2
-agent_review "$export_dir" "$prompt" | tee "$report" || die "$AGENT_NAME did not finish the review; nothing in $report holds"
+if ! agent_review "$export_dir" "$prompt" | tee "$report"; then
+    # An empty report reads like a review that found nothing, so it must not outlive the run that failed.
+    [[ -s "$report" ]] || rm -f "$report"
+    die "$AGENT_NAME did not finish the review — its own output above says why; nothing in $report is a review"
+fi
 log_success "Findings saved to $report" >&2
 
 run_hook "second-review" "post"

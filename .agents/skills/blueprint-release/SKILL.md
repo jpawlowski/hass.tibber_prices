@@ -89,8 +89,9 @@ changelog to each body.
 **Text on every release** — a support link, a standing notice — goes into `.github/release-notes/header.md` or
 `footer.md`; the `release-asset` job puts it around each body, and `CHANGELOG.md` never sees it. Not into
 `release-please.yml`, which template sync replaces, nor into `changelog-sections` or a `release-notes` hook, which both
-land in `CHANGELOG.md`. A support link takes its handle from `.github/FUNDING.yml`. Keep it to a line: the dialog
-repeats it for every release it joins. The seals `initialize.sh` may have put there are one row of small images. **How the notes read** — what the integration does, its own jargon, a title —
+land in `CHANGELOG.md`. A support link takes its handle from `.github/FUNDING.yml`. Keep your own text to a line: the
+dialog repeats it for every release it joins. The seals, where the project shows them, are the exception: they stand in
+every release's footer beside that line. **How the notes read** — what the integration does, its own jargon, a title —
 goes into `prompt.md` in the same folder, which `script/release-notes` adds to its prompt; edit that file, never the
 template-managed script.
 
