@@ -7,5 +7,9 @@
     "repository": "hass.tibber_prices",
     "author": "Julian Pawlowski"
   },
-  "reviewed": "5c57aba40b78a8455b04cac79353d36c20c96e41"
+  "reviewed": "5c57aba40b78a8455b04cac79353d36c20c96e41",
+  "skipped": [
+    "agents-md-codex-limit",
+    "built-on-topic"
+  ]
 }
