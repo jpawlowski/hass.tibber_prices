@@ -38,6 +38,25 @@ Add `.github/rulesets/main.json` to `.templatesyncignore` in the same change, or
 blueprint's version. To leave rulesets out entirely, delete the file before running the script, and remove one already
 on GitHub under Settings → Rules.
 
+## Being found as built from the blueprint
+
+GitHub has many integrations that were never meant to last. A shared topic lets people list the ones built from the
+blueprint. It is your choice, so the script sets it only when told to, and keeps the topics you already have:
+
+```bash
+script/setup/github --built-on-topic   # the settings above, plus the topic
+```
+
+For the topic alone, without applying any setting:
+
+```bash
+gh repo edit --add-topic built-on-ha-integration-blueprint
+```
+
+The topic is self-declared and no quality mark: anyone can set it, and nobody checks it. It works on
+[GitHub](https://github.com/topics/built-on-ha-integration-blueprint) only, not in the Home Assistant Marketplace.
+Remove it again with `gh repo edit --remove-topic built-on-ha-integration-blueprint`.
+
 ## What only you can do
 
 - **Install the [Renovate app](https://github.com/apps/renovate)** for the repository. Without it

@@ -36,7 +36,8 @@ For the complete Copilot Agent workflow, see [AI_AGENTS.md](AI_AGENTS.md).
 
 ### Port Access
 
-When running `script/develop`, Home Assistant starts on port 8123:
+When running `script/develop`, Home Assistant starts on port 8123 (outside a dev container it may take
+[another one](LOCAL_SETUP.md#several-instances-on-one-host)). The start banner prints the address to open:
 
 - **Codespaces**: Forwarded URL with notification (e.g., `https://username-repo-xyz.github.dev`)
 - **Local**: Direct access at `http://localhost:8123`

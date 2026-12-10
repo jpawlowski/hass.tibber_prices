@@ -9,7 +9,7 @@ hours.
 | What                                                                                                                                              | Raised by                             | Waits                     | Pull request                                                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | GitHub Actions, except `jdx/mise-action` and `trufflesecurity/trufflehog`                                                                         | Dependabot (`.github/dependabot.yml`) | 7 days                    | weekly, minor and patch grouped                                                                                              |
-| npm, dev container features, `requirements_dev.txt`                                                                                               | Dependabot                            | 3 days (patch), 7 (minor) | weekly, minor and patch grouped per ecosystem                                                                                |
+| npm at the repository root and in any documentation site under `docs/`, dev container features, `requirements_dev.txt`                            | Dependabot                            | 3 days (patch), 7 (minor) | weekly, minor and patch grouped per ecosystem, and the documentation site as a group of its own                              |
 | `mise.toml`, the mise version in workflows and the dev container, `jdx/mise-action`                                                               | Renovate (`.github/renovate.json`)    | 3 days (7 for the action) | weekly, one `tooling` group                                                                                                  |
 | The secret scanners, betterleaks and TruffleHog with its action pin                                                                               | Renovate                              | 3 days (7 for the action) | as soon as the release is old enough, merged once checks pass                                                                |
 | The integration's requirements, `manifest.json` with `requirements.txt`                                                                           | Renovate                              | 3 days                    | one per package; a major waits on the dependency dashboard                                                                   |
@@ -45,9 +45,10 @@ notes against the code that uses the library before merging.
 
 Python follows Home Assistant, never the newest release: Renovate raises it by patch releases only, and
 `script/ha-version-sync` fails when the pin no longer satisfies Home Assistant's own `requires-python`. A new Home
-Assistant release train — `pytest-homeassistant` for a newer version — means raising the minimum in
-`hacs.json` as well; `script/ha-version-sync` fails until you do, and the HA stability check closes a pull request that
-would pin a Home Assistant beta.
+Assistant release train — `pytest-homeassistant` for a newer version — leaves the minimum in `hacs.json` where it is:
+the minimum environment installs the plugin release of the minimum, and `script/ha-version-sync` only fails when the pin
+falls below it. Raising the minimum is your decision. The HA stability check closes a pull request that would pin a
+Home Assistant beta.
 
 ## Template sync never lowers a version
 
