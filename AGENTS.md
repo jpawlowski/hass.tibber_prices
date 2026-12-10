@@ -31,6 +31,9 @@ touch. See [`blueprint-tooling`](.agents/skills/blueprint-tooling/SKILL.md).
 
 ## Where the rules live
 
+A style rule for one file type is an instructions file in `.agents/instructions/`, loaded with that file; a procedure
+for a kind of work is a skill in `.agents/skills/`, loaded when the task matches.
+
 Instruction files load automatically for the file you are touching in **GitHub Copilot and VS Code** (via `applyTo`)
 and in **Claude Code** (via `paths`, through the `.claude/rules/instructions` symlink) — one copy serves both.
 **Codex and OpenCode have no file-triggered mechanism: open the matching instructions file yourself** before editing a
