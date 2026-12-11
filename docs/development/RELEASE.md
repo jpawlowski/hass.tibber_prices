@@ -126,7 +126,7 @@ Generates AI-enhanced release notes with a coding agent CLI — Claude Code, Cod
    - Net file change list as source of truth
    - Revert commit list as chronology hints
 3. Builds a detailed prompt with audience definition, jargon rules, and file impact guidance
-4. Sends everything to the agent with no tools — the prompt holds all it needs
+4. Sends everything to the agent, which needs no tools — the prompt holds all it needs
 5. Outputs the result to stdout, or with `--apply` replaces the notes under the version heading in the PR body,
    keeping everything release-please reads back when the PR is merged. Run it last: release-please rewrites the
    body whenever another commit reaches `main`

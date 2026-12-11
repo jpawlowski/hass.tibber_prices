@@ -71,6 +71,12 @@ configuration files rather than in instruction prose.
 | OpenCode                | Managed policy, [opencode.json](../../opencode.json) and a plugin in [.opencode/plugins/](../../.opencode/plugins/) | [.agents/hooks/](../../.agents/hooks/) | Requires OpenCode 2; version 1 silently ignores both the plugin and the managed `permissions` list.             |
 | Gemini                  | Not configured                                                                                                      | —                                      | Not part of the default devcontainer experience.                                                                |
 
+Codex loads 32 KiB of project instructions unless `project_doc_max_bytes` says otherwise, and cuts off the rest.
+This repository's `AGENTS.md` is larger, so [.codex/config.toml](../../.codex/config.toml) raises the limit for a trusted
+project, as do the dev container's Codex defaults and `script/second-review`, whose export is never trusted. Elsewhere
+an untrusted checkout still gets the first 32 KiB only. `script/tests/test_codex_doc_limit.py` holds the three values
+together and `AGENTS.md` below them.
+
 ### Editor extensions
 
 The dev container installs every agent's command-line tool but none of their VS Code extensions.
@@ -141,8 +147,10 @@ Every agent runs [`session-start.sh`](../../.agents/hooks/session-start.sh) when
 without the dev container. Only one step runs in front of the session: in a Claude Code cloud session, which starts
 on a fresh machine each time, it installs the agent plugins (seconds, at most two minutes), because the session reads
 its skills once; then it runs `script/setup/bootstrap` in the background, which installs mise from its GitHub release
-(checksum-verified). Everywhere else it checks the tools [`mise.toml`](../../mise.toml) pins in the background, updates
-plugins whose pin moved, and runs `script/setup/bootstrap` in the background for a checkout without a venv. Both scripts record their state, with the PID, in
+(checksum-verified). Everywhere else a checkout without a venv — each new worktree an agent opens on your machine —
+runs `script/setup/bootstrap` in the background for that checkout alone, never the main checkout of a worktree: each
+worktree resolves its own `.venv` and keeps its own active Home Assistant environment. A checkout that is set up gets
+the tools [`mise.toml`](../../mise.toml) pins checked in the background and plugins whose pin moved updated. Both scripts record their state, with the PID, in
 `.local/<script>.status`, so a run in progress is waited for and a dead one is not mistaken for it. Every later command
 of the session applies `mise env` — the pinned tools and the Home Assistant venv; OpenCode has no session-start event,
 so its plugin runs the script when it loads and applies `mise env` to every shell. Codex cloud builds its environment from the repository; `AGENTS.md` names the setup script it should
@@ -165,7 +173,8 @@ the snapshot up to date after a pull.
 ### Previewing Home Assistant
 
 [`.claude/launch.json`](../../.claude/launch.json) tells the Claude desktop app how to start Home Assistant
-(`script/develop`, port 8123) for its browser pane, so Claude can look at the UI it is changing. That is a desktop
+(`script/develop`, port 8123) for its browser pane, so Claude can look at the UI it is changing. It sets `HA_PORT`,
+so the pane never shows another checkout's instance: while port 8123 is taken, that start fails. That is a desktop
 feature: a Claude Code cloud session documents no preview of a server running in its machine, and Codex, OpenCode
 and Copilot have no counterpart. There, `script/ha` is how an agent inspects the running instance.
 

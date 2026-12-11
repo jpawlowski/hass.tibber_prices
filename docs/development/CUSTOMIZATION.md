@@ -70,6 +70,8 @@ your `main`. A repository made before this step existed copies it from the bluep
 
 **What the sync cannot bring.** Files in `.templatesyncignore` — `AGENTS.md`, `template-sync.yml`, this documentation — never change through the sync, and some blueprint changes need a step only you can take. Ask your agent to run the `blueprint-update` skill (`/blueprint-update` in Claude Code), or run `script/blueprint-update` yourself: it shows what the blueprint changed in those files since you last went through them, already spelled with your integration's names, and the skill walks through the manual steps one at a time.
 
+The [Template Sync Manual Steps](../../.github/workflows/template-sync-manual-steps.yml) workflow comments on the sync pull request which of those steps are still open. A step's check is a shell command from the blueprint's list, so it runs in a job with a read-only token that no check receives, and a separate job, which runs nothing from your repository, writes the comment from the step ids alone. Checks that need GitHub access or your development tools are named as unchecked; `script/manual-steps` runs all of them locally. With `TEMPLATE_SYNC_TARGET_PAT` the workflow arrives through the sync; without it, copy the file from the blueprint once.
+
 ### Modifying synced files locally
 
 You can freely modify any synced file. Template sync only affects a file if it changed upstream since the last sync — a file you changed locally but that upstream did not touch is never overwritten.
@@ -139,7 +141,7 @@ Files already excluded by default:
 
 The blueprint tracks the current Home Assistant release, so a sync PR can raise the version your tooling targets. Your integration code and `hacs.json` are never synced, which means your minimum Home Assistant version only changes when you change it.
 
-`requirements_test.txt` is synced, and `pytest-homeassistant` in it is tied to one Home Assistant release. If your integration stays on an older release, the pinned plugin no longer matches your `hacs.json`: `script/setup/bootstrap` stops rather than build a minimum environment the tests cannot run in, and `script/ha-version-sync` reports a mismatch. Either raise the minimum in `hacs.json`, or keep the pin yourself. To keep control of the pin, add the file to `.templatesyncignore` and set the plugin to the release matching your minimum version:
+`requirements_test.txt` is synced, and `pytest-homeassistant` in it is tied to one Home Assistant release, usually newer than your minimum. The minimum environment installs the plugin release of the Home Assistant version in `hacs.json` instead, so the tests run against your minimum, and `script/ha-version-sync` only fails when the pin is older than that minimum. When the plugin release of your minimum does not install beside the rest of the synced `requirements_test.txt`, `script/setup/bootstrap` stops rather than build a minimum environment the tests cannot run in. Then either raise the minimum in `hacs.json`, or keep the pin yourself: add the file to `.templatesyncignore` and set the plugin to the release matching your minimum version:
 
 ```text
 requirements_test.txt
@@ -147,14 +149,27 @@ requirements_test.txt
 
 `pytest-homeassistant` starts at Home Assistant 2026.11. Below that, keep its predecessor `pytest-homeassistant-custom-component` (its last release, 0.13.375, matches 2026.10) and the `pytest_homeassistant_custom_component` imports in your tests; `script/ha-version-sync` checks either. The synced skills and instructions describe the 2026.11 APIs, and some of them break an older Home Assistant: return `True` from `async_setup_entry`, `async_unload_entry` and `async_migrate_entry` instead of nothing, unload with `async_unload_platforms`, and keep the climate and water heater temperature names without the `native_` prefix. The installed Home Assistant source decides (`haci-modern-apis`).
 
+`script/ha-version-sync` also fails when `hacs.json` is below the oldest Home Assistant the synced scripts and agent guidance support, which the blueprint raises only when one of its changes needs it; the sync pull request that raises it fails and says why. To stay below it knowingly, accept that floor in `.config/mise/conf.d/project.toml`, which template sync never touches:
+
+```toml
+[env]
+HA_BLUEPRINT_FLOOR_ACCEPTED = "2026.11"
+```
+
+The value has to name the current floor, so when the blueprint raises it again, the check fails again and asks.
+
+Below 2026.11 there is no built-in Marketplace, and `script/setup/setup` installs no HACS into the development
+instance. Where you need it there, install it from `script/hooks/setup/setup.post.sh`.
+
 Moving up later needs the minimum in `hacs.json` and the plugin pin raised together. Since Home Assistant 2026.9, schemas use `probatio` instead of `voluptuous`. Existing `import voluptuous as vol` code keeps working at runtime because Home Assistant aliases it, and only the type checker complains. Switching to `import probatio` is optional, and it is only needed for probatio-only features such as dataclass schemas.
 
 ### Opting out of template sync entirely
 
-If you don't want automatic update PRs at all, simply delete the two files:
+If you don't want automatic update PRs at all, simply delete these files:
 
 ```bash
 rm .github/workflows/template-sync.yml
+rm .github/workflows/template-sync-manual-steps.yml
 rm .templatesyncignore
 ```
 
@@ -244,13 +259,15 @@ For feature versions (Python, Node.js) or Python runtime flags (`PYTHONASYNCIODE
 Scripts under `script/` are also outside this scope — they read the **process** environment and never source these
 files. Variables that steer them belong in a hook script (see [Hook Scripts](#hook-scripts)):
 
-| Variable            | Default                 | Description                                                                                                     |
-| ------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `HA_DEV_TOKEN`      | `1`                     | Set to `0` so `script/develop` does not mint the access token `script/ha` uses.                                 |
-| `HA_DEV_TOKEN_DAYS` | `30`                    | Lifetime of that token in days. It is rotated automatically once fewer than 7 days remain.                      |
-| `HA_DEV_USER`       | `dev`                   | The owner account created on a config directory with no user yet, so the token can be minted. `0` turns it off. |
-| `HA_URL`            | `http://127.0.0.1:8123` | Which instance `script/ha` talks to.                                                                            |
-| `HA_TOKEN`          | the seeded token file   | Authenticate `script/ha` as someone else, e.g. against a real installation.                                     |
+| Variable            | Default                              | Description                                                                                                     |
+| ------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `HA_DEV_TOKEN`      | `1`                                  | Set to `0` so `script/develop` does not mint the access token `script/ha` uses.                                 |
+| `HA_DEV_TOKEN_DAYS` | `30`                                 | Lifetime of that token in days. It is rotated automatically once fewer than 7 days remain.                      |
+| `HA_DEV_USER`       | `dev`                                | The owner account created on a config directory with no user yet, so the token can be minted. `0` turns it off. |
+| `HA_PORT`           | `8123`, else next free               | Exactly this HTTP port; the start fails when it is taken.                                                       |
+| `HA_DEBUGPY_PORT`   | `5678`, else next free               | The same for debugpy.                                                                                           |
+| `HA_URL`            | the recorded port                    | Which instance `script/ha` talks to.                                                                            |
+| `HA_TOKEN`          | the seeded token file, loopback only | Authenticate `script/ha` as someone else, e.g. against a real installation.                                     |
 
 ```bash
 # script/hooks/develop.pre.sh
@@ -259,8 +276,10 @@ export HA_DEV_TOKEN=0
 
 On a config directory that has no user yet — a fresh checkout, a cloud session, after `script/setup/reset` — the
 first start creates the owner account `dev` and marks the onboarding done, so nobody has to click through it. Its
-password is random and stays in `config/.storage/dev_password`: log in with `dev` and that password to use the UI. A
-config directory that already has a user never gets a second one.
+password is random and stored in `config/.storage/dev_password`. `script/develop` prints the login as first created
+before it starts Home Assistant, but not into a pipe or a captured log, and not when `AI_AGENT` or `CLAUDECODE` marks
+the caller as an agent. That is best effort: an agent without those variables, or one that can read your terminal, can
+see it. A config directory that already has a user never gets a second one.
 
 The token itself lives in `config/.storage/dev_access_token` (mode `0600`), next to the Home Assistant auth store it
 belongs to — gitignored, excluded from template sync, and removed by `script/setup/reset` along with that store.
