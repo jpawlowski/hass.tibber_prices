@@ -1,8 +1,12 @@
+<!-- ha-marketplace:exclude-start -->
+
 # Tibber Prices & Planning
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/jpawlowski/hass.tibber_prices/main/images/header.svg" alt="Tibber Prices & Planning" width="600">
 </div>
+
+<!-- ha-marketplace:exclude-end -->
 
 <!-- blueprint-origin:start -->
 <!-- Optional: move or delete this block. If you keep the seals, leave them unchanged; the sentence is yours.
@@ -21,6 +25,7 @@
 </a>
 
 AI tools help build this. Deciding what goes in and keeping it working still takes a person's time.
+
 <!-- blueprint-origin:end -->
 
 <!-- ha-marketplace:exclude-start -->
@@ -47,7 +52,11 @@ AI tools help build this. Deciding what goes in and keeping it working still tak
 > **⚠️ Not affiliated with Tibber**
 > This is an independent, community-maintained integration for Home Assistant. It is **not** an official Tibber product and is **not** affiliated with or endorsed by Tibber AS.
 
+<!-- ha-marketplace:exclude-start -->
+
 **Plan your electricity use around Tibber's quarter-hourly prices.** 100+ sensors with price levels and ratings, best and peak price periods, forecasts, trends and volatility, plus scheduling actions, ready-made blueprints and dashboard cards of its own – all from one integration.
+
+<!-- ha-marketplace:exclude-end -->
 
 📚 **[Documentation](https://jpawlowski.github.io/hass.tibber_prices/user/)** · [Installation](https://jpawlowski.github.io/hass.tibber_prices/user/installation) · [Sensor Reference](https://jpawlowski.github.io/hass.tibber_prices/user/sensor-reference) · [Dashboard Cards](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards) · [Automations](https://jpawlowski.github.io/hass.tibber_prices/user/automation-examples) · [FAQ](https://jpawlowski.github.io/hass.tibber_prices/user/faq) · [Changelog](https://github.com/jpawlowski/hass.tibber_prices/releases)
 
@@ -87,6 +96,8 @@ The integration brings its own cards. Add them from the card picker, pick your h
 
 📖 **[Dashboard Cards →](https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards)** — every option, the tile feature, and how to read the cards
 
+<!-- ha-marketplace:exclude-start -->
+
 ## 🚀 Quick Start
 
 ### Step 1: Install the Integration
@@ -94,8 +105,6 @@ The integration brings its own cards. Add them from the card picker, pick your h
 **Prerequisites:** Home Assistant 2026.12 or newer, which has the Marketplace built in (**Settings** → **Marketplace**), and a [Tibber API token](https://developer.tibber.com/settings/access-token).
 
 In the Marketplace, open this repository and select **Download**. It loads right away, without a restart.
-
-<!-- ha-marketplace:exclude-start -->
 
 Click the button below to open this repository in the Marketplace:
 
@@ -114,7 +123,6 @@ If you prefer not to use the Marketplace:
 3. Restart Home Assistant
 
 </details>
-<!-- ha-marketplace:exclude-end -->
 
 ### Step 2: Add and Configure the Integration
 
@@ -146,6 +154,8 @@ See [Configuration Options](#️-configuration-options). All settings have defau
 ### Step 4: Start Using!
 
 Key sensors are enabled by default, advanced ones are ready to enable. Find all entities in **Settings** → **Devices & Services** → **Tibber Prices & Planning**.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## ✨ Features
 
@@ -458,11 +468,15 @@ script/develop          # Home Assistant runs at http://localhost:8123
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
 
+<!-- ha-marketplace:exclude-start -->
+
 ---
 
 **Made with ❤️ by [@jpawlowski][user_profile]**
 
 ---
+
+<!-- ha-marketplace:exclude-end -->
 
 [checks]: https://github.com/jpawlowski/hass.tibber_prices/actions/workflows/lint.yml
 [checks-shield]: https://img.shields.io/github/actions/workflow/status/jpawlowski/hass.tibber_prices/lint.yml?branch=main&label=checks&style=for-the-badge
