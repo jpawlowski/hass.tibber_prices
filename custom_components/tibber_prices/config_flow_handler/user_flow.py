@@ -14,6 +14,8 @@ from custom_components.tibber_prices.config_flow_handler.subentry_flow import Ti
 from custom_components.tibber_prices.config_flow_handler.validators import (
     TibberPricesCannotConnectError,
     TibberPricesInvalidAuthError,
+    TibberPricesRateLimitedError,
+    TibberPricesServiceError,
     validate_api_token,
 )
 from custom_components.tibber_prices.const import DOMAIN, LOGGER, get_default_currency_for_home, get_default_options
@@ -84,8 +86,13 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
             viewer = await validate_api_token(self.hass, token)
         except TibberPricesInvalidAuthError:
             return None, {"base": "auth"}
+        except TibberPricesRateLimitedError:
+            return None, {"base": "rate_limited"}
         except TibberPricesCannotConnectError:
             return None, {"base": "connection"}
+        except TibberPricesServiceError as err:
+            LOGGER.debug("Tibber answered the token check with an error: %s", err)
+            return None, {"base": "service_error"}
         except Exception:
             LOGGER.exception("Unexpected exception")
             return None, {"base": "unknown"}

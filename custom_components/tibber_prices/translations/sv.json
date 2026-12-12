@@ -70,6 +70,8 @@
     "error": {
       "auth": "Tibber-åtkomsttoken är ogiltig.",
       "connection": "Kan inte ansluta till Tibber. Kontrollera din internetanslutning.",
+      "rate_limited": "Tibber begränsar antalet förfrågningar just nu. Din anslutning fungerar; vänta några minuter och försök igen.",
+      "service_error": "Tibber nåddes men svarade med ett fel. Det är oftast ett tillfälligt problem hos Tibber; försök igen om några minuter.",
       "unknown": "Oväntat fel",
       "cannot_connect": "Anslutning misslyckades",
       "invalid_access_token": "Ogiltig åtkomsttoken",

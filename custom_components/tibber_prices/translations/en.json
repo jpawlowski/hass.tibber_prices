@@ -70,6 +70,8 @@
     "error": {
       "auth": "The Tibber Access Token is invalid.",
       "connection": "Unable to connect to Tibber. Please check your internet connection.",
+      "rate_limited": "Tibber is limiting the number of requests right now. Your connection is fine; wait a few minutes and try again.",
+      "service_error": "Tibber was reached but answered with an error. This is usually a temporary problem at Tibber; try again in a few minutes.",
       "unknown": "Unexpected error",
       "cannot_connect": "Failed to connect",
       "invalid_access_token": "Invalid access token",

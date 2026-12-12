@@ -70,6 +70,8 @@
     "error": {
       "auth": "Tibber-tilgangstokenet er ugyldig.",
       "connection": "Kunne ikke koble til Tibber. Vennligst sjekk internettforbindelsen din.",
+      "rate_limited": "Tibber begrenser antall forespørsler akkurat nå. Tilkoblingen din fungerer; vent noen minutter og prøv igjen.",
+      "service_error": "Tibber ble nådd, men svarte med en feil. Dette er som regel et midlertidig problem hos Tibber; prøv igjen om noen minutter.",
       "unknown": "Uventet feil",
       "cannot_connect": "Kunne ikke koble til",
       "invalid_access_token": "Ugyldig tilgangstoken",

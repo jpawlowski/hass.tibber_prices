@@ -11,6 +11,9 @@ from custom_components.tibber_prices.api import (
     TibberPricesApiClientAuthenticationError,
     TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
+    TibberPricesApiClientPermissionError,
+    TibberPricesApiClientRateLimitError,
+    TibberPricesApiClientUnreachableError,
 )
 from custom_components.tibber_prices.const import DOMAIN
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
@@ -20,8 +23,11 @@ from homeassistant.data_entry_flow import FlowResultType
 
 API_ERRORS = [
     pytest.param(TibberPricesApiClientAuthenticationError("Invalid access token"), "auth", id="rejected-token"),
-    pytest.param(TibberPricesApiClientCommunicationError("Connection failed"), "connection", id="unreachable"),
-    pytest.param(TibberPricesApiClientError("Bad request"), "connection", id="other-api-error"),
+    pytest.param(TibberPricesApiClientUnreachableError("Connection failed"), "connection", id="unreachable"),
+    pytest.param(TibberPricesApiClientRateLimitError(60), "rate_limited", id="rate-limited"),
+    pytest.param(TibberPricesApiClientCommunicationError("Bad gateway"), "service_error", id="server-error"),
+    pytest.param(TibberPricesApiClientPermissionError("Forbidden"), "service_error", id="forbidden"),
+    pytest.param(TibberPricesApiClientError("Bad request"), "service_error", id="other-api-error"),
 ]
 
 
@@ -89,7 +95,7 @@ async def test_user_flow_shows_api_errors_on_the_token_form(
 async def test_user_flow_recovers_after_an_api_error(hass: HomeAssistant, mock_api: AsyncMock) -> None:
     """Once the API answers again, the same flow goes on to the home selection."""
     side_effect = mock_api.side_effect
-    mock_api.side_effect = TibberPricesApiClientCommunicationError("Connection failed")
+    mock_api.side_effect = TibberPricesApiClientUnreachableError("Connection failed")
     result = await _submit_token(hass, "token")
     assert result["errors"] == {"base": "connection"}
 

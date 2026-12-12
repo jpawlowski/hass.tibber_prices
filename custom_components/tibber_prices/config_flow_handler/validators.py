@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING
 from custom_components.tibber_prices.api import (
     TibberPricesApiClient,
     TibberPricesApiClientAuthenticationError,
-    TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
+    TibberPricesApiClientRateLimitError,
+    TibberPricesApiClientUnreachableError,
 )
 from custom_components.tibber_prices.const import (
     DOMAIN,
@@ -50,7 +51,15 @@ class TibberPricesInvalidAuthError(HomeAssistantError):
 
 
 class TibberPricesCannotConnectError(HomeAssistantError):
-    """Error to indicate we cannot connect."""
+    """Error to indicate that Tibber did not answer at all."""
+
+
+class TibberPricesServiceError(HomeAssistantError):
+    """Error to indicate that Tibber answered the token check with an error."""
+
+
+class TibberPricesRateLimitedError(HomeAssistantError):
+    """Error to indicate that Tibber rate-limited the token check."""
 
 
 async def validate_api_token(hass: HomeAssistant, token: str) -> dict:
@@ -66,7 +75,9 @@ async def validate_api_token(hass: HomeAssistant, token: str) -> dict:
 
     Raises:
         TibberPricesInvalidAuthError: Invalid token
-        TibberPricesCannotConnectError: API connection failed
+        TibberPricesRateLimitedError: Tibber rate-limited the request
+        TibberPricesCannotConnectError: Tibber did not answer
+        TibberPricesServiceError: Tibber answered with an error
 
     """
     try:
@@ -80,10 +91,12 @@ async def validate_api_token(hass: HomeAssistant, token: str) -> dict:
         return result["viewer"]
     except TibberPricesApiClientAuthenticationError as exception:
         raise TibberPricesInvalidAuthError from exception
-    except TibberPricesApiClientCommunicationError as exception:
+    except TibberPricesApiClientRateLimitError as exception:
+        raise TibberPricesRateLimitedError from exception
+    except TibberPricesApiClientUnreachableError as exception:
         raise TibberPricesCannotConnectError from exception
     except TibberPricesApiClientError as exception:
-        raise TibberPricesCannotConnectError from exception
+        raise TibberPricesServiceError(str(exception)) from exception
 
 
 def validate_period_length(minutes: int) -> bool:
