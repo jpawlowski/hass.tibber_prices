@@ -9,7 +9,6 @@
   },
   "reviewed": "f6a65daca3ae973570d289d5c2a3274bc4e946f1",
   "skipped": [
-    "agents-md-codex-limit",
-    "built-on-topic"
+    "agents-md-codex-limit"
   ]
 }
