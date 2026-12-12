@@ -70,6 +70,8 @@
     "error": {
       "auth": "Het Tibber-toegangstoken is ongeldig.",
       "connection": "Kan geen verbinding maken met Tibber. Controleer je internetverbinding.",
+      "rate_limited": "Tibber beperkt op dit moment het aantal verzoeken. Je verbinding is in orde; wacht een paar minuten en probeer het opnieuw.",
+      "service_error": "Tibber is bereikbaar, maar antwoordde met een fout. Dit is meestal een tijdelijk probleem bij Tibber; probeer het over een paar minuten opnieuw.",
       "unknown": "Onverwachte fout",
       "cannot_connect": "Verbinding mislukt",
       "invalid_access_token": "Ongeldig toegangstoken",
