@@ -16,7 +16,7 @@ Add the integration in the dev instance with this token. Screenshots must only e
 ## Setup (once)
 
 1. Install **ApexCharts Card** (3.0.0 or later) and **TabDeck Card** from the Marketplace (HACS before HA 2026.11) in the dev instance (only `tibber-demo-apex` uses them).
-2. Create a long-lived access token (profile → Security) and store it in `config/.ha_token` (git-ignored), or export it as `HA_TOKEN`.
+2. Nothing to configure for the token: the scripts use the dev token `script/ha` uses for the instance on this machine and find its port the same way. For another instance, export `HA_URL` and a long-lived access token as `HA_TOKEN`.
 
 ## Energy data for the energy card (optional)
 
@@ -32,7 +32,7 @@ The energy card (`tibber-prices-energy-card`) reads the solar and battery source
 ./script/docs/demo/render-dashboard.py
 ```
 
-The script calls `tibber_prices.get_dashboard_yaml` for the demo home and saves the views as the UI dashboard `tibber-demo` (created on the first run). The demo is therefore exactly what users get from the action. A second call with `chart_card: apexcharts` saves `tibber-demo-apex` (not in the sidebar), for the screenshots of the ApexCharts alternative. It also saves `tibber-cards`: the integration's own cards, one view each, from `cards.yaml` next to the script (placeholders `entity:<key>` and `device:<key>` resolve to the demo home), for the screenshots of the Dashboard Cards page. Run it again after changing the template, the labels or the chart generator, then reload the page.
+The script calls `tibber_prices.get_dashboard_yaml` for the demo home and saves the views as the UI dashboard `tibber-demo` (created on the first run). The demo is therefore exactly what users get from the action. A second call with `chart_card: apexcharts` saves `tibber-demo-apex` (not in the sidebar), for the screenshots of the ApexCharts alternative, with two more views for the chart examples the dashboard doesn't show: `rating-level` (2 days colored by rating level) and `switchable` (the card with all four periods). It also saves `tibber-cards`: the integration's own cards, one view each, from `cards.yaml` next to the script (placeholders `entity:<key>` and `device:<key>` resolve to the demo home), for the screenshots of the Dashboard Cards page. Run it again after changing the template, the labels or the chart generator, then reload the page.
 
 - Template: `custom_components/tibber_prices/service_actions/dashboard_template.yaml` (placeholders are explained at its top).
 - Labels: the `dashboard` area of `custom_components/tibber_prices/custom_translations/<lang>.json`. Names are short because the heading already gives the context ("Lowest price" under "Today", not "Today's Lowest Price").
@@ -43,7 +43,7 @@ Labels follow the language HA runs in (`homeassistant.language` in `config/confi
 ## Take screenshots
 
 ```bash
-uv venv /tmp/pw && uv pip install --python /tmp/pw/bin/python playwright
+uv venv /tmp/pw && uv pip install --python /tmp/pw/bin/python playwright aiohttp
 /tmp/pw/bin/python -m playwright install chromium
 /tmp/pw/bin/python script/docs/demo/screenshots.py /tmp/shots            # all shots, light + dark
 /tmp/pw/bin/python script/docs/demo/screenshots.py /tmp/shots overview   # a single shot
@@ -51,4 +51,4 @@ uv venv /tmp/pw && uv pip install --python /tmp/pw/bin/python playwright
 
 The script clicks the tabs before each shot and crops to the dashboard content (no sidebar, no user name), or to one card or the window a click opens (`card-*` shots). The frontend is shown in English whatever the token user's profile language is (the script answers the frontend's language lookup in the browser; the profile stays as it is).
 
-Shots go to the docs as JPG (quality 85, at most 1600 px wide), light as `<name>.jpg`, dark as `<name>-dark.jpg`: the overview as `docs/user/static/img/dashboard-overview*.jpg`, the ApexCharts tabs (`chart-*`, from `tibber-demo-apex`) under `docs/user/static/img/charts/`, the cards under `docs/user/static/img/cards/` without the `card-` prefix (`forecast-phone` puts `card-forecast-mobile` and `card-forecast-details` side by side; `chart-phone` is `card-chart-mobile`). Shots of the Tomorrow tab are skipped while tomorrow's prices are not available yet.
+Shots go to the docs as JPG (quality 85, at most 1600 px wide), light as `<name>.jpg`, dark as `<name>-dark.jpg`: the overview as `docs/user/static/img/dashboard-overview*.jpg`, the ApexCharts tabs (`chart-*`, from `tibber-demo-apex`) under `docs/user/static/img/charts/` (`chart-today` and `chart-tomorrow` as `day-today` and `day-tomorrow`, the others without the `chart-` prefix), the cards under `docs/user/static/img/cards/` without the `card-` prefix (`forecast-phone` puts `card-forecast-mobile` and `card-forecast-details` side by side; `chart-phone` is `card-chart-mobile`). Shots of the Tomorrow tab are skipped while tomorrow's prices are not available yet.
