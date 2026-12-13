@@ -219,8 +219,8 @@ Returns data points like:
 
 ## tibber_prices.get_apexcharts_yaml
 
-:::caution ApexCharts Card is no longer maintained
-For new dashboards, use the integration's own **[Chart Card](dashboard-cards.md#chart-card)** ([why](chart-examples.md)).
+:::info ApexCharts Card 3.0.0 or later
+The generated YAML needs ApexCharts Card 3.0.0 or later; versions 2.5.0 and 2.5.1 draw empty charts. For new dashboards we recommend the integration's own **[Chart Card](dashboard-cards.md#chart-card)** ([why](chart-examples.md)).
 :::
 
 > ⚠️ **IMPORTANT:** This action generates a **basic example configuration** as a starting point, NOT a complete solution for all ApexCharts features.

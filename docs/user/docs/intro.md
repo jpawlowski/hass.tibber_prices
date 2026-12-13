@@ -20,7 +20,7 @@ This is an independent, community-maintained integration. It is **not** an offic
 -   **[Dynamic Icon Colors](icon-colors.md)** - Using icon_color attribute for color-coded dashboards
 -   **[Actions](actions.md)** - Scheduling, chart, and data actions for automations and dashboards
 -   **[Dashboard Cards](dashboard-cards.md)** - ✨ The integration's own cards: forecast, now and the price chart
--   **[Chart Examples](chart-examples.md)** - ApexCharts configurations for existing setups (ApexCharts Card is no longer maintained)
+-   **[Chart Examples](chart-examples.md)** - Example configurations for ApexCharts Card
 -   **[Automation Examples](automation-examples.md)** - Ready-to-use automation recipes
 -   **[Troubleshooting](troubleshooting.md)** - Common issues and solutions
 
