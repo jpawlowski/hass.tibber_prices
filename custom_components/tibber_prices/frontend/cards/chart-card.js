@@ -282,6 +282,9 @@ function validateChartConfig(config) {
       );
     }
   }
+  if (config.cursor_group !== undefined && typeof config.cursor_group !== "string") {
+    throw new Error("`cursor_group` is a name: chart and energy cards with the same one move their cursors together");
+  }
   if (config.header && !CHART_HEADERS.includes(config.header)) {
     throw new Error("`header` is `chips` (a line with chips), `dial` (a ring) or `none`");
   }
@@ -371,6 +374,9 @@ const CHART_DRAG_PX = 6;
 // How near the mouse comes to the switches in the chart's corner before they take precedence over
 // the cursor's tag
 const CHART_SWITCH_ZONE_PX = 24;
+// The cards on the page by their cursor group (`cursor_group`): a cursor moved in one moves in the
+// others, the energy card's too (it is this card)
+const CURSOR_GROUPS = new Map();
 // mdi:restore, on the button back to now
 const RESTORE_PATH =
   "M13,3A9,9 0 0,0 4,12H1L4.89,15.89L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3Z";
@@ -952,10 +958,50 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     // A new config sets the price shown again (the tick box's pick is kept with the card only)
     this._pickedSource = undefined;
     this._viewCache = new Map();
+    this._joinCursorGroup();
     this._configApplied();
   }
 
+  // In its cursor group while on the page (a new config may name another)
+  _joinCursorGroup() {
+    this._leaveCursorGroup();
+    const name = this._config && String(this._config.cursor_group || "").trim();
+    if (!name || !this.isConnected) return;
+    if (!CURSOR_GROUPS.has(name)) CURSOR_GROUPS.set(name, new Set());
+    CURSOR_GROUPS.get(name).add(this);
+    this._cursorGroup = name;
+  }
+
+  _leaveCursorGroup() {
+    const group = this._cursorGroup && CURSOR_GROUPS.get(this._cursorGroup);
+    if (group) {
+      group.delete(this);
+      if (!group.size) CURSOR_GROUPS.delete(this._cursorGroup);
+    }
+    this._cursorGroup = undefined;
+  }
+
+  // The cursor as the user just moved it, to the other cards of the group
+  _shareCursor() {
+    const group = this._cursorGroup && CURSOR_GROUPS.get(this._cursorGroup);
+    if (!group) return;
+    for (const card of group) if (card !== this) card._followCursor(this._cursor, this._hover);
+  }
+
+  // Another card's cursor: at the same time where this view shows it, else back to now. It goes
+  // back with the card it came from, not by a timer of its own
+  _followCursor(cursor, hover) {
+    const g = this._geo;
+    const inView = (time) => (g && time !== undefined && g.from <= time && time < g.to ? time : undefined);
+    clearTimeout(this._returnTimer);
+    if (this._cursor === inView(cursor) && this._hover === inView(hover)) return;
+    this._cursor = inView(cursor);
+    this._hover = inView(hover);
+    this._drawCursor();
+  }
+
   connectedCallback() {
+    this._joinCursorGroup();
     // The line of now moves on, and the outlook with it, also while the prices stay the same
     clearInterval(this._ticker);
     this._ticker = setInterval(() => this._data && this._draw(), 60000);
@@ -963,6 +1009,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
   }
 
   disconnectedCallback() {
+    this._leaveCursorGroup();
     clearInterval(this._ticker);
     clearTimeout(this._returnTimer);
     if (this._resizeObserver) this._resizeObserver.disconnect();
@@ -2730,6 +2777,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._hover = undefined;
     if (haptic && changed) this._haptic("selection");
     this._drawCursor();
+    this._shareCursor();
   }
 
   // The pointer over a slot, as a mouse hovering (ticking at each new slot where asked)
@@ -2739,6 +2787,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._hover = slot.start;
     if (haptic) this._haptic("selection");
     this._drawCursor();
+    this._shareCursor();
   }
 
   _backToNow() {
@@ -2746,6 +2795,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._cursor = undefined;
     this._hover = undefined;
     this._drawCursor();
+    this._shareCursor();
   }
 
   _scheduleReturn() {
@@ -2791,6 +2841,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
           if (this._hover !== undefined) this._cursor = this._hover;
           this._hover = undefined;
           this._drawCursor();
+          this._shareCursor();
         } else if (!cancelled) {
           // A tap sets the cursor until the timer runs out
           this._setCursor(this._indexAt(ev.clientX));
@@ -2818,6 +2869,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         if (this._hover !== undefined) {
           this._hover = undefined;
           this._drawCursor();
+          this._shareCursor();
         }
         return;
       }
@@ -2832,6 +2884,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       if (ev.pointerType !== "mouse" || pressed !== undefined) return;
       this._hover = undefined;
       this._drawCursor();
+      this._shareCursor();
       this._scheduleReturn();
     });
     plot.addEventListener("keydown", (ev) => {
@@ -3021,6 +3074,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
               },
             },
             ...EDITOR_FIELDS.gestures("chart_tap_action_help"),
+            { name: "cursor_group", selector: { text: {} } },
           ],
         },
       ],

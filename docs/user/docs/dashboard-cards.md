@@ -218,6 +218,7 @@ tap_opens: nothing # Optional: nothing (default) or forecast (the forecast card 
 window_width: medium # Optional: narrow, medium, wide or full
 forecast: # Optional, with tap_opens: forecast: the forecast card's options
   show: [now, hours, day_parts, days]
+cursor_group: prices # Optional: chart and energy cards with the same name move their cursors together
 tap_action: # Optional, on the card's top line (the curve is the cursor's)
   action: more-info
 ```
@@ -239,6 +240,8 @@ tap_action: # Optional, on the card's top line (the curve is the cursor's)
 **Lines, axes and colors:** the price lines and the day line are thin and grey by default; their thickness and strength are a share of the text color, so one value suits light and dark themes. Midnight on the time axis is bold, and a soft shade off the day line falls towards the other day. The axes can carry titles and the unit; the price axis has as many decimals as fit the unit unless you set them. The prices in the head, at the cursor and on the curve (the day's lowest, highest and average price) have one decimal from 10 on (as in ct and øre) and two below (as in € and kr); **Decimals of the prices** (`price_decimals`) sets a fixed number, or **As the price entity** takes as many as **Current Electricity Price** (`current_interval_price`) shows in Home Assistant (set under the entity's display precision). **Line colors**, **Area colors** and **Day colors** take colors of your own per state, for light and dark separately; empty means the theme's.
 
 **Tap and windows:** the card's actions run on its top line (the curve is the cursor's). **Tap opens** (`tap_opens: forecast`) opens the forecast card in a window; see **[Cards inside cards](#cards-inside-cards)**.
+
+**Cursors moving together:** give chart and energy cards on one dashboard the same **Cursor group** (`cursor_group`), and moving the cursor in one moves it in the others to the same time, so you read the price and the solar production of one hour side by side. A card whose view doesn't show that time stays at now. The cursor goes back to now in all of them together.
 
 ![On a phone: the chart card](/img/cards/chart-phone.jpg#gh-light-mode-only)
 ![On a phone: the chart card](/img/cards/chart-phone-dark.jpg#gh-dark-mode-only)
