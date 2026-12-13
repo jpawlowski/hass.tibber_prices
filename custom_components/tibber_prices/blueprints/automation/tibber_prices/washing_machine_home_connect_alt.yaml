@@ -443,13 +443,13 @@ actions:
   # START WITH DELAY (device manages countdown)
   # ════════════════════════════════════════════════════════
   - variables:
-      _window_start: "{{ result.window.start | as_datetime }}"
+      _window_start: "{{ result.window.start }}"
       # Washing machines use FinishInRelative
       # (seconds from now until program must be finished)
       _window_end: >
-        {{ (_window_start + timedelta(minutes=duration | int)).isoformat() }}
+        {{ ((_window_start | as_datetime) + timedelta(minutes=duration | int)).isoformat() }}
       finish_in_relative: >
-        {% set window_end = _window_start + timedelta(minutes=duration | int) %}
+        {% set window_end = (_window_start | as_datetime) + timedelta(minutes=duration | int) %}
         {% set seconds_until_end = ((window_end - now()).total_seconds()) | int %}
         {{ [duration | int * 60, seconds_until_end] | max }}
       _device_id: "{{ device_id(program_entity) }}"
@@ -468,7 +468,7 @@ actions:
         {{ selected_program.split('.')[-1] }}
         {% set delay = finish_in_relative | int - (duration | int * 60) %}
         {% if delay > 0 %}
-        · ⏰ ~{{ _window_start | as_local
+        · ⏰ ~{{ _window_start | as_datetime | as_local
           | as_timestamp | timestamp_custom('%H:%M') }}
         (in {{ (delay / 3600) | round(1) }} h)
         {% else %}
@@ -493,7 +493,7 @@ actions:
                 appliance: washing_machine
                 title: "{{ _n_title }}"
                 message: "{{ _n_message }}"
-                start_time: "{{ _window_start | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
+                start_time: "{{ _window_start | as_datetime | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
                 duration_minutes: "{{ duration | int }}"
                 price_mean: "{{ result.window.price_mean | round(1) }}"
                 price_unit: "{{ result.price_unit }}"

@@ -56,8 +56,6 @@ blueprint:
 
     **Other variants:**
     [Smart Plug](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline.yaml)
-    ·
-    [Home Connect](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect.yaml)
   domain: automation
   author: jpawlowski
   homeassistant:
@@ -722,9 +720,9 @@ actions:
 
         # ── START WASHER ───────────────────────────────
         - variables:
-            _wash_window_start: "{{ wash_result.window.start | as_datetime }}"
+            _wash_window_start: "{{ wash_result.window.start }}"
             wash_finish_in_relative: >
-              {% set window_end = _wash_window_start + timedelta(minutes=washer_duration | int) %}
+              {% set window_end = (_wash_window_start | as_datetime) + timedelta(minutes=washer_duration | int) %}
               {% set seconds_until_end = ((window_end - now()).total_seconds()) | int %}
               {{ [washer_duration | int * 60, seconds_until_end] | max }}
 
@@ -743,7 +741,7 @@ actions:
               {{ washer_program }}
               {% set delay = wash_finish_in_relative | int - (washer_duration | int * 60) %}
               {% if delay > 60 %}
-              · ⏰ ~{{ _wash_window_start | as_local
+              · ⏰ ~{{ _wash_window_start | as_datetime | as_local
                 | as_timestamp | timestamp_custom('%H:%M') }}
               (in {{ (delay / 3600) | round(1) }} h)
               {% else %}
@@ -765,7 +763,7 @@ actions:
                       appliance: laundry_pipeline
                       title: "{{ _n_title }}"
                       message: "{{ _n_message }}"
-                      start_time: "{{ _wash_window_start | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
+                      start_time: "{{ _wash_window_start | as_datetime | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
                       duration_minutes: "{{ washer_duration | int }}"
                       price_mean: "{{ wash_result.window.price_mean | round(1) }}"
                       price_unit: "{{ wash_result.price_unit }}"
@@ -1046,9 +1044,9 @@ actions:
                   then:
                     # Start dryer
                     - variables:
-                        _dry_window_start: "{{ dry_result.window.start | as_datetime }}"
+                        _dry_window_start: "{{ dry_result.window.start }}"
                         dry_finish_in_relative: >
-                          {% set window_end = _dry_window_start + timedelta(minutes=dryer_duration | int) %}
+                          {% set window_end = (_dry_window_start | as_datetime) + timedelta(minutes=dryer_duration | int) %}
                           {% set seconds_until_end = ((window_end - now()).total_seconds()) | int %}
                           {{ [dryer_duration | int * 60, seconds_until_end] | max }}
 
@@ -1067,7 +1065,7 @@ actions:
                           {{ dryer_program }}
                           {% set delay = dry_finish_in_relative | int - (dryer_duration | int * 60) %}
                           {% if delay > 60 %}
-                          · ⏰ ~{{ _dry_window_start | as_local
+                          · ⏰ ~{{ _dry_window_start | as_datetime | as_local
                             | as_timestamp | timestamp_custom('%H:%M') }}
                           (in {{ (delay / 3600) | round(1) }} h)
                           {% else %}
@@ -1092,7 +1090,7 @@ actions:
                                   appliance: laundry_pipeline
                                   title: "{{ _n_title }}"
                                   message: "{{ _n_message }}"
-                                  start_time: "{{ _dry_window_start | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
+                                  start_time: "{{ _dry_window_start | as_datetime | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
                                   duration_minutes: "{{ dryer_duration | int }}"
                                   price_mean: "{{ dry_result.window.price_mean | round(1) }}"
                                   price_unit: "{{ dry_result.price_unit }}"

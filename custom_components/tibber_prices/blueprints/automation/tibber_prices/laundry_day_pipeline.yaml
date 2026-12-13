@@ -50,8 +50,6 @@ blueprint:
     running. This significantly reduces total laundry time.
 
     **Other variants:**
-    [Home Connect](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect.yaml)
-    ·
     [Home Connect Alt](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect_alt.yaml)
   domain: automation
   author: jpawlowski

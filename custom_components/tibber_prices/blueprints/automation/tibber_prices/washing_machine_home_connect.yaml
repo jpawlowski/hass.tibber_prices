@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Washing Machine (Home Connect)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.1
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.1.0
 
     **Device-driven** washing machine automation with electricity price
     optimization using the **Home Connect** integration (HA Core).
@@ -13,7 +13,7 @@ blueprint:
 
     2. Close the door and enable Remote Start
 
-    3. The blueprint reads the estimated duration from the device
+    3. The blueprint reads the program duration from **Finish in relative**
 
     4. Finds the cheapest electricity window before your deadline
 
@@ -37,10 +37,6 @@ blueprint:
     - [Home Connect](https://www.home-assistant.io/integrations/home_connect/) integration configured
 
     - **Remote Start** enabled on the washing machine
-
-    **Tip:** For multiple wash + dry cycles, use the
-    [Laundry Day Pipeline](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect.yaml)
-    blueprint instead.
 
     **Other variants:**
     [Smart Plug](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/washing_machine.yaml)
@@ -70,13 +66,13 @@ blueprint:
         door_sensor:
           name: Door Sensor
           description: >
-            The door sensor of your washing machine.
+            The **Door** sensor of your washing machine (closed, locked or open).
           selector:
             entity:
               filter:
                 integration: home_connect
-                domain: binary_sensor
-                device_class: door
+                domain: sensor
+                device_class: enum
         remote_start_sensor:
           name: Remote Start Sensor
           description: >
@@ -88,15 +84,16 @@ blueprint:
                 integration: home_connect
                 domain: binary_sensor
         estimated_duration_entity:
-          name: Estimated Program Duration
+          name: Program Duration
           description: >
-            The "Estimated Total Program Time" sensor.
-            If unavailable, the fallback duration is used instead.
+            The **Finish in relative** number of your washing machine. Before the
+            start, it shows how long the selected program takes. Switch the
+            machine on and enable Remote Start so that Home Assistant creates it.
           selector:
             entity:
               filter:
                 integration: home_connect
-                domain: sensor
+                domain: number
         operation_state_entity:
           name: Operation State
           description: >
@@ -198,7 +195,8 @@ max_exceeded: silent
 triggers:
   - trigger: state
     entity_id: !input door_sensor
-    to: "off"
+    from: "open"
+    to: "closed"
   - trigger: state
     entity_id: !input remote_start_sensor
     to: "on"
@@ -206,7 +204,9 @@ triggers:
 conditions:
   - condition: state
     entity_id: !input door_sensor
-    state: "off"
+    state:
+      - "closed"
+      - "locked"
   - condition: state
     entity_id: !input remote_start_sensor
     state: "on"
@@ -273,9 +273,7 @@ actions:
       - condition: template
         value_template: >
           {% set op = states(operation_state_entity) %}
-          {{ op not in ['unknown', 'unavailable']
-             and 'Ready' not in op
-             and 'Inactive' not in op }}
+          {{ op not in ['unknown', 'unavailable', 'ready', 'inactive'] }}
     then:
       - variables:
           _n_title: "{{ title_not_ready }}"
@@ -315,17 +313,8 @@ actions:
   - variables:
       _raw_duration: "{{ states(estimated_duration_entity) }}"
       duration: >
-        {% set raw = states(estimated_duration_entity) %}
-        {% if raw not in ['unknown', 'unavailable', 'None', '']
-           and ':' in raw %}
-          {% set parts = raw.split(':') %}
-          {{ (parts[0] | int(0)) * 60 + (parts[1] | int(0)) }}
-        {% elif raw not in ['unknown', 'unavailable', 'None', '']
-           and raw | int(0) > 0 %}
-          {{ raw | int }}
-        {% else %}
-          {{ duration_fallback }}
-        {% endif %}
+        {% set seconds = states(estimated_duration_entity) | int(0) %}
+        {{ (seconds / 60) | round(0, 'ceil') | int if seconds > 0 else duration_fallback }}
       deadline: >
         {% set dl = today_at(must_finish_by_time) %}
         {% if dl <= now() %}
@@ -391,28 +380,26 @@ actions:
   # START WITH DELAY (device manages countdown)
   # ════════════════════════════════════════════════════════
   - variables:
-      _window_start: "{{ result.window.start | as_datetime }}"
+      _window_start: "{{ result.window.start }}"
       _window_end: >
-        {{ (_window_start + timedelta(minutes=duration | int)).isoformat() }}
+        {{ ((_window_start | as_datetime) + timedelta(minutes=duration | int)).isoformat() }}
       finish_in_relative: >
-        {% set window_end = _window_start + timedelta(minutes=duration | int) %}
+        {% set window_end = (_window_start | as_datetime) + timedelta(minutes=duration | int) %}
         {% set seconds_until_end = ((window_end - now()).total_seconds()) | int %}
         {{ [duration | int * 60, seconds_until_end] | max }}
 
   # Washing machines use FinishInRelative
-  - action: home_connect.set_program_and_options
-    target:
-      device_id: "{{ appliance_device }}"
+  - action: home_connect.start_selected_program
     data:
-      affects_to: active_program
-      b_s_h_common_option_finish_in_relative: "{{ finish_in_relative }}"
+      device_id: "{{ appliance_device }}"
+      b_s_h_common_option_finish_in_relative: "{{ ((finish_in_relative | int / 60) | round(0, 'ceil') | int) * 60 }}"
 
   - variables:
       _n_title: "{{ title_planned }}"
       _n_message: >
         {% set delay = finish_in_relative | int - (duration | int * 60) %}
         {% if delay > 0 %}
-        ⏰ ~{{ _window_start | as_local
+        ⏰ ~{{ _window_start | as_datetime | as_local
           | as_timestamp | timestamp_custom('%H:%M') }}
         (in {{ (delay / 3600) | round(1) }} h)
         · ~{{ duration }} min
@@ -439,7 +426,7 @@ actions:
                 appliance: washing_machine
                 title: "{{ _n_title }}"
                 message: "{{ _n_message }}"
-                start_time: "{{ _window_start | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
+                start_time: "{{ _window_start | as_datetime | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
                 duration_minutes: "{{ duration | int }}"
                 price_mean: "{{ result.window.price_mean | round(1) }}"
                 price_unit: "{{ result.price_unit }}"

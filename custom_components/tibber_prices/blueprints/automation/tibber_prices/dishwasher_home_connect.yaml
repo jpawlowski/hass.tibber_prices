@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Dishwasher (Home Connect)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.1
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.1.0
 
     **Device-driven** dishwasher automation with electricity price
     optimization using the **Home Connect** integration (HA Core).
@@ -13,7 +13,7 @@ blueprint:
 
     2. Close the door and enable Remote Start
 
-    3. The blueprint reads the estimated duration from the device
+    3. The blueprint takes the **Program Duration** you set, as Home Connect reports none
 
     4. Finds the cheapest electricity window before your deadline
 
@@ -61,14 +61,13 @@ blueprint:
         door_sensor:
           name: Door Sensor
           description: >
-            The door sensor of your dishwasher
-            (e.g., `binary_sensor.dishwasher_door`).
+            The **Door** sensor of your dishwasher (closed or open).
           selector:
             entity:
               filter:
                 integration: home_connect
-                domain: binary_sensor
-                device_class: door
+                domain: sensor
+                device_class: enum
         remote_start_sensor:
           name: Remote Start Sensor
           description: >
@@ -80,16 +79,6 @@ blueprint:
               filter:
                 integration: home_connect
                 domain: binary_sensor
-        estimated_duration_entity:
-          name: Estimated Program Duration
-          description: >
-            The "Estimated Total Program Time" sensor.
-            If unavailable, the fallback duration is used instead.
-          selector:
-            entity:
-              filter:
-                integration: home_connect
-                domain: sensor
         operation_state_entity:
           name: Operation State
           description: >
@@ -105,7 +94,7 @@ blueprint:
       name: Schedule
       icon: mdi:calendar-clock
       description: >
-        Configure the deadline and fallback duration.
+        Configure the deadline and program duration.
       input:
         must_finish_by:
           name: Must Finish By
@@ -117,12 +106,13 @@ blueprint:
           selector:
             time:
         duration_fallback:
-          name: Fallback Duration (minutes)
+          name: Program Duration (minutes)
           description: >
-            Used **only** if the device doesn't report the estimated
-            duration. Normally the duration is read automatically.
+            How long your usual program runs. Home Connect reports no duration
+            for a dishwasher before it starts.
 
-            ECO 50°C ≈ 120 min, Auto ≈ 90 min, Intensive ≈ 150 min.
+            Use the time your dishwasher shows for that program. An ECO program
+            often runs longer than three hours.
           default: 120
           selector:
             number:
@@ -191,7 +181,8 @@ max_exceeded: silent
 triggers:
   - trigger: state
     entity_id: !input door_sensor
-    to: "off"
+    from: "open"
+    to: "closed"
   - trigger: state
     entity_id: !input remote_start_sensor
     to: "on"
@@ -199,7 +190,9 @@ triggers:
 conditions:
   - condition: state
     entity_id: !input door_sensor
-    state: "off"
+    state:
+      - "closed"
+      - "locked"
   - condition: state
     entity_id: !input remote_start_sensor
     state: "on"
@@ -209,7 +202,6 @@ variables:
   appliance_device: !input appliance_device
   door_sensor: !input door_sensor
   remote_start_sensor: !input remote_start_sensor
-  estimated_duration_entity: !input estimated_duration_entity
   operation_state_entity: !input operation_state_entity
   must_finish_by_time: !input must_finish_by
   duration_fallback: !input duration_fallback
@@ -266,9 +258,7 @@ actions:
       - condition: template
         value_template: >
           {% set op = states(operation_state_entity) %}
-          {{ op not in ['unknown', 'unavailable']
-             and 'Ready' not in op
-             and 'Inactive' not in op }}
+          {{ op not in ['unknown', 'unavailable', 'ready', 'inactive'] }}
     then:
       - variables:
           _n_title: "{{ title_not_ready }}"
@@ -303,22 +293,10 @@ actions:
       - stop: "Machine not ready"
 
   # ════════════════════════════════════════════════════════
-  # READ DEVICE DATA
+  # DURATION AND DEADLINE
   # ════════════════════════════════════════════════════════
   - variables:
-      _raw_duration: "{{ states(estimated_duration_entity) }}"
-      duration: >
-        {% set raw = states(estimated_duration_entity) %}
-        {% if raw not in ['unknown', 'unavailable', 'None', '']
-           and ':' in raw %}
-          {% set parts = raw.split(':') %}
-          {{ (parts[0] | int(0)) * 60 + (parts[1] | int(0)) }}
-        {% elif raw not in ['unknown', 'unavailable', 'None', '']
-           and raw | int(0) > 0 %}
-          {{ raw | int }}
-        {% else %}
-          {{ duration_fallback }}
-        {% endif %}
+      duration: "{{ duration_fallback | int }}"
       deadline: >
         {% set dl = today_at(must_finish_by_time) %}
         {% if dl <= now() %}
@@ -384,22 +362,21 @@ actions:
   # START WITH DELAY (device manages countdown)
   # ════════════════════════════════════════════════════════
   - variables:
-      _window_start: "{{ result.window.start | as_datetime }}"
+      _window_start: "{{ result.window.start }}"
       start_in_relative: >
-        {{ [0, ((_window_start - now()).total_seconds()) | int] | max }}
+        {{ [0, (((_window_start | as_datetime) - now()).total_seconds()) | int] | max }}
 
   # Dishwashers use StartInRelative = seconds until start
   - action: home_connect.start_selected_program
-    target:
-      device_id: "{{ appliance_device }}"
     data:
-      b_s_h_common_option_start_in_relative: "{{ start_in_relative }}"
+      device_id: "{{ appliance_device }}"
+      b_s_h_common_option_start_in_relative: "{{ ((start_in_relative | int / 60) | round(0, 'ceil') | int) * 60 }}"
 
   - variables:
       _n_title: "{{ title_planned }}"
       _n_message: >
         {% if start_in_relative | int > 0 %}
-        ⏰ {{ _window_start | as_local
+        ⏰ {{ _window_start | as_datetime | as_local
           | as_timestamp | timestamp_custom('%H:%M') }}
         (in {{ (start_in_relative | int / 3600) | round(1) }} h)
         · ~{{ duration }} min
@@ -408,9 +385,6 @@ actions:
         ▶️ Starting now!
         · ~{{ duration }} min
         · {{ result.window.price_mean | round(1) }} {{ result.price_unit }}
-        {% endif %}
-        {% if _raw_duration in ['unknown', 'unavailable', 'None', ''] %}
-        · ⚠️ Duration estimated
         {% endif %}
   - choose:
       - conditions:
@@ -426,11 +400,11 @@ actions:
                 appliance: dishwasher
                 title: "{{ _n_title }}"
                 message: "{{ _n_message }}"
-                start_time: "{{ _window_start | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
+                start_time: "{{ _window_start | as_datetime | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
                 duration_minutes: "{{ duration | int }}"
                 price_mean: "{{ result.window.price_mean | round(1) }}"
                 price_unit: "{{ result.price_unit }}"
-                using_fallback_duration: "{{ _raw_duration in ['unknown', 'unavailable', 'None', ''] }}"
+                using_fallback_duration: "true"
       - conditions:
           - condition: template
             value_template: "{{ notify_service | length > 0 }}"

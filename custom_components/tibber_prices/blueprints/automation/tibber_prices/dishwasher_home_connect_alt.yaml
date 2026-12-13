@@ -443,10 +443,10 @@ actions:
   # START WITH DELAY (device manages countdown)
   # ════════════════════════════════════════════════════════
   - variables:
-      _window_start: "{{ result.window.start | as_datetime }}"
+      _window_start: "{{ result.window.start }}"
       # Dishwashers use StartInRelative (seconds until program starts)
       start_in_relative: >
-        {{ [0, ((_window_start - now()).total_seconds()) | int] | max }}
+        {{ [0, (((_window_start | as_datetime) - now()).total_seconds()) | int] | max }}
       _device_id: "{{ device_id(program_entity) }}"
 
   - action: home_connect_alt.start_program
@@ -462,7 +462,7 @@ actions:
       _n_message: >
         {{ selected_program.split('.')[-1] }}
         {% if start_in_relative | int > 0 %}
-        · ⏰ {{ _window_start | as_local
+        · ⏰ {{ _window_start | as_datetime | as_local
           | as_timestamp | timestamp_custom('%H:%M') }}
         (in {{ (start_in_relative | int / 3600) | round(1) }} h)
         {% else %}
@@ -487,7 +487,7 @@ actions:
                 appliance: dishwasher
                 title: "{{ _n_title }}"
                 message: "{{ _n_message }}"
-                start_time: "{{ _window_start | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
+                start_time: "{{ _window_start | as_datetime | as_local | as_timestamp | timestamp_custom('%Y-%m-%dT%H:%M:%S') }}"
                 duration_minutes: "{{ duration | int }}"
                 price_mean: "{{ result.window.price_mean | round(1) }}"
                 price_unit: "{{ result.price_unit }}"
