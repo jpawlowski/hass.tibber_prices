@@ -122,9 +122,13 @@ async def render(url: str, token: str, entry_title: str, language: str | None) -
                     "title": path,
                     "path": path,
                     "type": "sections",
-                    "max_columns": 1,
+                    "max_columns": 2,
                     "sections": [
-                        {"type": "grid", "cards": [{**card["response"], "grid_options": {"columns": "full"}}]}
+                        {
+                            "type": "grid",
+                            "column_span": 2,
+                            "cards": [{**card["response"], "grid_options": {"columns": "full"}}],
+                        }
                     ],
                 }
             )
