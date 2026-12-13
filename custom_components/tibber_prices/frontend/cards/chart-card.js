@@ -137,8 +137,12 @@ const CHART_DEFAULT_STYLE = { line: "level", fill: "level", reference: true };
 // while prices are being read (the cursor moved off now at rest), or never; the level only at the
 // levels listed (none listed: at all), the gap only from so many percent on
 const CHART_CHIP_SHOWS = ["always", "reading", "never"];
+// A second, faded curve to compare with: none, or the day before at the same clock time (today's
+// part against yesterday, tomorrow's against today; nothing where that day's prices are gone)
+export const CHART_COMPARES = ["none", "previous_day"];
 export const CHART_VIEW_DEFAULTS = {
   resolution: "switch",
+  compare: "none",
   styles: [CHART_DEFAULT_STYLE],
   style_switch: false,
   hide: [],
@@ -147,18 +151,21 @@ export const CHART_VIEW_DEFAULTS = {
   header_delta: "always",
   header_delta_from: 0,
   header_rank: "reading",
+  header_compare: "always",
 };
 // A view's field set to this is as for all views (the editor's choice for "not set")
 export const CHART_INHERIT = "inherit";
 // A view's options in its editor panel (styles have their own block)
 export const CHART_VIEW_FIELDS = [
   "resolution",
+  "compare",
   "hide",
   "header_level",
   "header_level_at",
   "header_delta",
   "header_delta_from",
   "header_rank",
+  "header_compare",
 ];
 // The views' panels in the editor, with the icons of the dashboard's chart tabs
 export const CHART_VIEW_ICONS = {
@@ -309,7 +316,10 @@ function validateChartView(view, options) {
       );
     }
   }
-  for (const key of ["header_level", "header_delta", "header_rank"]) {
+  if (options.compare !== undefined && !CHART_COMPARES.includes(options.compare)) {
+    throw new Error(`\`${view}.compare\` is \`none\` or \`previous_day\` (the day before as a faded curve)`);
+  }
+  for (const key of ["header_level", "header_delta", "header_rank", "header_compare"]) {
     if (options[key] !== undefined && !CHART_CHIP_SHOWS.includes(options[key])) {
       throw new Error(`\`${view}.${key}\` is \`always\`, \`reading\` (only while the cursor is moved) or \`never\``);
     }
@@ -741,6 +751,10 @@ const CHART_STYLE = `
   .plot .zero { stroke: var(--secondary-text-color); stroke-width: 1; opacity: 0.5; }
   .plot .reference { stroke: var(--secondary-text-color); stroke-width: 1.25; stroke-dasharray: 4 4; opacity: 0.7; fill: none; }
   .plot .line { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+  /* The day before, to compare with: behind the curve, quiet */
+  .plot .previous { fill: none; stroke: var(--secondary-text-color); stroke-width: 1.5; stroke-linejoin: round; opacity: 0.5; }
+  .plot .cursor-previous { fill: var(--ha-card-background, var(--card-background-color, #fff));
+                           stroke: var(--secondary-text-color); stroke-width: 1.5; }
   .plot .past { opacity: 0.4; }
   .plot .period-track { fill: rgba(127, 127, 127, 0.2); }
   .plot .reference-label rect { fill: var(--ha-card-background, var(--card-background-color, #fff)); opacity: 0.85; }
@@ -1464,6 +1478,25 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     return quarterSlots(d, start, localFloor(to - 1, HOUR_MS, d.zone) + HOUR_MS, HOUR_MS, d.averageKind);
   }
 
+  // The same clock time a day earlier (the clocks may have changed in between)
+  _dayBefore(time) {
+    const zone = this._data.zone;
+    const earlier = time - 24 * HOUR_MS;
+    return earlier + zoneOffset(time, zone) - zoneOffset(earlier, zone);
+  }
+
+  // The day before's price at each slot's clock time (null where it's not known), where the view
+  // compares with it; else undefined
+  _previousOf(slots) {
+    if (this._viewOptions().compare !== "previous_day") return undefined;
+    const d = this._data;
+    return slots.map((slot) => {
+      const from = this._dayBefore(slot.start);
+      const to = this._dayBefore(slot.end);
+      return to > from ? quarterSlots(d, from, to, to - from, d.averageKind)[0].price : null;
+    });
+  }
+
   // Where a slot's price ranks in its day, among the quarter hours or the hours as shown
   _rankInDay(slot) {
     const d = this._data;
@@ -1570,6 +1603,13 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       .filter((slot) => slot.price !== null)
       .map((slot) => slot.price);
     if (!scaleValues.length) scaleValues = d.prices.filter((price) => typeof price === "number");
+    // The day before fits the scale too, where it's shown
+    const previous = this._previousOf(slots);
+    if (previous) {
+      for (const price of this._previousOf(this._slots(scaleFrom, to, "quarter_hour"))) {
+        if (price !== null) scaleValues.push(price);
+      }
+    }
     const min = Math.min(...scaleValues);
     const max = Math.max(...scaleValues);
     // The top row holds the day names, and the switches at its right end (taller then)
@@ -1867,6 +1907,21 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       area += `V${base}H${x(first.start)}Z`;
       parts.push(`<path${pastClass(r)} d="${area}" style="fill:${r.paint}"></path>`);
     }
+    // The day before as a faded step line behind the curve, broken where its prices are unknown
+    if (previous) {
+      let path = "";
+      let drawing = false;
+      slots.forEach((slot, i) => {
+        const price = previous[i];
+        if (price === null) {
+          drawing = false;
+          return;
+        }
+        path += drawing ? `V${y(price)}H${x(slot.end)}` : `M${x(slot.start)},${y(price)}H${x(slot.end)}`;
+        drawing = true;
+      });
+      if (path) parts.push(`<path class="previous" d="${path}"></path>`);
+    }
     // The step between two runs goes with the higher price: where the price falls, the run that
     // ends draws it down in its color; where it rises, the next run draws it up in its own
     const lineRuns = runsOf(strokeOf);
@@ -2020,6 +2075,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       x,
       y,
       nowIndex,
+      previous,
       format,
       colorAt,
       fillColorAt,
@@ -2125,6 +2181,10 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       // breathes softly: the card shows the price live. Still while prices are read
       const live = !pinned && index === g.nowIndex && !g.averaged;
       marks += `<circle class="cursor-halo${live ? " live" : ""}" cx="${cx}" cy="${cy}" r="11" style="fill:${color}"></circle><circle class="cursor-dot" cx="${cx}" cy="${cy}" r="5" style="fill:${color}"></circle>`;
+    }
+    const previousPrice = g.previous ? g.previous[index] : null;
+    if (previousPrice !== null) {
+      marks += `<circle class="cursor-previous" cx="${cx}" cy="${g.y(previousPrice)}" r="3"></circle>`;
     }
     marks += this._extraCursor(slot, cx);
     layer.innerHTML = marks;
@@ -2387,10 +2447,27 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         title: rankText,
         cls: "rank plain",
       });
-    // The gap first, at a steady width, then the average; the level, the rank and the period last:
-    // the level's names differ in length and the period comes and goes, so what followed them
-    // would jump from slot to slot (the line and the ring alike)
-    const chips = [gapChip, averageChip, levelChip, rankChip, periodChip, ...this._extraChips(slot)];
+    // Against the day before at the same time, where the view draws it
+    const previous = g.previous ? g.previous[index] : null;
+    const previousDate = previous !== null ? d.dateOf(this._dayBefore(slot.start)) : undefined;
+    const previousKind = previousDate === d.yesterday ? "yesterday" : previousDate === d.today ? "today" : undefined;
+    const previousChange =
+      previousKind && shows(view.header_compare) ? shownChange(slot.price, previous, g.format) : undefined;
+    const previousText =
+      previousChange !== undefined &&
+      fill(t.chart.vs_previous[previousKind], {
+        percent: formatPercent(this._hass.language, previousChange, "always"),
+      });
+    const previousChip =
+      previousText &&
+      this._chip(previousText, {
+        title: `${this._dayWord(previousDate, slot.start)} ${g.format(previous)} ${d.unit}`,
+        cls: "previous plain",
+      });
+    // The gap first, at a steady width, then the day before and the average; the level, the rank
+    // and the period last: the level's names differ in length and the period comes and goes, so
+    // what followed them would jump from slot to slot (the line and the ring alike)
+    const chips = [gapChip, previousChip, averageChip, levelChip, rankChip, periodChip, ...this._extraChips(slot)];
     // The ring: the price where it lies between the view's lowest and highest, in the area's
     // color; below it the day (or now), the average it's measured against, how far off, a period
     const span = g.valueMax - g.valueMin;
@@ -2413,6 +2490,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         level,
         periodName,
         delta,
+        previousText,
         rankText,
       ]
         .filter(Boolean)
@@ -2972,6 +3050,12 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         selector: dropdown(choices("resolution", CHART_RESOLUTIONS, (value) => e[`resolution_${value}`])),
       },
       {
+        name: "compare",
+        required: true,
+        helper: "compare_help",
+        selector: dropdown(choices("compare", CHART_COMPARES, (value) => e[`compare_${value}`])),
+      },
+      {
         name: "hide",
         helper: own ? "view_inherit_help" : "chart_hide_help",
         selector: {
@@ -3010,6 +3094,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
           selector: { number: { min: 0, max: 200, step: 1, mode: "box", unit_of_measurement: "%" } },
         },
         { name: "header_rank", required: true, selector: dropdown(shows("header_rank")) },
+        { name: "header_compare", required: true, selector: dropdown(shows("header_compare")) },
       ],
     });
     return schema;

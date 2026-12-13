@@ -504,12 +504,14 @@ class TibberPricesChartCardEditor extends TibberPricesFormEditor {
     }
     const data = {
       resolution: own.resolution || CHART_INHERIT,
+      compare: own.compare || CHART_INHERIT,
       hide: own.hide || [],
       header_level: own.header_level || CHART_INHERIT,
       header_level_at: own.header_level_at || [],
       header_delta: own.header_delta || CHART_INHERIT,
       header_delta_from: own.header_delta_from,
       header_rank: own.header_rank || CHART_INHERIT,
+      header_compare: own.header_compare || CHART_INHERIT,
     };
     return data;
   }
