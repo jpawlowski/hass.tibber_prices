@@ -606,8 +606,11 @@ const CHART_STYLE = `
   :host { display: block; height: 100%; }
   ha-card { padding: 12px 12px 10px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
             container: chart / inline-size; transition: none; overflow: hidden; }
-  .card-title { margin: 0 4px 2px; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500);
-                line-height: 24px; color: var(--primary-text-color); }
+  /* The title like HA's heading card's, from its theme variables: a theme styles both alike */
+  .card-title { margin: 0 4px 2px; color: var(--ha-heading-card-title-color, var(--primary-text-color));
+                font-size: var(--ha-heading-card-title-font-size, var(--ha-font-size-l, 16px));
+                font-weight: var(--ha-heading-card-title-font-weight, var(--ha-font-weight-normal, 400));
+                line-height: var(--ha-heading-card-title-line-height, var(--ha-line-height-normal, 24px)); }
   /* What the cursor points at: always in the same place, out of the finger's way */
   .readout { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 0 4px; min-height: 52px; }
   .readout .main { flex: 1; min-width: 0; }
