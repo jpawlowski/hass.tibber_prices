@@ -197,3 +197,17 @@ def test_schema_rejects_energy_that_is_not_positive(value: float) -> None:
     """A run consumes something."""
     with pytest.raises(probatio.Invalid):
         FIND_CHEAPEST_BLOCK_SERVICE_SCHEMA({"duration": "01:00:00", "energy_kwh": value})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", ["0", "-1", "nan"])
+async def test_energy_from_an_entity_is_range_checked(monkeypatch: pytest.MonkeyPatch, state: str) -> None:
+    """The schema cannot see the value behind an entity reference."""
+    _install_target(monkeypatch, _intervals([0.10] * 4))
+    hass = SimpleNamespace(states=SimpleNamespace(get=lambda _entity_id: SimpleNamespace(state=state, attributes={})))
+    call = SimpleNamespace(hass=hass, data={"duration": timedelta(hours=1), "energy_kwh": "sensor.run_energy"})
+
+    with pytest.raises(ServiceValidationError) as err:
+        await handle_find_cheapest_block(cast("ServiceCall", call))
+
+    assert err.value.translation_key == "energy_kwh_out_of_range"

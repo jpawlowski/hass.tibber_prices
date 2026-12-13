@@ -5634,6 +5634,9 @@
     },
     "energy_kwh_conflicts_with_power_profile": {
       "message": "Verwende entweder energy_kwh oder power_profile, nicht beide gleichzeitig."
+    },
+    "energy_kwh_out_of_range": {
+      "message": "energy_kwh muss zwischen {min} und {max} kWh liegen, ist aber {value}."
     }
   },
   "services": {
