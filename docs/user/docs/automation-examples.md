@@ -85,8 +85,10 @@ sequenceDiagram
 
 The classic use case. Every evening at 20:00, the automation plans when to start the dishwasher overnight.
 
-:::info Blueprint available
-These blueprints are **automatically installed** with the integration. Find them under **Settings → Automations → Blueprints**. You can also import them manually:
+:::warning Experimental blueprints
+These blueprints are **experimental and have not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
+
+They are not installed with the integration; import the one you want:
 
 | Variant | Import |
 |---------|--------|
@@ -158,8 +160,10 @@ For **Bosch/Siemens** appliances with Home Connect, use the dedicated **Home Con
 
 Same pattern as the dishwasher — change the `duration` to match your program (ECO 40-60 ~1:30h, Cotton 60°C ~2:00h) and swap the entity IDs.
 
-:::info Blueprint available
-These blueprints are **automatically installed** with the integration. Find them under **Settings → Automations → Blueprints**. You can also import them manually:
+:::warning Experimental blueprints
+These blueprints are **experimental and have not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
+
+They are not installed with the integration; import the one you want:
 
 | Variant | Import |
 |---------|--------|
@@ -176,8 +180,10 @@ The YAML is identical to the [dishwasher example above](#dishwasher-find-cheapes
 
 Same pattern again — dryer programs are typically shorter (45 min–1:15h depending on load and program).
 
-:::info Blueprint available
-These blueprints are **automatically installed** with the integration. Find them under **Settings → Automations → Blueprints**. You can also import them manually:
+:::warning Experimental blueprints
+These blueprints are **experimental and have not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
+
+They are not installed with the integration; import the one you want:
 
 | Variant | Import |
 |---------|--------|
@@ -418,6 +424,10 @@ sequenceDiagram
 | `input_boolean.laundry_day` | Toggle | Starts/stops laundry day |
 | `input_number.laundry_loads` | Number | Min: 1, Max: 5, Step: 1 |
 
+:::warning Experimental blueprints
+These blueprints are **experimental and have not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
+:::
+
 **Choose your variant and import:**
 
 The blueprint comes in three variants depending on how you control your appliances. Pick the one that matches your setup:
@@ -453,8 +463,10 @@ The blueprint uses **estimated durations** (not real-time appliance feedback). S
 
 For EV charging, you usually don't need one contiguous block — the charger can pause and resume. `find_cheapest_hours` picks the cheapest individual intervals.
 
-:::info Blueprint available
-This blueprint is **automatically installed** with the integration. You can also import it manually: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fev_charging.yaml)
+:::warning Experimental blueprint
+This blueprint is **experimental and has not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
+
+It is not installed with the integration; import it here: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fev_charging.yaml)
 :::
 
 **Prerequisite:** Create `input_datetime.ev_charge_start` helper. For multi-segment charging, see the note below.
@@ -556,8 +568,10 @@ Use sensors for devices that run **continuously** and can **modulate** their pow
 
 The simplest real-time approach: adjust the heat pump target temperature based on the current price rating.
 
-:::info Blueprint available
-This blueprint is **automatically installed** with the integration. You can also import it manually: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fheat_pump_price_level.yaml)
+:::warning Experimental blueprint
+This blueprint is **experimental and has not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
+
+It is not installed with the integration; import it here: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fheat_pump_price_level.yaml)
 :::
 
 <details>
@@ -613,8 +627,10 @@ automation:
 
 A more sophisticated approach: combine the best price period with trend sensors to **boost during the full cheap window**, not just the detected period.
 
-:::info Blueprint available
-This blueprint is **automatically installed** with the integration. You can also import it manually: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fheat_pump_smart_boost.yaml)
+:::warning Experimental blueprint
+This blueprint is **experimental and has not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
+
+It is not installed with the integration; import it here: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fheat_pump_smart_boost.yaml)
 :::
 
 **Why?** On [V-shaped price days](concepts.md#v-shaped-and-u-shaped-price-days), the Best Price Period may cover only 1–2 hours, but prices remain favorable for 4–6 hours. By checking the price level and trend, you can extend the boost.
@@ -712,8 +728,10 @@ A common misconception: **"rising" does NOT mean "too late"**. The Price Outlook
 
 Use the best price period for charging and the peak price period for discharging:
 
-:::info Blueprint available
-This blueprint is **automatically installed** with the integration. You can also import it manually: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fhome_battery.yaml)
+:::warning Experimental blueprint
+This blueprint is **experimental and has not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
+
+It is not installed with the integration; import it here: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fhome_battery.yaml)
 :::
 
 <details>
@@ -776,8 +794,10 @@ automation:
 
 Heat your water tank during the cheap window so it's ready when prices rise:
 
-:::info Blueprint available
-This blueprint is **automatically installed** with the integration. You can also import it manually: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fwater_heater.yaml)
+:::warning Experimental blueprint
+This blueprint is **experimental and has not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
+
+It is not installed with the integration; import it here: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fwater_heater.yaml)
 :::
 
 <details>

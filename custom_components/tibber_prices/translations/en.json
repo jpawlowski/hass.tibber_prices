@@ -5631,6 +5631,12 @@
     },
     "headless_view_has_no_entities": {
       "message": "A headless view has no price entities for a chart card to reference. Use the get_chartdata action, which returns the view's data directly."
+    },
+    "energy_kwh_conflicts_with_power_profile": {
+      "message": "Use either energy_kwh or power_profile, not both at the same time."
+    },
+    "energy_kwh_out_of_range": {
+      "message": "energy_kwh must be between {min} and {max} kWh, but is {value}."
     }
   },
   "services": {
@@ -5896,7 +5902,7 @@
     },
     "find_cheapest_block": {
       "name": "Find Cheapest Block",
-      "description": "Finds the cheapest contiguous time window of a given duration. Designed for appliance scheduling: dishwasher, washing machine, dryer, etc. Returns the single cheapest window with start/end times and price statistics. If no window is found, the response includes a stable reason code in the reason field (for example: no_data_in_range, no_intervals_matching_level_filter, insufficient_intervals_after_filter, insufficient_contiguous_window).",
+      "description": "Finds the cheapest contiguous time window of a given duration. Designed for appliance scheduling: dishwasher, washing machine, dryer, etc. Returns the single cheapest window with start/end times and price statistics. If no window is found, the response includes a stable reason code in the reason field (for example: no_data_in_range, no_intervals_matching_level_filter, insufficient_intervals_after_filter, insufficient_contiguous_window). Also compares the result with starting right away.",
       "sections": {
         "search_range": {
           "name": "Custom Search Range",
@@ -5916,7 +5922,7 @@
         },
         "cost_estimation": {
           "name": "Cost Estimation",
-          "description": "Provide a power profile to get accurate energy cost estimates based on actual consumption."
+          "description": "Provide the energy consumption or a power profile to get the cost and savings of the run."
         },
         "output": {
           "name": "Output Options",
@@ -5996,6 +6002,10 @@
           "name": "Include Comparison Details",
           "description": "Enrich the price_comparison result with additional fields: comparison_price_min, comparison_price_max, and (block only) comparison_window_end."
         },
+        "energy_kwh": {
+          "name": "Energy per Run",
+          "description": "Consumption of one run in kWh, spread evenly over the duration. Adds cost and savings in your currency. Do not combine with the power profile."
+        },
         "power_profile": {
           "name": "Power Profile",
           "description": "Variable power draw in watts per 15-minute interval. Affects window selection (high-wattage phases land on cheapest/most expensive intervals) and cost reporting (estimated_total_cost uses actual consumption instead of flat 1 kW)."
@@ -6020,7 +6030,7 @@
     },
     "find_most_expensive_block": {
       "name": "Find Most Expensive Block",
-      "description": "Finds the most expensive contiguous time window of a given duration. Useful for identifying peak price periods to avoid. Returns the single most expensive window with start/end times and price statistics.",
+      "description": "Finds the most expensive contiguous time window of a given duration. Useful for identifying peak price periods to avoid. Returns the single most expensive window with start/end times and price statistics. Also compares the result with starting right away.",
       "sections": {
         "search_range": {
           "name": "Custom Search Range",
@@ -6040,7 +6050,7 @@
         },
         "cost_estimation": {
           "name": "Cost Estimation",
-          "description": "Provide a power profile to get accurate energy cost estimates based on actual consumption."
+          "description": "Provide the energy consumption or a power profile to get the cost and savings of the run."
         },
         "output": {
           "name": "Output Options",
@@ -6119,6 +6129,10 @@
         "include_comparison_details": {
           "name": "Include Comparison Details",
           "description": "Enrich the price_comparison result with additional fields: comparison_price_min, comparison_price_max, and (block only) comparison_window_end."
+        },
+        "energy_kwh": {
+          "name": "Energy per Run",
+          "description": "Consumption of one run in kWh, spread evenly over the duration. Adds cost and savings in your currency. Do not combine with the power profile."
         },
         "power_profile": {
           "name": "Power Profile",

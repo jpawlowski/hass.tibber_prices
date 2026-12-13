@@ -155,6 +155,7 @@ These parameters are available across all scheduling actions:
 | `duration_flexibility_minutes` | Max minutes the duration may be shortened during relaxation (see [below](#relaxation)) | Auto |
 | `power_profile` | Watt values per 15-min interval. Affects **window selection** for block/schedule services and cost reporting for all services (see note below). | — |
 | `use_base_unit` | Use base currency (EUR, NOK) instead of subunit (ct, øre) | `false` |
+| `energy_kwh` | Only for the two block actions: consumption of one run in kWh. Adds [cost and savings](#compared-with-starting-now). Not together with `power_profile`. | — |
 
 :::note `min_distance_from_avg` availability
 `min_distance_from_avg` is available in `find_cheapest_block`, `find_most_expensive_block`, `find_cheapest_hours`, and `find_most_expensive_hours`. It is **not** available in `find_cheapest_schedule` (multi-task semantics make a single threshold ambiguous).
@@ -410,6 +411,7 @@ response_variable: result
     "price_max": 16.80,
     "price_spread": 4.80,
     "estimated_total_cost": 28.50,
+    "cost": 0.171,
     "intervals": [
       {
         "starts_at": "2026-04-12T02:00:00+02:00",
@@ -423,10 +425,20 @@ response_variable: result
   "price_comparison": {
     "comparison_price_mean": 32.10,
     "price_difference": 17.85,
-    "comparison_window_start": "2026-04-11T18:00:00+02:00"
+    "comparison_window_start": "2026-04-11T18:00:00+02:00",
+    "start_now": {
+      "start": "2026-04-11T14:00:00+02:00",
+      "price_mean": 24.25,
+      "price_difference": 10.0,
+      "savings_percent": 41.2,
+      "cost": 0.291,
+      "savings": 0.12
+    }
   }
 }
 ```
+
+The `cost` and `savings` fields in this example come from `energy_kwh: 1.2`.
 
 </details>
 
@@ -440,9 +452,45 @@ response_variable: result
 | `window.estimated_total_cost` | Estimated cost (assumes 1 kW unless `power_profile` provided) |
 | `price_comparison` | How this window compares to the most expensive alternative |
 | `price_comparison.price_difference` | How much cheaper this window is vs. the most expensive option |
+| `price_comparison.start_now` | This window [compared with starting now](#compared-with-starting-now) |
+| `window.cost` | Cost of the run in your currency, with `energy_kwh` or `power_profile` |
 | `relaxation_applied` | `true` if [relaxation](#relaxation) was needed to find the result |
 | `relaxation_steps` | Number of relaxation steps applied (only when `relaxation_applied` is `true`) |
 | `duration_minutes` | Effective duration — may differ from `duration_minutes_requested` after relaxation |
+
+### Compared with Starting Now
+
+`find_cheapest_block` and `find_most_expensive_block` also tell you what waiting gains over starting the appliance immediately. "Now" is the running quarter-hour, whatever search range you asked for.
+
+| Field in `price_comparison.start_now` | Description |
+|-------|-------------|
+| `start` | Start of the running quarter-hour |
+| `price_mean` | Average price if you start now, in `price_unit` |
+| `price_difference` | `start_now` price minus window price, in `price_unit` |
+| `savings_percent` | The same as a percentage; `null` if the price of starting now is zero or negative |
+| `cost` / `savings` | Cost if you start now, and what the window saves, in your currency |
+
+Positive values mean the found window is cheaper than starting now. Negative values are possible: the search may begin later, a price level filter may exclude the current price, or you asked for the most expensive window. `start_now` is `null` if there are no prices for the whole run.
+
+`cost` and `savings` appear only if the action knows the consumption:
+
+- `energy_kwh` spreads the total evenly over the duration — enough when your appliance tells you the consumption of a program.
+- `power_profile` also weights each quarter-hour, including `price_difference` and `savings_percent`.
+
+Both are in your currency (EUR, NOK) even without `use_base_unit`.
+
+```yaml
+action: tibber_prices.find_cheapest_block
+data:
+  duration: "02:00:00"
+  energy_kwh: 1.2
+response_variable: result
+```
+
+```jinja
+Saves {{ result.price_comparison.start_now.savings }} {{ result.currency }}
+({{ result.price_comparison.start_now.savings_percent }} %) compared with starting now.
+```
 
 ### Use in Automations
 

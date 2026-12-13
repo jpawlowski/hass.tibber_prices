@@ -5631,6 +5631,12 @@
     },
     "headless_view_has_no_entities": {
       "message": "Eine Headless-Ansicht hat keine Preis-Entitäten, die eine Diagrammkarte referenzieren könnte. Nutze die Aktion get_chartdata, die die Daten der Ansicht direkt zurückgibt."
+    },
+    "energy_kwh_conflicts_with_power_profile": {
+      "message": "Verwende entweder energy_kwh oder power_profile, nicht beide gleichzeitig."
+    },
+    "energy_kwh_out_of_range": {
+      "message": "energy_kwh muss zwischen {min} und {max} kWh liegen, ist aber {value}."
     }
   },
   "services": {
@@ -5896,7 +5902,7 @@
     },
     "find_cheapest_block": {
       "name": "Günstigsten Block finden",
-      "description": "Findet das günstigste zusammenhängende Zeitfenster einer bestimmten Dauer. Gedacht für Geräteplanung: Spülmaschine, Waschmaschine, Trockner usw. Gibt das günstigste Fenster mit Start-/Endzeiten und Preisstatistiken zurück.",
+      "description": "Findet das günstigste zusammenhängende Zeitfenster einer bestimmten Dauer. Gedacht für Geräteplanung: Spülmaschine, Waschmaschine, Trockner usw. Gibt das günstigste Fenster mit Start-/Endzeiten und Preisstatistiken zurück. Vergleicht das Ergebnis außerdem mit einem sofortigen Start.",
       "sections": {
         "search_range": {
           "name": "Benutzerdefinierter Suchbereich",
@@ -5916,7 +5922,7 @@
         },
         "cost_estimation": {
           "name": "Kostenabschätzung",
-          "description": "Leistungsprofil angeben, um genaue Energiekostenschätzungen basierend auf dem tatsächlichen Verbrauch zu erhalten."
+          "description": "Energieverbrauch oder Leistungsprofil angeben, um Kosten und Ersparnis des Laufs zu erhalten."
         },
         "output": {
           "name": "Ausgabeoptionen",
@@ -5996,6 +6002,10 @@
           "name": "Vergleichsdetails einschliessen",
           "description": "Das price_comparison-Ergebnis um zusätzliche Felder ergänzen: comparison_price_min, comparison_price_max und (nur Block) comparison_window_end."
         },
+        "energy_kwh": {
+          "name": "Energie pro Lauf",
+          "description": "Verbrauch eines Laufs in kWh, gleichmäßig über die Dauer verteilt. Ergänzt Kosten und Ersparnis in deiner Währung. Nicht zusammen mit dem Leistungsprofil verwenden."
+        },
         "power_profile": {
           "name": "Leistungsprofil",
           "description": "Variable Leistungsaufnahme in Watt pro 15-Minuten-Intervall. Beeinflusst die Fensterauswahl (Phasen mit hoher Leistung landen auf den günstigsten bzw. teuersten Intervallen) und die Kostenberechnung (estimated_total_cost nutzt den tatsächlichen Verbrauch statt einer festen 1-kW-Last)."
@@ -6020,7 +6030,7 @@
     },
     "find_most_expensive_block": {
       "name": "Teuersten Block finden",
-      "description": "Findet das teuerste zusammenhängende Zeitfenster einer bestimmten Dauer. Nützlich zur Erkennung von Spitzenpreiszeiträumen, die vermieden werden sollten. Gibt das teuerste Fenster mit Start-/Endzeiten und Preisstatistiken zurück.",
+      "description": "Findet das teuerste zusammenhängende Zeitfenster einer bestimmten Dauer. Nützlich zur Erkennung von Spitzenpreiszeiträumen, die vermieden werden sollten. Gibt das teuerste Fenster mit Start-/Endzeiten und Preisstatistiken zurück. Vergleicht das Ergebnis außerdem mit einem sofortigen Start.",
       "sections": {
         "search_range": {
           "name": "Benutzerdefinierter Suchbereich",
@@ -6040,7 +6050,7 @@
         },
         "cost_estimation": {
           "name": "Kostenabschätzung",
-          "description": "Leistungsprofil angeben, um genaue Energiekostenschätzungen basierend auf dem tatsächlichen Verbrauch zu erhalten."
+          "description": "Energieverbrauch oder Leistungsprofil angeben, um Kosten und Ersparnis des Laufs zu erhalten."
         },
         "output": {
           "name": "Ausgabeoptionen",
@@ -6119,6 +6129,10 @@
         "include_comparison_details": {
           "name": "Vergleichsdetails einschliessen",
           "description": "Das price_comparison-Ergebnis um zusätzliche Felder ergänzen: comparison_price_min, comparison_price_max und (nur Block) comparison_window_end."
+        },
+        "energy_kwh": {
+          "name": "Energie pro Lauf",
+          "description": "Verbrauch eines Laufs in kWh, gleichmäßig über die Dauer verteilt. Ergänzt Kosten und Ersparnis in deiner Währung. Nicht zusammen mit dem Leistungsprofil verwenden."
         },
         "power_profile": {
           "name": "Leistungsprofil",

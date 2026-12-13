@@ -557,6 +557,16 @@ find_cheapest_block:
     cost_estimation:
       collapsed: true
       fields:
+        energy_kwh:
+          required: false
+          example: 1.2
+          selector:
+            number:
+              min: 0.001
+              max: 1000
+              step: any
+              unit_of_measurement: kWh
+              mode: box
         power_profile:
           required: false
           selector:
@@ -734,6 +744,16 @@ find_most_expensive_block:
     cost_estimation:
       collapsed: true
       fields:
+        energy_kwh:
+          required: false
+          example: 1.2
+          selector:
+            number:
+              min: 0.001
+              max: 1000
+              step: any
+              unit_of_measurement: kWh
+              mode: box
         power_profile:
           required: false
           selector:
