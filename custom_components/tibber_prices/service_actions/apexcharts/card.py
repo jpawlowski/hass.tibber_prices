@@ -139,11 +139,14 @@ async def async_build_apexcharts_card(
     def label(*path: str) -> str:
         return get_translation(list(path), language) or path[-1]
 
+    # The sensor's state is the total price; a chart of now draws its own current price
+    ahead_header = "raw" if clock_entity and price_source == "total" else "before_now"
     view = build_view(
         day,
         tomorrow_entity=home.entity_id("tomorrow_data_available"),
         clock_entity=clock_entity or anchor,
         labels={key: label("dashboard", key) for key in ("outlook", "today", "tomorrow", "two_days")},
+        ahead_header=ahead_header,
     )
     use_subunit = get_display_unit_factor(entry) == 100
     highlight_best = data.get("highlight_best_price", True)
@@ -169,6 +172,7 @@ async def async_build_apexcharts_card(
         ),
         price_entity=anchor,
         price_name=label("apexcharts", "price_name"),
+        price_in_header=ahead_header if view.ahead else "before_now",
         overlays=tuple(overlays),
     )
 

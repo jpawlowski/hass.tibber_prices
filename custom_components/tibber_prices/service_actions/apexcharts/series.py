@@ -59,6 +59,8 @@ class TibberPricesSeriesPlan:
     levels: tuple[TibberPricesLevelSeries, ...]
     price_entity: str
     price_name: str
+    price_in_header: str
+    """`before_now`: the last price in the chart's data; `raw`: the sensor's state, for a span after now."""
     overlays: tuple[tuple[str, str], ...]
     """(id, name) of the period overlays, best price first."""
 
@@ -102,7 +104,7 @@ class TibberPricesSeriesPlan:
                 series_type="line",
                 stroke_width=1,
                 show={
-                    "in_header": "before_now",
+                    "in_header": self.price_in_header,
                     "header_stats": ["min", "avg", "max"],
                     "chart_stats": ["avg"],
                     "extremas": True,
