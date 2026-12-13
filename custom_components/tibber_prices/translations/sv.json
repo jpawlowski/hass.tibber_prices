@@ -5631,6 +5631,9 @@
     },
     "headless_view_has_no_entities": {
       "message": "En huvudlös vy har inga prisentiteter som ett diagramkort kan referera till. Använd åtgärden get_chartdata, som returnerar vyns data direkt."
+    },
+    "energy_kwh_conflicts_with_power_profile": {
+      "message": "Använd antingen energy_kwh eller power_profile, inte båda samtidigt."
     }
   },
   "services": {
@@ -5896,7 +5899,7 @@
     },
     "find_cheapest_block": {
       "name": "Hitta billigaste blocket",
-      "description": "Hittar det billigaste sammanhängande tidsfönstret med en given varaktighet. Designat för apparatschemaläggning: diskmaskin, tvättmaskin, torktumlare osv. Returnerar det billigaste fönstret med start-/sluttider och prisstatistik.",
+      "description": "Hittar det billigaste sammanhängande tidsfönstret med en given varaktighet. Designat för apparatschemaläggning: diskmaskin, tvättmaskin, torktumlare osv. Returnerar det billigaste fönstret med start-/sluttider och prisstatistik. Jämför också resultatet med att starta direkt.",
       "sections": {
         "search_range": {
           "name": "Anpassat sökintervall",
@@ -5916,7 +5919,7 @@
         },
         "cost_estimation": {
           "name": "Kostnadsuppskattning",
-          "description": "Ange en effektprofil för att få exakta energikostnadsuppskattningar baserat på faktisk förbrukning."
+          "description": "Ange energiförbrukningen eller en effektprofil för att få kostnaden och besparingen för körningen."
         },
         "output": {
           "name": "Utdataalternativ",
@@ -5996,6 +5999,10 @@
           "name": "Inkludera jaemfoerelsdetaljer",
           "description": "Berika price_comparison-resultatet med ytterligare faelt: comparison_price_min, comparison_price_max och (endast block) comparison_window_end."
         },
+        "energy_kwh": {
+          "name": "Energi per körning",
+          "description": "Förbrukningen för en körning i kWh, jämnt fördelad över tiden. Lägger till kostnad och besparing i din valuta. Kombinera inte med effektprofilen."
+        },
         "power_profile": {
           "name": "Effektprofil",
           "description": "Variabel effektförbrukning i watt per 15-minutersintervall. Påverkar fönsterurval (faser med hög effekt placeras på billigaste/dyraste intervallen) och kostnadsrapportering (estimated_total_cost använder faktisk förbrukning istället för en fast 1 kW-last)."
@@ -6020,7 +6027,7 @@
     },
     "find_most_expensive_block": {
       "name": "Hitta dyraste blocket",
-      "description": "Hittar det dyraste sammanhängande tidsfönstret med en given varaktighet. Användbart för att identifiera topprisperioder som bör undvikas. Returnerar det dyraste fönstret med start-/sluttider och prisstatistik.",
+      "description": "Hittar det dyraste sammanhängande tidsfönstret med en given varaktighet. Användbart för att identifiera topprisperioder som bör undvikas. Returnerar det dyraste fönstret med start-/sluttider och prisstatistik. Jämför också resultatet med att starta direkt.",
       "sections": {
         "search_range": {
           "name": "Anpassat sökintervall",
@@ -6040,7 +6047,7 @@
         },
         "cost_estimation": {
           "name": "Kostnadsuppskattning",
-          "description": "Ange en effektprofil för att få exakta energikostnadsuppskattningar baserat på faktisk förbrukning."
+          "description": "Ange energiförbrukningen eller en effektprofil för att få kostnaden och besparingen för körningen."
         },
         "output": {
           "name": "Utdataalternativ",
@@ -6119,6 +6126,10 @@
         "include_comparison_details": {
           "name": "Inkludera jaemfoerelsdetaljer",
           "description": "Berika price_comparison-resultatet med ytterligare faelt: comparison_price_min, comparison_price_max och (endast block) comparison_window_end."
+        },
+        "energy_kwh": {
+          "name": "Energi per körning",
+          "description": "Förbrukningen för en körning i kWh, jämnt fördelad över tiden. Lägger till kostnad och besparing i din valuta. Kombinera inte med effektprofilen."
         },
         "power_profile": {
           "name": "Effektprofil",

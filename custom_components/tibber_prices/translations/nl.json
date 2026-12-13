@@ -5631,6 +5631,9 @@
     },
     "headless_view_has_no_entities": {
       "message": "Een headless weergave heeft geen prijs-entiteiten waarnaar een grafiekkaart kan verwijzen. Gebruik de actie get_chartdata, die de gegevens van de weergave direct teruggeeft."
+    },
+    "energy_kwh_conflicts_with_power_profile": {
+      "message": "Gebruik energy_kwh of power_profile, niet beide tegelijk."
     }
   },
   "services": {
@@ -5896,7 +5899,7 @@
     },
     "find_cheapest_block": {
       "name": "Goedkoopste blok vinden",
-      "description": "Vindt het goedkoopste aaneengesloten tijdvenster van een bepaalde duur. Ontworpen voor apparaatplanning: vaatwasser, wasmachine, droger enz. Retourneert het goedkoopste venster met start-/eindtijden en prijsstatistieken.",
+      "description": "Vindt het goedkoopste aaneengesloten tijdvenster van een bepaalde duur. Ontworpen voor apparaatplanning: vaatwasser, wasmachine, droger enz. Retourneert het goedkoopste venster met start-/eindtijden en prijsstatistieken. Vergelijkt het resultaat ook met meteen starten.",
       "sections": {
         "search_range": {
           "name": "Aangepast zoekbereik",
@@ -5916,7 +5919,7 @@
         },
         "cost_estimation": {
           "name": "Kostenraming",
-          "description": "Geef een vermogensprofiel op voor nauwkeurige energiekostenramingen op basis van werkelijk verbruik."
+          "description": "Geef het energieverbruik of een vermogensprofiel op voor de kosten en besparing van het programma."
         },
         "output": {
           "name": "Uitvoeropties",
@@ -5996,6 +5999,10 @@
           "name": "Vergelijkingsdetails meenemen",
           "description": "Verrijk het price_comparison-resultaat met extra velden: comparison_price_min, comparison_price_max en (alleen blok) comparison_window_end."
         },
+        "energy_kwh": {
+          "name": "Energie per programma",
+          "description": "Verbruik van één programma in kWh, gelijkmatig verdeeld over de duur. Voegt kosten en besparing in jouw valuta toe. Niet combineren met het vermogensprofiel."
+        },
         "power_profile": {
           "name": "Vermogensprofiel",
           "description": "Variabel vermogensverbruik in watt per 15-minuten-interval. Beïnvloedt vensterselectie (fasen met hoog vermogen worden op de goedkoopste/duurste intervallen geplaatst) en kostenrapportage (estimated_total_cost gebruikt werkelijk verbruik in plaats van een vaste 1 kW-last)."
@@ -6020,7 +6027,7 @@
     },
     "find_most_expensive_block": {
       "name": "Duurste blok vinden",
-      "description": "Vindt het duurste aaneengesloten tijdvenster van een bepaalde duur. Nuttig voor het identificeren van piekprijsperioden die vermeden moeten worden. Retourneert het duurste venster met start-/eindtijden en prijsstatistieken.",
+      "description": "Vindt het duurste aaneengesloten tijdvenster van een bepaalde duur. Nuttig voor het identificeren van piekprijsperioden die vermeden moeten worden. Retourneert het duurste venster met start-/eindtijden en prijsstatistieken. Vergelijkt het resultaat ook met meteen starten.",
       "sections": {
         "search_range": {
           "name": "Aangepast zoekbereik",
@@ -6040,7 +6047,7 @@
         },
         "cost_estimation": {
           "name": "Kostenraming",
-          "description": "Geef een vermogensprofiel op voor nauwkeurige energiekostenramingen op basis van werkelijk verbruik."
+          "description": "Geef het energieverbruik of een vermogensprofiel op voor de kosten en besparing van het programma."
         },
         "output": {
           "name": "Uitvoeropties",
@@ -6119,6 +6126,10 @@
         "include_comparison_details": {
           "name": "Vergelijkingsdetails meenemen",
           "description": "Verrijk het price_comparison-resultaat met extra velden: comparison_price_min, comparison_price_max en (alleen blok) comparison_window_end."
+        },
+        "energy_kwh": {
+          "name": "Energie per programma",
+          "description": "Verbruik van één programma in kWh, gelijkmatig verdeeld over de duur. Voegt kosten en besparing in jouw valuta toe. Niet combineren met het vermogensprofiel."
         },
         "power_profile": {
           "name": "Vermogensprofiel",

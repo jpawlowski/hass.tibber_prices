@@ -5631,6 +5631,9 @@
     },
     "headless_view_has_no_entities": {
       "message": "En hodeløs visning har ingen prisentiteter som et diagramkort kan referere til. Bruk handlingen get_chartdata, som returnerer visningens data direkte."
+    },
+    "energy_kwh_conflicts_with_power_profile": {
+      "message": "Bruk enten energy_kwh eller power_profile, ikke begge samtidig."
     }
   },
   "services": {
@@ -5896,7 +5899,7 @@
     },
     "find_cheapest_block": {
       "name": "Finn billigste blokk",
-      "description": "Finner det billigste sammenhengende tidsvinduet med en gitt varighet. Designet for apparatplanlegging: oppvaskmaskin, vaskemaskin, tørketrommel osv. Returnerer det billigste vinduet med start-/sluttider og prisstatistikk.",
+      "description": "Finner det billigste sammenhengende tidsvinduet med en gitt varighet. Designet for apparatplanlegging: oppvaskmaskin, vaskemaskin, tørketrommel osv. Returnerer det billigste vinduet med start-/sluttider og prisstatistikk. Sammenligner også resultatet med å starte med en gang.",
       "sections": {
         "search_range": {
           "name": "Egendefinert søkeområde",
@@ -5916,7 +5919,7 @@
         },
         "cost_estimation": {
           "name": "Kostnadsberegning",
-          "description": "Oppgi en effektprofil for å få nøyaktige energikostnadsestimater basert på faktisk forbruk."
+          "description": "Oppgi energiforbruket eller en effektprofil for å få kostnaden og besparelsen for kjøringen."
         },
         "output": {
           "name": "Utdataalternativer",
@@ -5996,6 +5999,10 @@
           "name": "Inkluder sammenligningsdetaljer",
           "description": "Berik price_comparison-resultatet med tilleggsfelter: comparison_price_min, comparison_price_max og (kun blokk) comparison_window_end."
         },
+        "energy_kwh": {
+          "name": "Energi per kjøring",
+          "description": "Forbruket til én kjøring i kWh, fordelt jevnt over varigheten. Legger til kostnad og besparelse i din valuta. Kan ikke kombineres med effektprofilen."
+        },
         "power_profile": {
           "name": "Effektprofil",
           "description": "Variabelt effektforbruk i watt per 15-minuttersintervall. Påvirker valg av tidsvindu (faser med høyt forbruk legges til de billigste/dyreste intervallene) og kostnadsrapportering (estimated_total_cost bruker faktisk forbruk i stedet for en fast 1 kW-last)."
@@ -6020,7 +6027,7 @@
     },
     "find_most_expensive_block": {
       "name": "Finn dyreste blokk",
-      "description": "Finner det dyreste sammenhengende tidsvinduet med en gitt varighet. Nyttig for å identifisere topprisperioder som bør unngås. Returnerer det dyreste vinduet med start-/sluttider og prisstatistikk.",
+      "description": "Finner det dyreste sammenhengende tidsvinduet med en gitt varighet. Nyttig for å identifisere topprisperioder som bør unngås. Returnerer det dyreste vinduet med start-/sluttider og prisstatistikk. Sammenligner også resultatet med å starte med en gang.",
       "sections": {
         "search_range": {
           "name": "Egendefinert søkeområde",
@@ -6040,7 +6047,7 @@
         },
         "cost_estimation": {
           "name": "Kostnadsberegning",
-          "description": "Oppgi en effektprofil for å få nøyaktige energikostnadsestimater basert på faktisk forbruk."
+          "description": "Oppgi energiforbruket eller en effektprofil for å få kostnaden og besparelsen for kjøringen."
         },
         "output": {
           "name": "Utdataalternativer",
@@ -6119,6 +6126,10 @@
         "include_comparison_details": {
           "name": "Inkluder sammenligningsdetaljer",
           "description": "Berik price_comparison-resultatet med tilleggsfelter: comparison_price_min, comparison_price_max og (kun blokk) comparison_window_end."
+        },
+        "energy_kwh": {
+          "name": "Energi per kjøring",
+          "description": "Forbruket til én kjøring i kWh, fordelt jevnt over varigheten. Legger til kostnad og besparelse i din valuta. Kan ikke kombineres med effektprofilen."
         },
         "power_profile": {
           "name": "Effektprofil",
