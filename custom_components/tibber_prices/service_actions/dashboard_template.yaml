@@ -112,7 +112,7 @@ views:
             type: custom:tabdeck-card
             # Build a tab when it is opened and drop it when it is left: ApexCharts hides the peak
             # price overlay (hidden_by_default) only once, right after the chart's first data load.
-            # Each chart switches between 15 minutes and hourly averages itself
+            # With both resolutions, each chart switches between 15 minutes and hourly averages itself
             lazy: true
             unmount_hidden: true
             tabs:

@@ -26,7 +26,11 @@ def _registry_entries() -> list[MagicMock]:
     entities = []
     for key in ENTITY_KEYS:
         entity = MagicMock(
-            config_entry_id="abc", config_subentry_id="view1", domain="sensor", unique_id=f"abc_{key}", disabled_by=None
+            config_entry_id="abc",
+            config_subentry_id="view1",
+            domain="sensor",
+            unique_id=f"abc_view1_{key}",
+            disabled_by=None,
         )
         entity.entity_id = f"sensor.view_{key}"
         entities.append(entity)

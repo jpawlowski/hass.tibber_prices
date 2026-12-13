@@ -258,7 +258,8 @@ class _Resolver:
     async def chart(self, node: dict[str, Any]) -> dict[str, Any]:
         """Build a chart card with get_apexcharts_yaml, or a hint if its cards are missing."""
         chart: str = node["$chart"]
-        if chart not in self.charts:
+        resolution = APEXCHARTS_RESOLUTIONS.get(self.resolutions)
+        if chart not in self.charts or resolution is None:
             raise _DroppedError
         if not self.installed_cards["apexcharts-card"]:
             self.missing_cards.add("apexcharts-card")
@@ -270,7 +271,7 @@ class _Resolver:
                 {
                     **self.chart_data,
                     "day": CHARTS[chart],
-                    "resolution": APEXCHARTS_RESOLUTIONS[self.resolutions],
+                    "resolution": resolution,
                     # Price level, so the chart colors match the verdict above it
                     "level_type": "level",
                     "highlight_best_price": True,

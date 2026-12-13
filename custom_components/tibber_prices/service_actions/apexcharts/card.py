@@ -64,10 +64,12 @@ class _HomeEntities:
     """The home's (or view's) sensors the card refers to, found by the key in their unique ID."""
 
     def __init__(self, registry: EntityRegistry, entry_id: str, subentry_id: str | None) -> None:
+        # The unique ID is `<entry>_<key>`, or `<entry>_<subentry>_<key>` for a view's entities
+        prefix = f"{entry_id}_{subentry_id}_" if subentry_id else f"{entry_id}_"
         self._entries: dict[str, RegistryEntry] = {
-            entity.unique_id.split("_", 1)[1]: entity
+            entity.unique_id.removeprefix(prefix): entity
             for entity in async_entries_for_config_entry(registry, entry_id)
-            if entity.config_subentry_id == subentry_id and entity.unique_id and "_" in entity.unique_id
+            if entity.config_subentry_id == subentry_id and entity.unique_id.startswith(prefix)
         }
 
     def entry(self, key: str) -> RegistryEntry | None:

@@ -248,6 +248,13 @@ def _tab_names(views: list[Any]) -> list[list[str]]:
 
 
 @pytest.mark.unit
+async def test_no_resolution_drops_every_chart() -> None:
+    """Without a resolution there is no chart to draw, and the view still builds."""
+    views = await _resolve_charts(set(CHARTS), set())
+    assert _charts(views) == []
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize(
     ("resolutions", "resolution"),
     [({"hourly"}, "hourly"), ({"interval"}, "interval"), (set(RESOLUTIONS), "switchable")],
