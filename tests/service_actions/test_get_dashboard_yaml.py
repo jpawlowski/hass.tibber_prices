@@ -144,20 +144,20 @@ async def test_without_tabdeck_each_tab_group_shows_its_first_tab() -> None:
     days = [item["day"] for item in _walk(views) if isinstance(item, dict) and "day" in item]
 
     assert "custom:tabdeck-card" not in types
-    assert days == ["rolling_window_autozoom"]  # Outlook, 15 minutes
+    assert days == ["rolling_window_autozoom"]  # Outlook
     assert resolver.missing_cards == {"tabdeck-card"}
 
 
 @pytest.mark.unit
-async def test_without_config_template_card_rolling_charts_become_hints() -> None:
-    """Rolling charts need config-template-card; fixed days still get a chart."""
-    resolver, views = await _resolve(cards={**dict.fromkeys(CUSTOM_CARDS, True), "config-template-card": False})
-    days = {item["day"] for item in _walk(views) if isinstance(item, dict) and "day" in item}
-    hints = [s for s in _walk(views) if isinstance(s, str) and CUSTOM_CARDS["config-template-card"] in s]
+async def test_without_apexcharts_card_every_chart_becomes_a_hint() -> None:
+    """Every chart needs ApexCharts Card, and nothing else: without it, each tab names it."""
+    resolver, views = await _resolve(cards={**dict.fromkeys(CUSTOM_CARDS, True), "apexcharts-card": False})
+    days = [item["day"] for item in _walk(views) if isinstance(item, dict) and "day" in item]
+    hints = [s for s in _walk(views) if isinstance(s, str) and CUSTOM_CARDS["apexcharts-card"] in s]
 
-    assert days == {"today", "tomorrow"}
-    assert len(hints) == 4  # Outlook and 2 days, each 15 minutes and hourly
-    assert resolver.missing_cards == {"config-template-card"}
+    assert days == []
+    assert len(hints) == 4  # Outlook, Today, Tomorrow, 2 days
+    assert resolver.missing_cards == {"apexcharts-card"}
 
 
 @pytest.mark.unit
@@ -248,14 +248,26 @@ def _tab_names(views: list[Any]) -> list[list[str]]:
 
 
 @pytest.mark.unit
-async def test_one_resolution_drops_the_resolution_switch() -> None:
-    """With only hourly charts, the zoom tabs stay but each tab holds the chart directly."""
-    views = await _resolve_charts(set(CHARTS), {"hourly"})
+async def test_no_resolution_drops_every_chart() -> None:
+    """Without a resolution there is no chart to draw, and the view still builds."""
+    views = await _resolve_charts(set(CHARTS), set())
+    assert _charts(views) == []
 
-    assert {res for _, res in _charts(views)} == {"hourly"}
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("resolutions", "resolution"),
+    [({"hourly"}, "hourly"), ({"interval"}, "interval"), (set(RESOLUTIONS), "switchable")],
+)
+async def test_each_zoom_tab_holds_one_chart_with_the_resolutions_asked_for(
+    resolutions: set[str], resolution: str
+) -> None:
+    """One chart per zoom level; with both resolutions it switches between them itself, without tabs."""
+    views = await _resolve_charts(set(CHARTS), resolutions)
+
+    assert {res for _, res in _charts(views)} == {resolution}
     assert len(_charts(views)) == 4
-    assert ["15 min", "60 min"] not in _tab_names(views)
-    assert ["Outlook", "Today", "Tomorrow", "2 days"] in _tab_names(views)
+    assert _tab_names(views) == [["Outlook", "Today", "Tomorrow", "2 days"]]
 
 
 @pytest.mark.unit

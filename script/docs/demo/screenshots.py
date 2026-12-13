@@ -157,7 +157,7 @@ def capture(page: Page, shot: Shot, path: str) -> None:
         page.locator(shot.selector).first.screenshot(path=path)
         return
     if shot.target == "chart" and deck:
-        charts = deck.locator("config-template-card:visible, apexcharts-card:visible")
+        charts = deck.locator("apexcharts-card:visible")
         if not charts.count():
             sys.stderr.write(f"Skipped {path}: no chart visible (e.g. no data for tomorrow yet)\n")
             return

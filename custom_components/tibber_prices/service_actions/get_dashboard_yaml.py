@@ -31,7 +31,7 @@ from custom_components.tibber_prices.utils.translations import async_load_transl
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 
-from .get_apexcharts_yaml import CUSTOM_CARDS, async_build_apexcharts_card, check_custom_cards_installed
+from .apexcharts import CUSTOM_CARDS, SWITCHABLE, async_build_apexcharts_card, check_custom_cards_installed
 from .helpers import resolve_service_target
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ TEMPLATE_PATH: Final = Path(__file__).parent / "dashboard_template.yaml"
 # The sensor the charts read their scale from (they work without it)
 CHART_METADATA_KEY: Final = "chart_metadata"
 
-# Chart name in the template -> `day` of get_apexcharts_yaml; a "_hourly" suffix asks for hourly resolution
+# Chart name in the template -> `day` of get_apexcharts_yaml
 CHARTS: Final = {
     "outlook": "rolling_window_autozoom",
     "today": "today",
@@ -66,6 +66,12 @@ CHART_CARD_RESOLUTIONS: Final = {
     frozenset(RESOLUTIONS): "switch",
     frozenset({"interval"}): "quarter_hour",
     frozenset({"hourly"}): "hour",
+}
+# The same for the ApexCharts charts' resolution
+APEXCHARTS_RESOLUTIONS: Final = {
+    frozenset(RESOLUTIONS): SWITCHABLE,
+    frozenset({"interval"}): "interval",
+    frozenset({"hourly"}): "hourly",
 }
 
 DASHBOARD_SERVICE_SCHEMA = probatio.Schema(
@@ -251,24 +257,20 @@ class _Resolver:
 
     async def chart(self, node: dict[str, Any]) -> dict[str, Any]:
         """Build a chart card with get_apexcharts_yaml, or a hint if its cards are missing."""
-        name: str = node["$chart"]
-        resolution = "hourly" if name.endswith("_hourly") else "interval"
-        chart = name.removesuffix("_hourly")
-        if chart not in self.charts or resolution not in self.resolutions:
+        chart: str = node["$chart"]
+        resolution = APEXCHARTS_RESOLUTIONS.get(self.resolutions)
+        if chart not in self.charts or resolution is None:
             raise _DroppedError
-        day = CHARTS[chart]
-        # Rolling modes wrap the ApexCharts card in a config-template-card
-        needed = ["apexcharts-card"] + (["config-template-card"] if day.startswith("rolling_window") else [])
-        if missing := [card for card in needed if not self.installed_cards[card]]:
-            self.missing_cards.update(missing)
-            card = self.missing_card_hint(missing)
+        if not self.installed_cards["apexcharts-card"]:
+            self.missing_cards.add("apexcharts-card")
+            card = self.missing_card_hint(["apexcharts-card"])
         else:
             # Its own notifications stay off: this action reports what's missing once, below
             card = await async_build_apexcharts_card(
                 self.hass,
                 {
                     **self.chart_data,
-                    "day": day,
+                    "day": CHARTS[chart],
                     "resolution": resolution,
                     # Price level, so the chart colors match the verdict above it
                     "level_type": "level",
@@ -277,12 +279,11 @@ class _Resolver:
                 },
                 notify=False,
                 target=self.target,
+                title=not node.get("hide_title"),
             )
             # The charts work without the Chart Metadata sensor, but scale better with it
             if CHART_METADATA_KEY not in self.entities:
                 self.optional_entities.add(CHART_METADATA_KEY)
-            if node.get("hide_title"):
-                card.get("card", card).setdefault("header", {})["show"] = False
         # Custom cards default to half a section; charts should use its full width
         card["grid_options"] = {"columns": "full"}
         if "visibility" in node:

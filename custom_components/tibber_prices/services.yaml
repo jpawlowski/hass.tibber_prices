@@ -53,6 +53,7 @@ get_apexcharts_yaml:
             - tomorrow
             - rolling_window
             - rolling_window_autozoom
+            - switchable
           translation_key: day
     level_type:
       required: false
@@ -73,6 +74,7 @@ get_apexcharts_yaml:
           options:
             - interval
             - hourly
+            - switchable
           translation_key: resolution
     price_source:
       required: false

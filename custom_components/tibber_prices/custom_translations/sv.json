@@ -7,14 +7,15 @@
     "peak_price_period_name": "Toppprisperiod",
     "notification": {
       "metadata_sensor_unavailable": {
-        "title": "Tibber Prices: ApexCharts YAML genererad med begränsad funktionalitet",
-        "message": "Du har precis genererat en ApexCharts-kortkonfiguration via Utvecklarverktyg. Diagram-metadata-sensorn är inaktiverad, så den genererade YAML:en visar bara **grundläggande funktionalitet** (auto-skalning, fast gradient vid 50%).\n\n**För full funktionalitet** (optimerad skalning, dynamiska gradientfärger):\n1. [Öppna Tibber Prices-integrationen](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices)\n2. Aktivera 'Chart Metadata'-sensorn\n3. **Generera YAML:en igen** via Utvecklarverktyg\n4. **Ersätt den gamla YAML:en** i din instrumentpanel med den nya versionen\n\n⚠️ Det räcker inte att bara aktivera sensorn - du måste regenerera och ersätta YAML-koden!"
+        "title": "Tibber Prices: sensorn Chart Metadata är inaktiverad",
+        "message": "ApexCharts-kortet du just genererade hämtar intervallet för prisaxeln från sensorn Chart Metadata, som är inaktiverad. Tills du aktiverar den skalar kortet axeln automatiskt.\n\n[Öppna Tibber Prices](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) och aktivera sensorn 'Chart Metadata'. Kortet använder den från och med då, utan att du behöver generera YAML igen."
       },
       "missing_cards": {
         "title": "Tibber Prices: ApexCharts YAML kan inte användas",
         "message": "Du har precis genererat en ApexCharts-kortkonfiguration via Utvecklarverktyg, men den genererade YAML:en **kommer inte att fungera** eftersom nödvändiga anpassade kort saknas.\n\n**Saknade kort:**\n{cards}\n\nInstallera ApexCharts Card 3.0.0 eller senare. Om du inte redan använder det är integrationens eget diagramkort ett alternativ som inte behöver installeras.\n\n**För att använda den genererade YAML:en:**\n1. Klicka på länkarna ovan för att installera de saknade korten från Marketplace\n2. Starta om Home Assistant (ibland nödvändigt)\n3. **Generera YAML:en igen** via Utvecklarverktyg\n4. Lägg till YAML:en i din instrumentpanel\n\n⚠️ Den nuvarande YAML-koden fungerar inte förrän alla kort är installerade!"
       }
-    }
+    },
+    "price_name": "Pris"
   },
   "dashboard": {
     "overview": "Elpriser",

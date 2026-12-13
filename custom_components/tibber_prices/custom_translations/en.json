@@ -7,14 +7,15 @@
     "peak_price_period_name": "Peak Price Period",
     "notification": {
       "metadata_sensor_unavailable": {
-        "title": "Tibber Prices: ApexCharts YAML Generated with Limited Functionality",
-        "message": "You just generated an ApexCharts card configuration via Developer Tools. The Chart Metadata sensor is currently disabled, so the generated YAML will only show **basic functionality** (auto-scale axis, fixed gradient at 50%).\n\n**To enable full functionality** (optimized scaling, dynamic gradient colors):\n1. [Open Tibber Prices Integration](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices)\n2. Enable the 'Chart Metadata' sensor\n3. **Generate the YAML again** via Developer Tools\n4. **Replace the old YAML** in your dashboard with the new version\n\n⚠️ Simply enabling the sensor is not enough - you must regenerate and replace the YAML code!"
+        "title": "Tibber Prices: Chart Metadata sensor is disabled",
+        "message": "The ApexCharts card you just generated takes the range of its price axis from the Chart Metadata sensor, which is disabled. Until you enable it, the card scales the axis automatically.\n\n[Open Tibber Prices](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) and enable the 'Chart Metadata' sensor. The card uses it from then on, without generating the YAML again."
       },
       "missing_cards": {
         "title": "Tibber Prices: ApexCharts YAML Cannot Be Used",
         "message": "You just generated an ApexCharts card configuration via Developer Tools, but the generated YAML **will not work** because required custom cards are missing.\n\n**Missing cards:**\n{cards}\n\nInstall ApexCharts Card 3.0.0 or later. If you don't use it yet, the integration's own chart card is an alternative that needs nothing to install.\n\n**To use the generated YAML:**\n1. Click the links above to install the missing cards from the Marketplace\n2. Restart Home Assistant (sometimes needed)\n3. **Generate the YAML again** via Developer Tools\n4. Add the YAML to your dashboard\n\n⚠️ The current YAML code will not work until all cards are installed!"
       }
-    }
+    },
+    "price_name": "Price"
   },
   "dashboard": {
     "overview": "Electricity prices",

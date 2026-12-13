@@ -5637,6 +5637,9 @@
     },
     "energy_kwh_out_of_range": {
       "message": "energy_kwh måste vara mellan {min} och {max} kWh, men är {value}."
+    },
+    "apexcharts_two_switches": {
+      "message": "Ett diagram kan byta mellan perioder eller mellan upplösningar, inte båda. Sätt dagen eller upplösningen till ett fast värde."
     }
   },
   "services": {
@@ -5664,7 +5667,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "Hämta ApexCharts Card YAML",
-      "description": "Kräver ApexCharts Card 3.0.0 eller senare. För nya instrumentpaneler rekommenderar vi integrationens eget diagramkort (`get_dashboard_yaml` bygger en vy med det). ⚠️ VIKTIGT: Denna service genererar en GRUNDLÄGGANDE EXEMPELKONFIGURATION för ApexCharts Card som en startpunkt. Det är INTE en komplett lösning för alla ApexCharts-funktioner. Denna integration är primärt en DATALEVERANTÖR. Den genererade YAML:en demonstrerar hur man använder `get_chartdata`-servicen för att hämta prisdata. På grund av den segmenterade naturen hos vår data (olika tidsperioder per serie) och användningen av Home Assistants service-API istället för entitetsattribut är många avancerade ApexCharts-funktioner (som in_header, vissa transformationer) inte kompatibla eller kräver manuell anpassning. Du är välkommen att anpassa den genererade YAML:en för dina specifika behov, men förstå att omfattande ApexCharts-konfigurationsstöd ligger utanför denna integrations omfång. Community-bidrag med förbättrade konfigurationer uppskattas alltid - om du hittar en bättre konfiguration som fungerar, dela den så att alla kan dra nytta av den! För direkt dataåtkomst för att bygga dina egna diagram, använd `get_chartdata`-servicen istället.",
+      "description": "Returnerar en konfiguration för ApexCharts Card (version 3.0.0 eller senare) med priserna för ett hem: en yta per prisnivå, bästa- och topprisperioderna bakom dem, och priset med medel-, lägsta och högsta värde. Den behöver inget annat anpassat kort. Använd den som en utgångspunkt att anpassa; för nya instrumentpaneler rekommenderar vi integrationens eget diagramkort (`get_dashboard_yaml` bygger en vy med det). För egna diagram returnerar `get_chartdata` datan.",
       "fields": {
         "entry_id": {
           "name": "Entry-ID",
@@ -5676,7 +5679,7 @@
         },
         "day": {
           "name": "Dag",
-          "description": "Vilken dag som ska visualiseras (standard: Glidande fönster). Fasta dagalternativ (Igår/Idag/Imorgon) visar 24h-spann utan ytterligare beroenden. Dynamiska alternativ kräver config-template-card: Glidande fönster visar ett fast 48h-fönster som automatiskt skiftar mellan igår+idag och idag+imorgon baserat på datatillgänglighet. Glidande fönster (Auto-Zoom) beter sig likadant men zoomar dessutom automatiskt in (2h tillbakablick + återstående tid till midnatt, graph_span minskar var 15:e minut)."
+          "description": "Vilken period diagrammet visar (standard: Glidande fönster). Igår, Idag och Imorgon visar en dag. Glidande fönster visar två dagar: igår och idag tills morgondagens priser finns, sedan idag och imorgon. Glidande fönster (Auto-Zoom) börjar två timmar före nu och slutar med det sista priset som finns. Omkopplingsbar lägger auto-zoom, idag, imorgon och de två dagarna i ett kort, med knappar för att byta mellan dem; det går inte att kombinera med en omkopplingsbar upplösning."
         },
         "level_type": {
           "name": "Nivåtyp",
@@ -5684,7 +5687,7 @@
         },
         "resolution": {
           "name": "Upplösning",
-          "description": "Tidsupplösning för diagramdata. 'interval' (standard): Ursprungliga 15-minutersintervall (96 punkter per dag). 'hourly': Medelvärde per klocktimme, :00–:59 (24 punkter per dag), för ett renare och mindre rörigt diagram."
+          "description": "Tidsupplösning för diagramdata. 'interval' (standard): 15-minutersintervallen (96 punkter per dag). 'hourly': medelvärde per klocktimme, :00–:59 (24 punkter per dag), för ett lugnare diagram. 'switchable': knappar i kortet byter mellan de två."
         },
         "price_source": {
           "name": "Priskälla",
@@ -5706,7 +5709,7 @@
     },
     "get_dashboard_yaml": {
       "name": "Hämta dashboard-YAML",
-      "description": "Ger en dashboardvy för ett hem som en startpunkt: prisbedömningen för nu, diagram och dagens förlopp med tider på dygnet, idag och imorgon. Kopiera svaret under `views:` till råkonfigurationsredigeraren för en av dina dashboards och anpassa det sedan. Inget skrivs till någon dashboard, och senare uppdateringar ändrar inte kopian. Diagrammen ritas som standard av integrationens eget diagramkort, utan att något behöver installeras. Med ApexCharts som diagramkort använder de ApexCharts Card, Config Template Card och TabDeck Card från Marketplace; utan dem visar svaret en hint i stället för diagrammen och bara den första fliken i varje flikgrupp.",
+      "description": "Ger en dashboardvy för ett hem som en startpunkt: prisbedömningen för nu, diagram och dagens förlopp med tider på dygnet, idag och imorgon. Kopiera svaret under `views:` till råkonfigurationsredigeraren för en av dina dashboards och anpassa det sedan. Inget skrivs till någon dashboard, och senare uppdateringar ändrar inte kopian. Diagrammen ritas som standard av integrationens eget diagramkort, utan att något behöver installeras. Med ApexCharts som diagramkort använder de ApexCharts Card och TabDeck Card från Marketplace; utan dem visar svaret en hint i stället för diagrammen och bara den första fliken i varje flikgrupp.",
       "fields": {
         "entry_id": {
           "name": "Entry-ID",
@@ -5726,7 +5729,7 @@
         },
         "chart_card": {
           "name": "Diagramkort",
-          "description": "Vad som ritar diagrammen: integrationens eget diagramkort (standard: inget att installera, en markör över kurvan visar varje pris) eller ApexCharts-diagram i flikar (ApexCharts Card, Config Template Card och TabDeck Card från Marketplace). ApexCharts kräver ApexCharts Card 3.0.0 eller senare."
+          "description": "Vad som ritar diagrammen: integrationens eget diagramkort (standard: inget att installera, en markör över kurvan visar varje pris) eller ApexCharts-diagram i flikar (ApexCharts Card och TabDeck Card från Marketplace). ApexCharts kräver ApexCharts Card 3.0.0 eller senare."
         },
         "language": {
           "name": "Språk",
@@ -6763,13 +6766,15 @@
         "today": "Idag",
         "tomorrow": "Imorgon",
         "rolling_window": "Glidande fönster",
-        "rolling_window_autozoom": "Glidande fönster (Auto-Zoom)"
+        "rolling_window_autozoom": "Glidande fönster (Auto-Zoom)",
+        "switchable": "Omkopplingsbar"
       }
     },
     "resolution": {
       "options": {
         "interval": "Intervall (15 min)",
-        "hourly": "Varje timme"
+        "hourly": "Varje timme",
+        "switchable": "Omkopplingsbar (15 min / 60 min)"
       }
     },
     "output_format": {

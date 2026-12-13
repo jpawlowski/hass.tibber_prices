@@ -115,7 +115,7 @@ This diagnostic sensor provides essential chart configuration values as sensor a
 
 **Usage:**
 
-The `tibber_prices.get_apexcharts_yaml` action **automatically uses this sensor** for dynamic Y-axis scaling in `rolling_window` and `rolling_window_autozoom` modes! No manual configuration needed - just enable the action's result with `config-template-card` and the sensor provides optimal Y-axis bounds automatically.
+The `tibber_prices.get_apexcharts_yaml` action **automatically uses this sensor** for dynamic Y-axis scaling in `rolling_window` and `rolling_window_autozoom` modes! No manual configuration needed: the generated card reads the sensor's Y-axis bounds itself.
 
 See the **[Chart Examples Guide](chart-examples.md)** for practical examples!
 
