@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.utils.price_window import calculate_window_statistics
 
+from .charging.power_scheduler import energy_for_power
 from .helpers import INTERVAL_MINUTES, async_fetch_service_intervals, floor_to_quarter_hour
 
 if TYPE_CHECKING:
@@ -18,7 +19,7 @@ def interval_loads_kwh(
 ) -> list[float] | None:
     """Return the consumption per interval, or None if the caller gave none."""
     if power_profile:
-        return [watts / 1000 * INTERVAL_MINUTES / 60 for watts in power_profile[:interval_count]]
+        return [energy_for_power(watts, INTERVAL_MINUTES) for watts in power_profile]
     if energy_kwh is not None:
         return [energy_kwh / interval_count] * interval_count
     return None
@@ -68,16 +69,17 @@ def compare_with_start_now(
     """Compare the found window with starting now; positive values mean the window is cheaper."""
     weights = loads or [1.0] * len(window)
     total_weight = sum(weights)
-    window_price = intervals_cost(window, weights) / total_weight
-    now_price = intervals_cost(start_now, weights) / total_weight
+    now_cost = intervals_cost(start_now, weights)
+    window_cost = intervals_cost(window, weights)
+    difference = now_cost - window_cost
 
     result: dict[str, float | str | None] = {
         "start": str(start_now[0]["startsAt"]),
         "price_mean": calculate_window_statistics(start_now, unit_factor=unit_factor, round_decimals=4)["price_mean"],
-        "price_difference": round((now_price - window_price) * unit_factor, 4),
-        "savings_percent": round((now_price - window_price) / now_price * 100, 1) if now_price > 0 else None,
+        "price_difference": round(difference / total_weight * unit_factor, 4),
+        "savings_percent": round(difference / now_cost * 100, 1) if now_cost > 0 else None,
     }
     if loads is not None:
-        result["cost"] = round(intervals_cost(start_now, loads), 4)
-        result["savings"] = round(intervals_cost(start_now, loads) - intervals_cost(window, loads), 4)
+        result["cost"] = round(now_cost, 4)
+        result["savings"] = round(difference, 4)
     return result
