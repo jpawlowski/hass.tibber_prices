@@ -48,9 +48,6 @@ blueprint:
     **Pipeline mode** (optional): When your wash cycle takes longer than
     your dry cycle, the next wash can start while the dryer is still
     running. This significantly reduces total laundry time.
-
-    **Other variants:**
-    [Home Connect Alt](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect_alt.yaml)
   domain: automation
   author: jpawlowski
   homeassistant:

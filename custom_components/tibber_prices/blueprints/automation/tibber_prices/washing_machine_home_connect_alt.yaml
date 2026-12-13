@@ -40,10 +40,6 @@ blueprint:
 
     - **Remote Start** enabled on the washing machine
 
-    **Tip:** For multiple wash + dry cycles, use the
-    [Laundry Day Pipeline](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect_alt.yaml)
-    blueprint instead.
-
     **Other variants:**
     [Smart Plug](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/washing_machine.yaml)
     ·

@@ -427,14 +427,13 @@ sequenceDiagram
 These blueprints are **experimental and have not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
 :::
 
-**Choose your variant and import:**
+**Import:**
 
-The blueprint comes in two variants depending on how you control your appliances. The Home Connect integration of Home Assistant reports no program duration for a dryer, so it has no variant here.
+The pipeline switches appliances through smart plugs. For Home Connect appliances, use the washing machine and dryer blueprints.
 
 | Variant | Control Method | Import |
 |---------|---------------|--------|
 | **Smart Plug** | Smart plug switches (any brand) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Flaundry_day_pipeline.yaml) |
-| **Home Connect Alt** | [HC Alt custom integration](https://github.com/ekutner/home-connect-hass) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Flaundry_day_pipeline_home_connect_alt.yaml) |
 
 **After importing:**
 
