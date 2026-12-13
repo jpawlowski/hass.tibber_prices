@@ -111,54 +111,25 @@ views:
           - $chart_card: apexcharts
             type: custom:tabdeck-card
             # Build a tab when it is opened and drop it when it is left: ApexCharts hides the peak
-            # price overlay (hidden_by_default) only once, right after the chart's first data load
+            # price overlay (hidden_by_default) only once, right after the chart's first data load.
+            # Each chart switches between 15 minutes and hourly averages itself
             lazy: true
             unmount_hidden: true
             tabs:
               - name: "label:outlook"
                 icon: mdi:chart-timeline-variant-shimmer
-                card:
-                  # 15 min / 60 min switch, remembered per browser (no helper) under one key for all zoom
-                  # levels. TabDeck reads the stored tab only on page load, so after a reload every
-                  # chart opens in the resolution chosen last; a switch doesn't reach the other charts live.
-                  # The same for every zoom level (the anchor), only the charts differ
-                  <<: &resolution_switch
-                    type: custom:tabdeck-card
-                    style: pill
-                    position: bottom
-                    align: end
-                    remember: browser
-                    storage_key: tibber_prices_chart_resolution
-                    lazy: true
-                    unmount_hidden: true
-                    # Cancel the second 8px content padding: keeps the chart close to the zoom tabs
-                    styles: { margin-top: -8px }
-                  tabs:
-                    - { name: "label:resolution_15min", card: { "$chart": outlook, "hide_title": true } }
-                    - { name: "label:resolution_hourly", card: { "$chart": outlook_hourly, "hide_title": true } }
+                card: { "$chart": outlook, "hide_title": true }
               - name: "label:today"
                 icon: mdi:calendar-today
-                card:
-                  <<: *resolution_switch
-                  tabs:
-                    - { name: "label:resolution_15min", card: { "$chart": today, "hide_title": true } }
-                    - { name: "label:resolution_hourly", card: { "$chart": today_hourly, "hide_title": true } }
+                card: { "$chart": today, "hide_title": true }
               # Only once tomorrow's prices exist: no empty chart, no layout jump when switching tabs
               - name: "label:tomorrow"
                 icon: mdi:calendar-arrow-right
                 visibility: [{ condition: state, entity: "entity:tomorrow_data_available", state: "on" }]
-                card:
-                  <<: *resolution_switch
-                  tabs:
-                    - { name: "label:resolution_15min", card: { "$chart": tomorrow, "hide_title": true } }
-                    - { name: "label:resolution_hourly", card: { "$chart": tomorrow_hourly, "hide_title": true } }
+                card: { "$chart": tomorrow, "hide_title": true }
               - name: "label:two_days"
                 icon: mdi:calendar-range
-                card:
-                  <<: *resolution_switch
-                  tabs:
-                    - { name: "label:resolution_15min", card: { "$chart": two_days, "hide_title": true } }
-                    - { name: "label:resolution_hourly", card: { "$chart": two_days_hourly, "hide_title": true } }
+                card: { "$chart": two_days, "hide_title": true }
   # For the main dashboard, where room is short: the price now in one row, the rest a tap away.
   # A tap opens the forecast card in a window, the icon top right the chart card (with ApexCharts
   # chosen for the charts, the tap only). Below it the periods as tiles of their own. Copy the

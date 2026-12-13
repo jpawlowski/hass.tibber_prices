@@ -7,14 +7,15 @@
     "peak_price_period_name": "Toppprisperiode",
     "notification": {
       "metadata_sensor_unavailable": {
-        "title": "Tibber Prices: ApexCharts YAML generert med begrenset funksjonalitet",
-        "message": "Du har nettopp generert en ApexCharts-kort-konfigurasjon via Utviklerverktøy. Diagram-metadata-sensoren er deaktivert, så den genererte YAML-en vil bare vise **grunnleggende funksjonalitet** (auto-skalering, fast gradient på 50%).\n\n**For full funksjonalitet** (optimert skalering, dynamiske gradientfarger):\n1. [Åpne Tibber Prices-integrasjonen](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices)\n2. Aktiver 'Chart Metadata'-sensoren\n3. **Generer YAML-en på nytt** via Utviklerverktøy\n4. **Erstatt den gamle YAML-en** i dashbordet ditt med den nye versjonen\n\n⚠️ Det er ikke nok å bare aktivere sensoren - du må regenerere og erstatte YAML-koden!"
+        "title": "Tibber Prices: Sensoren Chart Metadata er deaktivert",
+        "message": "ApexCharts-kortet du nettopp genererte henter området for prisaksen fra sensoren Chart Metadata, som er deaktivert. Til du aktiverer den, skalerer kortet aksen automatisk.\n\n[Åpne Tibber Prices](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) og aktiver sensoren 'Chart Metadata'. Kortet bruker den fra da av, uten at du må generere YAML på nytt."
       },
       "missing_cards": {
         "title": "Tibber Prices: ApexCharts YAML kan ikke brukes",
         "message": "Du har nettopp generert en ApexCharts-kort-konfigurasjon via Utviklerverktøy, men den genererte YAML-en **vil ikke fungere** fordi nødvendige tilpassede kort mangler.\n\n**Manglende kort:**\n{cards}\n\nInstaller ApexCharts Card 3.0.0 eller nyere. Hvis du ikke bruker det ennå, er integrasjonens eget diagramkort et alternativ som ikke trenger installasjon.\n\n**For å bruke den genererte YAML-en:**\n1. Klikk på lenkene ovenfor for å installere de manglende kortene fra Marketplace\n2. Start Home Assistant på nytt (noen ganger nødvendig)\n3. **Generer YAML-en på nytt** via Utviklerverktøy\n4. Legg til YAML-en i dashbordet ditt\n\n⚠️ Den nåværende YAML-koden vil ikke fungere før alle kort er installert!"
       }
-    }
+    },
+    "price_name": "Pris"
   },
   "dashboard": {
     "overview": "Strømpriser",

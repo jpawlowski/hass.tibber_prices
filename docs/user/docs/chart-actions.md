@@ -223,27 +223,18 @@ Returns data points like:
 The generated YAML needs ApexCharts Card 3.0.0 or later; versions 2.5.0 and 2.5.1 draw empty charts. For new dashboards we recommend the integration's own **[Chart Card](dashboard-cards.md#chart-card)** ([why](chart-examples.md)).
 :::
 
-> ⚠️ **IMPORTANT:** This action generates a **basic example configuration** as a starting point, NOT a complete solution for all ApexCharts features.
->
-> This integration is primarily a **data provider**. The generated YAML demonstrates how to use the `get_chartdata` action to fetch price data. Due to the segmented nature of our data (different time periods per series) and the use of Home Assistant's service API instead of entity attributes, many advanced ApexCharts features (like `in_header`, certain transformations) are **not compatible** or require manual customization.
->
-> **You are welcome to customize** the generated YAML for your specific needs, but comprehensive ApexCharts configuration support is beyond the scope of this integration. Community contributions with improved configurations are always appreciated!
->
-> **For custom solutions:** Use the `get_chartdata` action directly to build your own charts with full control over the data format and visualization.
+**Purpose:** Generates an ApexCharts card for the prices of one home. It is a starting point to adapt: the integration is a data provider, and `get_chartdata` gives you the data for charts of your own.
 
-**Purpose:** Generates a basic ApexCharts card YAML configuration example for visualizing electricity prices with automatic color-coding by price level.
+**Prerequisites:** [ApexCharts Card](https://github.com/RomRider/apexcharts-card) 3.0.0 or later, and nothing else.
 
-**Prerequisites:**
-- [ApexCharts Card](https://github.com/RomRider/apexcharts-card) (required for all configurations)
-- [Config Template Card](https://github.com/iantrich/config-template-card) (required only for rolling window modes - enables dynamic Y-axis scaling)
+**What the card shows:**
 
-**Key Features:**
-
-- **Automatic Color-Coded Series**: Separate series for each price level (VERY_CHEAP, CHEAP, NORMAL, EXPENSIVE, VERY_EXPENSIVE) or rating (LOW, NORMAL, HIGH)
-- **Dynamic Y-Axis Scaling**: Rolling window modes automatically use `chart_metadata` sensor for optimal Y-axis bounds
-- **Best Price Period Highlights**: Optional vertical bands showing detected best price periods
-- **Translated Labels**: Uses your Home Assistant system language, or the one you pick with `language` (de, en, nb, nl, sv)
-- **Clean Gap Visualization**: Proper NULL insertion for missing data segments
+- **An area per price level**: VERY_CHEAP to VERY_EXPENSIVE (`level_type: level`), or LOW, NORMAL and HIGH (`rating_level`, the default)
+- **The price as a line**, with the current price and the lowest, average and highest price of the period shown in the header, a dashed line at the average, and markers at the lowest and highest price
+- **Best and peak price periods** as light bands behind the prices (`highlight_best_price`, `highlight_peak_price`); the peak price band starts hidden, the legend shows it
+- **A tooltip** with the price, its level and the period it falls in
+- **A line at midnight** in the views over two days
+- **Translated labels** in your Home Assistant system language, or the one you pick with `language` (de, en, nb, nl, sv)
 
 **Quick Example:**
 
@@ -251,78 +242,32 @@ The generated YAML needs ApexCharts Card 3.0.0 or later; versions 2.5.0 and 2.5.
 <summary>Show YAML: Quick Example</summary>
 
 ```yaml
-service: tibber_prices.get_apexcharts_yaml
+action: tibber_prices.get_apexcharts_yaml
 data:
     entry_id: YOUR_CONFIG_ENTRY_ID
-    day: today  # Optional: yesterday, today, tomorrow, rolling_window, rolling_window_autozoom
+    day: today  # Optional: yesterday, today, tomorrow, rolling_window, rolling_window_autozoom, switchable
     level_type: rating_level  # or "level" for 5-level classification
-    highlight_best_price: true  # Show best price period overlays
+    resolution: switchable  # Optional: interval, hourly, switchable
+    highlight_best_price: true
 response_variable: apexcharts_config
 ```
 
 </details>
 
-**Day Parameter Options:**
+Paste the response into a manual card of your dashboard.
 
-- **Fixed days** (`yesterday`, `today`, `tomorrow`): Static 24-hour views, no additional dependencies
-- **Rolling Window** (default when omitted or `rolling_window`): Dynamic 48-hour window that automatically shifts from yesterday+today to today+tomorrow once tomorrow's prices are complete
-  - **Includes dynamic Y-axis scaling** via `chart_metadata` sensor
-- **Rolling Window (Auto-Zoom)** (`rolling_window_autozoom`): Same as rolling window, but additionally zooms in progressively (2h lookback + remaining time until midnight, graph span decreases every 15 minutes)
-  - **Includes dynamic Y-axis scaling** via `chart_metadata` sensor
+**Day options:**
 
-**Dynamic Y-Axis Scaling (Rolling Window Modes):**
+- **Fixed days** (`yesterday`, `today`, `tomorrow`): one day from midnight to midnight
+- **Rolling Window** (`rolling_window`, the default): two days, yesterday and today until tomorrow's prices are in, then today and tomorrow
+- **Rolling Window (Auto-Zoom)** (`rolling_window_autozoom`): starts two hours before now and ends with the last price there is; the chart shrinks every 15 minutes
+- **Switchable** (`switchable`): Outlook (the auto-zoom), Today, Tomorrow and 2 days in one card, with buttons to switch between them. Tomorrow is passed over while its prices aren't in
 
-Rolling window configurations automatically integrate with the `chart_metadata` sensor for optimal chart appearance:
+The rolling views follow `binary_sensor.<home_name>_tomorrow_s_data_available` and the clock in the card itself, so they need no other card.
 
-- **Automatic bounds**: Y-axis min/max adjust to data range
-- **No manual configuration**: Works out of the box if sensor is enabled
-- **Fallback behavior**: If sensor is disabled, uses ApexCharts auto-scaling
-- **Real-time updates**: Y-axis adapts when price data changes
+**Resolution options:** `interval` (the default) draws the 15-minute prices, `hourly` the average per clock hour, and `switchable` adds 15 min and 60 min buttons to the card. A card has one row of buttons, so `day: switchable` and `resolution: switchable` can't be combined.
 
-**Example: Today's Prices (Static View)**
-
-<details>
-<summary>Show YAML: Today Static View</summary>
-
-```yaml
-service: tibber_prices.get_apexcharts_yaml
-data:
-    entry_id: YOUR_CONFIG_ENTRY_ID
-    day: today
-    level_type: rating_level
-response_variable: config
-
-# Use in dashboard:
-type: custom:apexcharts-card
-# ... paste generated config
-```
-
-</details>
-
-**Example: Rolling 48h Window (Dynamic View)**
-
-<details>
-<summary>Show YAML: Rolling 48h Dynamic View</summary>
-
-```yaml
-service: tibber_prices.get_apexcharts_yaml
-data:
-    entry_id: YOUR_CONFIG_ENTRY_ID
-    # Omit 'day' for rolling window (or use 'rolling_window')
-    level_type: level  # 5-level classification
-    highlight_best_price: true
-response_variable: config
-
-# Use in dashboard:
-type: custom:config-template-card
-entities:
-    - binary_sensor.<home_name>_tomorrow_s_data_available
-    - sensor.<home_name>_chart_metadata  # For dynamic Y-axis
-card:
-    # ... paste generated config
-```
-
-</details>
+**Y-axis scaling:** the views over more than one day take the range of the price axis from the `chart_metadata` sensor. While the sensor is disabled, ApexCharts scales the axis itself, and once you enable it the card uses it without generating the YAML again.
 
 **Level Type Options:**
 
@@ -332,22 +277,6 @@ card:
 **Price Source Option:**
 
 Like `get_chartdata`, this action accepts a `price_source` parameter (`total`, `energy`, or `tax`) to choose which price component the generated chart plots. Defaults to `total`. See [Price Source](#price-source-price_source) above for details.
-
-**Best Price Period Highlights:**
-
-When `highlight_best_price: true`:
-- Vertical bands overlay the chart showing detected best price periods
-- Tooltip shows "Best Price Period" label when hovering over highlighted areas
-- Only appears when best price periods are configured and detected
-
-**Important Notes:**
-
-- **Config Template Card** is only required for rolling window modes (enables dynamic Y-axis)
-- Fixed day views (`today`, `tomorrow`, `yesterday`) work with ApexCharts Card alone
-- Generated YAML is a starting point - customize colors, styling, features as needed
-- All labels are translated to your Home Assistant system language, or to `language` if you set it
-
-Use the response in Lovelace dashboards by copying the generated YAML.
 
 **Documentation:** Refer to **Developer Tools → Actions** for descriptions of the fields exposed by this action.
 

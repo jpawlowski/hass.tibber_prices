@@ -5637,6 +5637,9 @@
     },
     "energy_kwh_out_of_range": {
       "message": "energy_kwh muss zwischen {min} und {max} kWh liegen, ist aber {value}."
+    },
+    "apexcharts_two_switches": {
+      "message": "Ein Diagramm kann zwischen Zeiträumen oder zwischen Auflösungen umschalten, nicht beides. Setze den Tag oder die Auflösung auf einen festen Wert."
     }
   },
   "services": {
@@ -5664,7 +5667,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "ApexCharts-Karten-YAML abrufen",
-      "description": "Braucht die ApexCharts Card ab Version 3.0.0. Für neue Dashboards empfehlen wir die eigene Chart-Karte der Integration (`get_dashboard_yaml` baut eine Ansicht damit). ⚠️ WICHTIG: Dieser Service generiert eine GRUNDLEGENDE BEISPIEL-Konfiguration für die ApexCharts-Karte als Startpunkt. Es ist KEINE vollständige Lösung für alle ApexCharts-Funktionen. Diese Integration ist primär ein DATENLIEFERANT. Das generierte YAML zeigt, wie du den `get_chartdata`-Service zum Abrufen von Preisdaten nutzt. Aufgrund der segmentierten Natur unserer Daten (verschiedene Zeitabschnitte pro Serie) und der Nutzung von Home Assistants Service-API statt Entity-Attributen sind viele erweiterte ApexCharts-Funktionen (wie in_header, bestimmte Transformationen) nicht kompatibel oder erfordern manuelle Anpassung. Du darfst das generierte YAML gerne für deine spezifischen Bedürfnisse anpassen, aber bitte verstehe, dass umfassender ApexCharts-Konfigurations-Support außerhalb des Umfangs dieser Integration liegt. Community-Beiträge mit verbesserten Konfigurationen sind immer willkommen - wenn du ein besseres Setup findest, das funktioniert, teile es bitte, damit alle davon profitieren können! Für direkten Datenzugriff zum Erstellen eigener Diagramme nutze stattdessen den `get_chartdata`-Service.",
+      "description": "Gibt eine Konfiguration für die ApexCharts Card (ab Version 3.0.0) mit den Preisen eines Zuhauses zurück: eine Fläche je Preisniveau, dahinter die Bestpreis- und Spitzenpreis-Zeiträume, und der Preis mit Durchschnitt, Tiefst- und Höchstwert. Sie braucht keine weitere Custom Card. Nimm sie als Ausgangspunkt zum Anpassen; für neue Dashboards empfehlen wir die eigene Chart-Karte der Integration (`get_dashboard_yaml` baut eine Ansicht damit). Für eigene Diagramme liefert `get_chartdata` die Daten.",
       "fields": {
         "entry_id": {
           "name": "Eintrags-ID",
@@ -5676,7 +5679,7 @@
         },
         "day": {
           "name": "Tag",
-          "description": "Welcher Tag visualisiert werden soll (Standard: Rollierendes Fenster). Feste Tag-Optionen (Gestern/Heute/Morgen) zeigen 24h-Fenster ohne zusätzliche Abhängigkeiten. Dynamische Optionen benötigen config-template-card: Rollierendes Fenster zeigt ein festes 48h-Fenster, das automatisch zwischen gestern+heute und heute+morgen wechselt basierend auf Datenverfügbarkeit. Rollierendes Fenster (Auto-Zoom) verhält sich gleich, zoomt aber zusätzlich automatisch rein (2h Rückblick + verbleibende Zeit bis Mitternacht, graph_span verringert sich alle 15 Minuten)."
+          "description": "Welchen Zeitraum das Diagramm zeigt (Standard: Rollierendes Fenster). Gestern, Heute und Morgen zeigen einen Tag. Rollierendes Fenster zeigt zwei Tage: gestern und heute, bis die Preise für morgen da sind, dann heute und morgen. Rollierendes Fenster (Auto-Zoom) beginnt zwei Stunden vor jetzt und endet mit dem letzten vorhandenen Preis. Umschaltbar legt Auto-Zoom, heute, morgen und die zwei Tage in eine Karte, mit Schaltflächen zum Wechseln; das lässt sich nicht mit einer umschaltbaren Auflösung kombinieren."
         },
         "level_type": {
           "name": "Stufen-Typ",
@@ -5684,7 +5687,7 @@
         },
         "resolution": {
           "name": "Auflösung",
-          "description": "Zeitauflösung für die Diagrammdaten. 'interval' (Standard): Originale 15-Minuten-Intervalle (96 Punkte pro Tag). 'hourly': Durchschnitt je Uhrstunde, :00–:59 (24 Punkte pro Tag), für ein übersichtlicheres Diagramm."
+          "description": "Zeitauflösung für die Diagrammdaten. 'interval' (Standard): die 15-Minuten-Intervalle (96 Punkte pro Tag). 'hourly': Durchschnitt je Uhrstunde, :00–:59 (24 Punkte pro Tag), für ein ruhigeres Diagramm. 'switchable': Schaltflächen in der Karte wechseln zwischen beiden."
         },
         "price_source": {
           "name": "Preisquelle",
@@ -6763,13 +6766,15 @@
         "today": "Heute",
         "tomorrow": "Morgen",
         "rolling_window": "Rollierendes Fenster",
-        "rolling_window_autozoom": "Rollierendes Fenster (Auto-Zoom)"
+        "rolling_window_autozoom": "Rollierendes Fenster (Auto-Zoom)",
+        "switchable": "Umschaltbar"
       }
     },
     "resolution": {
       "options": {
         "interval": "Intervall (15 Min)",
-        "hourly": "Stündlich"
+        "hourly": "Stündlich",
+        "switchable": "Umschaltbar (15 Min / 60 Min)"
       }
     },
     "output_format": {

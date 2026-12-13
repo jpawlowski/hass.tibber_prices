@@ -5637,6 +5637,9 @@
     },
     "energy_kwh_out_of_range": {
       "message": "energy_kwh must be between {min} and {max} kWh, but is {value}."
+    },
+    "apexcharts_two_switches": {
+      "message": "A chart can switch between periods or between resolutions, not both. Set the day or the resolution to a fixed value."
     }
   },
   "services": {
@@ -5664,7 +5667,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "Get ApexCharts Card YAML",
-      "description": "Needs ApexCharts Card 3.0.0 or later. For new dashboards we recommend the integration's own chart card (`get_dashboard_yaml` builds a view with it). ⚠️ IMPORTANT: This service generates a BASIC EXAMPLE configuration for ApexCharts Card as a starting point. It is NOT a complete solution for all ApexCharts features. This integration is primarily a DATA PROVIDER. The generated YAML demonstrates how to use the `get_chartdata` service to fetch price data. Due to the segmented nature of our data (different time periods per series) and the use of Home Assistant's service API instead of entity attributes, many advanced ApexCharts features (like in_header, certain transformations) are not compatible or require manual customization. You are welcome to customize the generated YAML for your specific needs, but please understand that comprehensive ApexCharts configuration support is beyond the scope of this integration. Community contributions with improved configurations are always appreciated - if you find a better setup that works, please share it so everyone can benefit! For direct data access to build your own charts, use the `get_chartdata` service instead.",
+      "description": "Returns an ApexCharts Card configuration (version 3.0.0 or later) for the prices of a home: an area per price level, the best and peak price periods behind them, and the price with its average, lowest and highest value. It needs no other custom card. Take it as a starting point to adapt; for new dashboards we recommend the integration's own chart card (`get_dashboard_yaml` builds a view with it). To build charts of your own, `get_chartdata` returns the data.",
       "fields": {
         "entry_id": {
           "name": "Entry ID",
@@ -5676,7 +5679,7 @@
         },
         "day": {
           "name": "Day",
-          "description": "Which day to visualize (default: Rolling Window). Fixed day options (Yesterday/Today/Tomorrow) show 24h spans without additional dependencies. Dynamic options require config-template-card: Rolling Window displays a fixed 48h window that automatically shifts between yesterday+today and today+tomorrow based on data availability. Rolling Window (Auto-Zoom) behaves the same but additionally auto-zooms in (2h lookback + remaining time until midnight, graph_span decreases every 15 minutes)."
+          "description": "Which period the chart shows (default: Rolling Window). Yesterday, Today and Tomorrow show one day. Rolling Window shows two days: yesterday and today until tomorrow's prices are in, then today and tomorrow. Rolling Window (Auto-Zoom) starts two hours before now and ends with the last price there is. Switchable puts the auto-zoom, today, tomorrow and the two days into one card, with buttons to switch between them; it can't be combined with a switchable resolution."
         },
         "level_type": {
           "name": "Level Type",
@@ -5684,7 +5687,7 @@
         },
         "resolution": {
           "name": "Resolution",
-          "description": "Time resolution for the chart data. 'interval' (default): Original 15-minute intervals (96 points per day). 'hourly': Average per clock hour, :00–:59 (24 points per day), for a cleaner, less cluttered chart."
+          "description": "Time resolution of the chart data. 'interval' (default): the 15-minute intervals (96 points per day). 'hourly': the average per clock hour, :00–:59 (24 points per day), for a calmer chart. 'switchable': buttons in the card switch between the two."
         },
         "price_source": {
           "name": "Price Source",
@@ -6763,13 +6766,15 @@
         "today": "Today",
         "tomorrow": "Tomorrow",
         "rolling_window": "Rolling Window",
-        "rolling_window_autozoom": "Rolling Window (Auto-Zoom)"
+        "rolling_window_autozoom": "Rolling Window (Auto-Zoom)",
+        "switchable": "Switchable"
       }
     },
     "resolution": {
       "options": {
         "interval": "Interval (15 min)",
-        "hourly": "Hourly"
+        "hourly": "Hourly",
+        "switchable": "Switchable (15 min / 60 min)"
       }
     },
     "output_format": {

@@ -7,14 +7,15 @@
     "peak_price_period_name": "Spitzenpreis-Zeitraum",
     "notification": {
       "metadata_sensor_unavailable": {
-        "title": "Tibber Prices: ApexCharts YAML mit eingeschränkter Funktionalität generiert",
-        "message": "Du hast gerade eine ApexCharts-Card-Konfiguration über die Entwicklerwerkzeuge generiert. Der Chart-Metadaten-Sensor ist aktuell deaktiviert, daher zeigt das generierte YAML nur **Basisfunktionalität** (Auto-Skalierung, fester Gradient bei 50%).\n\n**Für volle Funktionalität** (optimierte Skalierung, dynamische Verlaufsfarben):\n1. [Tibber Prices Integration öffnen](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices)\n2. Aktiviere den 'Chart Metadata' Sensor\n3. **Generiere das YAML erneut** über die Entwicklerwerkzeuge\n4. **Ersetze den alten YAML-Code** in deinem Dashboard durch die neue Version\n\n⚠️ Nur den Sensor zu aktivieren reicht nicht - du musst das YAML neu generieren und ersetzen!"
+        "title": "Tibber Prices: Sensor Chart Metadata ist deaktiviert",
+        "message": "Die eben erzeugte ApexCharts-Karte nimmt den Bereich ihrer Preisachse vom Sensor Chart Metadata, und der ist deaktiviert. Bis du ihn aktivierst, skaliert die Karte die Achse automatisch.\n\n[Öffne Tibber Prices](https://my.home-assistant.io/redirect/integration/?domain=tibber_prices) und aktiviere den Sensor 'Chart Metadata'. Die Karte nutzt ihn ab dann, ohne dass du das YAML neu erzeugen musst."
       },
       "missing_cards": {
         "title": "Tibber Prices: ApexCharts YAML kann nicht verwendet werden",
         "message": "Du hast gerade eine ApexCharts-Card-Konfiguration über die Entwicklerwerkzeuge generiert, aber das generierte YAML **funktioniert nicht**, weil erforderliche Custom Cards fehlen.\n\n**Fehlende Cards:**\n{cards}\n\nInstalliere die ApexCharts Card ab Version 3.0.0. Wenn du sie noch nicht nutzt, ist die eigene Chart-Karte der Integration eine Alternative, die keine Installation braucht.\n\n**Um das generierte YAML zu nutzen:**\n1. Klicke auf die obigen Links, um die fehlenden Cards aus dem Marketplace zu installieren\n2. Starte Home Assistant neu (manchmal erforderlich)\n3. **Generiere das YAML erneut** über die Entwicklerwerkzeuge\n4. Füge das YAML zu deinem Dashboard hinzu\n\n⚠️ Der aktuelle YAML-Code funktioniert nicht, bis alle Cards installiert sind!"
       }
-    }
+    },
+    "price_name": "Preis"
   },
   "dashboard": {
     "overview": "Strompreise",
