@@ -69,6 +69,9 @@ blueprint:
                 domain: binary_sensor
         remote_start_sensor:
           name: Remote start allowed
+          description: >
+            Home Connect Local and Direct disable this entity by default. Enable it
+            on the device page first, otherwise you cannot select it here.
           selector:
             entity:
               filter:
@@ -363,7 +366,7 @@ actions:
               {%- if now_start.savings is defined %}, about {{ '%.2f' | format(now_start.savings) }} {{ prices.currency }}{% endif %})
             {%- endif %}
           {%- endif %}.
-        {% elif found %}Now is the cheapest time.
+        {% elif reason == 'cheapest' %}Now is the cheapest time.
         {% endif %}
         {% endset %}
         {{ text.split() | join(' ') }}
@@ -438,37 +441,40 @@ actions:
           - condition: trigger
             id: start
         sequence:
-          - action: homeconnect_ws.start_program
-            continue_on_error: true
-            data: >-
-              {% set data = {'device_id': appliance_device} %}
-              {% if start_in > 0 %}
-                {% set delay = start_in if delay_mode == 'start_in'
-                     else (((start_in + duration_seconds) / 60) | round(0, 'ceil') | int) * 60 %}
-                {% set data = dict(data, **{delay_mode: {'seconds': delay}}) %}
-              {% endif %}
-              {{ data }}
-          # A lost connection is not a confirmation.
-          - wait_template: >-
-              {{ states(operation_state_sensor) not in ['ready', 'unavailable', 'unknown'] }}
-            timeout:
-              seconds: 20
-          - variables:
-              event_type: "{{ 'planned' if wait.completed else 'start_failed' }}"
-              title: >-
-                {{ appliance_name }}:
-                {{ 'start not confirmed' if not wait.completed
-                   else 'scheduled' if start_in > 0 else 'started' }}
-              message: >-
-                {{ plan_text if wait.completed
-                   else 'The appliance did not react to the start command. Please check it.' }}
-              actions: []
-          - *send
-          - if:
-              - condition: template
-                value_template: "{{ has_helper and event_type == 'planned' }}"
-            then:
-              - *unset_helper
+          # Home Connect Local lets a timeout or a lost connection through, which
+          # continue_on_error does not catch. The report must not depend on the call.
+          - parallel:
+              - action: homeconnect_ws.start_program
+                continue_on_error: true
+                data: >-
+                  {% set data = {'device_id': appliance_device} %}
+                  {% if start_in > 0 %}
+                    {% set delay = start_in if delay_mode == 'start_in'
+                         else (((start_in + duration_seconds) / 60) | round(0, 'ceil') | int) * 60 %}
+                    {% set data = dict(data, **{delay_mode: {'seconds': delay}}) %}
+                  {% endif %}
+                  {{ data }}
+              - sequence:
+                  # Only these two show that the appliance took the program.
+                  - wait_template: "{{ states(operation_state_sensor) in ['delayedstart', 'run'] }}"
+                    timeout:
+                      seconds: 20
+                  - variables:
+                      event_type: "{{ 'planned' if wait.completed else 'start_failed' }}"
+                      title: >-
+                        {{ appliance_name }}:
+                        {{ 'start not confirmed' if not wait.completed
+                           else 'scheduled' if start_in > 0 else 'started' }}
+                      message: >-
+                        {{ plan_text if wait.completed
+                           else 'The appliance did not confirm the start command. Please check it.' }}
+                      actions: []
+                  - *send
+                  - if:
+                      - condition: template
+                        value_template: "{{ has_helper and event_type == 'planned' }}"
+                    then:
+                      - *unset_helper
 
       - alias: Remote Start withdrawn before the program was sent
         conditions:

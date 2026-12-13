@@ -52,6 +52,7 @@ class Appliance:
         self.reacts = True
         self.state_after_start = "delayedstart"
         self.price_error = False
+        self.start_error: type[Exception] | None = None
         self.device_id = ""
 
     async def set(self, entity_id: str, state: str, attributes: dict[str, Any] | None = None) -> None:
@@ -118,6 +119,8 @@ async def _setup(
 
     async def start_program(call: ServiceCall) -> None:
         appliance.starts.append(dict(call.data))
+        if appliance.start_error:
+            raise appliance.start_error
         if appliance.reacts:
             hass.states.async_set(OPERATION, appliance.state_after_start)
 
@@ -226,12 +229,20 @@ async def test_reconnect_does_not_start(hass: HomeAssistant, tmp_path: Path, fre
     assert appliance.starts == []
 
 
-@pytest.mark.parametrize("state_after_start", [None, "unavailable"])
+@pytest.mark.parametrize(
+    ("state_after_start", "start_error"),
+    [(None, None), ("unavailable", None), ("inactive", None), (None, TimeoutError)],
+)
 async def test_appliance_that_does_not_confirm_is_reported(
-    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, state_after_start: str | None
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    state_after_start: str | None,
+    start_error: type[Exception] | None,
 ) -> None:
     """A start command without effect ends in a warning, not in a success message."""
     appliance = await _setup(hass, tmp_path, freezer)
+    appliance.start_error = start_error
     appliance.reacts = state_after_start is not None
     appliance.state_after_start = state_after_start
     await appliance.set(REMOTE, "on")
@@ -300,6 +311,8 @@ async def test_no_delay_button_starts_without_option(
     await appliance.wait(4)
 
     assert appliance.starts == [{"device_id": appliance.device_id}]
+    assert appliance.messages[-1].data["message"].startswith("Starts right away")
+    assert "cheapest" not in appliance.messages[-1].data["message"]
 
 
 async def test_withdrawn_remote_start_clears_the_preview(

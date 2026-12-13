@@ -87,6 +87,7 @@ sequenceDiagram
 
 For appliances connected through [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass) or [Home Connect Direct](https://github.com/Asmir1975/homeconnect_direct), one blueprint covers dishwasher, washing machine and dryer. It needs no planning time: you select the program, enable Remote Start and close the door. The program goes to the appliance with a delay, so the appliance counts down itself and a restart of Home Assistant changes nothing afterwards.
 
+- Both integrations disable the **Remote start allowed** entity by default. Enable it on the device page before you create the automation.
 - With Remote Start enabled, a notification shows start, finish and the savings compared with starting now.
 - If nothing fits before your deadline, or there are no prices, the program starts right away.
 - The buttons **Finish earlier**, **Finish later** and **No delay** appear only if you assign a date and time helper to the automation. Use one helper per appliance.
