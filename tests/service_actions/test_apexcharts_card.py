@@ -22,7 +22,7 @@ ENTITY_KEYS = (
 )
 
 
-def _registry_entries() -> list[MagicMock]:
+def _registry_entries(disabled: frozenset[str] = frozenset()) -> list[MagicMock]:
     entities = []
     for key in ENTITY_KEYS:
         entity = MagicMock(
@@ -30,14 +30,16 @@ def _registry_entries() -> list[MagicMock]:
             config_subentry_id="view1",
             domain="sensor",
             unique_id=f"abc_view1_{key}",
-            disabled_by=None,
+            disabled_by="user" if key in disabled else None,
         )
         entity.entity_id = f"sensor.view_{key}"
         entities.append(entity)
     return entities
 
 
-async def _card(view_id: str = "device123", *, title: bool = True, **data: Any) -> dict[str, Any]:
+async def _card(
+    view_id: str = "device123", *, title: bool = True, disabled: frozenset[str] = frozenset(), **data: Any
+) -> dict[str, Any]:
     target = MagicMock()
     target.entry.entry_id = "abc"
     target.entry.options = {}
@@ -49,7 +51,7 @@ async def _card(view_id: str = "device123", *, title: bool = True, **data: Any) 
     with (
         patch.object(apex_card, "resolve_service_target", return_value=target),
         patch.object(apex_card, "async_get_entity_registry"),
-        patch.object(apex_card, "async_entries_for_config_entry", return_value=_registry_entries()),
+        patch.object(apex_card, "async_entries_for_config_entry", return_value=_registry_entries(disabled)),
         patch.object(apex_card, "async_load_translations"),
         patch.object(apex_card, "get_display_unit_string", return_value="ct/kWh"),
     ):
@@ -138,6 +140,17 @@ async def test_a_card_without_title_keeps_it_out_of_every_preset() -> None:
     card = await _card(day="today", resolution="switchable", title=False)
     assert "title" not in card["header"]
     assert all("header" not in preset.get("config", {}) for preset in card["range_selector"]["presets"])
+
+
+@pytest.mark.unit
+async def test_disabled_sensors_are_left_out() -> None:
+    """A disabled sensor has no state: the price follows a daily sensor, the window falls back to a fixed span."""
+    card = await _card(day="rolling_window", disabled=frozenset({"current_interval_price", "tomorrow_data_available"}))
+    text = json.dumps(card)
+
+    assert "sensor.view_current_interval_price" not in text
+    assert "sensor.view_tomorrow_data_available" not in text
+    assert next(s for s in card["series"] if s["id"] == "price")["entity"] == "sensor.view_lowest_price_today"
 
 
 @pytest.mark.unit

@@ -76,11 +76,14 @@ class _HomeEntities:
         return self._entries.get(key)
 
     def entity_id(self, key: str) -> str | None:
+        """The entity ID of an enabled entity; a disabled one has no state for the card to read."""
         entity = self._entries.get(key)
-        return entity.entity_id if entity else None
+        return entity.entity_id if entity and entity.disabled_by is None else None
 
     def any_sensor(self) -> str | None:
-        return next((e.entity_id for e in self._entries.values() if e.domain == "sensor"), None)
+        return next(
+            (e.entity_id for e in self._entries.values() if e.domain == "sensor" and e.disabled_by is None), None
+        )
 
 
 async def async_build_apexcharts_card(
