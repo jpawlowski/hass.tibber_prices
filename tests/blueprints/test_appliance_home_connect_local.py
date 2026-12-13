@@ -191,6 +191,23 @@ async def test_door_close_sends_the_program_with_a_delay(
     )
 
 
+async def test_remote_start_behind_a_closed_door_sends_after_the_grace_time(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """With the buttons outside, the door is closed before remote start is enabled."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    await appliance.set(DOOR, "off")
+    await appliance.wait(10)
+
+    await appliance.set(REMOTE, "on")
+    await appliance.wait(30)
+    assert appliance.starts == []
+    assert appliance.messages[-1].data["message"].startswith("Starts at")
+
+    await appliance.wait(31)
+    assert len(appliance.starts) == 1
+
+
 async def test_no_window_starts_right_away(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory) -> None:
     """Without a window before the deadline the program is not held back."""
     appliance = await _setup(hass, tmp_path, freezer)

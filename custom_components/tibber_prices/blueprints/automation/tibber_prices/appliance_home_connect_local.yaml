@@ -14,9 +14,14 @@ blueprint:
 
     1. Select the program on the appliance
 
-    2. Enable Remote Start: you get a preview with start, finish and savings
+    2. Close the door and enable Remote Start, in the order your appliance
+    needs. You get a preview with start, finish and savings.
 
-    3. Close the door: the program is sent to the appliance with a delay
+    - Buttons inside the door: enable Remote Start, then close the door. The
+    program is sent right after closing.
+
+    - Buttons outside: close the door, then enable Remote Start. The program is
+    sent after a short delay.
 
     The appliance counts down by itself, so restarts of Home Assistant do not
     matter once the program is sent.
@@ -121,10 +126,11 @@ blueprint:
         start_grace_seconds:
           name: Delay after enabling Remote Start
           description: >
-            If the door is already closed when you enable Remote Start, wait this
-            long before sending the program. This is also the time you have for
-            the preview buttons then.
-          default: 30
+            If the door is already closed when you enable Remote Start, as on
+            appliances with their buttons outside, wait this long before sending
+            the program. This is also the time you have for the preview buttons
+            then.
+          default: 60
           selector:
             number:
               min: 5
