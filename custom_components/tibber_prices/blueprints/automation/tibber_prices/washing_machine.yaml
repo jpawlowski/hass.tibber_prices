@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Washing Machine (Smart Plug)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.1
 
     Automatically run your washing machine at the cheapest electricity
     price overnight using a smart plug.
@@ -242,7 +242,7 @@ actions:
                               | as_local | as_timestamp
                               | timestamp_custom('%H:%M') }}.
                               Avg price: {{ result.window.price_mean | round(1) }}
-                              {{ result.price_unit }}/kWh.
+                              {{ result.price_unit }}.
                               {% if result.relaxation_applied | default(false) %}
                               (Filters relaxed to find window.)
                               {% endif %}
