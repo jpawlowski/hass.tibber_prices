@@ -202,6 +202,9 @@ data:
 
 </details>
 
+![Switchable: one chart with buttons for Outlook, Today, Tomorrow and 2 days](/img/charts/switchable.jpg#gh-light-mode-only)
+![Switchable: one chart with buttons for Outlook, Today, Tomorrow and 2 days](/img/charts/switchable-dark.jpg#gh-dark-mode-only)
+
 ---
 
 ## Comparison: Level Type Options
@@ -228,8 +231,8 @@ The integration's own **rating relative to the trailing 24-hour average**, using
 
 **Best for:** A simpler three-color view tuned to your own thresholds.
 
-![The same 48 hours colored by rating level (3 series)](/img/charts/rolling-window.jpg#gh-light-mode-only)
-![The same 48 hours colored by rating level (3 series)](/img/charts/rolling-window-dark.jpg#gh-dark-mode-only)
+![The same 48 hours colored by rating level (3 series)](/img/charts/rating-level.jpg#gh-light-mode-only)
+![The same 48 hours colored by rating level (3 series)](/img/charts/rating-level-dark.jpg#gh-dark-mode-only)
 
 ---
 
