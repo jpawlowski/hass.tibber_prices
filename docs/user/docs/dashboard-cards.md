@@ -287,6 +287,18 @@ all_views:
 
 **Colors, two axes, no area:** the prices are one neutral line (their level is in the balloon's price and the bars under the chart), the forecast is violet and dashed, the production orange (as the Energy dashboard draws solar), the battery indigo and cyan, the grid brown and magenta. Green and red are left out on purpose: they are the best and peak price periods' colors under the chart. The solar curves have their own axis at the right (kW or kWh) and both axes always name their unit. With more than one curve the area below the prices would hide the others, so the card leaves it out and offers no style switch.
 
+## Colors of the price levels
+
+All cards draw the five price levels in the same colors. A theme can set its own, and every card takes them: `tibber-prices-very-cheap-color`, `tibber-prices-cheap-color`, `tibber-prices-normal-color`, `tibber-prices-expensive-color` and `tibber-prices-very-expensive-color`.
+
+```yaml
+my_theme:
+  tibber-prices-very-cheap-color: "#1b5e20"
+  tibber-prices-very-expensive-color: "#b71c1c"
+```
+
+A color the theme leaves out keeps its usual one. The chart card's **Line colors** and **Area colors** still win over the theme for that card.
+
 ## Total price or energy price only
 
 Tibber sends two prices for every quarter hour: the **total** you pay, with taxes and fees, and the **energy price** on its own, without them. Every card shows the total by default, as Tibber bills it. Set `price_source: energy` (in the visual editor: **Price shown → Energy price only**) to see the energy price alone, for example to compare it with the exchange price. In the chart and energy cards, `price_source_switch: true` adds an **Energy price only** tick box beside the views, so you can switch while looking. After a reload, the card shows the price that's set again. A card opened in a window (the chart from the forecast card, say) shows the same price as the card it opened from, unless its own options set `price_source`.

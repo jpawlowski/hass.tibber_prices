@@ -4,13 +4,14 @@
  */
 
 // Same colors as the charts from get_apexcharts_yaml (level_type: level), so a column and the
-// chart area at that time look alike
+// chart area at that time look alike. A theme sets its own with --tibber-prices-<level>-color
+// (very-cheap, cheap, normal, expensive, very-expensive), for every card at once
 export const LEVEL_COLORS = {
-  very_cheap: "#2ecc71",
-  cheap: "#27ae60",
-  normal: "#f1c40f",
-  expensive: "#e67e22",
-  very_expensive: "#e74c3c",
+  very_cheap: "var(--tibber-prices-very-cheap-color, #2ecc71)",
+  cheap: "var(--tibber-prices-cheap-color, #27ae60)",
+  normal: "var(--tibber-prices-normal-color, #f1c40f)",
+  expensive: "var(--tibber-prices-expensive-color, #e67e22)",
+  very_expensive: "var(--tibber-prices-very-expensive-color, #e74c3c)",
 };
 
 // Number format from the user's profile (decimal comma or point), like HA's own cards
