@@ -31,16 +31,11 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 import itertools
 import math
-from pathlib import Path
 import sys
 from typing import Any
 
 import aiohttp
-
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "script" / ".lib"))
-
-from ha_cli.client import HaError, default_url, read_token  # noqa: E402 - Needs script/.lib on sys.path first.
+from ha_dev import HaError, default_url, read_token, rejected_token
 
 # Tibber's demo home is in Stockholm
 LATITUDE, LONGITUDE = 59.3293, 18.0686
@@ -96,7 +91,7 @@ async def authenticate(session: aiohttp.ClientSession, url: str, token: str) -> 
     await ws.receive_json()  # auth_required
     await ws.send_json({"type": "auth", "access_token": token})
     if (await ws.receive_json()).get("type") != "auth_ok":
-        sys.exit("Authentication failed, check HA_TOKEN")
+        sys.exit(str(rejected_token(url)))
     return HomeAssistant(session, ws, url)
 
 

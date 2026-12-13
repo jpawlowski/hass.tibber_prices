@@ -19,12 +19,8 @@ import sys
 from typing import Any
 
 import aiohttp
+from ha_dev import HaError, default_url, read_token, rejected_token
 import yaml
-
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "script" / ".lib"))
-
-from ha_cli.client import HaError, default_url, read_token  # noqa: E402 - Needs script/.lib on sys.path first.
 
 DASHBOARD = {"url_path": "tibber-demo", "title": "Tibber Demo", "icon": "mdi:flash", "show_in_sidebar": True}
 APEX_DASHBOARD = {
@@ -64,19 +60,19 @@ class HomeAssistant:
         return reply["result"]
 
 
-async def authenticate(ws: aiohttp.ClientWebSocketResponse, token: str) -> HomeAssistant:
+async def authenticate(ws: aiohttp.ClientWebSocketResponse, url: str, token: str) -> HomeAssistant:
     """Authenticate on the websocket API with a long-lived access token."""
     await ws.receive_json()  # auth_required
     await ws.send_json({"type": "auth", "access_token": token})
     if (await ws.receive_json()).get("type") != "auth_ok":
-        sys.exit("Authentication failed, check HA_TOKEN")
+        sys.exit(str(rejected_token(url)))
     return HomeAssistant(ws)
 
 
 async def render(url: str, token: str, entry_title: str, language: str | None) -> None:
     """Generate the views for the demo home and save them as the demo dashboard."""
     async with aiohttp.ClientSession() as session, session.ws_connect(f"{url}/api/websocket") as ws:
-        ha = await authenticate(ws, token)
+        ha = await authenticate(ws, url, token)
         entries = await ha.command("config_entries/get", domain="tibber_prices")
         entry_id = next((e["entry_id"] for e in entries if e["title"] == entry_title), None)
         if entry_id is None:

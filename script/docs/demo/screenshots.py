@@ -10,17 +10,12 @@ Token: HA_TOKEN, else the dev token script/ha uses (an instance on this machine 
 """
 
 import json
-from pathlib import Path
 import re
 import sys
 from typing import Any, NamedTuple
 
+from ha_dev import CALLER_DIR, HaError, default_url, read_token
 from playwright.sync_api import Page, WebSocketRoute, sync_playwright
-
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "script" / ".lib"))
-
-from ha_cli.client import HaError, default_url, read_token  # noqa: E402 - Needs script/.lib on sys.path first.
 
 BASE = default_url().rstrip("/")
 DASHBOARD = "tibber-demo"
@@ -181,7 +176,7 @@ def capture(page: Page, shot: Shot, path: str) -> None:
 
 def main() -> None:
     """Take all requested shots in light and dark mode."""
-    out = Path(sys.argv[1])
+    out = CALLER_DIR / sys.argv[1]
     out.mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[2:] or list(SHOTS)
     auth = json.dumps(
