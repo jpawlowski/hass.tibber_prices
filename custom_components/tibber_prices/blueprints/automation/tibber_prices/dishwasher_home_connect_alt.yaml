@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Dishwasher (Home Connect Alt)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.1
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.1.0
 
     **Device-driven** dishwasher automation with electricity price
     optimization using **Home Connect Alt**
@@ -124,6 +124,18 @@ blueprint:
           default: "06:00:00"
           selector:
             time:
+        must_finish_by_override:
+          name: "Override: Must Finish By"
+          description: >
+            A time or date and time helper you can change on a dashboard. Its
+            time of day replaces **Must Finish By**.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain:
+                  - input_datetime
+                  - time
         duration_fallback:
           name: Fallback Duration (minutes)
           description: >
@@ -140,6 +152,16 @@ blueprint:
               step: 5
               unit_of_measurement: min
               mode: slider
+        duration_override:
+          name: "Override: Fallback Duration (minutes)"
+          description: >
+            An `input_number` helper with minutes that you can change on a
+            dashboard. It replaces **Fallback Duration (minutes)**.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain: input_number
 
     notifications:
       name: Notifications
@@ -227,8 +249,17 @@ variables:
   remote_start_sensor: !input remote_start_sensor
   estimated_duration_entity: !input estimated_duration_entity
   operation_state_entity: !input operation_state_entity
-  must_finish_by_time: !input must_finish_by
-  duration_fallback: !input duration_fallback
+  _must_finish_by_default: !input must_finish_by
+  _must_finish_by_override: !input must_finish_by_override
+  must_finish_by_time: >
+    {% set o = _must_finish_by_override %}
+    {{ states(o)[-8:] if o and has_value(o) else _must_finish_by_default }}
+  _duration_fallback_default: !input duration_fallback
+  _duration_override: !input duration_override
+  duration_fallback: >
+    {% set o = _duration_override %}
+    {% set minutes = states(o) | float(0) if o and has_value(o) else 0 %}
+    {{ (minutes or _duration_fallback_default) | int }}
   notify_service: !input notify_service
   notification_script: !input notification_script
   title_setup_required: !input title_setup_required

@@ -41,7 +41,8 @@ async def _setup(
     tmp_path: Path,
     freezer: FrozenDateTimeFactory,
     name: str = "washing_machine_home_connect",
-) -> tuple[list[dict[str, Any]], list[ServiceCall]]:
+    **inputs: str,
+) -> tuple[list[dict[str, Any]], list[ServiceCall], list[dict[str, Any]]]:
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to("2026-12-14T22:00:00+01:00")
 
@@ -55,8 +56,10 @@ async def _setup(
     er.async_get(hass).async_get_or_create("sensor", "tibber_prices", "price", config_entry=entry)
 
     starts: list[dict[str, Any]] = []
+    searches: list[dict[str, Any]] = []
 
     async def find_cheapest_block(call: ServiceCall) -> dict[str, Any]:
+        searches.append(dict(call.data))
         start = dt_util.now() + timedelta(hours=4)
         return {
             "window_found": True,
@@ -95,13 +98,14 @@ async def _setup(
                         "operation_state_entity": OPERATION,
                         "notify_service": "notify.phone",
                     }
-                    | ({"estimated_duration_entity": DURATION} if name.startswith("washing") else {}),
+                    | ({"estimated_duration_entity": DURATION} if name.startswith("washing") else {})
+                    | inputs,
                 },
             }
         },
     )
     await hass.async_block_till_done()
-    return starts, messages
+    return starts, messages, searches
 
 
 async def _set(hass: HomeAssistant, entity_id: str, state: str) -> None:
@@ -115,7 +119,7 @@ async def test_program_starts_with_finish_time(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, door_first: bool, name: str
 ) -> None:
     """Either order of door and remote start sends the selected program once."""
-    starts, _ = await _setup(hass, tmp_path, freezer, name)
+    starts, _, _ = await _setup(hass, tmp_path, freezer, name)
     steps = [(DOOR, "closed"), (REMOTE, "on")]
 
     for entity_id, state in steps if door_first else reversed(steps):
@@ -128,7 +132,7 @@ async def test_unlocking_after_a_program_starts_nothing(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
     """Only a door that was open counts as closed by someone."""
-    starts, messages = await _setup(hass, tmp_path, freezer)
+    starts, messages, _ = await _setup(hass, tmp_path, freezer)
     await _set(hass, DOOR, "locked")
     await _set(hass, REMOTE, "on")
     starts.clear()
@@ -145,7 +149,7 @@ async def test_running_appliance_is_left_alone(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
     """Core reports lowercase states, and only ready or inactive may be started."""
-    starts, messages = await _setup(hass, tmp_path, freezer)
+    starts, messages, _ = await _setup(hass, tmp_path, freezer)
     await _set(hass, OPERATION, "run")
 
     await _set(hass, DOOR, "closed")
@@ -161,3 +165,27 @@ def test_stored_window_start_is_parsed_before_use(path: Path) -> None:
     unparsed = re.findall(r"\b\w*_window_start(?: [+-] |\s*\|\s*as_local)", path.read_text())
 
     assert unparsed == []
+
+
+@pytest.mark.parametrize("name", STARTS)
+async def test_helpers_replace_the_fixed_deadline_and_duration(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, name: str
+) -> None:
+    """Values set on a dashboard win over the ones in the automation."""
+    hass.states.async_set("input_datetime.finish_by", "05:30:00")
+    hass.states.async_set("input_number.duration", "90.0")
+    _, _, searches = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        name,
+        must_finish_by_override="input_datetime.finish_by",
+        duration_override="input_number.duration",
+    )
+    await _set(hass, DURATION, "unknown")
+
+    await _set(hass, DOOR, "closed")
+    await _set(hass, REMOTE, "on")
+
+    assert searches[-1]["must_finish_by"].startswith("2026-12-15T05:30:00")
+    assert searches[-1]["duration"] == "01:30:00"

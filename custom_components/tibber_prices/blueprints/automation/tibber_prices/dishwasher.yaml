@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Dishwasher (Smart Plug)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.1
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.1.0
 
     Automatically run your dishwasher at the cheapest electricity price
     overnight using a smart plug.
@@ -137,6 +137,18 @@ blueprint:
             entity:
               filter:
                 domain: input_number
+        search_end_override:
+          name: "Override: Search Window End"
+          description: >
+            A time or date and time helper you can change on a dashboard. Its
+            time of day replaces **Search Window End**.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain:
+                  - input_datetime
+                  - time
 
     notifications:
       name: Notifications
@@ -180,7 +192,11 @@ variables:
       {{ _duration_default }}
     {% endif %}
   search_start: !input search_start
-  search_end: !input search_end
+  _search_end_default: !input search_end
+  _search_end_override: !input search_end_override
+  search_end: >
+    {% set o = _search_end_override %}
+    {{ states(o)[-8:] if o and has_value(o) else _search_end_default }}
   notify_service: !input notify_service
 
 actions:

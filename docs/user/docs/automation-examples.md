@@ -58,6 +58,8 @@ flowchart TD
 
 Use scheduling actions when you know **how long** a device needs to run and want the integration to find the **cheapest window** for it.
 
+The blueprints with a deadline can take it from a helper, so you can change it on a dashboard: select a time or date and time helper in the field that starts with **Override**. Durations work the same way with a number helper in minutes.
+
 ### The Restart-Safe Pattern
 
 All action-based automations in this guide use `input_datetime` helpers to store the planned start time. This ensures the schedule **survives HA restarts** — unlike `delay` which is lost when HA restarts.
