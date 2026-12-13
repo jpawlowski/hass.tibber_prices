@@ -509,6 +509,7 @@ class TibberPricesChartCardEditor extends TibberPricesFormEditor {
       header_level_at: own.header_level_at || [],
       header_delta: own.header_delta || CHART_INHERIT,
       header_delta_from: own.header_delta_from,
+      header_rank: own.header_rank || CHART_INHERIT,
     };
     return data;
   }

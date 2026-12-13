@@ -166,6 +166,18 @@ export function aggregate(values, kind) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+/**
+ * Where a price ranks among others (a day's), said whichever way says more: dearer than the share
+ * that costs less, or cheaper than the share that costs more. Undefined among fewer than two
+ */
+export function rankAmong(prices, price) {
+  const known = prices.filter((value) => typeof value === "number");
+  if (known.length < 2 || typeof price !== "number") return undefined;
+  const cheaper = known.filter((value) => value < price).length / known.length;
+  const dearer = known.filter((value) => value > price).length / known.length;
+  return cheaper >= dearer ? { word: "dearer", share: cheaper } : { word: "cheaper", share: dearer };
+}
+
 // The level of several quarter hours together: the rounded average of their steps
 export function levelOfMany(levels) {
   const steps = levels.map((level) => LEVEL_STEPS.indexOf(level)).filter((step) => step >= 0);

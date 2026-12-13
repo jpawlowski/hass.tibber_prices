@@ -24,6 +24,7 @@ import {
   lowerFirst,
   periodsTouching,
   priceFormatter,
+  rankAmong,
   shownChange,
   shownPrice,
   storeValue,
@@ -68,6 +69,7 @@ import {
 } from "./config.js";
 import {
   averageKindOf,
+  dayQuarterPrices,
   dayReferences,
   decimalsSetting,
   entityPriceDecimals,
@@ -686,20 +688,13 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     const quarterIndex = quarters ? Math.floor((now - quarters.start) / quarters.step) : -1;
     if (quarters && typeof quarters.prices[quarterIndex] === "number") {
       const price = quarters.prices[quarterIndex];
-      const [dayStart, dayEnd] = dayBounds(today, zone);
-      const todays = quarters.prices.filter((value, i) => {
-        const at = quarters.start + i * quarters.step;
-        return typeof value === "number" && dayStart <= at && at < dayEnd;
-      });
       const next = quarters.prices[quarterIndex + 1];
       currentQuarter = {
         price,
         level: quarters.levels[quarterIndex],
         end: quarters.start + (quarterIndex + 1) * quarters.step,
         next: typeof next === "number" ? next : undefined,
-        // Shares of today's quarter hours that cost less and more than now
-        cheaper: todays.filter((value) => value < price).length / todays.length,
-        dearer: todays.filter((value) => value > price).length / todays.length,
+        rank: rankAmong(dayQuarterPrices(quarters, dayBounds(today, zone)), price),
       };
     }
     const inUnit = (value) => (typeof value === "number" ? value * factor : undefined);
@@ -3410,12 +3405,8 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
         fill(p[`clocks_${change}_${ranged ? "part" : "hour"}`], { ...names, time: clock.format(new Date(end)) })
       );
     }
-    if (live) {
-      // More expensive than the share of today's quarter hours that cost less, or cheaper than
-      // those that cost more: whichever says more
-      const dearer = live.cheaper >= live.dearer;
-      const share = formatPercent(language, dearer ? live.cheaper : live.dearer, "never");
-      prose.push(fill(x.now.rank[dearer ? "dearer" : "cheaper"], { percent: share }));
+    if (live && live.rank) {
+      prose.push(fill(x.now.rank[live.rank.word], { percent: formatPercent(language, live.rank.share, "never") }));
     }
     if (!ranged && known.length >= 2) {
       const first = known[0].price;
@@ -3591,22 +3582,8 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       return percent ? fill(template, { percent }) : "";
     };
     // Its rank among the day's quarter hours, whichever way says more
-    let rank = "";
-    if (quarters) {
-      // The day's quarter hours by position in the series (no date formatting per quarter)
-      const [dayStart, dayEnd] = dayBounds(dateOf(slot.start), zone);
-      const first = Math.max(0, Math.ceil((dayStart - quarters.start) / quarters.step));
-      const stop = Math.min(quarters.prices.length, Math.ceil((dayEnd - quarters.start) / quarters.step));
-      const prices = quarters.prices.slice(first, stop).filter((price) => typeof price === "number");
-      if (prices.length > 1) {
-        const cheaper = prices.filter((price) => price < slot.price).length / prices.length;
-        const dearer = prices.filter((price) => price > slot.price).length / prices.length;
-        rank =
-          cheaper >= dearer
-            ? fill(pk.rank.dearer, { percent: formatPercent(language, cheaper, "never") })
-            : fill(pk.rank.cheaper, { percent: formatPercent(language, dearer, "never") });
-      }
-    }
+    const ranked = quarters && rankAmong(dayQuarterPrices(quarters, dayBounds(dateOf(slot.start), zone)), slot.price);
+    const rank = ranked ? fill(pk.rank[ranked.word], { percent: formatPercent(language, ranked.share, "never") }) : "";
     const isNow = slot.start <= now && now < slot.end;
     const notes = [
       vs(pk.vs_hour, block[average.key]),

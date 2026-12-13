@@ -65,6 +65,14 @@ export function quarterSeries(stateObj, factor) {
   };
 }
 
+// A day's quarter-hour prices, [start, end) of the day, by their position in the series (no date
+// formatting per quarter hour)
+export function dayQuarterPrices(quarters, [dayStart, dayEnd]) {
+  const first = Math.max(0, Math.ceil((dayStart - quarters.start) / quarters.step));
+  const stop = Math.min(quarters.prices.length, Math.ceil((dayEnd - quarters.start) / quarters.step));
+  return quarters.prices.slice(first, stop);
+}
+
 // Which price a card shows: the total, taxes and fees included (default, as Tibber bills it), or
 // the energy price alone
 export const PRICE_SOURCES = ["total", "energy"];

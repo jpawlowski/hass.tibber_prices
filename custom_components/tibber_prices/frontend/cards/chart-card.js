@@ -28,6 +28,7 @@ import {
   homeEntities,
   levelColor,
   periodsTouching,
+  rankAmong,
   shownChange,
   storeValue,
   storedValue,
@@ -60,6 +61,7 @@ import {
 } from "./config.js";
 import {
   averageKindOf,
+  dayQuarterPrices,
   dayReferences,
   decimalsSetting,
   entityPriceDecimals,
@@ -144,6 +146,7 @@ export const CHART_VIEW_DEFAULTS = {
   header_level_at: [],
   header_delta: "always",
   header_delta_from: 0,
+  header_rank: "reading",
 };
 // A view's field set to this is as for all views (the editor's choice for "not set")
 export const CHART_INHERIT = "inherit";
@@ -155,6 +158,7 @@ export const CHART_VIEW_FIELDS = [
   "header_level_at",
   "header_delta",
   "header_delta_from",
+  "header_rank",
 ];
 // The views' panels in the editor, with the icons of the dashboard's chart tabs
 export const CHART_VIEW_ICONS = {
@@ -305,7 +309,7 @@ function validateChartView(view, options) {
       );
     }
   }
-  for (const key of ["header_level", "header_delta"]) {
+  for (const key of ["header_level", "header_delta", "header_rank"]) {
     if (options[key] !== undefined && !CHART_CHIP_SHOWS.includes(options[key])) {
       throw new Error(`\`${view}.${key}\` is \`always\`, \`reading\` (only while the cursor is moved) or \`never\``);
     }
@@ -1460,6 +1464,16 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     return quarterSlots(d, start, localFloor(to - 1, HOUR_MS, d.zone) + HOUR_MS, HOUR_MS, d.averageKind);
   }
 
+  // Where a slot's price ranks in its day, among the quarter hours or the hours as shown
+  _rankInDay(slot) {
+    const d = this._data;
+    const bounds = dayBounds(d.dateOf(slot.start), d.zone);
+    const prices = this._geo.averaged
+      ? quarterSlots(d, ...bounds, HOUR_MS, d.averageKind).map((hour) => hour.price)
+      : dayQuarterPrices(d, bounds);
+    return rankAmong(prices, slot.price);
+  }
+
   _dayWord(date, time) {
     const d = this._data;
     const t = this._t;
@@ -2364,10 +2378,19 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         )} ${d.averageLabel}`,
         { color: change > 0 ? colors.line.above : colors.line.below, title: delta, cls: "delta" }
       );
-    // The gap first, at a steady width, then the average; the level and the period last: the
-    // level's names differ in length and the period comes and goes, so what followed them would
-    // jump from slot to slot (the line and the ring alike)
-    const chips = [gapChip, averageChip, levelChip, periodChip, ...this._extraChips(slot)];
+    // Its rank in the day, said whichever way says more (the full sentence as its tooltip)
+    const rank = shows(view.header_rank) ? this._rankInDay(slot) : undefined;
+    const rankText = rank && fill(t.detail.pick.rank[rank.word], { percent: formatPercent(this._hass.language, rank.share, "never") });
+    const rankChip =
+      rank &&
+      this._chip(fill(t.chart.rank[rank.word], { percent: formatPercent(this._hass.language, rank.share, "never") }), {
+        title: rankText,
+        cls: "rank plain",
+      });
+    // The gap first, at a steady width, then the average; the level, the rank and the period last:
+    // the level's names differ in length and the period comes and goes, so what followed them
+    // would jump from slot to slot (the line and the ring alike)
+    const chips = [gapChip, averageChip, levelChip, rankChip, periodChip, ...this._extraChips(slot)];
     // The ring: the price where it lies between the view's lowest and highest, in the area's
     // color; below it the day (or now), the average it's measured against, how far off, a period
     const span = g.valueMax - g.valueMin;
@@ -2390,6 +2413,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         level,
         periodName,
         delta,
+        rankText,
       ]
         .filter(Boolean)
         .join(", ")
@@ -2933,19 +2957,19 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
   static viewSchema(target, inherited = CHART_VIEW_DEFAULTS, defaults = CHART_VIEW_DEFAULTS) {
     const e = languageStrings(EDITOR_STRINGS);
     const own = target !== "all_views";
-    const label = (value) => e[`resolution_${value}`];
     // A view: "as for all views" first (what that is, in brackets); all views: the default marked
-    const resolutions = own
-      ? [
-          { value: CHART_INHERIT, label: fill(e.view_inherit_option, { value: label(inherited.resolution) }) },
-          ...CHART_RESOLUTIONS.map((value) => ({ value, label: label(value) })),
-        ]
-      : marked(e, CHART_RESOLUTIONS, label, defaults.resolution);
+    const choices = (name, values, label) =>
+      own
+        ? [
+            { value: CHART_INHERIT, label: fill(e.view_inherit_option, { value: label(inherited[name]) }) },
+            ...values.map((value) => ({ value, label: label(value) })),
+          ]
+        : marked(e, values, label, defaults[name]);
     const schema = [
       {
         name: "resolution",
         required: true,
-        selector: dropdown(resolutions),
+        selector: dropdown(choices("resolution", CHART_RESOLUTIONS, (value) => e[`resolution_${value}`])),
       },
       {
         name: "hide",
@@ -2959,17 +2983,8 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         },
       },
     ];
-    // When the top line shows the level and the gap: in a view "as for all views" first
-    const shows = (name) =>
-      own
-        ? [
-            {
-              value: CHART_INHERIT,
-              label: fill(e.view_inherit_option, { value: e[`chip_show_${inherited[name]}`] }),
-            },
-            ...CHART_CHIP_SHOWS.map((value) => ({ value, label: e[`chip_show_${value}`] })),
-          ]
-        : marked(e, CHART_CHIP_SHOWS, (value) => e[`chip_show_${value}`], defaults[name]);
+    // When the top line shows its chips
+    const shows = (name) => choices(name, CHART_CHIP_SHOWS, (value) => e[`chip_show_${value}`]);
     schema.push({
       name: "header_details",
       type: "expandable",
@@ -2994,6 +3009,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
           helper: own ? "view_inherit_help" : "header_delta_from_help",
           selector: { number: { min: 0, max: 200, step: 1, mode: "box", unit_of_measurement: "%" } },
         },
+        { name: "header_rank", required: true, selector: dropdown(shows("header_rank")) },
       ],
     });
     return schema;
