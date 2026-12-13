@@ -1,0 +1,1028 @@
+blueprint:
+  name: "Tibber Prices: Appliance (Smart Plug)"
+  description: >
+    **Companion blueprint for
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v0.1.0 · experimental
+
+    Switches on the plug of a dishwasher, washing machine or dryer so that it
+    runs in the cheapest window before your deadline. Your appliance must start
+    its program by itself when the power comes back.
+
+    **How it works:**
+
+    1. Load the appliance, select the program and leave the plug switched off.
+
+    2. At the planning time, or when you press your button, you get the plan with
+    start, finish and the price difference. The buttons "Finish earlier",
+    "Finish later" and "No delay" change it.
+
+    3. At the start time the plug is switched on. The start time is kept in a
+    text helper, so restarts of Home Assistant do not matter.
+
+    4. You are told when it is finished, with consumption and costs, and reminded
+    until you unload the washer or dryer.
+  domain: automation
+  author: jpawlowski
+  homeassistant:
+    min_version: "2026.12.0"
+  source_url: https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/appliance_smart_plug.yaml
+  input:
+    appliance:
+      name: Appliance
+      icon: mdi:power-socket-de
+      input:
+        appliance_type:
+          name: Type
+          selector:
+            select:
+              options:
+                - label: Dishwasher
+                  value: dishwasher
+                - label: Washing machine
+                  value: washing_machine
+                - label: Dryer
+                  value: dryer
+        appliance_switch:
+          name: Smart plug
+          selector:
+            entity:
+              filter:
+                domain: switch
+        appliance_label:
+          name: Name in notifications (optional)
+          description: Leave empty to use the type, translated.
+          default: ""
+          selector:
+            text:
+        memory_helper:
+          name: Memory
+          description: >
+            A **text** helper used only by this automation. It holds the planned
+            start, so it is required.
+          selector:
+            entity:
+              filter:
+                domain: input_text
+        program_minutes:
+          name: Program duration
+          description: How long your usual program runs.
+          default: 120
+          selector:
+            number:
+              min: 15
+              max: 480
+              step: 5
+              unit_of_measurement: min
+              mode: box
+        duration_override:
+          name: "Override: Program duration"
+          description: A number helper with minutes. It replaces **Program duration**.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain:
+                  - input_number
+                  - number
+
+    schedule:
+      name: Schedule
+      icon: mdi:calendar-clock
+      input:
+        plan_time:
+          name: Planning time
+          description: Every day at this time the next run is planned.
+          default: "20:00:00"
+          selector:
+            time:
+        plan_button:
+          name: Plan now button (optional)
+          description: Pressing it plans right away, for example after loading.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain:
+                  - input_button
+                  - button
+        earliest_start:
+          name: Earliest start
+          description: The appliance is not switched on before this time.
+          default: "22:00:00"
+          selector:
+            time:
+        must_finish_by:
+          name: Must finish by
+          description: >
+            The next occurrence of this time. If the program no longer fits, it
+            starts right away.
+          default: "07:00:00"
+          selector:
+            time:
+        must_finish_by_override:
+          name: "Override: Must finish by"
+          description: >
+            A time or date and time helper you can change on a dashboard. Its
+            time of day replaces **Must finish by**.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain:
+                  - input_datetime
+                  - time
+
+    monitoring:
+      name: Finished, costs and reminders (optional)
+      icon: mdi:chart-line
+      input:
+        power_sensor:
+          name: Power (optional)
+          description: >
+            The power sensor of the plug. With it, the run counts as finished when
+            the appliance stops drawing power, otherwise after **Program
+            duration**.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain: sensor
+                device_class: power
+        idle_watts:
+          name: Idle power
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: W
+              mode: box
+        idle_minutes:
+          name: Idle for
+          description: >
+            Raise it if your appliance pauses for long, as some dishwashers do
+            while drying.
+          default: 15
+          selector:
+            number:
+              min: 1
+              max: 60
+              unit_of_measurement: min
+              mode: box
+        door_sensor:
+          name: Door (optional)
+          description: >
+            A door contact. Opening it ends the unload reminders. Without one, the
+            notifications have an "Emptied" button.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain: binary_sensor
+        energy_sensor:
+          name: Energy meter (optional)
+          description: >
+            The energy sensor of the plug. Together with **Current price** the last
+            notification shows consumption and costs.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain: sensor
+                device_class: energy
+        price_sensor:
+          name: Current price (optional)
+          default: []
+          selector:
+            entity:
+              filter:
+                integration: tibber_prices
+                domain: sensor
+                device_class: monetary
+        unload_reminders:
+          name: Unload reminders (washer and dryer)
+          description: >
+            Washer: after 30 minutes, then more often. Dryer: after 60 minutes,
+            less insistent. They end at the latest after 12 hours.
+          default: true
+          selector:
+            boolean:
+
+    prices:
+      name: Prices
+      icon: mdi:currency-eur
+      collapsed: true
+      input:
+        entry_id:
+          name: Tibber home
+          description: Only needed if you have more than one home.
+          default: ""
+          selector:
+            config_entry:
+              integration: tibber_prices
+
+    notifications:
+      name: Notifications
+      icon: mdi:bell-outline
+      input:
+        language:
+          name: Language of the notifications
+          default: en
+          selector:
+            select:
+              options:
+                - label: Deutsch
+                  value: de
+                - label: English
+                  value: en
+                - label: Nederlands
+                  value: nl
+                - label: Norsk bokmål
+                  value: nb
+                - label: Svenska
+                  value: sv
+        notify_devices:
+          name: Phones
+          description: >
+            Phones with the Home Assistant app that get the notifications.
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                integration: mobile_app
+        notify_conditions:
+          name: Conditions for finished and reminder notifications (optional)
+          description: >
+            All must be true, for example that you are at home and not asleep. A
+            reminder is retried every 5 minutes until they are.
+          default: []
+          selector:
+            condition:
+
+mode: queued
+max: 50
+
+trigger_variables:
+  appliance_switch: !input appliance_switch
+  memory_helper: !input memory_helper
+  power_sensor: !input power_sensor
+
+triggers:
+  - trigger: time
+    id: plan
+    at: !input plan_time
+  - trigger: state
+    id: plan
+    entity_id: !input plan_button
+    not_from: unavailable
+    not_to:
+      - unavailable
+      - unknown
+  # Planned start, expected end and due time are stored in the memory helper, so they survive restarts.
+  - trigger: template
+    id: start
+    value_template: >-
+      {% set m = states(memory_helper).split(';') %}
+      {{ m | length == 7 and 0 < m[0] | float(0) <= now().timestamp() }}
+  # Three hours of grace if a power sensor is there but never reports the end.
+  - trigger: template
+    id: finished
+    value_template: >-
+      {% set m = states(memory_helper).split(';') %}
+      {{ m | length == 7 and m[0] | float(0) == 0 and m[1] | float(0) > 0
+         and m[1] | float(0) + (10800 if power_sensor else 0) <= now().timestamp() }}
+  - trigger: numeric_state
+    id: idle
+    entity_id: !input power_sensor
+    below: !input idle_watts
+    for:
+      minutes: !input idle_minutes
+  - trigger: state
+    id: unload
+    entity_id: !input door_sensor
+    from: "off"
+    to: "on"
+  - trigger: state
+    id: energy
+    entity_id: !input energy_sensor
+  - trigger: template
+    id: due
+    value_template: >-
+      {% set m = states(memory_helper).split(';') %}
+      {{ m | length == 7 and 0 < m[6] | float(0) <= now().timestamp() }}
+  # A template trigger that is already true at startup does not fire.
+  - trigger: homeassistant
+    id: restart
+    event: start
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_switch }}"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_switch }}"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_switch }}"
+  - trigger: event
+    id: emptied
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EMPTIED_{{ appliance_switch }}"
+  - trigger: event
+    id: snooze15
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SNOOZE15_{{ appliance_switch }}"
+  - trigger: event
+    id: snooze30
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SNOOZE30_{{ appliance_switch }}"
+  - trigger: event
+    id: snooze60
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SNOOZE60_{{ appliance_switch }}"
+
+variables:
+  appliance_type: !input appliance_type
+  appliance_switch: !input appliance_switch
+  appliance_label: !input appliance_label
+  program_minutes: !input program_minutes
+  duration_override: !input duration_override
+  earliest_start: !input earliest_start
+  must_finish_by: !input must_finish_by
+  must_finish_by_override: !input must_finish_by_override
+  memory_helper: !input memory_helper
+  power_sensor: !input power_sensor
+  door_sensor: !input door_sensor
+  price_sensor: !input price_sensor
+  unload_reminders: !input unload_reminders
+  entry_id: !input entry_id
+  notify_devices: !input notify_devices
+  language: !input language
+  min_delay_seconds: 60
+  icons:
+    dishwasher: "🍽️"
+    washing_machine: "🧺"
+    dryer: "👕"
+  texts:
+    de:
+      decimal: ","
+      dishwasher: Geschirrspüler
+      washing_machine: Waschmaschine
+      dryer: Trockner
+      earlier: Früher fertig
+      later: Später fertig
+      now: Ohne Verzögerung
+      preview: Vorschau
+      after_door: Eingestellt wird, sobald die Tür geschlossen ist.
+      after_grace: "Eingestellt wird in {seconds} Sekunden."
+      scheduled: Start eingeplant
+      started: gestartet
+      not_confirmed: Start nicht bestätigt
+      check: Nach dem Startbefehl hat sich der Betriebszustand nicht geändert. Bitte am Gerät prüfen.
+      finish_later: "Fertig gegen {finish} Uhr, Start ca. {start} Uhr."
+      finish_now: "Fertig gegen {finish} Uhr, Start sofort."
+      no_prices: Für dieses Fenster liegen noch keine Preise vor.
+      compare: "Ø {price} {unit} statt {now_price} {unit} bei sofortigem Start"
+      cheaper: "{percent} % günstiger"
+      best_now: "Jetzt ist das günstigste Fenster (Ø {price} {unit})."
+      too_early: Früher fertig geht nicht.
+      no_window: "Vor der Frist um {deadline} Uhr passt kein Fenster mehr."
+      no_data: Keine Preisdaten oder keine Frist verfügbar.
+      dishwasher_done: "{name}: Fertig"
+      laundry_done: "{name} fertig"
+      ended: Das Programm ist beendet.
+      steam: Tür öffnen lässt den Dampf abziehen und verringert Wasserflecken.
+      ready_washing_machine: Die Waschmaschine ist fertig. Zeit, die Wäsche rauszunehmen!
+      ready_dryer: Der Trockner ist fertig. Zeit, die Wäsche rauszunehmen!
+      crease: "Der Knitterschutz läuft noch {minutes} Min – jetzt ist der beste Moment zum Rausnehmen, dann lässt sich die Wäsche faltenfrei zusammenlegen."
+      waiting_title: Wäsche wartet
+      waiting_washing_machine: "Die Wäsche liegt seit {duration} in der Maschine. Zeit, sie rauszunehmen!"
+      waiting_dryer: "Die Wäsche liegt seit {duration} im Trockner. Zeit, sie rauszunehmen!"
+      waiting_crease: "Die Wäsche liegt seit {duration} im Trockner – der Knitterschutz läuft noch {minutes} Min, jetzt ließe sie sich noch faltenfrei zusammenlegen."
+      snooze15: 15 Min schlummern
+      snooze30: 30 Min schlummern
+      snooze60: 1 Std schlummern
+      empty_title: "{name} leer"
+      emptied: "Wäsche nach {duration} rausgenommen."
+      usage: "Verbrauch {kwh} kWh, Kosten {cost} {currency} (Ø {average} {unit})."
+      saved: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency} bzw. {percent} %."
+      lost: "Start bei der Programmierung wäre rund {amount} {currency} günstiger gewesen (Ø {base} {unit})."
+      hours: Std
+      minutes: Min
+      plug_check: Die Steckdose hat nicht eingeschaltet. Bitte prüfen.
+      emptied_button: Ausgeräumt
+    en:
+      decimal: "."
+      dishwasher: Dishwasher
+      washing_machine: Washing machine
+      dryer: Dryer
+      earlier: Finish earlier
+      later: Finish later
+      now: No delay
+      preview: Preview
+      after_door: It is set once the door is closed.
+      after_grace: "It is set in {seconds} seconds."
+      scheduled: start scheduled
+      started: started
+      not_confirmed: start not confirmed
+      check: The operation state did not change after the start command. Please check the appliance.
+      finish_later: "Finished around {finish}, starts about {start}."
+      finish_now: "Finished around {finish}, starts right away."
+      no_prices: There are no prices for this window yet.
+      compare: "Average {price} {unit} instead of {now_price} {unit} when starting now"
+      cheaper: "{percent} % cheaper"
+      best_now: "Now is the cheapest window (average {price} {unit})."
+      too_early: It cannot finish earlier.
+      no_window: "No window fits before the deadline at {deadline} anymore."
+      no_data: No price data or deadline available.
+      dishwasher_done: "{name}: Finished"
+      laundry_done: "{name} finished"
+      ended: The program has ended.
+      steam: Opening the door lets the steam out and reduces water spots.
+      ready_washing_machine: The washing machine is finished. Time to take out the laundry!
+      ready_dryer: The dryer is finished. Time to take out the laundry!
+      crease: "Anti-crease runs for another {minutes} min – now is the best moment to take the laundry out and fold it without creases."
+      waiting_title: Laundry is waiting
+      waiting_washing_machine: "The laundry has been in the machine for {duration}. Time to take it out!"
+      waiting_dryer: "The laundry has been in the dryer for {duration}. Time to take it out!"
+      waiting_crease: "The laundry has been in the dryer for {duration} – anti-crease runs for another {minutes} min, you can still fold it without creases."
+      snooze15: Snooze 15 min
+      snooze30: Snooze 30 min
+      snooze60: Snooze 1 h
+      empty_title: "{name} emptied"
+      emptied: "Laundry taken out after {duration}."
+      usage: "Used {kwh} kWh, cost {cost} {currency} (average {average} {unit})."
+      saved: "Saved compared with starting when you set it up (average {base} {unit}): about {amount} {currency}, or {percent} %."
+      lost: "Starting when you set it up would have been about {amount} {currency} cheaper (average {base} {unit})."
+      hours: h
+      minutes: min
+      plug_check: The plug did not switch on. Please check it.
+      emptied_button: Emptied
+    nl:
+      decimal: ","
+      dishwasher: Vaatwasser
+      washing_machine: Wasmachine
+      dryer: Droger
+      earlier: Eerder klaar
+      later: Later klaar
+      now: Zonder uitstel
+      preview: Voorbeeld
+      after_door: Wordt ingesteld zodra de deur dicht is.
+      after_grace: "Wordt over {seconds} seconden ingesteld."
+      scheduled: start ingepland
+      started: gestart
+      not_confirmed: start niet bevestigd
+      check: Na het startcommando is de bedrijfsstatus niet veranderd. Controleer het apparaat.
+      finish_later: "Klaar rond {finish} uur, start rond {start} uur."
+      finish_now: "Klaar rond {finish} uur, start direct."
+      no_prices: Voor dit tijdvak zijn er nog geen prijzen.
+      compare: "Ø {price} {unit} in plaats van {now_price} {unit} bij direct starten"
+      cheaper: "{percent} % goedkoper"
+      best_now: "Nu is het goedkoopste tijdvak (Ø {price} {unit})."
+      too_early: Eerder klaar lukt niet.
+      no_window: "Voor de deadline van {deadline} uur past er geen tijdvak meer."
+      no_data: Geen prijsgegevens of deadline beschikbaar.
+      dishwasher_done: "{name}: Klaar"
+      laundry_done: "{name} klaar"
+      ended: Het programma is afgelopen.
+      steam: Door de deur te openen kan de stoom weg en krijg je minder watervlekken.
+      ready_washing_machine: De wasmachine is klaar. Tijd om de was eruit te halen!
+      ready_dryer: De droger is klaar. Tijd om de was eruit te halen!
+      crease: "De kreukbeveiliging loopt nog {minutes} min – haal de was er nu uit, dan vouw je hem zonder kreuken op."
+      waiting_title: De was wacht
+      waiting_washing_machine: "De was zit al {duration} in de machine. Tijd om hem eruit te halen!"
+      waiting_dryer: "De was zit al {duration} in de droger. Tijd om hem eruit te halen!"
+      waiting_crease: "De was zit al {duration} in de droger – de kreukbeveiliging loopt nog {minutes} min, je kunt hem nog zonder kreuken opvouwen."
+      snooze15: 15 min snoozen
+      snooze30: 30 min snoozen
+      snooze60: 1 uur snoozen
+      empty_title: "{name} leeg"
+      emptied: "Was er na {duration} uitgehaald."
+      usage: "Verbruik {kwh} kWh, kosten {cost} {currency} (Ø {average} {unit})."
+      saved: "Bespaard ten opzichte van starten bij het instellen (Ø {base} {unit}): ongeveer {amount} {currency}, oftewel {percent} %."
+      lost: "Starten bij het instellen was ongeveer {amount} {currency} goedkoper geweest (Ø {base} {unit})."
+      hours: u
+      minutes: min
+      plug_check: De stekker is niet ingeschakeld. Controleer hem.
+      emptied_button: Leeggehaald
+    nb:
+      decimal: ","
+      dishwasher: Oppvaskmaskin
+      washing_machine: Vaskemaskin
+      dryer: Tørketrommel
+      earlier: Ferdig tidligere
+      later: Ferdig senere
+      now: Uten forsinkelse
+      preview: Forhåndsvisning
+      after_door: Stilles inn når døren er lukket.
+      after_grace: "Stilles inn om {seconds} sekunder."
+      scheduled: start planlagt
+      started: startet
+      not_confirmed: start ikke bekreftet
+      check: Driftsstatusen endret seg ikke etter startkommandoen. Sjekk apparatet.
+      finish_later: "Ferdig rundt kl. {finish}, start ca. kl. {start}."
+      finish_now: "Ferdig rundt kl. {finish}, starter med en gang."
+      no_prices: Det finnes ingen priser for dette tidsrommet ennå.
+      compare: "Ø {price} {unit} mot {now_price} {unit} ved start med en gang"
+      cheaper: "{percent} % billigere"
+      best_now: "Nå er det billigste tidsrommet (Ø {price} {unit})."
+      too_early: Det kan ikke bli ferdig tidligere.
+      no_window: "Det finnes ikke lenger noe tidsrom før fristen kl. {deadline}."
+      no_data: Ingen prisdata eller frist tilgjengelig.
+      dishwasher_done: "{name}: Ferdig"
+      laundry_done: "{name} er ferdig"
+      ended: Programmet er ferdig.
+      steam: Åpne døren, så slipper dampen ut og det blir færre vannflekker.
+      ready_washing_machine: Vaskemaskinen er ferdig. På tide å ta ut klesvasken!
+      ready_dryer: Tørketrommelen er ferdig. På tide å ta ut klesvasken!
+      crease: "Antikrøll går i {minutes} min til – nå er det beste øyeblikket å ta ut klærne og brette dem uten skrukker."
+      waiting_title: Klesvasken venter
+      waiting_washing_machine: "Klesvasken har ligget i maskinen i {duration}. På tide å ta den ut!"
+      waiting_dryer: "Klesvasken har ligget i tørketrommelen i {duration}. På tide å ta den ut!"
+      waiting_crease: "Klesvasken har ligget i tørketrommelen i {duration} – antikrøll går i {minutes} min til, du kan fortsatt brette den uten skrukker."
+      snooze15: Utsett 15 min
+      snooze30: Utsett 30 min
+      snooze60: Utsett 1 t
+      empty_title: "{name} er tømt"
+      emptied: "Klesvasken ble tatt ut etter {duration}."
+      usage: "Forbruk {kwh} kWh, kostnad {cost} {currency} (Ø {average} {unit})."
+      saved: "Spart mot start da du stilte inn (Ø {base} {unit}): ca. {amount} {currency}, altså {percent} %."
+      lost: "Start da du stilte inn hadde vært ca. {amount} {currency} billigere (Ø {base} {unit})."
+      hours: t
+      minutes: min
+      plug_check: Stikkontakten ble ikke slått på. Sjekk den.
+      emptied_button: Tømt
+    sv:
+      decimal: ","
+      dishwasher: Diskmaskin
+      washing_machine: Tvättmaskin
+      dryer: Torktumlare
+      earlier: Klar tidigare
+      later: Klar senare
+      now: Utan fördröjning
+      preview: Förhandsvisning
+      after_door: Ställs in när luckan är stängd.
+      after_grace: "Ställs in om {seconds} sekunder."
+      scheduled: start inplanerad
+      started: startad
+      not_confirmed: starten inte bekräftad
+      check: Driftstatusen ändrades inte efter startkommandot. Kontrollera apparaten.
+      finish_later: "Klar omkring kl. {finish}, start cirka kl. {start}."
+      finish_now: "Klar omkring kl. {finish}, startar direkt."
+      no_prices: Det finns inga priser för det här fönstret ännu.
+      compare: "Ø {price} {unit} i stället för {now_price} {unit} vid start direkt"
+      cheaper: "{percent} % billigare"
+      best_now: "Nu är det billigaste fönstret (Ø {price} {unit})."
+      too_early: Den kan inte bli klar tidigare.
+      no_window: "Inget fönster ryms längre före tidsgränsen kl. {deadline}."
+      no_data: Inga prisdata eller ingen tidsgräns tillgänglig.
+      dishwasher_done: "{name}: Klar"
+      laundry_done: "{name} klar"
+      ended: Programmet är avslutat.
+      steam: Öppna luckan så att ångan släpps ut och det blir färre vattenfläckar.
+      ready_washing_machine: Tvättmaskinen är klar. Dags att ta ut tvätten!
+      ready_dryer: Torktumlaren är klar. Dags att ta ut tvätten!
+      crease: "Skrynkelskyddet går i {minutes} min till – nu är bästa stunden att ta ut tvätten och vika den utan veck."
+      waiting_title: Tvätten väntar
+      waiting_washing_machine: "Tvätten har legat i maskinen i {duration}. Dags att ta ut den!"
+      waiting_dryer: "Tvätten har legat i torktumlaren i {duration}. Dags att ta ut den!"
+      waiting_crease: "Tvätten har legat i torktumlaren i {duration} – skrynkelskyddet går i {minutes} min till, du kan fortfarande vika den utan veck."
+      snooze15: Snooza 15 min
+      snooze30: Snooza 30 min
+      snooze60: Snooza 1 tim
+      empty_title: "{name} tömd"
+      emptied: "Tvätten togs ut efter {duration}."
+      usage: "Förbrukning {kwh} kWh, kostnad {cost} {currency} (Ø {average} {unit})."
+      saved: "Sparat jämfört med start när du ställde in (Ø {base} {unit}): cirka {amount} {currency}, alltså {percent} %."
+      lost: "Start när du ställde in hade varit cirka {amount} {currency} billigare (Ø {base} {unit})."
+      hours: tim
+      minutes: min
+      plug_check: Uttaget slogs inte på. Kontrollera det.
+      emptied_button: Urplockad
+
+actions:
+  - variables:
+      tag: "tibber_prices_{{ appliance_switch }}"
+      appliance_name: "{{ appliance_label or texts[language][appliance_type] }}"
+      has_door: "{{ door_sensor | length > 0 }}"
+      duration_seconds: >-
+        {% set minutes = states(duration_override) | float(0)
+             if duration_override and has_value(duration_override) else 0 %}
+        {{ (minutes or program_minutes) | int * 60 }}
+  # The memory helper holds: planned start; expected end; kWh; cost; comparison price;
+  # finished since; next due time.
+  - variables:
+      memory: >-
+        {% set m = states(memory_helper).split(';') %}
+        {{ m | map('float', 0) | list if m | length == 7 else [0, 0, 0, 0, 0, 0, 0] }}
+  - variables:
+      m_start: "{{ memory[0] }}"
+      m_end: "{{ memory[1] }}"
+      m_kwh: "{{ memory[2] }}"
+      m_cost: "{{ memory[3] }}"
+      m_base: "{{ memory[4] }}"
+      m_finished: "{{ memory[5] }}"
+      m_due: "{{ memory[6] }}"
+
+  - choose:
+      - alias: Count consumption and cost
+        conditions:
+          - condition: trigger
+            id: energy
+          - condition: template
+            value_template: >-
+              {{ m_start == 0 and m_end > 0 and price_sensor | length > 0 and has_value(price_sensor)
+                 and trigger.from_state is not none and is_number(trigger.from_state.state)
+                 and is_number(trigger.to_state.state) }}
+        sequence:
+          - variables:
+              delta: >-
+                {{ (trigger.to_state.state | float - trigger.from_state.state | float)
+                   * {'Wh': 0.001, 'kWh': 1, 'MWh': 1000}.get(
+                       trigger.to_state.attributes.unit_of_measurement, 0) }}
+          # Negative steps are meter resets, large ones gaps in the data.
+          - condition: template
+            value_template: "{{ 0 < delta < 3 }}"
+          - variables:
+              m_kwh: "{{ m_kwh + delta }}"
+              m_cost: "{{ m_cost + delta * states(price_sensor) | float }}"
+          - &remember
+            action: input_text.set_value
+            target:
+              entity_id: !input memory_helper
+            data:
+              value: >-
+                {{ [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due]
+                   | map('float') | map('round', 4) | join(';') }}
+
+      - alias: Switch on
+        conditions:
+          - condition: trigger
+            id:
+              - start
+              - restart
+          - condition: template
+            value_template: "{{ 0 < m_start <= as_timestamp(now()) }}"
+        sequence:
+          # After a long outage the plan is a leftover.
+          - if:
+              - condition: template
+                value_template: "{{ as_timestamp(now()) - m_start > 43200 }}"
+            then:
+              - variables:
+                  m_start: 0
+                  m_end: 0
+              - *remember
+              - stop: The planned start is too old.
+          - variables:
+              report: ""
+          - sequence: &switch_on
+              - variables:
+                  m_start: 0
+                  m_end: "{{ as_timestamp(now()) + duration_seconds }}"
+                  m_kwh: 0
+                  m_cost: 0
+                  m_finished: 0
+                  m_due: 0
+              - *remember
+              - action: switch.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: !input appliance_switch
+              - wait_template: "{{ is_state(appliance_switch, 'on') }}"
+                timeout:
+                  seconds: 20
+              - variables:
+                  title: >-
+                    {% set t = texts[language] %}
+                    {{ icons[appliance_type] if wait.completed else '⚠️' }} {{ appliance_name }}:
+                    {{ t.started if wait.completed else t.not_confirmed }}
+                  message: >-
+                    {% set t = texts[language] %}
+                    {{ (report or t.finish_now.format(finish=m_end | timestamp_custom('%H:%M'))) if wait.completed
+                       else t.plug_check }}
+                  actions: []
+                  level: time-sensitive
+              - &send
+                repeat:
+                  for_each: "{{ notify_devices }}"
+                  sequence:
+                    - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                      continue_on_error: true
+                      data:
+                        title: "{{ title }}"
+                        message: "{{ message }}"
+                        data:
+                          tag: "{{ tag }}"
+                          actions: "{{ actions }}"
+                          push:
+                            interruption-level: "{{ level }}"
+
+      - alias: Program finished
+        conditions:
+          - condition: trigger
+            id:
+              - finished
+              - idle
+              - restart
+          # A drop of the power in the first half of the program is a pause.
+          - condition: template
+            value_template: >-
+              {{ m_start == 0 and m_end > 0 and m_finished == 0
+                 and (as_timestamp(now()) >= m_end - duration_seconds / 2 if trigger.id == 'idle'
+                      else as_timestamp(now()) >= m_end + (10800 if power_sensor else 0)) }}
+        sequence:
+          - variables:
+              cost_text: >-
+                {% set t = texts[language] %}
+                {% if m_kwh >= 0.02 and price_sensor and has_value(price_sensor) %}
+                  {% set unit = state_attr(price_sensor, 'unit_of_measurement') %}
+                  {% set prefix = unit.split('/')[0] %}
+                  {% set money = {'ct': ('€', 100), 'øre': ('kr', 100), 'öre': ('kr', 100)}.get(prefix, (prefix, 1)) %}
+                  {% set average = m_cost / m_kwh %}
+                  {% set text = t.usage.format(
+                       kwh=('%.2f' | format(m_kwh)) | replace('.', t.decimal),
+                       cost=('%.2f' | format(m_cost / money[1])) | replace('.', t.decimal),
+                       currency=money[0], unit=unit,
+                       average=('%.1f' | format(average)) | replace('.', t.decimal)) %}
+                  {% if m_base > 0 %}
+                    {% set line = t.saved if average < m_base else t.lost %}
+                    {% set text = text ~ ' ' ~ line.format(
+                         base=('%.1f' | format(m_base)) | replace('.', t.decimal), unit=unit,
+                         amount=('%.2f' | format((m_base - average) | abs * m_kwh / money[1])) | replace('.', t.decimal),
+                         currency=money[0],
+                         percent=((m_base - average) / m_base * 100) | round(0) | int) %}
+                  {% endif %}
+                  {{ text }}
+                {% endif %}
+              waiting: "{{ unload_reminders and appliance_type != 'dishwasher' }}"
+          - variables:
+              title: >-
+                {% set t = texts[language] %}
+                {{ icons.dishwasher ~ ' ' ~ t.dishwasher_done.format(name=appliance_name)
+                   if appliance_type == 'dishwasher' else t.laundry_done.format(name=appliance_name) }}
+              message: >-
+                {% set t = texts[language] %}
+                {% if appliance_type == 'dishwasher' %}
+                  {{ [t.ended, cost_text | trim, t.steam] | select | join(' ') }}
+                {% else %}
+                  {{ t['ready_' ~ appliance_type] ~ ('\n' ~ cost_text | trim if cost_text | trim else '') }}
+                {% endif %}
+              level: "{{ 'time-sensitive' if appliance_type == 'washing_machine' else 'active' }}"
+              actions: &reminder_actions >-
+                {% set t = texts[language] %}
+                {% set buttons = [{'action': 'TP_SNOOZE15_' ~ appliance_switch, 'title': t.snooze15},
+                                  {'action': 'TP_SNOOZE30_' ~ appliance_switch, 'title': t.snooze30}] %}
+                {% set last = {'action': 'TP_SNOOZE60_' ~ appliance_switch, 'title': t.snooze60}
+                     if has_door else {'action': 'TP_EMPTIED_' ~ appliance_switch, 'title': t.emptied_button} %}
+                {{ buttons + [last] if waiting else [] }}
+          - if: !input notify_conditions
+            then:
+              - *send
+            else:
+              - variables:
+                  message: clear_notification
+              - *send
+          - variables:
+              m_end: 0
+              m_kwh: 0
+              m_cost: 0
+              m_base: 0
+              m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
+              m_due: >-
+                {{ as_timestamp(now()) + (3600 if appliance_type == 'dryer' else 1800) if waiting else 0 }}
+          - *remember
+
+      - alias: Reminder due
+        conditions:
+          - condition: trigger
+            id:
+              - due
+              - restart
+          - condition: template
+            value_template: "{{ 0 < m_due <= as_timestamp(now()) }}"
+        sequence:
+          - choose:
+              - alias: Remove the confirmation
+                conditions:
+                  - condition: template
+                    value_template: "{{ m_finished == 0 }}"
+                sequence:
+                  - variables:
+                      title: ""
+                      message: clear_notification
+                      actions: []
+                      level: passive
+                      m_due: 0
+                  - *send
+              - alias: Give up after half a day
+                conditions:
+                  - condition: template
+                    value_template: "{{ as_timestamp(now()) - m_finished > 43200 }}"
+                sequence:
+                  - variables:
+                      m_finished: 0
+                      m_due: 0
+            default:
+              - if: !input notify_conditions
+                then:
+                  - variables:
+                      elapsed_minutes: "{{ ((as_timestamp(now()) - m_finished) / 60) | round(0) | int }}"
+                      waiting: true
+                  - variables:
+                      duration_text: >-
+                        {% set t = texts[language] %}
+                        {% set h, m = elapsed_minutes // 60, elapsed_minutes % 60 %}
+                        {{ m ~ ' ' ~ t.minutes if h == 0
+                           else h ~ ' ' ~ t.hours ~ (' ' ~ m ~ ' ' ~ t.minutes if m else '') }}
+                  - variables:
+                      title: "{{ texts[language].waiting_title }}"
+                      message: "{{ texts[language]['waiting_' ~ appliance_type].format(duration=duration_text) }}"
+                      level: "{{ 'time-sensitive' if appliance_type == 'washing_machine' else 'active' }}"
+                      actions: *reminder_actions
+                      # The reminders come closer together the longer the laundry lies.
+                      m_due: >-
+                        {% set steps = [(90, 60), (175, 30), (100000, 15)] if appliance_type == 'dryer'
+                             else [(45, 30), (85, 15), (100000, 5)] %}
+                        {{ as_timestamp(now())
+                           + (steps | selectattr('0', '>', elapsed_minutes) | first)[1] * 60 }}
+                  - *send
+                else:
+                  - variables:
+                      m_due: "{{ as_timestamp(now()) + 300 }}"
+          - *remember
+
+      - alias: Laundry taken out
+        conditions:
+          - condition: trigger
+            id:
+              - unload
+              - emptied
+          - condition: template
+            value_template: "{{ m_finished > 0 }}"
+        sequence:
+          - variables:
+              elapsed_minutes: "{{ ((as_timestamp(now()) - m_finished) / 60) | round(0) | int }}"
+          - variables:
+              duration_text: >-
+                {% set t = texts[language] %}
+                {% set h, m = elapsed_minutes // 60, elapsed_minutes % 60 %}
+                {{ m ~ ' ' ~ t.minutes if h == 0
+                   else h ~ ' ' ~ t.hours ~ (' ' ~ m ~ ' ' ~ t.minutes if m else '') }}
+          - variables:
+              title: "{{ texts[language].empty_title.format(name=appliance_name) }}"
+              message: "{{ texts[language].emptied.format(duration=duration_text) }}"
+              actions: []
+              level: passive
+              m_finished: 0
+              m_due: "{{ as_timestamp(now()) + 300 }}"
+          - *send
+          - *remember
+
+      - alias: Snooze
+        conditions:
+          - condition: trigger
+            id:
+              - snooze15
+              - snooze30
+              - snooze60
+          - condition: template
+            value_template: "{{ m_finished > 0 }}"
+        sequence:
+          - variables:
+              m_due: "{{ as_timestamp(now()) + (trigger.id[6:] | int) * 60 }}"
+          - *remember
+
+      - alias: Plan
+        conditions:
+          - condition: trigger
+            id:
+              - plan
+              - earlier
+              - later
+              - now
+          # Not while a program runs; the buttons only change a plan that still waits.
+          - condition: template
+            value_template: >-
+              {{ (m_start > 0 or m_end == 0) if trigger.id == 'plan' else m_start > 0 }}
+        sequence:
+          - variables:
+              block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
+              pinned_end: >-
+                {{ {'earlier': m_end - 3600, 'later': m_end + 3600,
+                    'now': as_timestamp(now())}.get(trigger.id, 0) }}
+              deadline: >-
+                {% set at = today_at(states(must_finish_by_override)[-8:]
+                     if must_finish_by_override and has_value(must_finish_by_override)
+                     else must_finish_by) %}
+                {{ (at if at > now() else at + timedelta(days=1)).isoformat() }}
+              prices:
+          - variables:
+              query: >-
+                {% set data = {
+                     'duration': '%02d:%02d:00' | format(block_seconds // 3600, (block_seconds % 3600) // 60),
+                     'entry_id': entry_id,
+                     'allow_relaxation': false} %}
+                {% if pinned_end > 0 %}
+                  {% set from = ([as_timestamp(now()), pinned_end - duration_seconds] | max // 900) * 900 %}
+                  {{ dict(data,
+                          search_start=(from | as_datetime | as_local).isoformat(),
+                          search_end=((from + block_seconds) | as_datetime | as_local).isoformat()) }}
+                {% else %}
+                  {% set earliest = today_at(earliest_start) %}
+                  {% if earliest >= as_datetime(deadline) %}
+                    {% set earliest = earliest - timedelta(days=1) %}
+                  {% endif %}
+                  {{ dict(data, must_finish_by=deadline,
+                          search_start=([earliest, now()] | max).isoformat()) }}
+                {% endif %}
+          - action: tibber_prices.find_cheapest_block
+            data: "{{ query }}"
+            response_variable: prices
+            continue_on_error: true
+          - variables:
+              found: "{{ prices is mapping and prices.window_found }}"
+          - variables:
+              reason: >-
+                {% if pinned_end > 0 %}pinned
+                {% elif found %}cheapest
+                {% elif prices is mapping and prices.success %}no_window
+                {% else %}no_data
+                {% endif %}
+          - variables:
+              # 0 means: start right away.
+              start_in: >-
+                {% set start = pinned_end - duration_seconds if reason == 'pinned'
+                     else as_timestamp(prices.window.start) if reason == 'cheapest'
+                     else 0 %}
+                {% set wait = start - as_timestamp(now()) %}
+                {{ (((wait / 60) | round(0, 'ceil')) | int) * 60 if wait > min_delay_seconds else 0 }}
+              now_price: >-
+                {% set now_start = prices.price_comparison.start_now if found else none %}
+                {{ now_start.price_mean if now_start else 0 }}
+          - variables:
+              plan_text: >-
+                {% set t = texts[language] %}
+                {% set finish = (as_timestamp(now()) + start_in + duration_seconds) | timestamp_custom('%H:%M') %}
+                {% set price = prices.window.price_mean | round(1) | string | replace('.', t.decimal)
+                     if found else '' %}
+                {% set head = t.finish_later.format(
+                       finish=finish, start=(as_timestamp(now()) + start_in) | timestamp_custom('%H:%M'))
+                     if start_in > 0 else t.finish_now.format(finish=finish) %}
+                {% set tail = '' %}
+                {% if reason == 'no_window' %}
+                  {% set tail = t.no_window.format(deadline=as_timestamp(deadline) | timestamp_custom('%H:%M')) %}
+                {% elif reason == 'no_data' %}
+                  {% set tail = t.no_data %}
+                {% elif reason == 'pinned' and start_in == 0 %}
+                  {% set tail = t.too_early %}
+                {% elif not found %}
+                  {% set tail = t.no_prices %}
+                {% elif start_in == 0 %}
+                  {% set tail = t.best_now.format(price=price, unit=prices.price_unit) %}
+                {% elif now_price > 0 %}
+                  {% set tail = t.compare.format(price=price, unit=prices.price_unit,
+                       now_price=now_price | round(1) | string | replace('.', t.decimal)) %}
+                  {% set percent = prices.price_comparison.start_now.savings_percent %}
+                  {% if percent is not none and percent > 0 %}
+                    {% set tail = tail ~ ' (' ~ t.cheaper.format(percent=percent | round(0) | int) ~ ')' %}
+                  {% endif %}
+                  {% set tail = tail ~ '.' %}
+                {% endif %}
+                {{ [head, tail] | select | join(' ') }}
+          - variables:
+              m_start: "{{ as_timestamp(now()) + start_in }}"
+              m_end: "{{ as_timestamp(now()) + start_in + duration_seconds }}"
+              m_base: "{{ now_price }}"
+              m_finished: 0
+              m_due: 0
+              title: >-
+                {{ icons[appliance_type] }} {{ appliance_name }}: {{ texts[language].scheduled }}
+              message: "{{ plan_text }}"
+              actions: >-
+                {% set t = texts[language] %}
+                {{ [{'action': 'TP_EARLIER_' ~ appliance_switch, 'title': t.earlier},
+                    {'action': 'TP_LATER_' ~ appliance_switch, 'title': t.later},
+                    {'action': 'TP_NOW_' ~ appliance_switch, 'title': t.now}]
+                   if start_in > 0 else [] }}
+              level: time-sensitive
+          - if:
+              - condition: template
+                value_template: "{{ start_in > 0 }}"
+            then:
+              - *send
+              - *remember
+            else:
+              - variables:
+                  report: "{{ plan_text }}"
+              - sequence: *switch_on

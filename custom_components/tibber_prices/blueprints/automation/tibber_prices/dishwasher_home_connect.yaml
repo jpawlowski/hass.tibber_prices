@@ -1,6 +1,9 @@
 blueprint:
-  name: "Tibber Prices: Dishwasher (Home Connect)"
+  name: "Tibber Prices: Dishwasher (Home Connect) - deprecated"
   description: >
+    **Deprecated:** use **Tibber Prices: Appliance (Home Connect)** instead. This blueprint
+    gets no new functions and will be removed in a future major release.
+
     **Companion blueprint for
     [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.1.0
 
