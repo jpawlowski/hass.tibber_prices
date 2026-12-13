@@ -9,7 +9,7 @@ from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
@@ -47,7 +47,7 @@ class Appliance:
         self.freezer = freezer
         self.searches: list[dict[str, Any]] = []
         self.starts: list[dict[str, Any]] = []
-        self.messages: list[dict[str, Any]] = []
+        self.messages: list[ServiceCall] = []
         self.window_in: timedelta | None = timedelta(hours=4, minutes=30)
         self.reacts = True
         self.price_error = False
@@ -120,14 +120,11 @@ async def _setup(
         if appliance.reacts:
             hass.states.async_set(OPERATION, "delayedstart")
 
-    async def notify(call: ServiceCall) -> None:
-        appliance.messages.append(dict(call.data))
-
     hass.services.async_register(
         "tibber_prices", "find_cheapest_block", find_cheapest_block, supports_response=SupportsResponse.OPTIONAL
     )
     hass.services.async_register("homeconnect_ws", "start_program", start_program)
-    hass.services.async_register("notify", "phone", notify)
+    appliance.messages = async_mock_service(hass, "notify", "phone")
 
     hass.states.async_set(CONNECTION, "on")
     hass.states.async_set(DOOR, "on")
@@ -184,7 +181,7 @@ async def test_door_close_sends_the_program_with_a_delay(
     assert appliance.searches[-1]["must_finish_by"].startswith("2026-12-15T07:00:00")
     assert appliance.searches[-1]["energy_kwh"] == 1.2
     assert appliance.searches[-1]["allow_relaxation"] is False
-    assert appliance.messages[-1]["message"] == (
+    assert appliance.messages[-1].data["message"] == (
         "Starts at 02:30, finished around 04:55. Average 14.2 ct/kWh instead of 24.2 when starting now "
         "(41 % cheaper, about 0.12 EUR)."
     )
@@ -198,7 +195,7 @@ async def test_no_window_starts_right_away(hass: HomeAssistant, tmp_path: Path, 
     await appliance.close_door_and_enable_remote_start()
 
     assert appliance.starts == [{"device_id": appliance.device_id}]
-    assert "no longer fits before 07:00" in appliance.messages[-1]["message"]
+    assert "no longer fits before 07:00" in appliance.messages[-1].data["message"]
     assert "energy_kwh" not in appliance.searches[-1]
 
 
@@ -212,7 +209,7 @@ async def test_a_failing_price_action_starts_right_away(
     await appliance.close_door_and_enable_remote_start()
 
     assert appliance.starts == [{"device_id": appliance.device_id}]
-    assert "No price data" in appliance.messages[-1]["message"]
+    assert "No price data" in appliance.messages[-1].data["message"]
 
 
 async def test_reconnect_does_not_start(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory) -> None:
@@ -243,7 +240,7 @@ async def test_appliance_that_does_not_react_is_reported(
         for _ in range(100):
             await asyncio.sleep(0)
 
-    assert appliance.messages[-1]["title"] == "Dishwasher: start not confirmed"
+    assert appliance.messages[-1].data["title"] == "Dishwasher: start not confirmed"
 
 
 async def test_preview_without_helper_has_no_buttons(
@@ -256,8 +253,8 @@ async def test_preview_without_helper_has_no_buttons(
     await appliance.wait(60)
 
     assert appliance.starts == []
-    assert appliance.messages[-1]["data"]["actions"] == []
-    assert "Set once the door is closed." in appliance.messages[-1]["message"]
+    assert appliance.messages[-1].data["data"]["actions"] == []
+    assert "Set once the door is closed." in appliance.messages[-1].data["message"]
 
 
 async def test_button_pins_the_end_and_the_program_follows(
@@ -266,7 +263,7 @@ async def test_button_pins_the_end_and_the_program_follows(
     """'Finish earlier' moves the shown end by one hour and is used when the door closes."""
     appliance = await _setup(hass, tmp_path, freezer, override_helper=HELPER)
     await appliance.set(REMOTE, "on")
-    assert [action["title"] for action in appliance.messages[-1]["data"]["actions"]] == [
+    assert [action["title"] for action in appliance.messages[-1].data["data"]["actions"]] == [
         "Finish earlier",
         "Finish later",
         "No delay",
@@ -313,5 +310,5 @@ async def test_withdrawn_remote_start_clears_the_preview(
     await appliance.set(REMOTE, "off")
 
     assert appliance.starts == []
-    assert appliance.messages[-1]["message"] == "clear_notification"
+    assert appliance.messages[-1].data["message"] == "clear_notification"
     assert hass.states.get(HELPER).attributes["timestamp"] == 946684800

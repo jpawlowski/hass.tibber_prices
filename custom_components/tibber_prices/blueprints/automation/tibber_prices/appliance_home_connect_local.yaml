@@ -262,6 +262,25 @@ variables:
 actions:
   - variables:
       has_helper: "{{ override_helper | length > 0 }}"
+  # Checked here and not in "conditions", so that a queued run is judged when it runs.
+  - condition: state
+    entity_id: !input operation_state_sensor
+    state: ready
+  - condition: or
+    conditions:
+      - condition: trigger
+        id: reset
+      - condition: state
+        entity_id: !input remote_start_sensor
+        state: "on"
+  - condition: template
+    value_template: >-
+      {{ trigger.id != 'start' or is_state(door_sensor, 'off') }}
+  - condition: template
+    value_template: >-
+      {{ trigger.id != 'replan'
+         or has_helper and state_attr(override_helper, 'timestamp') | float(0) > unset_timestamp }}
+  - variables:
       appliance_name: >-
         {{ device_attr(appliance_device, 'name_by_user')
            or device_attr(appliance_device, 'name') }}
@@ -271,27 +290,23 @@ actions:
              state_attr(runtime_sensor, 'unit_of_measurement'), 0) %}
         {% set seconds = (states(runtime_sensor) | float(0) * factor) | int %}
         {{ seconds if seconds > 0 else fallback_minutes | int * 60 }}
-  - variables:
       block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
       # A helper value older than 12 hours is a leftover, not a wish.
       pinned_end: >-
         {% set value = state_attr(override_helper, 'timestamp') | float(0)
-             if has_helper and trigger.id in ['replan', 'earlier', 'later', 'now', 'start']
+             if has_helper and trigger.id in ['replan', 'earlier', 'later', 'start']
              else 0 %}
         {{ value if value > as_timestamp(now()) - 43200 else 0 }}
       deadline: >-
         {% set at = today_at(must_finish_by) %}
         {{ (at if at > now() else at + timedelta(days=1)).isoformat() }}
-  - variables:
       query: >-
         {% set data = {
              'duration': '%02d:%02d:00' | format(block_seconds // 3600, (block_seconds % 3600) // 60),
+             'entry_id': entry_id,
              'allow_relaxation': false} %}
         {% if energy_kwh | float(0) > 0 %}
           {% set data = dict(data, energy_kwh=energy_kwh | float) %}
-        {% endif %}
-        {% if entry_id %}
-          {% set data = dict(data, entry_id=entry_id) %}
         {% endif %}
         {% if pinned_end > 0 %}
           {% set from = ([as_timestamp(now()), pinned_end - duration_seconds] | max // 900) * 900 %}
@@ -302,21 +317,22 @@ actions:
           {{ dict(data, must_finish_by=deadline) }}
         {% endif %}
       prices:
-  - action: tibber_prices.find_cheapest_block
-    data: "{{ query }}"
-    response_variable: prices
-    continue_on_error: true
+  - if:
+      - condition: template
+        value_template: "{{ trigger.id not in ['reset', 'now'] }}"
+    then:
+      - action: tibber_prices.find_cheapest_block
+        data: "{{ query }}"
+        response_variable: prices
+        continue_on_error: true
   - variables:
       found: "{{ prices is mapping and prices.window_found }}"
-  - variables:
       reason: >-
-        {% if pinned_end > 0 %}
-          {{ 'pinned_now' if pinned_end - duration_seconds <= as_timestamp(now()) + min_delay_seconds else 'pinned' }}
+        {% if pinned_end > 0 %}pinned
         {% elif found %}cheapest
         {% elif prices is mapping and prices.success %}no_window
         {% else %}no_data
         {% endif %}
-  - variables:
       # 0 means: start right away.
       start_in: >-
         {% set start = pinned_end - duration_seconds if reason == 'pinned'
@@ -324,10 +340,8 @@ actions:
              else 0 %}
         {% set wait = start - as_timestamp(now()) %}
         {{ (((wait / 60) | round(0, 'ceil')) | int) * 60 if wait > min_delay_seconds else 0 }}
-  - variables:
       finish_time: "{{ (as_timestamp(now()) + start_in + duration_seconds) | timestamp_custom('%H:%M') }}"
       start_time: "{{ (as_timestamp(now()) + start_in) | timestamp_custom('%H:%M') }}"
-  - variables:
       plan_text: >-
         {% set text %}
         {% if start_in > 0 %}Starts at {{ start_time }}, finished around {{ finish_time }}.
@@ -353,29 +367,17 @@ actions:
   - choose:
       - alias: Preview
         conditions:
-          - condition: or
-            conditions:
-              - condition: trigger
-                id: preview
-              - condition: and
-                conditions:
-                  - condition: trigger
-                    id: replan
-                  - condition: state
-                    entity_id: !input remote_start_sensor
-                    state: "on"
-                  - condition: state
-                    entity_id: !input operation_state_sensor
-                    state: ready
-                  - condition: template
-                    value_template: >-
-                      {{ has_helper and state_attr(override_helper, 'timestamp') | float(0) > 1000000000 }}
+          - condition: trigger
+            id:
+              - preview
+              - replan
         sequence:
           - if:
               - condition: template
                 value_template: "{{ trigger.id == 'preview' and has_helper }}"
             then:
-              - action: input_datetime.set_datetime
+              - &unset_helper
+                action: input_datetime.set_datetime
                 target:
                   entity_id: !input override_helper
                 data:
@@ -431,42 +433,17 @@ actions:
         conditions:
           - condition: trigger
             id: start
-          - condition: state
-            entity_id: !input remote_start_sensor
-            state: "on"
-          - condition: state
-            entity_id: !input door_sensor
-            state: "off"
-          - condition: state
-            entity_id: !input operation_state_sensor
-            state: ready
         sequence:
-          - choose:
-              - conditions:
-                  - condition: template
-                    value_template: "{{ start_in > 0 and delay_mode == 'start_in' }}"
-                sequence:
-                  - action: homeconnect_ws.start_program
-                    continue_on_error: true
-                    data:
-                      device_id: !input appliance_device
-                      start_in:
-                        seconds: "{{ start_in }}"
-              - conditions:
-                  - condition: template
-                    value_template: "{{ start_in > 0 and delay_mode == 'finish_in' }}"
-                sequence:
-                  - action: homeconnect_ws.start_program
-                    continue_on_error: true
-                    data:
-                      device_id: !input appliance_device
-                      finish_in:
-                        seconds: "{{ (((start_in + duration_seconds) / 60) | round(0, 'ceil') | int) * 60 }}"
-            default:
-              - action: homeconnect_ws.start_program
-                continue_on_error: true
-                data:
-                  device_id: !input appliance_device
+          - action: homeconnect_ws.start_program
+            continue_on_error: true
+            data: >-
+              {% set data = {'device_id': appliance_device} %}
+              {% if start_in > 0 %}
+                {% set delay = start_in if delay_mode == 'start_in'
+                     else (((start_in + duration_seconds) / 60) | round(0, 'ceil') | int) * 60 %}
+                {% set data = dict(data, **{delay_mode: {'seconds': delay}}) %}
+              {% endif %}
+              {{ data }}
           - wait_template: "{{ not is_state(operation_state_sensor, 'ready') }}"
             timeout:
               seconds: 20
@@ -485,29 +462,18 @@ actions:
               - condition: template
                 value_template: "{{ has_helper }}"
             then:
-              - action: input_datetime.set_datetime
-                target:
-                  entity_id: !input override_helper
-                data:
-                  timestamp: "{{ unset_timestamp }}"
+              - *unset_helper
 
       - alias: Remote Start withdrawn before the program was sent
         conditions:
           - condition: trigger
             id: reset
-          - condition: state
-            entity_id: !input operation_state_sensor
-            state: ready
         sequence:
           - if:
               - condition: template
                 value_template: "{{ has_helper }}"
             then:
-              - action: input_datetime.set_datetime
-                target:
-                  entity_id: !input override_helper
-                data:
-                  timestamp: "{{ unset_timestamp }}"
+              - *unset_helper
           - variables:
               event_type: cancelled
               title: "{{ appliance_name }}"
@@ -524,12 +490,6 @@ actions:
               - now
           - condition: template
             value_template: "{{ has_helper }}"
-          - condition: state
-            entity_id: !input remote_start_sensor
-            state: "on"
-          - condition: state
-            entity_id: !input operation_state_sensor
-            state: ready
         sequence:
           - action: input_datetime.set_datetime
             target:
