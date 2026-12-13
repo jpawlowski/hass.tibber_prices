@@ -150,7 +150,41 @@ async def test_disabled_sensors_are_left_out() -> None:
 
     assert "sensor.view_current_interval_price" not in text
     assert "sensor.view_tomorrow_data_available" not in text
-    assert next(s for s in card["series"] if s["id"] == "price")["entity"] == "sensor.view_lowest_price_today"
+    price = next(s for s in card["series"] if s["id"] == "price")
+    assert price["entity"] == "sensor.view_lowest_price_today"
+    assert price["show"]["in_header"] == "before_now"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("data", "header"),
+    [
+        pytest.param({"day": "tomorrow"}, "raw", id="tomorrow"),
+        pytest.param({"day": "tomorrow", "price_source": "energy"}, "before_now", id="tomorrow-energy"),
+        pytest.param({"day": "today"}, "before_now", id="today"),
+        pytest.param({"day": "today", "resolution": "hourly"}, "before_now", id="today-hourly"),
+    ],
+)
+async def test_header_price_follows_the_span(data: dict[str, Any], header: str) -> None:
+    """A span after now has no current price in its data: the header reads the sensor, if its total fits."""
+    card = await _card(**data)
+
+    assert next(s for s in card["series"] if s["id"] == "price")["show"]["in_header"] == header
+
+
+@pytest.mark.unit
+async def test_switchable_day_reads_the_sensor_only_for_tomorrow() -> None:
+    """Only the Tomorrow preset switches the header to the sensor."""
+    card = await _card(day="switchable")
+    headers = {p["name"]: p["config"].get("series") for p in card["range_selector"]["presets"]}
+
+    assert next(s for s in card["series"] if s["id"] == "price")["show"]["in_header"] == "before_now"
+    assert headers == {
+        "outlook": None,
+        "today": None,
+        "tomorrow": [{"id": "price", "show": {"in_header": "raw"}}],
+        "two_days": None,
+    }
 
 
 @pytest.mark.unit

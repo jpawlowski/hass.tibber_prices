@@ -4,6 +4,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from . import scripts
+from .series import PRICE_ID
 
 SWITCHABLE: Final = "switchable"
 
@@ -22,6 +23,8 @@ class TibberPricesView:
     """Range selector presets, for a card that switches between periods."""
     skip: str | None = None
     """`[[[ ]]]` code that passes over this view's preset while it has no data."""
+    ahead: bool = False
+    """The span lies after now, so the chart's data holds no current price for the header."""
 
     @property
     def scaled_by_metadata(self) -> bool:
@@ -34,7 +37,7 @@ class TibberPricesView:
         lines = [{"x": self.midnight, "strokeDashArray": 0, "borderColor": "var(--divider-color)"}]
         return {"xaxis": lines if self.midnight else []}
 
-    def preset(self, name: str, label: str) -> dict[str, Any]:
+    def preset(self, name: str, label: str, ahead_header: str) -> dict[str, Any]:
         """Return the range selector preset that switches the card to this view."""
         preset: dict[str, Any] = {
             "name": name,
@@ -47,21 +50,31 @@ class TibberPricesView:
         }
         if self.skip:
             preset["skip"] = self.skip
+        if self.ahead:
+            preset["config"]["series"] = [{"id": PRICE_ID, "show": {"in_header": ahead_header}}]
         return preset
 
 
 def build_view(
-    day: str | None, *, tomorrow_entity: str | None, clock_entity: str, labels: dict[str, str]
+    day: str | None,
+    *,
+    tomorrow_entity: str | None,
+    clock_entity: str,
+    labels: dict[str, str],
+    ahead_header: str,
 ) -> TibberPricesView:
     """
     Return the view of a `day` (None: the rolling window).
 
     The rolling views need the entity that says whether tomorrow's prices are in; without it
-    they fall back to fixed spans: today and tomorrow, or today alone.
+    they fall back to fixed spans: today and tomorrow, or today alone. `ahead_header` is what the
+    header shows of the price in a view that lies after now.
     """
     if day in ("yesterday", "today", "tomorrow"):
         offset = {"yesterday": "-1d", "today": None, "tomorrow": "+1d"}[day]
-        return TibberPricesView(span={"start": "day", **({"offset": offset} if offset else {})}, days=(day,))
+        return TibberPricesView(
+            span={"start": "day", **({"offset": offset} if offset else {})}, days=(day,), ahead=day == "tomorrow"
+        )
     if tomorrow_entity is None:
         if day == "rolling_window_autozoom":
             return TibberPricesView(span={"start": "day"})
@@ -86,12 +99,12 @@ def build_view(
         "outlook": outlook,
         "today": TibberPricesView(span={"start": "day"}),
         "tomorrow": TibberPricesView(
-            span={"start": "day", "offset": "+1d"}, skip=scripts.tomorrow_missing(tomorrow_entity)
+            span={"start": "day", "offset": "+1d"}, skip=scripts.tomorrow_missing(tomorrow_entity), ahead=True
         ),
         "two_days": two_days,
     }
     return replace(
         outlook,
         days=("yesterday", "today", "tomorrow"),
-        presets=[view.preset(name, labels[name]) for name, view in views.items()],
+        presets=[view.preset(name, labels[name], ahead_header) for name, view in views.items()],
     )
