@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Laundry Day Pipeline (Smart Plug)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.1
 
     Schedule multiple wash + dry cycles at the cheapest electricity prices
     using smart plug switches.
@@ -443,7 +443,7 @@ actions:
                         ~{{ (now() + timedelta(minutes=washer_duration | int))
                         | as_timestamp | timestamp_custom('%H:%M') }}.
                         Price: {{ wash_result.window.price_mean | round(1) }}
-                        {{ wash_result.price_unit }}/kWh avg.
+                        {{ wash_result.price_unit }} avg.
                         {% if wash_result.relaxation_applied | default(false) %}
                         (Filters relaxed to find window.)
                         {% endif %}

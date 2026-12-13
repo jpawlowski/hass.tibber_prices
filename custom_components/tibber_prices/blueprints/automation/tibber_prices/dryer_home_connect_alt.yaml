@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Dryer (Home Connect Alt)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.1
 
     **Device-driven** dryer automation with electricity price
     optimization using **Home Connect Alt**
@@ -473,7 +473,7 @@ actions:
         · ▶️ Starting now!
         {% endif %}
         · ~{{ duration }} min
-        · {{ result.window.price_mean | round(1) }} {{ result.price_unit }}/kWh
+        · {{ result.window.price_mean | round(1) }} {{ result.price_unit }}
         {% if _raw_duration in ['unknown', 'unavailable', 'None', ''] %}
         · ⚠️ Duration estimated
         {% endif %}
