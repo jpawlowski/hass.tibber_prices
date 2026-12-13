@@ -91,8 +91,12 @@ blueprint:
                 domain: sensor
                 device_class: enum
         runtime_sensor:
-          name: Remaining program time
-          description: Shows the expected duration of the selected program.
+          name: Program duration
+          description: >
+            The sensor that shows the duration of the selected program before it
+            starts. Dishwasher: **Remaining Program Time**. Washer and dryer:
+            **Estimated total program time**, as their remaining time stays at 0
+            until the program runs.
           selector:
             entity:
               filter:
