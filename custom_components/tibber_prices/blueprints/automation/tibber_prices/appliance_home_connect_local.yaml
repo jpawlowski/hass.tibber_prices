@@ -1,0 +1,542 @@
+blueprint:
+  name: "Tibber Prices: Appliance (Home Connect Local / Direct)"
+  description: >
+    **Companion blueprint for
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v0.1.0 · experimental
+
+    Starts a dishwasher, washing machine or dryer so that it runs in the
+    cheapest window before your deadline. For the
+    [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass)
+    and [Home Connect Direct](https://github.com/Asmir1975/homeconnect_direct)
+    integrations (`homeconnect_ws`).
+
+    **How it works:**
+
+    1. Select the program on the appliance
+
+    2. Enable Remote Start: you get a preview with start, finish and savings
+
+    3. Close the door: the program is sent to the appliance with a delay
+
+    The appliance counts down by itself, so restarts of Home Assistant do not
+    matter once the program is sent.
+
+    **Optional buttons** "Finish earlier", "Finish later" and "No delay" in the
+    preview need one date and time helper per appliance. Without the helper the
+    preview has no buttons.
+  domain: automation
+  author: jpawlowski
+  homeassistant:
+    min_version: "2026.12.0"
+  source_url: https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/appliance_home_connect_local.yaml
+  input:
+    appliance:
+      name: Appliance
+      icon: mdi:washing-machine
+      input:
+        appliance_device:
+          name: Appliance
+          description: The dishwasher, washer or dryer.
+          selector:
+            device:
+              integration: homeconnect_ws
+        delay_mode:
+          name: Delay type
+          description: >
+            What your appliance accepts. Dishwashers usually take "Start in",
+            washers and dryers "Finish in".
+          selector:
+            select:
+              options:
+                - label: Start in (dishwasher)
+                  value: start_in
+                - label: Finish in (washer, dryer)
+                  value: finish_in
+        connection_sensor:
+          name: Connection
+          selector:
+            entity:
+              filter:
+                integration: homeconnect_ws
+                domain: binary_sensor
+                device_class: connectivity
+        door_sensor:
+          name: Door
+          selector:
+            entity:
+              filter:
+                integration: homeconnect_ws
+                domain: binary_sensor
+        remote_start_sensor:
+          name: Remote start allowed
+          selector:
+            entity:
+              filter:
+                integration: homeconnect_ws
+                domain: binary_sensor
+        operation_state_sensor:
+          name: Operation state
+          selector:
+            entity:
+              filter:
+                integration: homeconnect_ws
+                domain: sensor
+                device_class: enum
+        runtime_sensor:
+          name: Remaining program time
+          description: Shows the expected duration of the selected program.
+          selector:
+            entity:
+              filter:
+                integration: homeconnect_ws
+                domain: sensor
+                device_class: duration
+
+    schedule:
+      name: Schedule
+      icon: mdi:calendar-clock
+      input:
+        must_finish_by:
+          name: Must finish by
+          description: >
+            The next occurrence of this time. If the program no longer fits, it
+            starts right away.
+          default: "07:00:00"
+          selector:
+            time:
+        fallback_minutes:
+          name: Fallback duration
+          description: Used if the appliance reports no program time.
+          default: 120
+          selector:
+            number:
+              min: 15
+              max: 480
+              step: 5
+              unit_of_measurement: min
+              mode: box
+        start_grace_seconds:
+          name: Delay after enabling Remote Start
+          description: >
+            If the door is already closed when you enable Remote Start, wait this
+            long before sending the program.
+          default: 30
+          selector:
+            number:
+              min: 5
+              max: 300
+              step: 5
+              unit_of_measurement: s
+              mode: box
+        override_helper:
+          name: Helper for the preview buttons (optional)
+          description: >
+            A date **and** time helper used only by this automation.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain: input_datetime
+
+    prices:
+      name: Prices
+      icon: mdi:currency-eur
+      collapsed: true
+      input:
+        energy_kwh:
+          name: Energy per run
+          description: >
+            Adds the savings in your currency to the preview. 0 = unknown.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 20
+              step: 0.05
+              unit_of_measurement: kWh
+              mode: box
+        entry_id:
+          name: Tibber home
+          description: Only needed if you have more than one home.
+          default: ""
+          selector:
+            config_entry:
+              integration: tibber_prices
+
+    notifications:
+      name: Notifications
+      icon: mdi:bell-outline
+      input:
+        notify_service:
+          name: Notify actions
+          description: >
+            Comma-separated, for example `notify.mobile_app_yourphone`.
+            Ignored when a script is set.
+          default: ""
+          selector:
+            text:
+        notification_script:
+          name: Notification script (advanced)
+          description: >
+            Gets the variables event_type, appliance, title, message, tag and
+            actions.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain: script
+
+mode: queued
+max: 10
+
+trigger_variables:
+  appliance_device: !input appliance_device
+
+triggers:
+  - trigger: state
+    id: preview
+    entity_id: !input remote_start_sensor
+    from: "off"
+    to: "on"
+  # "from" keeps a reconnect of the appliance from starting a program.
+  - trigger: state
+    id: start
+    entity_id: !input door_sensor
+    from: "on"
+    to: "off"
+    for:
+      seconds: 3
+  - trigger: state
+    id: start
+    entity_id: !input remote_start_sensor
+    from: "off"
+    to: "on"
+    for:
+      seconds: !input start_grace_seconds
+  - trigger: state
+    id: reset
+    entity_id: !input remote_start_sensor
+    from: "on"
+    to: "off"
+  - trigger: state
+    id: replan
+    entity_id: !input override_helper
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_device }}"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_device }}"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_device }}"
+
+conditions:
+  - condition: state
+    entity_id: !input connection_sensor
+    state: "on"
+
+variables:
+  appliance_device: !input appliance_device
+  delay_mode: !input delay_mode
+  door_sensor: !input door_sensor
+  operation_state_sensor: !input operation_state_sensor
+  runtime_sensor: !input runtime_sensor
+  must_finish_by: !input must_finish_by
+  fallback_minutes: !input fallback_minutes
+  start_grace_seconds: !input start_grace_seconds
+  override_helper: !input override_helper
+  energy_kwh: !input energy_kwh
+  entry_id: !input entry_id
+  notify_service: !input notify_service
+  notification_script: !input notification_script
+  min_delay_seconds: 60
+  unset_timestamp: 946684800
+
+actions:
+  - variables:
+      has_helper: "{{ override_helper | length > 0 }}"
+      appliance_name: >-
+        {{ device_attr(appliance_device, 'name_by_user')
+           or device_attr(appliance_device, 'name') }}
+      tag: "tibber_prices_{{ appliance_device }}"
+      duration_seconds: >-
+        {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
+             state_attr(runtime_sensor, 'unit_of_measurement'), 0) %}
+        {% set seconds = (states(runtime_sensor) | float(0) * factor) | int %}
+        {{ seconds if seconds > 0 else fallback_minutes | int * 60 }}
+  - variables:
+      block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
+      # A helper value older than 12 hours is a leftover, not a wish.
+      pinned_end: >-
+        {% set value = state_attr(override_helper, 'timestamp') | float(0)
+             if has_helper and trigger.id in ['replan', 'earlier', 'later', 'now', 'start']
+             else 0 %}
+        {{ value if value > as_timestamp(now()) - 43200 else 0 }}
+      deadline: >-
+        {% set at = today_at(must_finish_by) %}
+        {{ (at if at > now() else at + timedelta(days=1)).isoformat() }}
+  - variables:
+      query: >-
+        {% set data = {
+             'duration': '%02d:%02d:00' | format(block_seconds // 3600, (block_seconds % 3600) // 60),
+             'allow_relaxation': false} %}
+        {% if energy_kwh | float(0) > 0 %}
+          {% set data = dict(data, energy_kwh=energy_kwh | float) %}
+        {% endif %}
+        {% if entry_id %}
+          {% set data = dict(data, entry_id=entry_id) %}
+        {% endif %}
+        {% if pinned_end > 0 %}
+          {% set from = ([as_timestamp(now()), pinned_end - duration_seconds] | max // 900) * 900 %}
+          {{ dict(data,
+                  search_start=(from | as_datetime | as_local).isoformat(),
+                  search_end=((from + block_seconds) | as_datetime | as_local).isoformat()) }}
+        {% else %}
+          {{ dict(data, must_finish_by=deadline) }}
+        {% endif %}
+      prices:
+  - action: tibber_prices.find_cheapest_block
+    data: "{{ query }}"
+    response_variable: prices
+    continue_on_error: true
+  - variables:
+      found: "{{ prices is mapping and prices.window_found }}"
+  - variables:
+      reason: >-
+        {% if pinned_end > 0 %}
+          {{ 'pinned_now' if pinned_end - duration_seconds <= as_timestamp(now()) + min_delay_seconds else 'pinned' }}
+        {% elif found %}cheapest
+        {% elif prices is mapping and prices.success %}no_window
+        {% else %}no_data
+        {% endif %}
+  - variables:
+      # 0 means: start right away.
+      start_in: >-
+        {% set start = pinned_end - duration_seconds if reason == 'pinned'
+             else as_timestamp(prices.window.start) if reason == 'cheapest'
+             else 0 %}
+        {% set wait = start - as_timestamp(now()) %}
+        {{ (((wait / 60) | round(0, 'ceil')) | int) * 60 if wait > min_delay_seconds else 0 }}
+  - variables:
+      finish_time: "{{ (as_timestamp(now()) + start_in + duration_seconds) | timestamp_custom('%H:%M') }}"
+      start_time: "{{ (as_timestamp(now()) + start_in) | timestamp_custom('%H:%M') }}"
+  - variables:
+      plan_text: >-
+        {% set text %}
+        {% if start_in > 0 %}Starts at {{ start_time }}, finished around {{ finish_time }}.
+        {% else %}Starts right away, finished around {{ finish_time }}.
+        {% endif %}
+        {% if reason == 'no_window' %}It no longer fits before {{ as_timestamp(deadline) | timestamp_custom('%H:%M') }}.
+        {% elif reason == 'no_data' %}No price data available.
+        {% elif found and start_in > 0 %}
+          Average {{ prices.window.price_mean | round(1) }} {{ prices.price_unit }}
+          {%- set now_start = prices.price_comparison.start_now %}
+          {%- if now_start %}
+            instead of {{ now_start.price_mean | round(1) }} when starting now
+            {%- if now_start.savings_percent is not none and now_start.savings_percent > 0 %}
+              ({{ now_start.savings_percent | round(0) | int }} % cheaper
+              {%- if now_start.savings is defined %}, about {{ '%.2f' | format(now_start.savings) }} {{ prices.currency }}{% endif %})
+            {%- endif %}
+          {%- endif %}.
+        {% elif found %}Now is the cheapest time.
+        {% endif %}
+        {% endset %}
+        {{ text.split() | join(' ') }}
+
+  - choose:
+      - alias: Preview
+        conditions:
+          - condition: or
+            conditions:
+              - condition: trigger
+                id: preview
+              - condition: and
+                conditions:
+                  - condition: trigger
+                    id: replan
+                  - condition: state
+                    entity_id: !input remote_start_sensor
+                    state: "on"
+                  - condition: state
+                    entity_id: !input operation_state_sensor
+                    state: ready
+                  - condition: template
+                    value_template: >-
+                      {{ has_helper and state_attr(override_helper, 'timestamp') | float(0) > 1000000000 }}
+        sequence:
+          - if:
+              - condition: template
+                value_template: "{{ trigger.id == 'preview' and has_helper }}"
+            then:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: !input override_helper
+                data:
+                  timestamp: "{{ unset_timestamp }}"
+          - variables:
+              event_type: preview
+              title: "{{ appliance_name }}: preview"
+              message: >-
+                {{ plan_text }}
+                {{ 'Set once the door is closed.' if is_state(door_sensor, 'on')
+                   else 'Set in ' ~ start_grace_seconds ~ ' seconds.' }}
+              actions: >-
+                {{ [{'action': 'TP_EARLIER_' ~ appliance_device, 'title': 'Finish earlier'},
+                    {'action': 'TP_LATER_' ~ appliance_device, 'title': 'Finish later'},
+                    {'action': 'TP_NOW_' ~ appliance_device, 'title': 'No delay'}]
+                   if has_helper else [] }}
+          - &send
+            choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ notification_script | length > 0 }}"
+                sequence:
+                  - action: script.turn_on
+                    target:
+                      entity_id: "{{ notification_script }}"
+                    data:
+                      variables:
+                        event_type: "{{ event_type }}"
+                        appliance: "{{ appliance_name }}"
+                        title: "{{ title }}"
+                        message: "{{ message }}"
+                        tag: "{{ tag }}"
+                        actions: "{{ actions }}"
+              - conditions:
+                  - condition: template
+                    value_template: "{{ notify_service | length > 0 }}"
+                sequence:
+                  - repeat:
+                      for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
+                      sequence:
+                        - action: "{{ repeat.item }}"
+                          continue_on_error: true
+                          data:
+                            title: "{{ title }}"
+                            message: "{{ message }}"
+                            data:
+                              tag: "{{ tag }}"
+                              actions: "{{ actions }}"
+                              push:
+                                interruption-level: time-sensitive
+
+      - alias: Send the program
+        conditions:
+          - condition: trigger
+            id: start
+          - condition: state
+            entity_id: !input remote_start_sensor
+            state: "on"
+          - condition: state
+            entity_id: !input door_sensor
+            state: "off"
+          - condition: state
+            entity_id: !input operation_state_sensor
+            state: ready
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ start_in > 0 and delay_mode == 'start_in' }}"
+                sequence:
+                  - action: homeconnect_ws.start_program
+                    continue_on_error: true
+                    data:
+                      device_id: !input appliance_device
+                      start_in:
+                        seconds: "{{ start_in }}"
+              - conditions:
+                  - condition: template
+                    value_template: "{{ start_in > 0 and delay_mode == 'finish_in' }}"
+                sequence:
+                  - action: homeconnect_ws.start_program
+                    continue_on_error: true
+                    data:
+                      device_id: !input appliance_device
+                      finish_in:
+                        seconds: "{{ (((start_in + duration_seconds) / 60) | round(0, 'ceil') | int) * 60 }}"
+            default:
+              - action: homeconnect_ws.start_program
+                continue_on_error: true
+                data:
+                  device_id: !input appliance_device
+          - wait_template: "{{ not is_state(operation_state_sensor, 'ready') }}"
+            timeout:
+              seconds: 20
+          - variables:
+              event_type: "{{ 'planned' if wait.completed else 'start_failed' }}"
+              title: >-
+                {{ appliance_name }}:
+                {{ 'start not confirmed' if not wait.completed
+                   else 'scheduled' if start_in > 0 else 'started' }}
+              message: >-
+                {{ plan_text if wait.completed
+                   else 'The appliance did not react to the start command. Please check it.' }}
+              actions: []
+          - *send
+          - if:
+              - condition: template
+                value_template: "{{ has_helper }}"
+            then:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: !input override_helper
+                data:
+                  timestamp: "{{ unset_timestamp }}"
+
+      - alias: Remote Start withdrawn before the program was sent
+        conditions:
+          - condition: trigger
+            id: reset
+          - condition: state
+            entity_id: !input operation_state_sensor
+            state: ready
+        sequence:
+          - if:
+              - condition: template
+                value_template: "{{ has_helper }}"
+            then:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: !input override_helper
+                data:
+                  timestamp: "{{ unset_timestamp }}"
+          - variables:
+              event_type: cancelled
+              title: "{{ appliance_name }}"
+              message: clear_notification
+              actions: []
+          - *send
+
+      - alias: Preview button
+        conditions:
+          - condition: trigger
+            id:
+              - earlier
+              - later
+              - now
+          - condition: template
+            value_template: "{{ has_helper }}"
+          - condition: state
+            entity_id: !input remote_start_sensor
+            state: "on"
+          - condition: state
+            entity_id: !input operation_state_sensor
+            state: ready
+        sequence:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: !input override_helper
+            data:
+              timestamp: >-
+                {% set end = as_timestamp(now()) + start_in + duration_seconds %}
+                {{ end - 3600 if trigger.id == 'earlier'
+                   else end + 3600 if trigger.id == 'later'
+                   else as_timestamp(now()) }}
