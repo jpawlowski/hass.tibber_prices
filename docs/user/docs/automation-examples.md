@@ -89,7 +89,8 @@ For appliances connected through [Home Connect Local](https://github.com/chris-m
 
 - For **Program duration**, select **Remaining Program Time** on a dishwasher and **Estimated total program time** on a washer or dryer. The remaining time of a washer or dryer stays at 0 until the program runs, and the automation would then use **Fallback duration**.
 - Both integrations disable the **Remote start allowed** entity by default. Enable it on the device page before you create the automation.
-- With Remote Start enabled, a notification shows start, finish and the savings compared with starting now.
+- With Remote Start enabled, a notification shows start, finish and the savings compared with starting now. Select the phones under **Phones**. When the program ends, a last notification replaces it; **Conditions for the finished notification** can limit that one, for example to the times you are at home.
+- To change the deadline or the fallback duration on a dashboard, create a helper and select it in the matching **from an entity** field.
 - The order depends on your appliance. With the buttons inside the door, enable Remote Start first and then close the door; the program is sent right after closing. With the buttons outside, close the door first and then enable Remote Start; the program is sent after **Delay after enabling Remote Start** (60 seconds), which is also your time for the buttons in the preview.
 - If nothing fits before your deadline, or there are no prices, the program starts right away.
 - The buttons **Finish earlier**, **Finish later** and **No delay** appear only if you assign a date and time helper to the automation. Use one helper per appliance.

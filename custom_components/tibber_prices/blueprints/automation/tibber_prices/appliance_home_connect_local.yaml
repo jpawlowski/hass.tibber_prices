@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Appliance (Home Connect Local / Direct)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v0.1.0 · experimental
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v0.2.0 · experimental
 
     Starts a dishwasher, washing machine or dryer so that it runs in the
     cheapest window before your deadline. For the
@@ -29,6 +29,8 @@ blueprint:
     **Optional buttons** "Finish earlier", "Finish later" and "No delay" in the
     preview need one date and time helper per appliance. Without the helper the
     preview has no buttons.
+
+    When the program ends, a last notification replaces the earlier one.
   domain: automation
   author: jpawlowski
   homeassistant:
@@ -116,6 +118,18 @@ blueprint:
           default: "07:00:00"
           selector:
             time:
+        must_finish_by_entity:
+          name: Must finish by, from an entity (optional)
+          description: >
+            A time or date and time helper you can change on a dashboard. Its
+            time of day replaces **Must finish by**.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain:
+                  - input_datetime
+                  - time
         fallback_minutes:
           name: Fallback duration
           description: Used if the appliance reports no program time.
@@ -127,6 +141,18 @@ blueprint:
               step: 5
               unit_of_measurement: min
               mode: box
+        fallback_entity:
+          name: Fallback duration, from an entity (optional)
+          description: >
+            A number helper with minutes. It replaces **Fallback duration** and
+            likewise counts only if the appliance reports no program time.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain:
+                  - input_number
+                  - number
         start_grace_seconds:
           name: Delay after enabling Remote Start
           description: >
@@ -183,25 +209,24 @@ blueprint:
       name: Notifications
       icon: mdi:bell-outline
       input:
-        notify_service:
-          name: Notify actions
+        notify_devices:
+          name: Phones
           description: >
-            Comma-separated mobile app actions, for example
-            `notify.mobile_app_yourphone`.
-            Ignored when a script is set.
-          default: ""
+            Phones with the Home Assistant app that get the notifications.
+          default: []
           selector:
-            text:
-        notification_script:
-          name: Notification script (advanced)
-          description: >
-            Gets the variables event_type, appliance, title, message, tag and
-            actions.
-          default: ""
-          selector:
-            entity:
+            device:
+              multiple: true
               filter:
-                domain: script
+                integration: mobile_app
+        finished_conditions:
+          name: Conditions for the finished notification (optional)
+          description: >
+            All must be true, for example that you are at home. Otherwise the
+            earlier notification is only removed.
+          default: []
+          selector:
+            condition:
 
 mode: queued
 max: 10
@@ -236,6 +261,13 @@ triggers:
     from: "on"
     to: "off"
   - trigger: state
+    id: finished
+    entity_id: !input operation_state_sensor
+    from:
+      - run
+      - pause
+    to: finished
+  - trigger: state
     id: replan
     entity_id: !input override_helper
   - trigger: event
@@ -266,13 +298,14 @@ variables:
   operation_state_sensor: !input operation_state_sensor
   runtime_sensor: !input runtime_sensor
   must_finish_by: !input must_finish_by
+  must_finish_by_entity: !input must_finish_by_entity
   fallback_minutes: !input fallback_minutes
+  fallback_entity: !input fallback_entity
   start_grace_seconds: !input start_grace_seconds
   override_helper: !input override_helper
   energy_kwh: !input energy_kwh
   entry_id: !input entry_id
-  notify_service: !input notify_service
-  notification_script: !input notification_script
+  notify_devices: !input notify_devices
   min_delay_seconds: 60
   unset_timestamp: 946684800
 
@@ -280,13 +313,19 @@ actions:
   - variables:
       has_helper: "{{ override_helper | length > 0 }}"
   # Checked here and not in "conditions", so that a queued run is judged when it runs.
-  - condition: state
-    entity_id: !input operation_state_sensor
-    state: ready
   - condition: or
     conditions:
       - condition: trigger
-        id: reset
+        id: finished
+      - condition: state
+        entity_id: !input operation_state_sensor
+        state: ready
+  - condition: or
+    conditions:
+      - condition: trigger
+        id:
+          - reset
+          - finished
       - condition: state
         entity_id: !input remote_start_sensor
         state: "on"
@@ -306,7 +345,9 @@ actions:
         {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
              state_attr(runtime_sensor, 'unit_of_measurement'), 0) %}
         {% set seconds = (states(runtime_sensor) | float(0) * factor) | int %}
-        {{ seconds if seconds > 0 else fallback_minutes | int * 60 }}
+        {% set minutes = states(fallback_entity) | float(0)
+             if fallback_entity and has_value(fallback_entity) else 0 %}
+        {{ seconds if seconds > 0 else (minutes or fallback_minutes) | int * 60 }}
       block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
       # A helper value older than 12 hours is a leftover, not a wish.
       pinned_end: >-
@@ -315,7 +356,9 @@ actions:
              else 0 %}
         {{ value if value > as_timestamp(now()) - 43200 else 0 }}
       deadline: >-
-        {% set at = today_at(must_finish_by) %}
+        {% set at = today_at(states(must_finish_by_entity)[-8:]
+             if must_finish_by_entity and has_value(must_finish_by_entity)
+             else must_finish_by) %}
         {{ (at if at > now() else at + timedelta(days=1)).isoformat() }}
       query: >-
         {% set data = {
@@ -336,7 +379,7 @@ actions:
       prices:
   - if:
       - condition: template
-        value_template: "{{ trigger.id not in ['reset', 'now'] }}"
+        value_template: "{{ trigger.id not in ['reset', 'now', 'finished'] }}"
     then:
       - action: tibber_prices.find_cheapest_block
         data: "{{ query }}"
@@ -412,39 +455,19 @@ actions:
                     {'action': 'TP_NOW_' ~ appliance_device, 'title': 'No delay'}]
                    if has_helper else [] }}
           - &send
-            choose:
-              - conditions:
-                  - condition: template
-                    value_template: "{{ notification_script | length > 0 }}"
-                sequence:
-                  - action: script.turn_on
-                    target:
-                      entity_id: "{{ notification_script }}"
+            repeat:
+              for_each: "{{ notify_devices }}"
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
+                  data:
+                    title: "{{ title }}"
+                    message: "{{ message }}"
                     data:
-                      variables:
-                        event_type: "{{ event_type }}"
-                        appliance: "{{ appliance_name }}"
-                        title: "{{ title }}"
-                        message: "{{ message }}"
-                        tag: "{{ tag }}"
-                        actions: "{{ actions }}"
-              - conditions:
-                  - condition: template
-                    value_template: "{{ notify_service | length > 0 }}"
-                sequence:
-                  - repeat:
-                      for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
-                      sequence:
-                        - action: "{{ repeat.item }}"
-                          continue_on_error: true
-                          data:
-                            title: "{{ title }}"
-                            message: "{{ message }}"
-                            data:
-                              tag: "{{ tag }}"
-                              actions: "{{ actions }}"
-                              push:
-                                interruption-level: time-sensitive
+                      tag: "{{ tag }}"
+                      actions: "{{ actions }}"
+                      push:
+                        interruption-level: "{{ 'active' if event_type == 'finished' else 'time-sensitive' }}"
 
       - alias: Send the program
         conditions:
@@ -502,6 +525,24 @@ actions:
               message: clear_notification
               actions: []
           - *send
+
+      - alias: Program finished
+        conditions:
+          - condition: trigger
+            id: finished
+        sequence:
+          - variables:
+              event_type: finished
+              title: "{{ appliance_name }}: finished"
+              message: The program has ended.
+              actions: []
+          - if: !input finished_conditions
+            then:
+              - *send
+            else:
+              - variables:
+                  message: clear_notification
+              - *send
 
       - alias: Preview button
         conditions:

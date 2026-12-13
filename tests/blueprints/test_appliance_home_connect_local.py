@@ -128,7 +128,14 @@ async def _setup(
         "tibber_prices", "find_cheapest_block", find_cheapest_block, supports_response=SupportsResponse.OPTIONAL
     )
     hass.services.async_register("homeconnect_ws", "start_program", start_program)
-    appliance.messages = async_mock_service(hass, "notify", "phone")
+    phone = MockConfigEntry(domain="mobile_app")
+    phone.add_to_hass(hass)
+    phone_id = (
+        dr.async_get(hass)
+        .async_get_or_create(config_entry_id=phone.entry_id, identifiers={("mobile_app", "p")}, name="Phone")
+        .id
+    )
+    appliance.messages = async_mock_service(hass, "notify", "mobile_app_phone")
 
     hass.states.async_set(CONNECTION, "on")
     hass.states.async_set(DOOR, "on")
@@ -156,7 +163,7 @@ async def _setup(
                         "remote_start_sensor": REMOTE,
                         "operation_state_sensor": OPERATION,
                         "runtime_sensor": RUNTIME,
-                        "notify_service": "notify.phone",
+                        "notify_devices": [phone_id],
                         **inputs,
                     },
                 },
@@ -345,3 +352,48 @@ async def test_withdrawn_remote_start_clears_the_preview(
     assert appliance.starts == []
     assert appliance.messages[-1].data["message"] == "clear_notification"
     assert hass.states.get(HELPER).attributes["timestamp"] == 946684800
+
+
+@pytest.mark.parametrize(
+    ("conditions", "message"),
+    [
+        ([], "The program has ended."),
+        ([{"condition": "state", "entity_id": DOOR, "state": "off"}], "clear_notification"),
+    ],
+)
+async def test_finished_program_is_announced_if_the_conditions_hold(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    conditions: list[dict[str, str]],
+    message: str,
+) -> None:
+    """The last notification replaces the plan, or only removes it."""
+    appliance = await _setup(hass, tmp_path, freezer, finished_conditions=conditions)
+    await appliance.set(OPERATION, "run")
+
+    await appliance.set(OPERATION, "finished")
+
+    assert appliance.messages[-1].data["message"] == message
+    assert appliance.searches == []
+
+
+async def test_entities_replace_the_fixed_deadline_and_duration(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Values set on a dashboard win over the ones in the automation."""
+    hass.states.async_set("input_datetime.finish_by", "2026-01-01 05:30:00")
+    hass.states.async_set("input_number.fallback", "90.0")
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        must_finish_by_entity="input_datetime.finish_by",
+        fallback_entity="input_number.fallback",
+    )
+    await appliance.set(RUNTIME, "unknown")
+
+    await appliance.close_door_and_enable_remote_start()
+
+    assert appliance.searches[-1]["must_finish_by"].startswith("2026-12-15T05:30:00")
+    assert appliance.searches[-1]["duration"] == "01:30:00"
