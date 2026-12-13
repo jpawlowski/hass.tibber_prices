@@ -488,7 +488,7 @@ async def test_reminders_until_the_washer_is_emptied(
     assert appliance.messages[-1].data["message"] == "Laundry taken out after 1 h 32 min."
     await appliance.wait(6 * 60)
     assert appliance.messages[-1].data["message"] == "clear_notification"
-    assert _memory(hass)[5:] == [0, 0]
+    assert _memory(hass)[5:] == [0, 0, 0]
 
 
 async def test_dryer_reminder_waits_for_the_conditions_and_names_anti_crease(
@@ -529,3 +529,48 @@ async def test_every_language_has_every_text_with_the_same_placeholders() -> Non
     reference = {key: sorted(re.findall(r"{(\w+)}", value)) for key, value in texts["en"].items()}
     for language, entries in texts.items():
         assert {key: sorted(re.findall(r"{(\w+)}", value)) for key, value in entries.items()} == reference, language
+
+
+async def _minutes(appliance: Appliance, count: int) -> None:
+    """Let the minutes pass one by one, as a template with now() sees them."""
+    for _ in range(count):
+        await appliance.wait(60)
+
+
+async def test_program_that_ended_unseen_is_reported_later(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Home Assistant may be down, or the automation off, when the program ends."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
+    await appliance.close_door_and_enable_remote_start()
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+    await appliance.set(OPERATION, "finished")
+    await hass.services.async_call("automation", "turn_on", {"entity_id": "all"}, blocking=True)
+
+    await _minutes(appliance, 6)
+
+    assert appliance.messages[-1].data["title"] == "Washing machine finished"
+    count = len(appliance.messages)
+    # Reported once: the state stays "finished" until the door is opened.
+    await _minutes(appliance, 6)
+    assert len(appliance.messages) == count
+
+
+async def test_reminder_that_fell_due_while_off_is_sent_later(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A template trigger alone stays silent when it is already true."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
+    await appliance.close_door_and_enable_remote_start()
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    count = len(appliance.messages)
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+    await appliance.wait(45 * 60)
+    await hass.services.async_call("automation", "turn_on", {"entity_id": "all"}, blocking=True)
+    assert len(appliance.messages) == count
+
+    await _minutes(appliance, 6)
+
+    assert len(appliance.messages) == count + 1
+    assert appliance.messages[-1].data["message"].startswith("The laundry has been in the machine")

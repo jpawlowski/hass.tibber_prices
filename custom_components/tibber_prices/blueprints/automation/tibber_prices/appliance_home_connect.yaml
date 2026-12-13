@@ -122,6 +122,19 @@ blueprint:
               filter:
                 integration: home_connect
                 domain: number
+        finish_sensor:
+          name: Time the program takes, once started (optional)
+          description: >
+            The **Program finish time** sensor. It is read after the program was
+            accepted: if the program takes longer or shorter than assumed, the
+            message says when it really ends. With a **Memory** helper the duration
+            is also used the next time the appliance reports none beforehand.
+          default: []
+          selector:
+            entity:
+              filter:
+                integration: home_connect
+                domain: sensor
 
     schedule:
       name: Schedule
@@ -341,10 +354,23 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ m | length == 7 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 9 and 0 < m[6] | float(0) <= now().timestamp() }}
   - trigger: homeassistant
     id: due
     event: start
+  # A template that is already true when the automation is switched on does not fire,
+  # so an overdue reminder and a program that ended unseen are looked for again.
+  - trigger: template
+    id: due
+    value_template: >-
+      {% set m = states(memory_helper).split(';') if memory_helper else [] %}
+      {{ now().minute % 5 == 0 and m | length == 9
+         and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
+  - trigger: template
+    id: missed
+    value_template: >-
+      {% set m = states(memory_helper).split(';') if memory_helper else [] %}
+      {{ now().minute % 5 == 0 and m | length == 9 and m[7] | float(0) == 1 }}
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
@@ -393,6 +419,7 @@ variables:
   remote_start_sensor: !input remote_start_sensor
   operation_state_sensor: !input operation_state_sensor
   runtime_sensor: !input runtime_sensor
+  finish_sensor: !input finish_sensor
   anticrease_entity: ''
   must_finish_by: !input must_finish_by
   must_finish_by_override: !input must_finish_by_override
@@ -433,6 +460,8 @@ variables:
       cheaper: "{percent} % günstiger"
       best_now: "Jetzt ist das günstigste Fenster (Ø {price} {unit})."
       too_early: Früher fertig geht nicht.
+      actual: "Laut Gerät dauert das Programm {duration} h."
+      late: "Das ist nach deiner Frist um {deadline} Uhr."
       no_window: "Vor der Frist um {deadline} Uhr passt kein Fenster mehr."
       no_data: Keine Preisdaten oder keine Frist verfügbar.
       dishwasher_done: "{name}: Fertig"
@@ -478,6 +507,8 @@ variables:
       cheaper: "{percent} % cheaper"
       best_now: "Now is the cheapest window (average {price} {unit})."
       too_early: It cannot finish earlier.
+      actual: "The appliance says the program takes {duration} h."
+      late: "That is after your deadline at {deadline}."
       no_window: "No window fits before the deadline at {deadline} anymore."
       no_data: No price data or deadline available.
       dishwasher_done: "{name}: Finished"
@@ -523,6 +554,8 @@ variables:
       cheaper: "{percent} % goedkoper"
       best_now: "Nu is het goedkoopste tijdvak (Ø {price} {unit})."
       too_early: Eerder klaar lukt niet.
+      actual: "Volgens het apparaat duurt het programma {duration} uur."
+      late: "Dat is na je deadline van {deadline}."
       no_window: "Voor de deadline van {deadline} uur past er geen tijdvak meer."
       no_data: Geen prijsgegevens of deadline beschikbaar.
       dishwasher_done: "{name}: Klaar"
@@ -568,6 +601,8 @@ variables:
       cheaper: "{percent} % billigere"
       best_now: "Nå er det billigste tidsrommet (Ø {price} {unit})."
       too_early: Det kan ikke bli ferdig tidligere.
+      actual: "Ifølge apparatet tar programmet {duration} t."
+      late: "Det er etter fristen din kl. {deadline}."
       no_window: "Det finnes ikke lenger noe tidsrom før fristen kl. {deadline}."
       no_data: Ingen prisdata eller frist tilgjengelig.
       dishwasher_done: "{name}: Ferdig"
@@ -613,6 +648,8 @@ variables:
       cheaper: "{percent} % billigare"
       best_now: "Nu är det billigaste fönstret (Ø {price} {unit})."
       too_early: Den kan inte bli klar tidigare.
+      actual: "Enligt apparaten tar programmet {duration} h."
+      late: "Det är efter din deadline kl. {deadline}."
       no_window: "Inget fönster ryms längre före tidsgränsen kl. {deadline}."
       no_data: Inga prisdata eller ingen tidsgräns tillgänglig.
       dishwasher_done: "{name}: Klar"
@@ -643,11 +680,12 @@ actions:
       tag: "tibber_prices_{{ appliance_device }}"
       appliance_name: "{{ appliance_label or texts[language][appliance_type] }}"
   # The memory helper holds: pinned end; shown end; kWh; cost; comparison price;
-  # finished since; next due time.
+  # finished since; next due time; 1 while a sent program has not been reported;
+  # the seconds the last started program took.
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ m | map('float', 0) | list if m | length == 7 else [0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 9 else [0, 0, 0, 0, 0, 0, 0, 0, 0] }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"
@@ -656,6 +694,8 @@ actions:
       m_base: "{{ memory[4] }}"
       m_finished: "{{ memory[5] }}"
       m_due: "{{ memory[6] }}"
+      m_sent: "{{ memory[7] }}"
+      m_duration: "{{ memory[8] }}"
 
   - choose:
       - alias: Count consumption and cost
@@ -694,13 +734,22 @@ actions:
                   entity_id: !input memory_helper
                 data:
                   value: >-
-                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due]
+                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_duration]
                        | map('float') | map('round', 4) | join(';') }}
 
       - alias: Program finished
         conditions:
           - condition: trigger
-            id: finished
+            id:
+              - finished
+              - missed
+          - condition: template
+            value_template: >-
+              {% if trigger.id == 'missed' %}
+                {{ m_sent == 1 and (states(operation_state_sensor).split('.') | last | lower) == 'finished' }}
+              {% else %}
+                {{ true }}
+              {% endif %}
         sequence:
           - variables:
               cost_text: >-
@@ -775,6 +824,7 @@ actions:
               m_kwh: 0
               m_cost: 0
               m_base: 0
+              m_sent: 0
               m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
               m_due: >-
                 {{ as_timestamp(now()) + (3600 if appliance_type == 'dryer' else 1800) if waiting else 0 }}
@@ -927,7 +977,8 @@ actions:
                 {% set raw = states(runtime_sensor) if runtime_sensor else '' %}
                 {% set parts = raw.split(':') %}
                 {% if 'T' in raw %}
-                  {% set seconds = [as_timestamp(raw, 0) - as_timestamp(now()), 0] | max | int %}
+                  {% set seconds = [as_timestamp(raw, 0) - as_timestamp(states[runtime_sensor].last_updated), 0]
+                       | max | round(0) | int %}
                 {% elif parts | length == 2 %}
                   {% set seconds = parts[0] | int(0) * 3600 + parts[1] | int(0) * 60 %}
                 {% else %}
@@ -937,7 +988,8 @@ actions:
                 {% endif %}
                 {% set minutes = states(duration_override) | float(0)
                      if duration_override and has_value(duration_override) else 0 %}
-                {{ seconds if seconds > 0 else (minutes or fallback_minutes) | int * 60 }}
+                {{ seconds if seconds > 0 else (minutes | int * 60 if minutes
+                   else m_duration | int if m_duration > 0 else fallback_minutes | int * 60) }}
           - variables:
               block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
               # A pinned end older than 12 hours is a leftover, not a wish.
@@ -1038,6 +1090,8 @@ actions:
                       m_base: "{{ now_price }}"
                       m_finished: 0
                       m_due: 0
+                      m_sent: 1
+                      sent_at: "{{ as_timestamp(now()) }}"
                   - *remember
                   - parallel:
                       - action: home_connect.start_selected_program
@@ -1057,12 +1111,51 @@ actions:
                             timeout:
                               seconds: 20
                           - variables:
+                              accepted: "{{ wait.completed }}"
+                          - wait_template: >-
+                              {{ not accepted or not finish_sensor
+                                 or (has_value(finish_sensor)
+                                     and as_timestamp(states[finish_sensor].last_updated) >= sent_at) }}
+                            timeout:
+                              seconds: 30
+                          # A finish time counts from when it was reported, without the delay.
+                          - variables:
+                              real: >-
+                                {% set seconds = 0 %}
+                                {% if accepted and finish_sensor and wait.completed %}
+                                  {% set sensor = states[finish_sensor] %}
+                                  {% set seconds = (as_timestamp(sensor.state, 0)
+                                                    - as_timestamp(sensor.last_updated)) | round(0) | int %}
+                                {% endif %}
+                                {{ seconds if 600 <= seconds <= 86400 else 0 }}
+                          - variables:
+                              m_duration: "{{ real if real > 0 else m_duration }}"
+                          - *remember
+                          - variables:
                               title: >-
                                 {% set t = texts[language] %}
-                                {{ icons[appliance_type] if wait.completed else '⚠️' }} {{ appliance_name }}:
-                                {{ t.not_confirmed if not wait.completed
+                                {{ icons[appliance_type] if accepted else '⚠️' }} {{ appliance_name }}:
+                                {{ t.not_confirmed if not accepted
                                    else t.scheduled if start_in > 0 else t.started }}
-                              message: "{{ plan_text if wait.completed else texts[language].check }}"
+                              message: >-
+                                {% set t = texts[language] %}
+                                {% set moves_end = delay_type == 'start_in' or start_in == 0 %}
+                                {% if not accepted %}
+                                  {{ t.check }}
+                                {% elif real > 0 and moves_end and (real - duration_seconds) | abs > 300 %}
+                                  {% set end = as_timestamp(now()) + start_in + real %}
+                                  {% set finish = end | timestamp_custom('%H:%M') %}
+                                  {% set limit = pinned_end if pinned_end > 0 else as_timestamp(deadline) %}
+                                  {% set head = t.finish_later.format(
+                                         finish=finish, start=(as_timestamp(now()) + start_in) | timestamp_custom('%H:%M'))
+                                       if start_in > 0 else t.finish_now.format(finish=finish) %}
+                                  {% set duration = '%d:%02d' | format(real // 3600, (real % 3600) // 60) %}
+                                  {% set late = t.late.format(deadline=limit | timestamp_custom('%H:%M'))
+                                       if end > limit + 300 else '' %}
+                                  {{ [head, t.actual.format(duration=duration), late] | select | join(' ') }}
+                                {% else %}
+                                  {{ plan_text }}
+                                {% endif %}
                               actions: []
                               level: time-sensitive
                           - *send

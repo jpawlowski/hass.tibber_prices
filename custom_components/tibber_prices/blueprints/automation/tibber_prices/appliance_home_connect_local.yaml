@@ -350,10 +350,23 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ m | length == 7 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 8 and 0 < m[6] | float(0) <= now().timestamp() }}
   - trigger: homeassistant
     id: due
     event: start
+  # A template that is already true when the automation is switched on does not fire,
+  # so an overdue reminder and a program that ended unseen are looked for again.
+  - trigger: template
+    id: due
+    value_template: >-
+      {% set m = states(memory_helper).split(';') if memory_helper else [] %}
+      {{ now().minute % 5 == 0 and m | length == 8
+         and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
+  - trigger: template
+    id: missed
+    value_template: >-
+      {% set m = states(memory_helper).split(';') if memory_helper else [] %}
+      {{ now().minute % 5 == 0 and m | length == 8 and m[7] | float(0) == 1 }}
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
@@ -652,11 +665,11 @@ actions:
       tag: "tibber_prices_{{ appliance_device }}"
       appliance_name: "{{ appliance_label or texts[language][appliance_type] }}"
   # The memory helper holds: pinned end; shown end; kWh; cost; comparison price;
-  # finished since; next due time.
+  # finished since; next due time; 1 while a sent program has not been reported.
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ m | map('float', 0) | list if m | length == 7 else [0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 8 else [0, 0, 0, 0, 0, 0, 0, 0] }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"
@@ -665,6 +678,7 @@ actions:
       m_base: "{{ memory[4] }}"
       m_finished: "{{ memory[5] }}"
       m_due: "{{ memory[6] }}"
+      m_sent: "{{ memory[7] }}"
 
   - choose:
       - alias: Count consumption and cost
@@ -703,13 +717,22 @@ actions:
                   entity_id: !input memory_helper
                 data:
                   value: >-
-                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due]
+                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent]
                        | map('float') | map('round', 4) | join(';') }}
 
       - alias: Program finished
         conditions:
           - condition: trigger
-            id: finished
+            id:
+              - finished
+              - missed
+          - condition: template
+            value_template: >-
+              {% if trigger.id == 'missed' %}
+                {{ m_sent == 1 and (states(operation_state_sensor).split('.') | last | lower) == 'finished' }}
+              {% else %}
+                {{ true }}
+              {% endif %}
         sequence:
           - variables:
               cost_text: >-
@@ -784,6 +807,7 @@ actions:
               m_kwh: 0
               m_cost: 0
               m_base: 0
+              m_sent: 0
               m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
               m_due: >-
                 {{ as_timestamp(now()) + (3600 if appliance_type == 'dryer' else 1800) if waiting else 0 }}
@@ -1039,6 +1063,7 @@ actions:
                       m_base: "{{ now_price }}"
                       m_finished: 0
                       m_due: 0
+                      m_sent: 1
                   - *remember
                   # Home Connect Local lets a timeout or a lost connection through, which
                   # continue_on_error does not catch. The report must not depend on the call.

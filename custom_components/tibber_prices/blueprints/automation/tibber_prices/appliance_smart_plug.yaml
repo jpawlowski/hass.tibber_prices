@@ -311,6 +311,24 @@ triggers:
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
       {{ m | length == 7 and 0 < m[6] | float(0) <= now().timestamp() }}
+  # A template that is already true when the automation is switched on does not fire,
+  # so whatever is overdue is looked for again.
+  - trigger: template
+    id: start
+    value_template: >-
+      {% set m = states(memory_helper).split(';') %}
+      {{ now().minute % 5 == 0 and m | length == 7 and 0 < m[0] | float(0) <= now().timestamp() - 60 }}
+  - trigger: template
+    id: finished
+    value_template: >-
+      {% set m = states(memory_helper).split(';') %}
+      {{ now().minute % 5 == 0 and m | length == 7 and m[0] | float(0) == 0 and m[1] | float(0) > 0
+         and m[1] | float(0) + (10800 if power_sensor else 0) <= now().timestamp() - 60 }}
+  - trigger: template
+    id: due
+    value_template: >-
+      {% set m = states(memory_helper).split(';') %}
+      {{ now().minute % 5 == 0 and m | length == 7 and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   # A template trigger that is already true at startup does not fire.
   - trigger: homeassistant
     id: restart

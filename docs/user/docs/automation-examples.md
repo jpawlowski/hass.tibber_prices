@@ -121,8 +121,9 @@ These blueprints need no planning time: you select the program, close the door a
 - A dishwasher gets a delayed start, a washer or dryer a finish time. If your appliance rejects the program, set **Delay type** yourself.
 - **Program duration** depends on the integration:
     - Local and Direct: **Remaining Program Time** on a dishwasher, **Estimated total program time** on a washer or dryer. The remaining time of a washer or dryer stays at 0 until the program runs.
-    - Home Connect Alt: **Estimated Total Program Time**.
+    - Home Connect Alt: **Estimated Total Program Time**, on a dishwasher **Remaining Program Time**.
     - Home Connect: the **Finish in relative** number of a washing machine. A dishwasher reports no duration, so enter it under **Program duration** in **Schedule**.
+- With Home Connect and Home Connect Alt, select the sensor under **Time the program takes, once started** (**Program finish time** or **Remaining Program Time**). If the program takes longer or shorter than assumed, the message names the real end and tells you when that is after your deadline. With a **Memory** helper, the duration is used the next time. A dishwasher on Home Connect may report this only once it runs; then nothing changes.
 - Home Connect Local and Direct disable the **Remote start allowed** entity by default. Enable it on the device page before you create the automation.
 - Home Connect Alt must use the translation mode **local**, the default.
 - With **Anti-crease setting** (Local, Direct and Alt), the notifications of a dryer tell you how long that phase still runs.

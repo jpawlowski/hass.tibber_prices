@@ -161,6 +161,42 @@ ALT_INPUTS: dict[str, object] = {
 }
 
 
+async def test_home_connect_alt_dishwasher_needs_no_duration_sensor(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Without a duration sensor the fallback applies, so the input is optional."""
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "on")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, f"{ALT}Ready")
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {key: value for key, value in ALT_INPUTS.items() if key != "runtime_sensor"}
+    home = await _setup(hass, tmp_path, freezer, "home_connect_alt", inputs)
+
+    await home.set(REMOTE, "on")
+
+    assert home.searches[-1]["duration"] == "02:00:00"
+    assert home.title == "🍽️ Dishwasher: Preview"
+
+
+async def test_home_connect_alt_reads_a_finish_time_as_the_duration(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The dishwasher reports when it would be done if started at the time of the report."""
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "on")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, f"{ALT}Ready")
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    home = await _setup(hass, tmp_path, freezer, "home_connect_alt", ALT_INPUTS)
+    hass.states.async_set(RUNTIME, (dt_util.utcnow() + timedelta(hours=3, minutes=35)).isoformat())
+    await home.wait(1800)
+
+    await home.set(REMOTE, "on")
+
+    assert home.searches[-1]["duration"] == "03:45:00"
+
+
 async def test_home_connect_alt_sends_program_and_delay(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -197,6 +233,48 @@ async def test_home_connect_alt_sends_program_and_delay(
     await home.set(OPERATION, f"{ALT}Finished")
 
     assert home.title == "🍽️ Dishwasher: Finished"
+
+
+async def test_home_connect_alt_dishwasher_learns_the_duration_after_the_start(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The message names the real end and the passed deadline; the next plan uses the duration."""
+    finish = "sensor.dishwasher_remaining_time"
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "on")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, f"{ALT}Ready")
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {key: value for key, value in ALT_INPUTS.items() if key != "runtime_sensor"}
+    home = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        "home_connect_alt",
+        {**inputs, "finish_sensor": finish, "must_finish_by": "05:00:00", "memory_helper": "input_text.memory"},
+    )
+
+    async def start_program(call: ServiceCall) -> None:
+        home.starts.append(dict(call.data))
+        hass.states.async_set(finish, (dt_util.utcnow() + timedelta(hours=3, minutes=35)).isoformat())
+        hass.states.async_set(OPERATION, f"{ALT}DelayedStart")
+
+    hass.services.async_register("home_connect_alt", "start_program", start_program)
+
+    await home.set(REMOTE, "on")
+    await home.set(DOOR, "off")
+    await home.wait(4)
+
+    assert "takes 3:35 h." in home.message
+    assert "Finished around 06:05, starts about 02:30." in home.message
+    assert "after your deadline at 05:00" in home.message
+
+    await home.set(REMOTE, "off")
+    await home.set(DOOR, "on")
+    await home.set(OPERATION, f"{ALT}Ready")
+    await home.set(REMOTE, "on")
+
+    assert home.searches[-1]["duration"] == "03:45:00"
 
 
 @pytest.mark.parametrize(
@@ -336,13 +414,36 @@ async def test_smart_plug_without_a_window_switches_on_right_away(
     assert home.title == "Washing machine finished"
 
 
+async def test_smart_plug_switches_on_late_after_the_automation_was_off(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A planned start that fell due while nothing listened is caught up with."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer)
+
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+    await home.wait(5 * 3600)
+    await hass.services.async_call("automation", "turn_on", {"entity_id": "all"}, blocking=True)
+    assert not switched
+
+    for _ in range(6):
+        await home.wait(60)
+
+    assert len(switched) == 1
+
+
 async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None:
     """One wording for all integrations; only the smart plug has two texts of its own."""
     texts = {name: load_yaml_dict(str(BLUEPRINTS / f"appliance_{name}.yaml"))["variables"]["texts"] for name in FAMILY}
     local = texts["home_connect_local"]
 
     for name, blueprint in texts.items():
-        extra = {"plug_check", "emptied_button"} if name == "smart_plug" else set()
+        extra = {
+            "smart_plug": {"plug_check", "emptied_button"},
+            # These learn the duration after the start.
+            "home_connect": {"actual", "late"},
+            "home_connect_alt": {"actual", "late"},
+        }.get(name, set())
         assert set(blueprint) == set(local), name
         for language, strings in blueprint.items():
             assert set(strings) == set(local[language]) | extra, (name, language)
