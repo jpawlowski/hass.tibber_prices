@@ -5658,7 +5658,7 @@
     },
     "get_apexcharts_yaml": {
       "name": "Hämta ApexCharts Card YAML",
-      "description": "ApexCharts Card underhålls inte längre. För nya instrumentpaneler, använd integrationens eget diagramkort (`get_dashboard_yaml` bygger en vy med det); denna åtgärd finns kvar för befintliga ApexCharts-uppsättningar. ⚠️ VIKTIGT: Denna service genererar en GRUNDLÄGGANDE EXEMPELKONFIGURATION för ApexCharts Card som en startpunkt. Det är INTE en komplett lösning för alla ApexCharts-funktioner. Denna integration är primärt en DATALEVERANTÖR. Den genererade YAML:en demonstrerar hur man använder `get_chartdata`-servicen för att hämta prisdata. På grund av den segmenterade naturen hos vår data (olika tidsperioder per serie) och användningen av Home Assistants service-API istället för entitetsattribut är många avancerade ApexCharts-funktioner (som in_header, vissa transformationer) inte kompatibla eller kräver manuell anpassning. Du är välkommen att anpassa den genererade YAML:en för dina specifika behov, men förstå att omfattande ApexCharts-konfigurationsstöd ligger utanför denna integrations omfång. Community-bidrag med förbättrade konfigurationer uppskattas alltid - om du hittar en bättre konfiguration som fungerar, dela den så att alla kan dra nytta av den! För direkt dataåtkomst för att bygga dina egna diagram, använd `get_chartdata`-servicen istället.",
+      "description": "Kräver ApexCharts Card 3.0.0 eller senare. För nya instrumentpaneler rekommenderar vi integrationens eget diagramkort (`get_dashboard_yaml` bygger en vy med det). ⚠️ VIKTIGT: Denna service genererar en GRUNDLÄGGANDE EXEMPELKONFIGURATION för ApexCharts Card som en startpunkt. Det är INTE en komplett lösning för alla ApexCharts-funktioner. Denna integration är primärt en DATALEVERANTÖR. Den genererade YAML:en demonstrerar hur man använder `get_chartdata`-servicen för att hämta prisdata. På grund av den segmenterade naturen hos vår data (olika tidsperioder per serie) och användningen av Home Assistants service-API istället för entitetsattribut är många avancerade ApexCharts-funktioner (som in_header, vissa transformationer) inte kompatibla eller kräver manuell anpassning. Du är välkommen att anpassa den genererade YAML:en för dina specifika behov, men förstå att omfattande ApexCharts-konfigurationsstöd ligger utanför denna integrations omfång. Community-bidrag med förbättrade konfigurationer uppskattas alltid - om du hittar en bättre konfiguration som fungerar, dela den så att alla kan dra nytta av den! För direkt dataåtkomst för att bygga dina egna diagram, använd `get_chartdata`-servicen istället.",
       "fields": {
         "entry_id": {
           "name": "Entry-ID",
@@ -5720,7 +5720,7 @@
         },
         "chart_card": {
           "name": "Diagramkort",
-          "description": "Vad som ritar diagrammen: integrationens eget diagramkort (standard: inget att installera, en markör över kurvan visar varje pris) eller ApexCharts-diagram i flikar (ApexCharts Card, Config Template Card och TabDeck Card från Marketplace). ApexCharts Card underhålls inte längre, så välj det bara för befintliga uppsättningar."
+          "description": "Vad som ritar diagrammen: integrationens eget diagramkort (standard: inget att installera, en markör över kurvan visar varje pris) eller ApexCharts-diagram i flikar (ApexCharts Card, Config Template Card och TabDeck Card från Marketplace). ApexCharts kräver ApexCharts Card 3.0.0 eller senare."
         },
         "language": {
           "name": "Språk",

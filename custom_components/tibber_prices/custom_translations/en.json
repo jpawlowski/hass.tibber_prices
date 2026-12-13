@@ -12,7 +12,7 @@
       },
       "missing_cards": {
         "title": "Tibber Prices: ApexCharts YAML Cannot Be Used",
-        "message": "You just generated an ApexCharts card configuration via Developer Tools, but the generated YAML **will not work** because required custom cards are missing.\n\n**Missing cards:**\n{cards}\n\nApexCharts Card is no longer maintained. If you don't use it yet, use the integration's own chart card instead: it needs nothing to install.\n\n**To use the generated YAML:**\n1. Click the links above to install the missing cards from the Marketplace\n2. Restart Home Assistant (sometimes needed)\n3. **Generate the YAML again** via Developer Tools\n4. Add the YAML to your dashboard\n\n⚠️ The current YAML code will not work until all cards are installed!"
+        "message": "You just generated an ApexCharts card configuration via Developer Tools, but the generated YAML **will not work** because required custom cards are missing.\n\n**Missing cards:**\n{cards}\n\nInstall ApexCharts Card 3.0.0 or later. If you don't use it yet, the integration's own chart card is an alternative that needs nothing to install.\n\n**To use the generated YAML:**\n1. Click the links above to install the missing cards from the Marketplace\n2. Restart Home Assistant (sometimes needed)\n3. **Generate the YAML again** via Developer Tools\n4. Add the YAML to your dashboard\n\n⚠️ The current YAML code will not work until all cards are installed!"
       }
     }
   },

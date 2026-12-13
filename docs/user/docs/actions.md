@@ -60,7 +60,7 @@ Find the cheapest (or most expensive) time windows for your appliances. Ideal fo
 
 ### Chart & Visualization Actions
 
-Generate chart-ready data for your dashboards, and ApexCharts configurations for existing ApexCharts setups.
+Generate chart-ready data for your dashboards, and example configurations for ApexCharts Card.
 
 | Action | Description |
 |--------|-------------|
