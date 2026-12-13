@@ -23,7 +23,7 @@ The production shown is the forecast's own, so the two curves lie on each other:
 card's look, not of real data.
 
 Usage: ./script/docs/demo/setup-solar.py [--backfill] [--dry-run] [--url http://localhost:8123]
-Token: config/.ha_token or HA_TOKEN (as for render-dashboard.py).
+Token: HA_TOKEN, else the dev token script/ha uses (as for render-dashboard.py).
 """
 
 import argparse
@@ -31,7 +31,6 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 import itertools
 import math
-import os
 from pathlib import Path
 import sys
 from typing import Any
@@ -39,6 +38,10 @@ from typing import Any
 import aiohttp
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "script" / ".lib"))
+
+from ha_cli.client import HaError, default_url, read_token  # noqa: E402 - Needs script/.lib on sys.path first.
+
 # Tibber's demo home is in Stockholm
 LATITUDE, LONGITUDE = 59.3293, 18.0686
 # Forecast.Solar's defaults
@@ -93,7 +96,7 @@ async def authenticate(session: aiohttp.ClientSession, url: str, token: str) -> 
     await ws.receive_json()  # auth_required
     await ws.send_json({"type": "auth", "access_token": token})
     if (await ws.receive_json()).get("type") != "auth_ok":
-        sys.exit("Authentication failed, check config/.ha_token or HA_TOKEN")
+        sys.exit("Authentication failed, check HA_TOKEN")
     return HomeAssistant(session, ws, url)
 
 
@@ -356,13 +359,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--backfill", action="store_true", help="import today's finished hours as statistics")
     parser.add_argument("--dry-run", action="store_true", help="say what would be done, change nothing")
-    parser.add_argument("--url", default=os.environ.get("HA_URL", "http://localhost:8123"))
+    parser.add_argument("--url", default=default_url())
     args = parser.parse_args()
 
-    token_file = ROOT / "config" / ".ha_token"
-    token = os.environ.get("HA_TOKEN") or (token_file.read_text().strip() if token_file.exists() else "")
-    if not token:
-        sys.exit("No access token: store one in config/.ha_token or export HA_TOKEN")
+    try:
+        token = read_token(args.url)
+    except HaError as err:
+        sys.exit(str(err))
     asyncio.run(setup(args.url.rstrip("/"), token, do_backfill=args.backfill, dry_run=args.dry_run))
 
 

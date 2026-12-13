@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Take documentation screenshots of the demo dashboard (Light + Dark).
 
-Needs Playwright (not a project dependency):
-    uv venv /tmp/pw && uv pip install --python /tmp/pw/bin/python playwright
+Needs Playwright and aiohttp (not project dependencies):
+    uv venv /tmp/pw && uv pip install --python /tmp/pw/bin/python playwright aiohttp
     /tmp/pw/bin/python -m playwright install chromium
 
-Token: HA_TOKEN env var or config/.ha_token (git-ignored). Usage:
+Token: HA_TOKEN, else the dev token script/ha uses (an instance on this machine only). Usage:
     /tmp/pw/bin/python script/docs/demo/screenshots.py OUT_DIR [shot_name ...]
 """
 
 import json
-import os
 from pathlib import Path
 import re
 import sys
@@ -19,7 +18,11 @@ from typing import Any, NamedTuple
 from playwright.sync_api import Page, WebSocketRoute, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
-BASE = os.environ.get("HA_URL", "http://localhost:8123")
+sys.path.insert(0, str(ROOT / "script" / ".lib"))
+
+from ha_cli.client import HaError, default_url, read_token  # noqa: E402 - Needs script/.lib on sys.path first.
+
+BASE = default_url().rstrip("/")
 DASHBOARD = "tibber-demo"
 CARDS = "tibber-cards"  # The integration's own cards (cards.yaml), for the Dashboard Cards page
 APEX = "tibber-demo-apex"  # The demo with ApexCharts for the charts (chart_card: apexcharts)
@@ -47,6 +50,8 @@ SHOTS: dict[str, Shot] = {
     "chart-today": Shot("tibber-prices", 1400, "chart", (0, "Today"), dashboard=APEX),
     "chart-tomorrow": Shot("tibber-prices", 1400, "chart", (0, "Tomorrow"), dashboard=APEX),
     "chart-two-days": Shot("tibber-prices", 1400, "chart", (0, "2 days"), dashboard=APEX),
+    "chart-rating-level": Shot("rating-level", 1400, "element", dashboard=APEX, selector="apexcharts-card"),
+    "chart-switchable": Shot("switchable", 1400, "element", dashboard=APEX, selector="apexcharts-card"),
     # The compact view for the main dashboard
     "compact": Shot("tibber-prices-compact", 1000, "content"),
     # Dashboard Cards page
@@ -86,8 +91,11 @@ SHOTS: dict[str, Shot] = {
 
 
 def token() -> str:
-    """Return the HA access token from HA_TOKEN or config/.ha_token."""
-    return os.environ.get("HA_TOKEN") or (ROOT / "config" / ".ha_token").read_text().strip()
+    """Return the access token: HA_TOKEN, else the dev token of the instance on this machine."""
+    try:
+        return read_token(BASE)
+    except HaError as err:
+        sys.exit(str(err))
 
 
 def english(page: Page) -> None:

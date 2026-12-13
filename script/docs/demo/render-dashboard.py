@@ -7,12 +7,13 @@ one view each (cards.yaml next to this script), for the Dashboard Cards page. Bo
 UI dashboards (stored in .storage), created on the first run.
 
 Usage: ./script/docs/demo/render-dashboard.py [--entry-title "Winterfell Castle 1"] [--lang de] [--url http://localhost:8123]
+
+Token: HA_TOKEN, else the dev token script/ha uses (an instance on this machine only).
 """
 
 import argparse
 import asyncio
 import itertools
-import os
 from pathlib import Path
 import sys
 from typing import Any
@@ -21,12 +22,26 @@ import aiohttp
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "script" / ".lib"))
+
+from ha_cli.client import HaError, default_url, read_token  # noqa: E402 - Needs script/.lib on sys.path first.
+
 DASHBOARD = {"url_path": "tibber-demo", "title": "Tibber Demo", "icon": "mdi:flash", "show_in_sidebar": True}
 APEX_DASHBOARD = {
     "url_path": "tibber-demo-apex",
     "title": "Tibber Demo (ApexCharts)",
     "icon": "mdi:chart-bell-curve",
     "show_in_sidebar": False,
+}
+# View path -> get_apexcharts_yaml data, one card each in tibber-demo-apex
+APEX_EXAMPLES = {
+    "rating-level": {"day": "rolling_window", "level_type": "rating_level", "highlight_best_price": True},
+    "switchable": {
+        "day": "switchable",
+        "level_type": "level",
+        "highlight_best_price": True,
+        "highlight_peak_price": True,
+    },
 }
 CARDS_DASHBOARD = {"url_path": "tibber-cards", "title": "Tibber Cards", "icon": "mdi:cards", "show_in_sidebar": True}
 CARDS_TEMPLATE = Path(__file__).resolve().parent / "cards.yaml"
@@ -54,7 +69,7 @@ async def authenticate(ws: aiohttp.ClientWebSocketResponse, token: str) -> HomeA
     await ws.receive_json()  # auth_required
     await ws.send_json({"type": "auth", "access_token": token})
     if (await ws.receive_json()).get("type") != "auth_ok":
-        sys.exit("Authentication failed, check config/.ha_token or HA_TOKEN")
+        sys.exit("Authentication failed, check HA_TOKEN")
     return HomeAssistant(ws)
 
 
@@ -92,7 +107,28 @@ async def render(url: str, token: str, entry_title: str, language: str | None) -
             },
             return_response=True,
         )
-        await save(ha, APEX_DASHBOARD, result["response"]["views"])
+        # Single cards from get_apexcharts_yaml, for the chart examples the dashboard doesn't show
+        examples = []
+        for path, service_data in APEX_EXAMPLES.items():
+            card = await ha.command(
+                "call_service",
+                domain="tibber_prices",
+                service="get_apexcharts_yaml",
+                service_data={"entry_id": entry_id, **service_data, **({"language": language} if language else {})},
+                return_response=True,
+            )
+            examples.append(
+                {
+                    "title": path,
+                    "path": path,
+                    "type": "sections",
+                    "max_columns": 1,
+                    "sections": [
+                        {"type": "grid", "cards": [{**card["response"], "grid_options": {"columns": "full"}}]}
+                    ],
+                }
+            )
+        await save(ha, APEX_DASHBOARD, [*result["response"]["views"], *examples])
         # The home's own entities (not a time-travel view's), by translation key
         registry = await ha.command("config/entity_registry/list")
         home = {
@@ -137,13 +173,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--entry-title", default="Winterfell Castle 1")
     parser.add_argument("--lang", help="Language of the labels (default: the system language of HA)")
-    parser.add_argument("--url", default=os.environ.get("HA_URL", "http://localhost:8123"))
+    parser.add_argument("--url", default=default_url())
     args = parser.parse_args()
 
-    token_file = ROOT / "config" / ".ha_token"
-    token = os.environ.get("HA_TOKEN") or (token_file.read_text().strip() if token_file.exists() else "")
-    if not token:
-        sys.exit("No access token: store one in config/.ha_token or export HA_TOKEN")
+    try:
+        token = read_token(args.url)
+    except HaError as err:
+        sys.exit(str(err))
     asyncio.run(render(args.url.rstrip("/"), token, args.entry_title, args.lang))
 
 
