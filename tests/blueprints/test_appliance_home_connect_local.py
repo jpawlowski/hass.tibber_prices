@@ -50,6 +50,7 @@ class Appliance:
         self.messages: list[ServiceCall] = []
         self.window_in: timedelta | None = timedelta(hours=4, minutes=30)
         self.reacts = True
+        self.state_after_start = "delayedstart"
         self.price_error = False
         self.device_id = ""
 
@@ -118,7 +119,7 @@ async def _setup(
     async def start_program(call: ServiceCall) -> None:
         appliance.starts.append(dict(call.data))
         if appliance.reacts:
-            hass.states.async_set(OPERATION, "delayedstart")
+            hass.states.async_set(OPERATION, appliance.state_after_start)
 
     hass.services.async_register(
         "tibber_prices", "find_cheapest_block", find_cheapest_block, supports_response=SupportsResponse.OPTIONAL
@@ -225,12 +226,14 @@ async def test_reconnect_does_not_start(hass: HomeAssistant, tmp_path: Path, fre
     assert appliance.starts == []
 
 
-async def test_appliance_that_does_not_react_is_reported(
-    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+@pytest.mark.parametrize("state_after_start", [None, "unavailable"])
+async def test_appliance_that_does_not_confirm_is_reported(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, state_after_start: str | None
 ) -> None:
     """A start command without effect ends in a warning, not in a success message."""
     appliance = await _setup(hass, tmp_path, freezer)
-    appliance.reacts = False
+    appliance.reacts = state_after_start is not None
+    appliance.state_after_start = state_after_start
     await appliance.set(REMOTE, "on")
     hass.states.async_set(DOOR, "off")
     # async_block_till_done() would wait for the script, which waits for the clock.

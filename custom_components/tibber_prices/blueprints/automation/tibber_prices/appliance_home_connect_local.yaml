@@ -119,7 +119,8 @@ blueprint:
           name: Delay after enabling Remote Start
           description: >
             If the door is already closed when you enable Remote Start, wait this
-            long before sending the program.
+            long before sending the program. This is also the time you have for
+            the preview buttons then.
           default: 30
           selector:
             number:
@@ -146,7 +147,9 @@ blueprint:
         energy_kwh:
           name: Energy per run
           description: >
-            Adds the savings in your currency to the preview. 0 = unknown.
+            Adds the savings in your currency to the preview. 0 = unknown. Needs
+            a Tibber Prices release newer than 1.0.0; with an older one, keep 0,
+            otherwise nothing starts.
           default: 0
           selector:
             number:
@@ -170,7 +173,8 @@ blueprint:
         notify_service:
           name: Notify actions
           description: >
-            Comma-separated, for example `notify.mobile_app_yourphone`.
+            Comma-separated mobile app actions, for example
+            `notify.mobile_app_yourphone`.
             Ignored when a script is set.
           default: ""
           selector:
@@ -444,7 +448,9 @@ actions:
                 {% set data = dict(data, **{delay_mode: {'seconds': delay}}) %}
               {% endif %}
               {{ data }}
-          - wait_template: "{{ not is_state(operation_state_sensor, 'ready') }}"
+          # A lost connection is not a confirmation.
+          - wait_template: >-
+              {{ states(operation_state_sensor) not in ['ready', 'unavailable', 'unknown'] }}
             timeout:
               seconds: 20
           - variables:
@@ -460,7 +466,7 @@ actions:
           - *send
           - if:
               - condition: template
-                value_template: "{{ has_helper }}"
+                value_template: "{{ has_helper and event_type == 'planned' }}"
             then:
               - *unset_helper
 
