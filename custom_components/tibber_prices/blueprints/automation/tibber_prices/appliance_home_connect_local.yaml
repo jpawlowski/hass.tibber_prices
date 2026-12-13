@@ -118,8 +118,8 @@ blueprint:
           default: "07:00:00"
           selector:
             time:
-        must_finish_by_entity:
-          name: Must finish by, from an entity (optional)
+        must_finish_by_override:
+          name: "Override: Must finish by"
           description: >
             A time or date and time helper you can change on a dashboard. Its
             time of day replaces **Must finish by**.
@@ -141,8 +141,8 @@ blueprint:
               step: 5
               unit_of_measurement: min
               mode: box
-        fallback_entity:
-          name: Fallback duration, from an entity (optional)
+        duration_override:
+          name: "Override: Fallback duration"
           description: >
             A number helper with minutes. It replaces **Fallback duration** and
             likewise counts only if the appliance reports no program time.
@@ -298,9 +298,9 @@ variables:
   operation_state_sensor: !input operation_state_sensor
   runtime_sensor: !input runtime_sensor
   must_finish_by: !input must_finish_by
-  must_finish_by_entity: !input must_finish_by_entity
+  must_finish_by_override: !input must_finish_by_override
   fallback_minutes: !input fallback_minutes
-  fallback_entity: !input fallback_entity
+  duration_override: !input duration_override
   start_grace_seconds: !input start_grace_seconds
   override_helper: !input override_helper
   energy_kwh: !input energy_kwh
@@ -345,8 +345,8 @@ actions:
         {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
              state_attr(runtime_sensor, 'unit_of_measurement'), 0) %}
         {% set seconds = (states(runtime_sensor) | float(0) * factor) | int %}
-        {% set minutes = states(fallback_entity) | float(0)
-             if fallback_entity and has_value(fallback_entity) else 0 %}
+        {% set minutes = states(duration_override) | float(0)
+             if duration_override and has_value(duration_override) else 0 %}
         {{ seconds if seconds > 0 else (minutes or fallback_minutes) | int * 60 }}
       block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
       # A helper value older than 12 hours is a leftover, not a wish.
@@ -356,8 +356,8 @@ actions:
              else 0 %}
         {{ value if value > as_timestamp(now()) - 43200 else 0 }}
       deadline: >-
-        {% set at = today_at(states(must_finish_by_entity)[-8:]
-             if must_finish_by_entity and has_value(must_finish_by_entity)
+        {% set at = today_at(states(must_finish_by_override)[-8:]
+             if must_finish_by_override and has_value(must_finish_by_override)
              else must_finish_by) %}
         {{ (at if at > now() else at + timedelta(days=1)).isoformat() }}
       query: >-

@@ -388,8 +388,8 @@ async def test_entities_replace_the_fixed_deadline_and_duration(
         hass,
         tmp_path,
         freezer,
-        must_finish_by_entity="input_datetime.finish_by",
-        fallback_entity="input_number.fallback",
+        must_finish_by_override="input_datetime.finish_by",
+        duration_override="input_number.fallback",
     )
     await appliance.set(RUNTIME, "unknown")
 
