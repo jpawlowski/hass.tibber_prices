@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Appliance (Smart Plug)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v0.1.0 · experimental
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0 · experimental
 
     Switches on the plug of a dishwasher, washing machine or dryer so that it
     runs in the cheapest window before your deadline. Your appliance must start

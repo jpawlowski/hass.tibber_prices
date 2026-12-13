@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Appliance (Home Connect Alt)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v0.1.0 · experimental
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0 · experimental
 
     Starts a dishwasher, washing machine or dryer so that it runs in the
     cheapest window before your deadline. For the
