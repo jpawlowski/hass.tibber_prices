@@ -160,6 +160,21 @@ blueprint:
                 domain:
                   - input_datetime
                   - time
+        min_savings:
+          name: Minimum savings for waiting
+          description: >
+            If starting later saves less than this per kWh compared with starting
+            right away, the program starts right away. 0 always waits for the
+            cheapest window. The value is in your price unit, so set it higher
+            for øre.
+          default: 2
+          selector:
+            number:
+              min: 0
+              max: 100
+              step: 0.1
+              unit_of_measurement: ct/kWh
+              mode: box
         fallback_minutes:
           name: Program duration
           description: >
@@ -423,6 +438,7 @@ variables:
   anticrease_entity: ''
   must_finish_by: !input must_finish_by
   must_finish_by_override: !input must_finish_by_override
+  min_savings: !input min_savings
   fallback_minutes: !input fallback_minutes
   duration_override: !input duration_override
   start_grace_seconds: !input start_grace_seconds
@@ -460,6 +476,7 @@ variables:
       cheaper: "{percent} % günstiger"
       best_now: "Jetzt ist das günstigste Fenster (Ø {price} {unit})."
       too_early: Früher fertig geht nicht.
+      not_worth: "Ø {now_price} {unit} beim Sofortstart. Warten bis {start} Uhr würde nur {saving} {unit} sparen."
       actual: "Laut Gerät dauert das Programm {duration} h."
       late: "Das ist nach deiner Frist um {deadline} Uhr."
       no_window: "Vor der Frist um {deadline} Uhr passt kein Fenster mehr."
@@ -507,6 +524,7 @@ variables:
       cheaper: "{percent} % cheaper"
       best_now: "Now is the cheapest window (average {price} {unit})."
       too_early: It cannot finish earlier.
+      not_worth: "Average {now_price} {unit} when starting now. Waiting until {start} would save only {saving} {unit}."
       actual: "The appliance says the program takes {duration} h."
       late: "That is after your deadline at {deadline}."
       no_window: "No window fits before the deadline at {deadline} anymore."
@@ -554,6 +572,7 @@ variables:
       cheaper: "{percent} % goedkoper"
       best_now: "Nu is het goedkoopste tijdvak (Ø {price} {unit})."
       too_early: Eerder klaar lukt niet.
+      not_worth: "Ø {now_price} {unit} bij direct starten. Wachten tot {start} uur bespaart maar {saving} {unit}."
       actual: "Volgens het apparaat duurt het programma {duration} uur."
       late: "Dat is na je deadline van {deadline}."
       no_window: "Voor de deadline van {deadline} uur past er geen tijdvak meer."
@@ -601,6 +620,7 @@ variables:
       cheaper: "{percent} % billigere"
       best_now: "Nå er det billigste tidsrommet (Ø {price} {unit})."
       too_early: Det kan ikke bli ferdig tidligere.
+      not_worth: "Ø {now_price} {unit} ved start med en gang. Å vente til kl. {start} sparer bare {saving} {unit}."
       actual: "Ifølge apparatet tar programmet {duration} t."
       late: "Det er etter fristen din kl. {deadline}."
       no_window: "Det finnes ikke lenger noe tidsrom før fristen kl. {deadline}."
@@ -648,6 +668,7 @@ variables:
       cheaper: "{percent} % billigare"
       best_now: "Nu är det billigaste fönstret (Ø {price} {unit})."
       too_early: Den kan inte bli klar tidigare.
+      not_worth: "Ø {now_price} {unit} vid start direkt. Att vänta till kl. {start} sparar bara {saving} {unit}."
       actual: "Enligt apparaten tar programmet {duration} h."
       late: "Det är efter din deadline kl. {deadline}."
       no_window: "Inget fönster ryms längre före tidsgränsen kl. {deadline}."
@@ -1027,7 +1048,12 @@ actions:
           - variables:
               reason: >-
                 {% if pinned_end > 0 %}pinned
-                {% elif found %}cheapest
+                {% elif found %}
+                  {% set now_start = prices.price_comparison.start_now %}
+                  {% set wait = as_timestamp(prices.window.start) - as_timestamp(now()) %}
+                  {% set worth = not now_start or wait <= min_delay_seconds
+                       or now_start.price_mean - prices.window.price_mean >= min_savings | float %}
+                  {{ 'cheapest' if worth else 'not_worth' }}
                 {% elif prices is mapping and prices.success %}no_window
                 {% else %}no_data
                 {% endif %}
@@ -1064,6 +1090,12 @@ actions:
                   {% set tail = t.too_early %}
                 {% elif not found %}
                   {% set tail = t.no_prices %}
+                {% elif reason == 'not_worth' %}
+                  {% set saving = now_price - prices.window.price_mean %}
+                  {% set tail = t.not_worth.format(unit=prices.price_unit,
+                       start=as_timestamp(prices.window.start) | timestamp_custom('%H:%M'),
+                       now_price=now_price | round(1) | string | replace('.', t.decimal),
+                       saving=saving | round(1) | string | replace('.', t.decimal)) %}
                 {% elif start_in == 0 %}
                   {% set tail = t.best_now.format(price=price, unit=prices.price_unit) %}
                 {% elif now_price > 0 %}

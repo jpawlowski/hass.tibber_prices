@@ -179,6 +179,32 @@ async def test_home_connect_alt_dishwasher_needs_no_duration_sensor(
     assert home.title == "🍽️ Dishwasher: Preview"
 
 
+@pytest.mark.parametrize(
+    ("min_savings", "expected"),
+    [
+        pytest.param(12, "starts right away", id="not-worth-waiting"),
+        pytest.param(10, "starts about 02:30", id="enough"),
+        pytest.param(0, "starts about 02:30", id="off"),
+    ],
+)
+async def test_waiting_has_to_save_at_least_the_minimum(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, min_savings: int, expected: str
+) -> None:
+    """A cheaper window that saves too little is not waited for."""
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "on")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, f"{ALT}Ready")
+    hass.states.async_set(RUNTIME, "2:25")
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    home = await _setup(hass, tmp_path, freezer, "home_connect_alt", {**ALT_INPUTS, "min_savings": min_savings})
+
+    await home.set(REMOTE, "on")
+
+    assert expected in home.message
+    assert ("would save only 10.0 ct/kWh" in home.message) == (min_savings == 12)
+
+
 async def test_home_connect_alt_reads_a_finish_time_as_the_duration(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -430,6 +456,25 @@ async def test_smart_plug_switches_on_late_after_the_automation_was_off(
         await home.wait(60)
 
     assert len(switched) == 1
+
+
+@pytest.mark.parametrize(
+    ("earliest_start", "switched_on"),
+    [
+        pytest.param("20:00:00", 1, id="earliest-start-passed"),
+        pytest.param("23:00:00", 0, id="earliest-start-ahead"),
+    ],
+)
+async def test_smart_plug_skips_the_wait_only_once_it_may_switch_on(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, earliest_start: str, switched_on: int
+) -> None:
+    """Saving too little switches on right away, but never before the earliest start."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer, min_savings=12, earliest_start=earliest_start)
+
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    await home.wait(1)
+
+    assert len(switched) == switched_on
 
 
 async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None:
