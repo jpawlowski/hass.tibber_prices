@@ -303,7 +303,7 @@ def _build_outlook_attributes(
     known = known_starts(all_prices, time.get_interval_time)
     hour_blocks = build_hour_outlook(all_prices, now, time.get_interval_time)
     attributes["outlook_hours"] = [entry(b) for b in hour_blocks]
-    days = build_day_outlook(all_prices, now, time.get_interval_time, known=known)
+    days = build_day_outlook(all_prices, time.get_home_day_boundaries(0)[0], time.get_interval_time, known=known)
     attributes["outlook_days"] = [day_entry(b) for b in days]
     # The parts of the day cover what the hours do: cards scroll both back as far
     part_blocks = build_day_part_outlook(

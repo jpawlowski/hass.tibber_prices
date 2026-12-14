@@ -160,7 +160,7 @@ def test_intervals_without_a_price_are_not_known(berlin: ZoneInfo) -> None:
         )
     ]
 
-    blocks = build_day_outlook(today + tomorrow, datetime(2026, 10, 16, 13, tzinfo=berlin), _start(berlin))
+    blocks = build_day_outlook(today + tomorrow, datetime(2026, 10, 16, tzinfo=berlin), _start(berlin))
 
     assert [block.start.date().isoformat() for block in blocks] == ["2026-10-16"]
 
@@ -370,13 +370,54 @@ def test_quarter_series_counts_real_time_over_a_clock_change(berlin: ZoneInfo) -
 @pytest.mark.unit
 def test_days_are_today_and_tomorrow_once_complete(berlin: ZoneInfo) -> None:
     """Tomorrow joins only when its prices reach midnight; a clock change day has 23 or 25 hours."""
-    now = datetime(2026, 10, 24, 15, 0, tzinfo=berlin)
+    now = datetime(2026, 10, 24, tzinfo=berlin)
     today_only = _intervals(datetime(2026, 10, 24, 0, tzinfo=berlin), datetime(2026, 10, 24, 23, 45, tzinfo=berlin))
     both = _intervals(datetime(2026, 10, 24, 0, tzinfo=berlin), datetime(2026, 10, 25, 23, 45, tzinfo=berlin))
 
     assert [b.start.day for b in build_day_outlook(today_only, now, _start(berlin))] == [24]
     days = build_day_outlook(both, now, _start(berlin))
     assert [(b.start.day, len(b.intervals)) for b in days] == [(24, 96), (25, 100)]  # 25 October: 25 hours
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("now", "dates"),
+    [
+        # 01:15 in Berlin, tomorrow's prices not out yet: Home Assistant's day runs an hour past them
+        (datetime(2026, 12, 14, 0, 15, tzinfo=UTC), ["2026-12-14"]),
+        # 00:15 in Berlin, still 13 December in Home Assistant: its day and the one after
+        (datetime(2026, 12, 13, 23, 15, tzinfo=UTC), ["2026-12-13", "2026-12-14"]),
+    ],
+)
+def test_days_follow_the_homes_timezone_when_home_assistant_runs_in_another(
+    now: datetime, dates: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Home Assistant on UTC, home in Berlin: the days are Tibber's, whole, and today is there."""
+    from unittest.mock import MagicMock  # noqa: PLC0415
+
+    from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService  # noqa: PLC0415
+    from custom_components.tibber_prices.sensor.attributes.interval import _add_outlook_attributes  # noqa: PLC0415
+    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+    monkeypatch.setattr(dt_util, "DEFAULT_TIME_ZONE", UTC)
+    berlin = ZoneInfo("Europe/Berlin")
+    intervals = [
+        {**interval, "startsAt": interval["startsAt"].isoformat(), "level": "NORMAL"}
+        for interval in _intervals(datetime(2026, 12, 12, tzinfo=berlin), datetime(2026, 12, 14, 23, 45, tzinfo=berlin))
+    ]
+    coordinator = MagicMock(data={"priceInfo": intervals, "referenceTime": now, "currency": "EUR"})
+    attributes: dict[str, Any] = {}
+
+    _add_outlook_attributes(
+        attributes,
+        coordinator,
+        time=TibberPricesTimeService(reference_time=now, home_timezone=berlin),
+        config_entry=MagicMock(options={}),
+    )
+
+    days = attributes["outlook_days"]
+    assert [day["date"] for day in days] == dates
+    assert all(day["start"].endswith("T00:00:00+01:00") for day in days)
 
 
 @pytest.mark.unit
