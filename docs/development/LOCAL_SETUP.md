@@ -16,10 +16,11 @@ script/setup/bootstrap   # mise's tools, a venv with Home Assistant and the test
 script/develop           # Home Assistant at http://localhost:8123, or on the next free port
 ```
 
-`bootstrap` takes several minutes the first time; running it again only updates what changed. The venv lives in
-`.local/ha-venv` in the checkout, linked as `.venv`, and `mise.toml` names it, so every script — and any shell that runs
-`mise env` — gets its Python ahead of mise's own. Activating mise in your shell (`mise activate`) is optional: the
-scripts apply it themselves.
+`bootstrap` takes several minutes the first time; running it again only updates what changed. The environments live in
+`.local/ha-venv-host` in the checkout; `.local/ha-venv` links there and is itself linked as `.venv`, and `mise.toml`
+names it, so every script — and any shell that runs `mise env` — gets its Python ahead of mise's own. Activating mise in
+your shell (`mise activate`) is optional: the scripts apply it themselves. The dev container points `.local/ha-venv` at
+its own volume instead, so opening the checkout there and coming back rebuilds nothing.
 
 `.local/ha-venv` always is the active Home Assistant environment: by default the minimum version from `hacs.json`.
 `script/ha-env` adds and switches to the newest stable or beta release next to it —
