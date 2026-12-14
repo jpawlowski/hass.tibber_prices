@@ -4,6 +4,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from custom_components.tibber_prices.coordinator.time_service import shift_real_time
 from custom_components.tibber_prices.utils.price import calculate_volatility_level
 
 if TYPE_CHECKING:
@@ -69,9 +70,8 @@ def get_prices_for_volatility(
         ]
 
     if volatility_type == "next_24h":
-        # Rolling 24h from now
         now = time.now()
-        end_time = now + timedelta(hours=24)
+        end_time = shift_real_time(now, timedelta(hours=24))
         prices = []
 
         for price_data in all_intervals:
@@ -79,7 +79,7 @@ def get_prices_for_volatility(
             if starts_at is None:
                 continue
 
-            if time.is_in_future(starts_at) and starts_at < end_time and "total" in price_data:
+            if time.is_time_in_period(now, end_time, starts_at) and "total" in price_data:
                 prices.append(float(price_data["total"]))
         return prices
 

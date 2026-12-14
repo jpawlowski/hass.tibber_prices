@@ -57,7 +57,7 @@ def add_next_avg_attributes(
         starts_at = time.get_interval_time(price_data)
         if starts_at is None:
             continue
-        if next_interval_start <= starts_at < window_end:
+        if time.is_time_in_period(next_interval_start, window_end, starts_at):
             intervals_in_window.append(price_data)
 
     # Add timestamp attribute (start of next interval - where calculation begins)

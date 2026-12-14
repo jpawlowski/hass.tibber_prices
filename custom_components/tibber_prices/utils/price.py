@@ -307,8 +307,9 @@ def calculate_trailing_average_for_interval(
     if not all_prices:
         return None
 
-    # Calculate the lookback period: 24 hours before this interval
-    lookback_start = interval_start - timedelta(hours=24)
+    # In UTC: 24 real hours back, and the repeated hour when clocks go back stays apart from the first
+    interval_start_utc = interval_start.astimezone(UTC)
+    lookback_start = interval_start_utc - timedelta(hours=24)
 
     # Collect all prices that fall within the 24-hour lookback window
     matching_prices = []
@@ -318,9 +319,7 @@ def calculate_trailing_average_for_interval(
         if not price_time:
             continue
 
-        # Check if this price falls within our lookback window
-        # Include prices that start >= lookback_start and start < interval_start
-        if lookback_start <= price_time < interval_start:
+        if lookback_start <= price_time.astimezone(UTC) < interval_start_utc:
             total_price = price_data.get("total")
             if total_price is not None:
                 matching_prices.append(float(total_price))
@@ -938,28 +937,21 @@ def enrich_price_info_with_differences(
     if not all_intervals:
         return all_intervals
 
-    # Find the earliest interval timestamp (start of available data)
-    earliest_start: datetime | None = None
-    for interval in all_intervals:
-        starts_at = interval.get("startsAt")
-        if starts_at and (earliest_start is None or starts_at < earliest_start):
-            earliest_start = starts_at
-
-    if earliest_start is None:
-        # No valid intervals - return as-is
+    # Chronological order for the hysteresis, each interval after the previous one's rating_level.
+    # In UTC, so the repeated hour when clocks go back sorts after the first one.
+    intervals_with_time: list[tuple[dict[str, Any], datetime]] = sorted(
+        (
+            (interval, starts_at.astimezone(UTC))
+            for interval in all_intervals
+            if (starts_at := interval.get("startsAt")) is not None
+        ),
+        key=lambda x: x[1],
+    )
+    if not intervals_with_time:
         return all_intervals
 
-    # Calculate the 24-hour boundary from earliest data
-    # Only intervals starting at or after this boundary have full 24h lookback
-    enrichment_boundary = earliest_start + timedelta(hours=24)
-
-    # CRITICAL: Sort intervals by time for proper hysteresis application
-    # We need to process intervals in chronological order so each interval
-    # can use the previous interval's rating_level for hysteresis
-    intervals_with_time: list[tuple[dict[str, Any], datetime]] = [
-        (interval, starts_at) for interval in all_intervals if (starts_at := interval.get("startsAt")) is not None
-    ]
-    intervals_with_time.sort(key=lambda x: x[1])
+    # Only intervals starting 24 real hours after the earliest one have a full lookback
+    enrichment_boundary = intervals_with_time[0][1] + timedelta(hours=24)
 
     # Process intervals in chronological order (modifies in-place)
     # CRITICAL: Only enrich intervals that start >= 24h after earliest data

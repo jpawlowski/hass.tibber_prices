@@ -61,10 +61,20 @@ if TYPE_CHECKING:
 # All business logic MUST use TimeService instead.
 # =============================================================================
 
+
+def shift_real_time(moment: datetime, delta: timedelta) -> datetime:
+    """
+    Return `moment` moved by `delta` of real time, in the timezone of `moment`.
+
+    Stepped in UTC: within one zone Python adds by wall clock, so a quarter hour after the
+    first 02:45 on the night the clocks go back would be 03:00, an hour too late.
+    """
+    return (dt_util.as_utc(moment) + delta).astimezone(moment.tzinfo)
+
+
 # Constants (private - use TimeService methods instead)
 _DEFAULT_INTERVAL_MINUTES = 15  # Tibber uses 15-minute intervals
 _INTERVALS_PER_HOUR = 60 // _DEFAULT_INTERVAL_MINUTES  # 4
-_INTERVALS_PER_DAY = 24 * _INTERVALS_PER_HOUR  # 96
 
 # Rounding tolerance for boundary detection (±2 seconds)
 # This handles Home Assistant's scheduling jitter for Timer #2 (entity updates)
@@ -431,9 +441,8 @@ class TibberPricesTimeService:
             is_time_within_horizon(event_time, hours=24)
 
         """
-        now = self.now()
-        horizon = now + timedelta(hours=hours)
-        return now < target_time <= horizon
+        now = self.now().astimezone(UTC)
+        return now < target_time.astimezone(UTC) <= now + timedelta(hours=hours)
 
     def hours_since(self, past_time: datetime) -> float:
         """
@@ -446,7 +455,7 @@ class TibberPricesTimeService:
             Hours (can be negative if in future, decimal for partial hours)
 
         """
-        delta = self.now() - past_time
+        delta = self.now().astimezone(UTC) - past_time.astimezone(UTC)
         return delta.total_seconds() / 3600
 
     def minutes_until(self, future_time: datetime) -> float:
@@ -460,7 +469,7 @@ class TibberPricesTimeService:
             Minutes (can be negative if in past, decimal for partial minutes)
 
         """
-        delta = future_time - self.now()
+        delta = future_time.astimezone(UTC) - self.now().astimezone(UTC)
         return delta.total_seconds() / 60
 
     def minutes_until_rounded(self, future_time: datetime | str) -> int:
@@ -490,7 +499,7 @@ class TibberPricesTimeService:
                 return 0
             future_time = parsed
 
-        delta = future_time - self.now()
+        delta = future_time.astimezone(UTC) - self.now().astimezone(UTC)
         seconds = delta.total_seconds()
 
         # Standard rounding: 0.5 rounds up (matches HA frontend behavior)
@@ -518,7 +527,7 @@ class TibberPricesTimeService:
         Stepped in UTC: the interval from the repeated 02:45 when clocks go back ends at the
         second 03:00, a quarter hour later, not 75 minutes.
         """
-        return (start.astimezone(UTC) + self.get_interval_duration()).astimezone(start.tzinfo)
+        return shift_real_time(start, self.get_interval_duration())
 
     def minutes_to_intervals(self, minutes: int) -> int:
         """
@@ -563,41 +572,19 @@ class TibberPricesTimeService:
         # Calculate total seconds in day
         total_seconds = target.hour * 3600 + target.minute * 60 + target.second + target.microsecond / 1_000_000
 
-        # Find current interval boundaries
-        interval_index = int(total_seconds // (_DEFAULT_INTERVAL_MINUTES * 60))
-        interval_start_seconds = interval_index * _DEFAULT_INTERVAL_MINUTES * 60
+        interval_seconds = _DEFAULT_INTERVAL_MINUTES * 60
+        interval_start_seconds = int(total_seconds // interval_seconds) * interval_seconds
+        distance_to_next = interval_start_seconds + interval_seconds - total_seconds
 
-        next_interval_index = (interval_index + 1) % _INTERVALS_PER_DAY
-        next_interval_start_seconds = next_interval_index * _DEFAULT_INTERVAL_MINUTES * 60
+        hours = int(interval_start_seconds // 3600)
+        minutes = int((interval_start_seconds % 3600) // 60)
+        floored = target.replace(hour=hours, minute=minutes, second=0, microsecond=0)
 
-        # Distance to boundaries
-        distance_to_current = total_seconds - interval_start_seconds
-        if next_interval_index == 0:  # Midnight wrap
-            distance_to_next = (24 * 3600) - total_seconds
-        else:
-            distance_to_next = next_interval_start_seconds - total_seconds
-
-        # Apply tolerance: if within 2 seconds of a boundary, round to it
-        if distance_to_current <= _BOUNDARY_TOLERANCE_SECONDS:
-            # Near current interval start → use it
-            rounded_seconds = interval_start_seconds
-        elif distance_to_next <= _BOUNDARY_TOLERANCE_SECONDS:
-            # Near next interval start → use it
-            # CRITICAL: If rounding to next interval and it wraps to midnight (index 0),
-            # we need to increment to next day, not stay on same day!
-            if next_interval_index == 0:
-                # Rounding to midnight of NEXT day
-                return (target + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-            rounded_seconds = next_interval_start_seconds
-        else:
-            # Not near any boundary → floor to current interval
-            rounded_seconds = interval_start_seconds
-
-        # Build rounded datetime (no midnight wrap needed here - handled above)
-        hours = int(rounded_seconds // 3600)
-        minutes = int((rounded_seconds % 3600) // 60)
-
-        return target.replace(hour=hours, minute=minutes, second=0, microsecond=0)
+        # Within 2 seconds of the next boundary: its interval. Stepped in UTC, so past midnight the next
+        # day, and in the hour that repeats when clocks go back the boundary that really follows.
+        if distance_to_next <= _BOUNDARY_TOLERANCE_SECONDS:
+            return self.get_interval_end(floored)
+        return floored
 
     def get_current_interval_start(self) -> datetime:
         """
@@ -642,10 +629,7 @@ class TibberPricesTimeService:
             offset=-1 → previous interval (14:15:00)
 
         """
-        current_start = self.get_current_interval_start()
-        delta = timedelta(minutes=_DEFAULT_INTERVAL_MINUTES * offset)
-        # Stepped in UTC: a quarter hour after the repeated 02:15 is the second 02:30, not the first
-        return (current_start.astimezone(UTC) + delta).astimezone(current_start.tzinfo)
+        return shift_real_time(self.get_current_interval_start(), self.get_interval_duration() * offset)
 
     # -------------------------------------------------------------------------
     # Day Boundaries (midnight-to-midnight windows)
@@ -798,8 +782,7 @@ class TibberPricesTimeService:
 
         """
         end = self.get_current_interval_start()
-        start = end - timedelta(hours=hours)
-        return start, end
+        return shift_real_time(end, timedelta(hours=-hours)), end
 
     def get_leading_window(self, hours: int = 24) -> tuple[datetime, datetime]:
         """
@@ -819,8 +802,7 @@ class TibberPricesTimeService:
 
         """
         start = self.get_current_interval_start()
-        end = start + timedelta(hours=hours)
-        return start, end
+        return start, shift_real_time(start, timedelta(hours=hours))
 
     def get_next_n_hours_window(self, hours: int) -> tuple[datetime, datetime]:
         """
@@ -840,8 +822,7 @@ class TibberPricesTimeService:
 
         """
         start = self.get_interval_offset_time(1)  # Next interval
-        end = start + timedelta(hours=hours)
-        return start, end
+        return start, shift_real_time(start, timedelta(hours=hours))
 
     # -------------------------------------------------------------------------
     # Time-Travel Support

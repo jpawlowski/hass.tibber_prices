@@ -74,8 +74,6 @@ def _get_interval_data_for_attributes(
         Interval data if found, None otherwise
 
     """
-    now = time.now()
-
     # Current/next price sensors - override timestamp with interval's startsAt
     next_sensors = ["next_interval_price", "next_interval_price_level", "next_interval_price_rating"]
     prev_sensors = ["previous_interval_price", "previous_interval_price_level", "previous_interval_price_rating"]
@@ -98,7 +96,7 @@ def _get_interval_data_for_attributes(
         return interval_data
 
     if key in next_hour:
-        target_time = now + timedelta(hours=1)
+        target_time = time.get_interval_offset_time(4)
         interval_data = find_price_data_for_interval(coordinator.data, target_time, time=time)
         if interval_data:
             attributes["timestamp"] = interval_data["startsAt"]
