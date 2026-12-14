@@ -155,6 +155,8 @@ export function homeCalendar(hass, stateObj, shown) {
       zoneName: (time) => zoneAbbreviation(new Date(time), language, clockZone),
       hourName,
       hourTag: (time) => hourName(time) + mark(time),
+      // An hour of the home's day (a part of the day's bound, 0–24) as the clock shown reads it today
+      homeHourName: (hour) => hourName(dayBounds(day.format(new Date()), zone)[0] + hour * HOUR_MS),
     });
   }
   return CALENDARS.get(key);

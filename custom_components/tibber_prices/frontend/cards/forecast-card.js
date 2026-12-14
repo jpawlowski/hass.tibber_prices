@@ -1494,7 +1494,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     // A part's usual hours on hovering its name (e.g. "Morning 06–09")
     const hoursOf = (b) => {
       const hours = ranged && this._dayPartHours[b.part];
-      return hours ? `${t[b.part]} ${hours.map((h) => String(h).padStart(2, "0")).join("–")}` : "";
+      return hours ? `${t[b.part]} ${hours.map(this._renderInfo.calendar.homeHourName).join("–")}` : "";
     };
     const isCurrent = (b) => Date.parse(b.start) <= now && now < Date.parse(b.end);
     const current = blocks.find(isCurrent);
@@ -2087,14 +2087,14 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     };
     const partHours = Object.entries(this._dayPartHours || {});
     if (partHours.length) {
-      const pad = (hour) => String(hour).padStart(2, "0");
+      const { homeHourName } = this._renderInfo.calendar;
       entries.times = [
         `<span class="timeline">${partHours
           .map(([, [from, to]]) => `<span style="flex:${(to - from + 24) % 24}"></span>`)
           .join("")}</span>`,
         l.times,
         partHours
-          .map(([part, [from, to]]) => `<span class="nowrap">${t[part]} ${pad(from)}–${pad(to)}</span>`)
+          .map(([part, [from, to]]) => `<span class="nowrap">${t[part]} ${homeHourName(from)}–${homeHourName(to)}</span>`)
           .join(" · "),
       ];
     }

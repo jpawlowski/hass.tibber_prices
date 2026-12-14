@@ -318,9 +318,9 @@ Only the numbers and the curve change. The price levels and their colors, the be
 
 ## Days and clock times
 
-Tibber's days are the days of your home: "today", "tomorrow", the day averages and where a day starts and ends always follow the home's time zone (`home_time_zone` on the price sensor), as in the integration's sensors. This cannot be changed, so the cards never disagree with your sensors and automations.
+Tibber's days are the days of your home: "today", "tomorrow", the parts of the day, the day averages and where a day starts and ends always follow the home's time zone (`home_time_zone` on the price sensor), as in the integration's sensors. This cannot be changed, so the cards never disagree with your sensors and automations.
 
-The clock the times are shown on is yours to choose. By default (`time_zone: home`, in the visual editor: **Clock shown → The home's time zone**) it is the home's clock, so a holiday home abroad shows its prices on its own clock. Set `server` for Home Assistant's time zone or `browser` for the time zone of the device you open the dashboard on. On another clock than the home's, a day keeps the home's bounds: with a home in Berlin and the clock in London, "today" starts at 23:00 the evening before. A card opened in a window shows the same clock as the card it opened from, unless its own options set `time_zone`.
+The clock the times are shown on is yours to choose. By default (`time_zone: home`, in the visual editor: **Clock shown → The home's time zone**) it is the home's clock, so a holiday home abroad shows its prices on its own clock. Set `server` for Home Assistant's time zone or `browser` for the time zone of the device you open the dashboard on. On another clock than the home's, a day keeps the home's bounds: with a home in Berlin and the clock in London, "today" starts at 23:00 the evening before, and the morning reads 05–08 instead of 06–09. A card opened in a window shows the same clock as the card it opened from, unless its own options set `time_zone`.
 
 ## Cards inside cards
 
