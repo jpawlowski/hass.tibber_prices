@@ -36,6 +36,7 @@ from homeassistant.util import dt as dt_util
 BERLIN = ZoneInfo("Europe/Berlin")
 FIRST = datetime(2026, 10, 23, 22, 0, tzinfo=UTC)  # 24 October, 00:00 CEST
 COUNT = (24 + 25 + 24) * 4  # 24 to 26 October, the middle day 25 hours long
+BACK_24H = timedelta(hours=-24)
 
 
 def _utc(day: int, hour: int, minute: int = 0, second: int = 0) -> datetime:
@@ -123,22 +124,22 @@ def _mean(prices: list[float]) -> float:
 @pytest.mark.unit
 @ANCHORS
 @pytest.mark.parametrize(
-    ("calculate", "aggregate", "leading"),
+    ("calculate", "aggregate", "start_offset"),
     [
-        (lambda *a, **k: calculate_trailing_24h_mean(*a, **k)[0], _mean, False),
-        (calculate_trailing_24h_min, min, False),
-        (calculate_trailing_24h_max, max, False),
-        (lambda *a, **k: calculate_leading_24h_mean(*a, **k)[0], _mean, True),
-        (calculate_leading_24h_min, min, True),
-        (calculate_leading_24h_max, max, True),
+        (lambda *a, **k: calculate_trailing_24h_mean(*a, **k)[0], _mean, BACK_24H),
+        (calculate_trailing_24h_min, min, BACK_24H),
+        (calculate_trailing_24h_max, max, BACK_24H),
+        (lambda *a, **k: calculate_leading_24h_mean(*a, **k)[0], _mean, timedelta(0)),
+        (calculate_leading_24h_min, min, timedelta(0)),
+        (calculate_leading_24h_max, max, timedelta(0)),
     ],
     ids=["trailing_mean", "trailing_min", "trailing_max", "leading_mean", "leading_min", "leading_max"],
 )
 def test_24h_windows_span_24_real_hours(
-    anchor: datetime, calculate: Callable, aggregate: Callable[[list[float]], float], *, leading: bool
+    anchor: datetime, calculate: Callable, aggregate: Callable[[list[float]], float], start_offset: timedelta
 ) -> None:
     """Trailing and leading mean, minimum and maximum cover 24 real hours, the repeated hour included."""
-    start = anchor if leading else anchor - timedelta(hours=24)
+    start = anchor + start_offset
     expected = _expected(start, start + timedelta(hours=24))
 
     assert calculate(_intervals(), _home(anchor), time=_time(anchor)) == aggregate(expected)
@@ -161,11 +162,15 @@ def test_time_service_windows_span_24_real_hours(now: datetime) -> None:
 
 @pytest.mark.unit
 @ANCHORS
-@pytest.mark.parametrize("key", ["trailing_price_average", "leading_price_average"])
-def test_window_24h_attributes_count_96_intervals(anchor: datetime, key: str) -> None:
+@pytest.mark.parametrize(
+    ("key", "start_offset"),
+    [("trailing_price_average", BACK_24H), ("leading_price_average", timedelta(0))],
+    ids=["trailing", "leading"],
+)
+def test_window_24h_attributes_count_96_intervals(anchor: datetime, key: str, start_offset: timedelta) -> None:
     """The trailing and leading 24 h sensors report 96 intervals and start where the window starts."""
     now = anchor + timedelta(minutes=5)
-    start = anchor - timedelta(hours=24) if key.startswith("trailing") else anchor
+    start = anchor + start_offset
     attributes: dict = {}
 
     add_average_price_attributes(attributes, key, _coordinator(now), time=_time(now))

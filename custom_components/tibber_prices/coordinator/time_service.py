@@ -69,7 +69,7 @@ def shift_real_time(moment: datetime, delta: timedelta) -> datetime:
     Stepped in UTC: within one zone Python adds by wall clock, so a quarter hour after the
     first 02:45 on the night the clocks go back would be 03:00, an hour too late.
     """
-    return (moment.astimezone(UTC) + delta).astimezone(moment.tzinfo)
+    return (dt_util.as_utc(moment) + delta).astimezone(moment.tzinfo)
 
 
 # Constants (private - use TimeService methods instead)
