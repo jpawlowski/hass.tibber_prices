@@ -520,10 +520,27 @@ async def test_a_finished_wash_counts_the_series_down(
     home = await _series(hass, tmp_path, freezer, 2)
 
     await home.set(OPERATION, f"{ALT}Run")
+    await home.wait(45 * 60)
     await home.set(OPERATION, f"{ALT}Finished")
 
     assert values == [{"entity_id": [LOADS], "value": 1}]
     assert "Loads still to wash: 1. Put the next one in." in home.message
+
+
+async def test_draining_or_spinning_does_not_count_as_a_load(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A program of a few minutes is reported, and the series stays as it is."""
+    values = async_mock_service(hass, "input_number", "set_value")
+    home = await _series(hass, tmp_path, freezer, 2)
+
+    await home.set(OPERATION, f"{ALT}Run")
+    await home.wait(2 * 60)
+    await home.set(OPERATION, f"{ALT}Finished")
+
+    assert not values
+    assert "finished" in home.title
+    assert "Loads still to wash" not in home.message
 
 
 @pytest.mark.parametrize("connected", ["on", "off"])
@@ -926,6 +943,30 @@ async def test_smart_plug_reads_a_power_sensor_in_kilowatts(
     await home.set(POWER, "0.002", {"unit_of_measurement": "kW"})
     await home.wait(1801)
     assert home.title != "🧺 Washing machine: started"
+
+
+@pytest.mark.parametrize(("watts", "asked"), [("2", True), ("2000", False)], ids=["idle", "started by hand"])
+async def test_smart_plug_asks_for_an_open_washer_door(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, watts: str, asked: bool
+) -> None:
+    """With a door and a power sensor the plug knows that nothing is washing."""
+    hass.states.async_set(POWER, "0", {"unit_of_measurement": "W"})
+    hass.states.async_set(DOOR, "off")
+    home, _ = await _setup_plug(hass, tmp_path, freezer, power_sensor=POWER, door_sensor=DOOR)
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    await home.wait(16201)
+    await home.set(POWER, "2000", {"unit_of_measurement": "W"})
+    await home.wait(3600)
+    await home.set(POWER, "2", {"unit_of_measurement": "W"})
+    await home.wait(1801)
+    await home.set(DOOR, "on")
+    await home.set(DOOR, "off")
+    await home.set(POWER, watts, {"unit_of_measurement": "W"})
+
+    await home.wait(11 * 60)
+
+    titles = [call.data.get("title") for call in home.messages]
+    assert ("Washing machine: leave the door open" in titles) is asked
 
 
 async def test_smart_plug_counts_the_latest_start_from_the_earliest_start(

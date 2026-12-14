@@ -219,8 +219,9 @@ blueprint:
             Devices & services > Helpers**, 0 to 10) that you set to the number
             of loads, the current one included, before you enable Remote Start.
             Every load is planned when you load it and leaves time for the rest
-            before the night. The helper counts down after each wash, and is set to 0
-            when the night starts.
+            before the night. The helper counts down after each wash (not after
+            programs shorter than 14 minutes, such as draining or spinning), and is
+            set to 0 when the night starts.
           default: ""
           selector:
             entity:
@@ -396,6 +397,18 @@ blueprint:
           default: true
           selector:
             boolean:
+        door_hint_minutes:
+          name: Remind to leave the door open (washing machine)
+          description: >
+            After a wash the drum has to dry. A door that is closed again and no
+            program is started within this time brings a notification. Up to 12
+            hours after the wash; 0 turns it off.
+          default: 10
+          selector:
+            number:
+              min: 0
+              max: 120
+              unit_of_measurement: min
 
     prices:
       name: Prices
@@ -532,6 +545,23 @@ triggers:
     from: "off"
     to: "on"
   - trigger: state
+    id: door_closed
+    entity_id: !input door_sensor
+    from: "on"
+    to: "off"
+    for:
+      minutes: !input door_hint_minutes
+  # Without the appliance nobody knows what happened to its door.
+  - trigger: state
+    id: gone
+    entity_id: !input connection_sensor
+    to:
+      - "off"
+      - unavailable
+      - unknown
+    for:
+      minutes: 10
+  - trigger: state
     id: energy
     entity_id: !input energy_sensor
   # The due time of a reminder is stored in the memory helper, so it survives restarts.
@@ -539,7 +569,7 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ m | length == 9 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 10 and 0 < m[6] | float(0) <= now().timestamp() }}
   - trigger: homeassistant
     id: due
     event: start
@@ -549,13 +579,13 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length == 9
+      {{ now().minute % 5 == 0 and m | length == 10
          and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: missed
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length == 9 and m[7] | float(0) == 1 }}
+      {{ now().minute % 5 == 0 and m | length == 10 and m[7] | float(0) == 1 }}
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
@@ -596,8 +626,8 @@ conditions:
   # A switched-off appliance must not stop the reminders.
   - condition: template
     value_template: >-
-      {{ trigger.id in ['due', 'energy', 'night', 'away', 'snooze15', 'snooze30',
-                        'snooze60']
+      {{ trigger.id in ['due', 'energy', 'night', 'away', 'gone', 'snooze15',
+                        'snooze30', 'snooze60']
          or is_state(connection_sensor, 'on') }}
 
 variables:
@@ -631,11 +661,14 @@ variables:
   memory_helper: !input memory_helper
   price_sensor: !input price_sensor
   unload_reminders: !input unload_reminders
+  door_hint_minutes: !input door_hint_minutes
   entry_id: !input entry_id
   notify_devices: !input notify_devices
   preview_buttons: !input preview_buttons
   language: !input language
   min_delay_seconds: 60
+  # A run shorter than this drains or spins, it does not wash a load.
+  min_load_seconds: 840
   # Price units that count in hundredths of the currency.
   minor_units: ['ct', 'øre', 'öre', '¢', 'p']
   icons:
@@ -646,6 +679,8 @@ variables:
     de:
       decimal: ","
       quiet_channel: "Tibber Prices: leise"
+      door_title: "{name}: Tür offen lassen"
+      door_open: "Bitte die Tür wieder öffnen, damit die Trommel trocknen kann. Sonst riecht es muffig und es kann schimmeln."
       dishwasher: Geschirrspüler
       washing_machine: Waschmaschine
       dryer: Trockner
@@ -702,6 +737,8 @@ variables:
     en:
       decimal: "."
       quiet_channel: "Tibber Prices: quiet"
+      door_title: "{name}: leave the door open"
+      door_open: "Please open the door again so the drum can dry. Closed, it starts to smell and can grow mold."
       dishwasher: Dishwasher
       washing_machine: Washing machine
       dryer: Dryer
@@ -758,6 +795,8 @@ variables:
     nl:
       decimal: ","
       quiet_channel: "Tibber Prices: stil"
+      door_title: "{name}: deur open laten"
+      door_open: "Zet de deur weer open, zodat de trommel kan drogen. Anders gaat het muf ruiken en kan er schimmel ontstaan."
       dishwasher: Vaatwasser
       washing_machine: Wasmachine
       dryer: Droger
@@ -814,6 +853,8 @@ variables:
     nb:
       decimal: ","
       quiet_channel: "Tibber Prices: stille"
+      door_title: "{name}: la døren stå åpen"
+      door_open: "Åpne døren igjen, så trommelen får tørke. Ellers lukter det innestengt, og det kan bli mugg."
       dishwasher: Oppvaskmaskin
       washing_machine: Vaskemaskin
       dryer: Tørketrommel
@@ -870,6 +911,8 @@ variables:
     sv:
       decimal: ","
       quiet_channel: "Tibber Prices: tyst"
+      door_title: "{name}: låt luckan stå öppen"
+      door_open: "Öppna luckan igen, så att trumman kan torka. Annars börjar det lukta instängt och det kan mögla."
       dishwasher: Diskmaskin
       washing_machine: Tvättmaskin
       dryer: Torktumlare
@@ -951,7 +994,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ m | map('float', 0) | list if m | length == 9 else [0, 0, 0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 10 else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"
@@ -962,6 +1005,7 @@ actions:
       m_due: "{{ memory[6] }}"
       m_sent: "{{ memory[7] }}"
       m_duration: "{{ memory[8] }}"
+      m_wet: "{{ memory[9] }}"
 
   - choose:
       - alias: Count consumption and cost
@@ -997,7 +1041,7 @@ actions:
                   entity_id: !input memory_helper
                 data:
                   value: >-
-                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_duration]
+                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_duration, m_wet]
                        | map('float') | map('round', 4) | join(';') }}
 
       - alias: Program finished
@@ -1051,7 +1095,10 @@ actions:
           - variables:
               loads_after: >-
                 {{ states(loads_helper) | int(0) - 1
-                   if loads_helper and appliance_type == 'washing_machine' else -1 }}
+                   if loads_helper and appliance_type == 'washing_machine'
+                      and (trigger.id == 'missed'
+                           or (now() - trigger.from_state.last_changed).total_seconds() >= min_load_seconds)
+                   else -1 }}
           - if:
               - condition: template
                 value_template: "{{ loads_after >= 0 }}"
@@ -1112,6 +1159,7 @@ actions:
               m_base: 0
               m_sent: 0
               m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
+              m_wet: "{{ as_timestamp(now()) if appliance_type == 'washing_machine' else 0 }}"
               m_due: >-
                 {{ as_timestamp(now()) + (3600 if appliance_type == 'dryer' else 1800) if waiting else 0 }}
           - *remember
@@ -1193,6 +1241,62 @@ actions:
                 else:
                   - variables:
                       m_due: "{{ as_timestamp(now()) + 300 }}"
+          - *remember
+
+      - alias: Washer closed while still wet
+        conditions:
+          - condition: trigger
+            id: door_closed
+          - condition: template
+            value_template: >-
+              {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
+                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
+          - condition: template
+            value_template: >-
+              {{ (states(operation_state_sensor).split('.') | last | lower)
+                 in ['ready', 'inactive', 'finished'] and is_state(remote_start_sensor, 'off') }}
+          - condition: !input notify_conditions
+        sequence:
+          - variables:
+              tag: "{{ tag ~ '_door' }}"
+              title: "{{ texts[language].door_title.format(name=appliance_name) }}"
+              message: "{{ texts[language].door_open }}"
+              actions: []
+              level: active
+          - *send
+
+      - alias: Door open again
+        conditions:
+          - condition: trigger
+            id: unload
+          - condition: template
+            value_template: >-
+              {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
+                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
+        sequence:
+          - variables:
+              tag: "{{ tag ~ '_door' }}"
+              title: ""
+              message: clear_notification
+              actions: []
+              level: passive
+          - *send
+
+      - alias: Appliance gone
+        conditions:
+          - condition: trigger
+            id: gone
+          - condition: template
+            value_template: "{{ m_finished > 0 }}"
+        sequence:
+          - variables:
+              title: ""
+              message: clear_notification
+              actions: []
+              level: passive
+              m_finished: 0
+              m_due: 0
+          - *send
           - *remember
 
       - alias: Laundry taken out

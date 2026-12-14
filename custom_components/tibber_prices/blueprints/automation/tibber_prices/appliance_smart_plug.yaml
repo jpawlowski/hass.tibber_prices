@@ -342,6 +342,18 @@ blueprint:
           default: true
           selector:
             boolean:
+        door_hint_minutes:
+          name: Remind to leave the door open (washing machine)
+          description: >
+            After a wash the drum has to dry. A door that is closed again and no
+            program is started within this time brings a notification. Up to 12
+            hours after the wash; 0 turns it off. Needs a door sensor and a power sensor.
+          default: 10
+          selector:
+            number:
+              min: 0
+              max: 120
+              unit_of_measurement: min
 
     prices:
       name: Prices
@@ -457,13 +469,13 @@ triggers:
     id: start
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ m | length == 7 and 0 < m[0] | float(0) <= now().timestamp() }}
+      {{ m | length == 8 and 0 < m[0] | float(0) <= now().timestamp() }}
   # Three hours of grace if a power sensor is there but never reports the end.
   - trigger: template
     id: finished
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ m | length == 7 and m[0] | float(0) == 0 and m[1] | float(0) > 0
+      {{ m | length == 8 and m[0] | float(0) == 0 and m[1] | float(0) > 0
          and m[1] | float(0) + (10800 if power_sensor else 0) <= now().timestamp() }}
   - trigger: numeric_state
     id: idle
@@ -481,31 +493,38 @@ triggers:
     from: "off"
     to: "on"
   - trigger: state
+    id: door_closed
+    entity_id: !input door_sensor
+    from: "on"
+    to: "off"
+    for:
+      minutes: !input door_hint_minutes
+  - trigger: state
     id: energy
     entity_id: !input energy_sensor
   - trigger: template
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ m | length == 7 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 8 and 0 < m[6] | float(0) <= now().timestamp() }}
   # A template that is already true when the automation is switched on does not fire,
   # so whatever is overdue is looked for again.
   - trigger: template
     id: start
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and m | length == 7 and 0 < m[0] | float(0) <= now().timestamp() - 60 }}
+      {{ now().minute % 5 == 0 and m | length == 8 and 0 < m[0] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: finished
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and m | length == 7 and m[0] | float(0) == 0 and m[1] | float(0) > 0
+      {{ now().minute % 5 == 0 and m | length == 8 and m[0] | float(0) == 0 and m[1] | float(0) > 0
          and m[1] | float(0) + (10800 if power_sensor else 0) <= now().timestamp() - 60 }}
   - trigger: template
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and m | length == 7 and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
+      {{ now().minute % 5 == 0 and m | length == 8 and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   # A template trigger that is already true at startup does not fire.
   - trigger: homeassistant
     id: restart
@@ -567,9 +586,11 @@ variables:
   loads_helper: !input loads_helper
   memory_helper: !input memory_helper
   power_sensor: !input power_sensor
+  idle_watts: !input idle_watts
   door_sensor: !input door_sensor
   price_sensor: !input price_sensor
   unload_reminders: !input unload_reminders
+  door_hint_minutes: !input door_hint_minutes
   entry_id: !input entry_id
   notify_devices: !input notify_devices
   preview_buttons: !input preview_buttons
@@ -585,6 +606,8 @@ variables:
     de:
       decimal: ","
       quiet_channel: "Tibber Prices: leise"
+      door_title: "{name}: Tür offen lassen"
+      door_open: "Bitte die Tür wieder öffnen, damit die Trommel trocknen kann. Sonst riecht es muffig und es kann schimmeln."
       dishwasher: Geschirrspüler
       washing_machine: Waschmaschine
       dryer: Trockner
@@ -640,6 +663,8 @@ variables:
     en:
       decimal: "."
       quiet_channel: "Tibber Prices: quiet"
+      door_title: "{name}: leave the door open"
+      door_open: "Please open the door again so the drum can dry. Closed, it starts to smell and can grow mold."
       dishwasher: Dishwasher
       washing_machine: Washing machine
       dryer: Dryer
@@ -695,6 +720,8 @@ variables:
     nl:
       decimal: ","
       quiet_channel: "Tibber Prices: stil"
+      door_title: "{name}: deur open laten"
+      door_open: "Zet de deur weer open, zodat de trommel kan drogen. Anders gaat het muf ruiken en kan er schimmel ontstaan."
       dishwasher: Vaatwasser
       washing_machine: Wasmachine
       dryer: Droger
@@ -750,6 +777,8 @@ variables:
     nb:
       decimal: ","
       quiet_channel: "Tibber Prices: stille"
+      door_title: "{name}: la døren stå åpen"
+      door_open: "Åpne døren igjen, så trommelen får tørke. Ellers lukter det innestengt, og det kan bli mugg."
       dishwasher: Oppvaskmaskin
       washing_machine: Vaskemaskin
       dryer: Tørketrommel
@@ -805,6 +834,8 @@ variables:
     sv:
       decimal: ","
       quiet_channel: "Tibber Prices: tyst"
+      door_title: "{name}: låt luckan stå öppen"
+      door_open: "Öppna luckan igen, så att trumman kan torka. Annars börjar det lukta instängt och det kan mögla."
       dishwasher: Diskmaskin
       washing_machine: Tvättmaskin
       dryer: Torktumlare
@@ -888,7 +919,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') %}
-        {{ m | map('float', 0) | list if m | length == 7 else [0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 8 else [0, 0, 0, 0, 0, 0, 0, 0] }}
   - variables:
       m_start: "{{ memory[0] }}"
       m_end: "{{ memory[1] }}"
@@ -897,6 +928,7 @@ actions:
       m_base: "{{ memory[4] }}"
       m_finished: "{{ memory[5] }}"
       m_due: "{{ memory[6] }}"
+      m_wet: "{{ memory[7] }}"
 
   - choose:
       - alias: Count consumption and cost
@@ -926,7 +958,7 @@ actions:
               entity_id: !input memory_helper
             data:
               value: >-
-                {{ [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due]
+                {{ [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due, m_wet]
                    | map('float') | map('round', 4) | join(';') }}
 
       - alias: Switch on
@@ -1084,6 +1116,7 @@ actions:
               m_cost: 0
               m_base: 0
               m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
+              m_wet: "{{ as_timestamp(now()) if appliance_type == 'washing_machine' else 0 }}"
               m_due: >-
                 {{ as_timestamp(now()) + (3600 if appliance_type == 'dryer' else 1800) if waiting else 0 }}
           - *remember
@@ -1162,6 +1195,48 @@ actions:
                   - variables:
                       m_due: "{{ as_timestamp(now()) + 300 }}"
           - *remember
+
+      - alias: Washer closed while still wet
+        conditions:
+          - condition: trigger
+            id: door_closed
+          - condition: template
+            value_template: >-
+              {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
+                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
+          # Without a power sensor a program started by hand would go unnoticed.
+          - condition: template
+            value_template: >-
+              {% set power = states(power_sensor) if power_sensor else '' %}
+              {% set kilo = state_attr(power_sensor, 'unit_of_measurement') == 'kW' if power_sensor else false %}
+              {{ m_start == 0 and m_end == 0 and is_number(power)
+                 and power | float * (1000 if kilo else 1) < idle_watts | float }}
+          - condition: !input notify_conditions
+        sequence:
+          - variables:
+              tag: "{{ tag ~ '_door' }}"
+              title: "{{ texts[language].door_title.format(name=appliance_name) }}"
+              message: "{{ texts[language].door_open }}"
+              actions: []
+              level: active
+          - *send
+
+      - alias: Door open again
+        conditions:
+          - condition: trigger
+            id: unload
+          - condition: template
+            value_template: >-
+              {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
+                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
+        sequence:
+          - variables:
+              tag: "{{ tag ~ '_door' }}"
+              title: ""
+              message: clear_notification
+              actions: []
+              level: passive
+          - *send
 
       - alias: Laundry taken out
         conditions:

@@ -600,11 +600,13 @@ async def test_reminders_until_the_washer_is_emptied(
     await appliance.set(OPERATION, "finished")
     assert appliance.messages[-1].data["title"] == "Washing machine finished"
     assert appliance.messages[-1].data["data"]["actions"][0]["title"] == "Snooze 15 min"
-    # A switched-off appliance must not silence the reminders.
+    # A short loss of the connection must not silence the reminders.
     await appliance.set(CONNECTION, "off")
+    await appliance.wait(9 * 60)
+    await appliance.set(CONNECTION, "on")
     count = len(appliance.messages)
 
-    await appliance.wait(29 * 60)
+    await appliance.wait(20 * 60)
     assert len(appliance.messages) == count
     await appliance.wait(2 * 60)
 
@@ -617,13 +619,80 @@ async def test_reminders_until_the_washer_is_emptied(
     await appliance.wait(2 * 60)
     assert len(appliance.messages) == count + 2
 
-    await appliance.set(CONNECTION, "on")
     await appliance.set(DOOR, "on")
     assert appliance.messages[-1].data["title"] == "Washing machine emptied"
     assert appliance.messages[-1].data["message"] == "Laundry taken out after 1 h 32 min."
     await appliance.wait(6 * 60)
     assert appliance.messages[-1].data["message"] == "clear_notification"
-    assert _memory(hass)[5:] == [0, 0, 0]
+    assert _memory(hass)[5:8] == [0, 0, 0]
+
+
+async def test_reminders_end_when_the_appliance_stays_away(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """After ten minutes without the appliance its door may have been opened and closed unseen."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+
+    await appliance.set(CONNECTION, "off")
+    await appliance.wait(11 * 60)
+
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    count = len(appliance.messages)
+    await appliance.set(CONNECTION, "on")
+    await appliance.wait(3600)
+    assert len(appliance.messages) == count
+
+
+async def _washed_and_emptied(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str
+) -> Appliance:
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type=appliance_type, memory_helper=MEMORY)
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(45 * 60)
+    await appliance.set(OPERATION, "finished")
+    await appliance.set(DOOR, "on")
+    await appliance.set(OPERATION, "ready")
+    await appliance.set(DOOR, "off")
+    return appliance
+
+
+async def test_a_washer_closed_while_wet_asks_for_an_open_door(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The hint comes once the door stays closed, and goes when it is opened."""
+    appliance = await _washed_and_emptied(hass, tmp_path, freezer, "washing_machine")
+
+    def hints() -> list[ServiceCall]:
+        return [call for call in appliance.messages if call.data.get("title") == "Washing machine: leave the door open"]
+
+    await appliance.wait(9 * 60)
+    assert not hints()
+    await appliance.wait(2 * 60)
+
+    (hint,) = [call.data for call in hints()]
+    await appliance.set(DOOR, "on")
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    assert appliance.messages[-1].data["data"]["tag"] == hint["data"]["tag"]
+
+
+@pytest.mark.parametrize(
+    ("appliance_type", "operation"),
+    [("washing_machine", "run"), ("washing_machine", "delayedstart"), ("dryer", "ready")],
+)
+async def test_no_door_hint_for_a_next_load_or_a_dryer(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str, operation: str
+) -> None:
+    """A door closed for the next program is no reason to write."""
+    appliance = await _washed_and_emptied(hass, tmp_path, freezer, appliance_type)
+    await appliance.set(OPERATION, operation)
+
+    await appliance.wait(11 * 60)
+
+    assert not [call for call in appliance.messages if "leave the door open" in call.data.get("title", "")]
 
 
 async def test_dryer_reminder_waits_for_the_conditions_and_names_anti_crease(
