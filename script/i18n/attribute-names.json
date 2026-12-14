@@ -492,6 +492,13 @@
       "Volgende dure fase begint",
       "Nästa dyra fas börjar"
     ],
+    "home_time_zone": [
+      "Home time zone",
+      "Zeitzone des Zuhauses",
+      "Tidssone for hjemmet",
+      "Tijdzone van de woning",
+      "Tidszon för hemmet"
+    ],
     "outlook_units": [
       "Outlook units",
       "Einheiten der Vorschau",

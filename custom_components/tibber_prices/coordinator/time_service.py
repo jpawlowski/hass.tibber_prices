@@ -145,6 +145,11 @@ class TibberPricesTimeService:
         return self._offset
 
     @property
+    def time_zone(self) -> tzinfo:
+        """Return the timezone the service works in: the home's, or Home Assistant's without one."""
+        return self._home_timezone or dt_util.get_default_time_zone()
+
+    @property
     def is_time_travel(self) -> bool:
         """Return True if this service represents a shifted (historical) clock."""
         return bool(self._offset)

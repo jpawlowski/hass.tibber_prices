@@ -492,6 +492,9 @@
           "outlook_units": {
             "name": "Outlook units"
           },
+          "home_time_zone": {
+            "name": "Home time zone"
+          },
           "outlook_day_part_hours": {
             "name": "Outlook day part hours"
           },

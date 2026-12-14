@@ -1,13 +1,17 @@
 """Days follow the home's timezone when Home Assistant runs in another (Docker's UTC default, for one)."""
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, parse_all_timestamps
 from custom_components.tibber_prices.coordinator.midnight_handler import TibberPricesMidnightHandler
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.sensor.attributes.interval import _add_outlook_attributes
+from custom_components.tibber_prices.time_travel import MODE_DAYS, TimeShift
 from homeassistant.util import dt as dt_util
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -83,6 +87,42 @@ def test_turnover_follows_the_homes_midnight() -> None:
 
     handler.mark_turnover_done(datetime(2026, 12, 13, 23, 5, tzinfo=UTC))  # 00:05 in Berlin, stored in UTC
     assert not handler.is_turnover_needed(TibberPricesTimeService(reference_time=NOW, home_timezone=BERLIN).now())
+
+
+@pytest.mark.unit
+def test_outlook_names_the_homes_time_zone_and_yesterdays_span() -> None:
+    """Cards cut days and show times on the home's clock: the outlook gives them its zone and yesterday's span."""
+    time = TibberPricesTimeService(reference_time=NOW, home_timezone=BERLIN)
+    data = {"priceInfo": _berlin_days(datetime(2026, 12, 12, tzinfo=BERLIN), 3), "referenceTime": time.now()}
+    attributes: dict = {}
+
+    _add_outlook_attributes(attributes, Mock(data=data), time=time, config_entry=Mock(options={}))
+
+    assert attributes["home_time_zone"] == "Europe/Berlin"
+    yesterday = attributes["outlook_yesterday"]
+    assert (yesterday["date"], yesterday["start"], yesterday["end"]) == (
+        "2026-12-13",
+        "2026-12-13T00:00:00+01:00",
+        "2026-12-14T00:00:00+01:00",
+    )
+
+
+@pytest.mark.unit
+def test_time_travel_shifts_the_homes_wall_clock() -> None:
+    """100 days back from 00:30 Berlin summer time is 00:30 Berlin winter time, not the UTC hour before midnight."""
+    coordinator = Mock(spec=TibberPricesDataUpdateCoordinator)
+    coordinator._time_shift = TimeShift(mode=MODE_DAYS, days=-100)  # noqa: SLF001
+    coordinator._home_timezone_of = Mock(return_value=BERLIN)  # noqa: SLF001
+    coordinator._home_id = "home"  # noqa: SLF001
+    real_now = datetime(2026, 7, 1, 22, 30, tzinfo=UTC)  # 00:30 on 2 July in Berlin
+
+    with (
+        patch("custom_components.tibber_prices.coordinator.core.dt_util.now", return_value=real_now),
+        patch("custom_components.tibber_prices.coordinator.core.find_subscription", return_value=None),
+    ):
+        time = TibberPricesDataUpdateCoordinator._time_service_for(coordinator, {"viewer": {}})  # noqa: SLF001
+
+    assert time.now() == datetime(2026, 3, 24, 0, 30, tzinfo=BERLIN)
 
 
 @pytest.mark.unit

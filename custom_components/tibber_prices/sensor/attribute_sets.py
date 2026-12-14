@@ -43,6 +43,7 @@ INTERVAL_PRICE = (*PRICE_SPLIT, *ICON_COLOR)
 CURRENT_INTERVAL_PRICE = (
     *INTERVAL_PRICE,
     attribute("outlook_units"),
+    attribute("home_time_zone"),
     attribute("outlook_day_part_hours"),
     attribute("outlook_hours"),
     attribute("outlook_days"),

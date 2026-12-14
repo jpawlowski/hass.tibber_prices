@@ -492,6 +492,9 @@
           "outlook_units": {
             "name": "Enheter for utsikten"
           },
+          "home_time_zone": {
+            "name": "Tidssone for hjemmet"
+          },
           "outlook_day_part_hours": {
             "name": "Timer for dagsdeler i utsikten"
           },

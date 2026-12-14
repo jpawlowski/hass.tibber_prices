@@ -234,6 +234,8 @@ def test_outlook_attributes_carry_mean_spread_and_level_in_display_unit(berlin: 
     # its extremes over the whole day (a chart marks them where they fall in view)
     assert attributes["outlook_yesterday"] == {
         "date": "2026-10-15",
+        "start": "2026-10-15T00:00:00+02:00",
+        "end": "2026-10-16T00:00:00+02:00",
         "price_mean": 11.5,
         "price_median": 11.5,
         "price_reference": 11.5,
