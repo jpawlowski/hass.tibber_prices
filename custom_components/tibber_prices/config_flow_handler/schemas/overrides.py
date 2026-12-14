@@ -26,29 +26,6 @@ from homeassistant.helpers.selector import ConstantSelector, ConstantSelectorCon
 ConfigOverrides = dict[str, dict[str, Any]]
 
 
-def is_field_overridden(
-    config_key: str,
-    config_section: str,
-    overrides: ConfigOverrides | None,
-) -> bool:
-    """
-    Check if a config field has an active runtime override.
-
-    Args:
-        config_key: The configuration key to check (e.g., "best_price_flex")
-        config_section: Unused, kept for API compatibility
-        overrides: Dictionary of active overrides (with "_enabled" key)
-
-    Returns:
-        True if this field is being overridden by a config entity, False otherwise
-
-    """
-    if overrides is None:
-        return False
-    # Check if key is in the _enabled section (from entity registry check)
-    return config_key in overrides.get("_enabled", {})
-
-
 # Override translations structure from common section
 # This will be loaded at runtime and passed to schema functions
 OverrideTranslations = dict[str, Any]  # Type alias
@@ -137,7 +114,7 @@ def get_section_override_warning(
     overridden_fields = []
 
     for config_key in section_keys:
-        if is_field_overridden(config_key, section_id, overrides):
+        if config_key in overrides.get("_enabled", {}):
             # Try to get translated label from flat keys, fallback to DEFAULT_FIELD_LABELS
             translation_key = f"override_field_label_{config_key}"
             label = (translations.get(translation_key) if translations else None) or DEFAULT_FIELD_LABELS.get(

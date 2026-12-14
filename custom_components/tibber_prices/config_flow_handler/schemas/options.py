@@ -17,7 +17,6 @@ from custom_components.tibber_prices.const import (
     DISPLAY_MODE_SUBUNIT,
     get_default_currency_display,
 )
-from homeassistant.helpers import selector
 from homeassistant.helpers.selector import BooleanSelector, SelectSelector, SelectSelectorConfig, SelectSelectorMode
 
 
@@ -73,7 +72,7 @@ def get_display_settings_schema(options: Mapping[str, Any], currency_code: str |
     )
 
 
-def get_chart_data_export_schema(_options: Mapping[str, Any]) -> probatio.Schema:
+def get_chart_data_export_schema() -> probatio.Schema:
     """Return schema for chart data export info page (no input fields)."""
     # Empty schema - this is just an info page now
     return probatio.Schema({})
@@ -83,6 +82,6 @@ def get_reset_to_defaults_schema() -> probatio.Schema:
     """Return schema for reset to defaults confirmation step."""
     return probatio.Schema(
         {
-            probatio.Required("confirm_reset", default=False): selector.BooleanSelector(),
+            probatio.Required("confirm_reset", default=False): BooleanSelector(),
         }
     )

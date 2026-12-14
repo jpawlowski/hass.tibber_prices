@@ -7,6 +7,7 @@ if TYPE_CHECKING:
 
 import probatio
 
+from custom_components.tibber_prices.config_flow_handler.schemas.selectors import slider
 from custom_components.tibber_prices.const import (
     CONF_PRICE_LEVEL_GAP_TOLERANCE,
     CONF_PRICE_RATING_GAP_TOLERANCE,
@@ -41,7 +42,6 @@ from custom_components.tibber_prices.const import (
     MIN_VOLATILITY_THRESHOLD_MODERATE,
     MIN_VOLATILITY_THRESHOLD_VERY_HIGH,
 )
-from homeassistant.helpers.selector import NumberSelector, NumberSelectorConfig, NumberSelectorMode
 
 
 def get_price_rating_schema(options: Mapping[str, Any]) -> probatio.Schema:
@@ -56,15 +56,7 @@ def get_price_rating_schema(options: Mapping[str, Any]) -> probatio.Schema:
                         DEFAULT_PRICE_RATING_THRESHOLD_LOW,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_RATING_THRESHOLD_LOW,
-                    max=MAX_PRICE_RATING_THRESHOLD_LOW,
-                    unit_of_measurement="%",
-                    step=1,
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_RATING_THRESHOLD_LOW, MAX_PRICE_RATING_THRESHOLD_LOW, unit="%"),
             probatio.Optional(
                 CONF_PRICE_RATING_THRESHOLD_HIGH,
                 default=int(
@@ -73,15 +65,7 @@ def get_price_rating_schema(options: Mapping[str, Any]) -> probatio.Schema:
                         DEFAULT_PRICE_RATING_THRESHOLD_HIGH,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_RATING_THRESHOLD_HIGH,
-                    max=MAX_PRICE_RATING_THRESHOLD_HIGH,
-                    unit_of_measurement="%",
-                    step=1,
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_RATING_THRESHOLD_HIGH, MAX_PRICE_RATING_THRESHOLD_HIGH, unit="%"),
             probatio.Optional(
                 CONF_PRICE_RATING_HYSTERESIS,
                 default=float(
@@ -90,15 +74,7 @@ def get_price_rating_schema(options: Mapping[str, Any]) -> probatio.Schema:
                         DEFAULT_PRICE_RATING_HYSTERESIS,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_RATING_HYSTERESIS,
-                    max=MAX_PRICE_RATING_HYSTERESIS,
-                    unit_of_measurement="%",
-                    step=0.5,
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_RATING_HYSTERESIS, MAX_PRICE_RATING_HYSTERESIS, step=0.5, unit="%"),
             probatio.Optional(
                 CONF_PRICE_RATING_GAP_TOLERANCE,
                 default=int(
@@ -107,14 +83,7 @@ def get_price_rating_schema(options: Mapping[str, Any]) -> probatio.Schema:
                         DEFAULT_PRICE_RATING_GAP_TOLERANCE,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_RATING_GAP_TOLERANCE,
-                    max=MAX_PRICE_RATING_GAP_TOLERANCE,
-                    step=1,
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_RATING_GAP_TOLERANCE, MAX_PRICE_RATING_GAP_TOLERANCE),
         }
     )
 
@@ -131,14 +100,7 @@ def get_price_level_schema(options: Mapping[str, Any]) -> probatio.Schema:
                         DEFAULT_PRICE_LEVEL_GAP_TOLERANCE,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_LEVEL_GAP_TOLERANCE,
-                    max=MAX_PRICE_LEVEL_GAP_TOLERANCE,
-                    step=1,
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_LEVEL_GAP_TOLERANCE, MAX_PRICE_LEVEL_GAP_TOLERANCE),
         }
     )
 
@@ -155,15 +117,7 @@ def get_volatility_schema(options: Mapping[str, Any]) -> probatio.Schema:
                         DEFAULT_VOLATILITY_THRESHOLD_MODERATE,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_VOLATILITY_THRESHOLD_MODERATE,
-                    max=MAX_VOLATILITY_THRESHOLD_MODERATE,
-                    step=1.0,
-                    unit_of_measurement="%",
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_VOLATILITY_THRESHOLD_MODERATE, MAX_VOLATILITY_THRESHOLD_MODERATE, step=1.0, unit="%"),
             probatio.Optional(
                 CONF_VOLATILITY_THRESHOLD_HIGH,
                 default=float(
@@ -172,15 +126,7 @@ def get_volatility_schema(options: Mapping[str, Any]) -> probatio.Schema:
                         DEFAULT_VOLATILITY_THRESHOLD_HIGH,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_VOLATILITY_THRESHOLD_HIGH,
-                    max=MAX_VOLATILITY_THRESHOLD_HIGH,
-                    step=1.0,
-                    unit_of_measurement="%",
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_VOLATILITY_THRESHOLD_HIGH, MAX_VOLATILITY_THRESHOLD_HIGH, step=1.0, unit="%"),
             probatio.Optional(
                 CONF_VOLATILITY_THRESHOLD_VERY_HIGH,
                 default=float(
@@ -189,14 +135,6 @@ def get_volatility_schema(options: Mapping[str, Any]) -> probatio.Schema:
                         DEFAULT_VOLATILITY_THRESHOLD_VERY_HIGH,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_VOLATILITY_THRESHOLD_VERY_HIGH,
-                    max=MAX_VOLATILITY_THRESHOLD_VERY_HIGH,
-                    step=1.0,
-                    unit_of_measurement="%",
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_VOLATILITY_THRESHOLD_VERY_HIGH, MAX_VOLATILITY_THRESHOLD_VERY_HIGH, step=1.0, unit="%"),
         }
     )

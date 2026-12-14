@@ -7,6 +7,7 @@ if TYPE_CHECKING:
 
 import probatio
 
+from custom_components.tibber_prices.config_flow_handler.schemas.selectors import slider
 from custom_components.tibber_prices.const import (
     CONF_PRICE_TREND_CHANGE_CONFIRMATION,
     CONF_PRICE_TREND_MIN_PRICE_CHANGE,
@@ -37,7 +38,6 @@ from custom_components.tibber_prices.const import (
     MIN_PRICE_TREND_STRONGLY_FALLING,
     MIN_PRICE_TREND_STRONGLY_RISING,
 )
-from homeassistant.helpers.selector import NumberSelector, NumberSelectorConfig, NumberSelectorMode
 
 
 def get_price_trend_schema(
@@ -60,15 +60,7 @@ def get_price_trend_schema(
                         DEFAULT_PRICE_TREND_THRESHOLD_RISING,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_TREND_RISING,
-                    max=MAX_PRICE_TREND_RISING,
-                    step=1,
-                    unit_of_measurement="%",
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_TREND_RISING, MAX_PRICE_TREND_RISING, unit="%"),
             probatio.Optional(
                 CONF_PRICE_TREND_THRESHOLD_STRONGLY_RISING,
                 default=int(
@@ -77,15 +69,7 @@ def get_price_trend_schema(
                         DEFAULT_PRICE_TREND_THRESHOLD_STRONGLY_RISING,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_TREND_STRONGLY_RISING,
-                    max=MAX_PRICE_TREND_STRONGLY_RISING,
-                    step=1,
-                    unit_of_measurement="%",
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_TREND_STRONGLY_RISING, MAX_PRICE_TREND_STRONGLY_RISING, unit="%"),
             probatio.Optional(
                 CONF_PRICE_TREND_THRESHOLD_FALLING,
                 default=int(
@@ -94,15 +78,7 @@ def get_price_trend_schema(
                         DEFAULT_PRICE_TREND_THRESHOLD_FALLING,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_TREND_FALLING,
-                    max=MAX_PRICE_TREND_FALLING,
-                    step=1,
-                    unit_of_measurement="%",
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_TREND_FALLING, MAX_PRICE_TREND_FALLING, unit="%"),
             probatio.Optional(
                 CONF_PRICE_TREND_THRESHOLD_STRONGLY_FALLING,
                 default=int(
@@ -111,15 +87,7 @@ def get_price_trend_schema(
                         DEFAULT_PRICE_TREND_THRESHOLD_STRONGLY_FALLING,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_TREND_STRONGLY_FALLING,
-                    max=MAX_PRICE_TREND_STRONGLY_FALLING,
-                    step=1,
-                    unit_of_measurement="%",
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_TREND_STRONGLY_FALLING, MAX_PRICE_TREND_STRONGLY_FALLING, unit="%"),
             probatio.Optional(
                 CONF_PRICE_TREND_CHANGE_CONFIRMATION,
                 default=int(
@@ -128,14 +96,7 @@ def get_price_trend_schema(
                         DEFAULT_PRICE_TREND_CHANGE_CONFIRMATION,
                     )
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_TREND_CHANGE_CONFIRMATION,
-                    max=MAX_PRICE_TREND_CHANGE_CONFIRMATION,
-                    step=1,
-                    mode=NumberSelectorMode.SLIDER,
-                ),
-            ),
+            ): slider(MIN_PRICE_TREND_CHANGE_CONFIRMATION, MAX_PRICE_TREND_CHANGE_CONFIRMATION),
             probatio.Optional(
                 CONF_PRICE_TREND_MIN_PRICE_CHANGE,
                 default=round(
@@ -148,14 +109,11 @@ def get_price_trend_schema(
                     * display_factor,
                     3,
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_TREND_MIN_PRICE_CHANGE * display_factor,
-                    max=MAX_PRICE_TREND_MIN_PRICE_CHANGE * display_factor,
-                    step=step,
-                    unit_of_measurement=price_unit,
-                    mode=NumberSelectorMode.SLIDER,
-                ),
+            ): slider(
+                MIN_PRICE_TREND_MIN_PRICE_CHANGE * display_factor,
+                MAX_PRICE_TREND_MIN_PRICE_CHANGE * display_factor,
+                step=step,
+                unit=price_unit,
             ),
             probatio.Optional(
                 CONF_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY,
@@ -169,14 +127,11 @@ def get_price_trend_schema(
                     * display_factor,
                     3,
                 ),
-            ): NumberSelector(
-                NumberSelectorConfig(
-                    min=MIN_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY * display_factor,
-                    max=MAX_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY * display_factor,
-                    step=step,
-                    unit_of_measurement=price_unit,
-                    mode=NumberSelectorMode.SLIDER,
-                ),
+            ): slider(
+                MIN_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY * display_factor,
+                MAX_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY * display_factor,
+                step=step,
+                unit=price_unit,
             ),
         }
     )
