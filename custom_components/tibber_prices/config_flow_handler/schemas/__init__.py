@@ -6,6 +6,7 @@ from custom_components.tibber_prices.config_flow_handler.schemas.config import (
     get_user_schema,
 )
 from custom_components.tibber_prices.config_flow_handler.schemas.options import (
+    get_blueprints_schema,
     get_chart_data_export_schema,
     get_display_settings_schema,
     get_options_init_schema,
@@ -26,6 +27,7 @@ from custom_components.tibber_prices.config_flow_handler.schemas.price_trend imp
 __all__ = [
     "ConfigOverrides",
     "get_best_price_schema",
+    "get_blueprints_schema",
     "get_chart_data_export_schema",
     "get_display_settings_schema",
     "get_options_init_schema",

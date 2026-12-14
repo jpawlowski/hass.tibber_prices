@@ -17,6 +17,7 @@ from custom_components.tibber_prices.const import (
     DISPLAY_MODE_SUBUNIT,
     get_default_currency_display,
 )
+from custom_components.tibber_prices.utils.blueprints import APPLIANCE_BLUEPRINTS
 from homeassistant.helpers.selector import BooleanSelector, SelectSelector, SelectSelectorConfig, SelectSelectorMode
 
 
@@ -76,6 +77,23 @@ def get_chart_data_export_schema() -> probatio.Schema:
     """Return schema for chart data export info page (no input fields)."""
     # Empty schema - this is just an info page now
     return probatio.Schema({})
+
+
+def get_blueprints_schema(selected: list[str]) -> probatio.Schema:
+    """Return schema for the selection of the installed blueprints."""
+    return probatio.Schema(
+        {
+            # Not a default: an emptied list would fall back to it.
+            probatio.Optional("blueprints", description={"suggested_value": selected}): SelectSelector(
+                SelectSelectorConfig(
+                    options=list(APPLIANCE_BLUEPRINTS),
+                    multiple=True,
+                    mode=SelectSelectorMode.LIST,
+                    translation_key="blueprints",
+                ),
+            ),
+        }
+    )
 
 
 def get_reset_to_defaults_schema() -> probatio.Schema:

@@ -190,6 +190,7 @@
           "peak_price": "🔴 Toppprisperiode",
           "price_trend": "📈 Pristrend",
           "chart_data_export": "📊 Diagramdata-eksportsensor",
+          "blueprints": "🧩 Blueprints",
           "reset_to_defaults": "🔄 Tilbakestill til standard",
           "finish": "⬅️ Tilbake"
         }
@@ -418,6 +419,16 @@
         "title": "📊 Diagram-dataeksport Sensor",
         "description": "Diagram-dataeksport-sensoren gir prisdata som sensorattributter.\n\n⚠️ **Merk:** Denne sensoren er en legacy-funksjon for kompatibilitet med eldre verktøy.\n\n**Anbefalt for nye oppsett:** Bruk `tibber_prices.get_chartdata` **tjenesten direkte** - den er mer fleksibel, effektiv og den moderne Home Assistant-tilnærmingen.\n\n**Når denne sensoren gir mening:**\n\n✅ Dashboardverktøyet ditt kan **kun** lese attributter (ingen tjenestekall)\n✅ Du trenger statiske data som oppdateres automatisk\n❌ **Ikke for automatiseringer:** Bruk `tibber_prices.get_chartdata` direkte der - mer fleksibel og effektiv!\n\n---\n\n{sensor_status_info}",
         "submit": "↩ Ok & tilbake"
+      },
+      "blueprints": {
+        "title": "🧩 Blueprints for hvitevarer",
+        "description": "Automasjons-blueprints for oppvaskmaskin, vaskemaskin og tørketrommel. Ingenting installeres før du velger det her.\n\nValgte blueprints installeres og **overskrives med hver nye versjon** av integrasjonen. Vil du endre en, kopierer du den under et annet navn.\n\nEn blueprint du velger bort, slettes. Bruker en automasjon den, blir den liggende og oppdateres ikke lenger. Det samme gjelder så lenge en automasjon er deaktivert.\n\nInnstillingen gjelder alle hjemmene dine.",
+        "data": {
+          "blueprints": "Installerte blueprints"
+        },
+        "data_description": {
+          "blueprints": "Du finner dem under **Innstillinger > Automasjoner og scener > Blueprints**."
+        }
       },
       "reset_to_defaults": {
         "title": "🔄 Tilbakestill til standard",
@@ -6899,6 +6910,14 @@
       "options": {
         "tibber_prices": "Diagramkortet til Tibber Prices",
         "apexcharts": "ApexCharts"
+      }
+    },
+    "blueprints": {
+      "options": {
+        "appliance_home_connect": "Home Connect",
+        "appliance_home_connect_alt": "Home Connect Alt",
+        "appliance_home_connect_local": "Home Connect Local / Direct",
+        "appliance_smart_plug": "Smartplugg"
       }
     }
   }

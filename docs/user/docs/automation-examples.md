@@ -58,6 +58,8 @@ flowchart TD
 
 Use scheduling actions when you know **how long** a device needs to run and want the integration to find the **cheapest window** for it.
 
+The blueprints with a deadline can take it from a helper, so you can change it on a dashboard: select a time or date and time helper in the field that starts with **Override**. Durations work the same way with a number helper in minutes.
+
 ### The Restart-Safe Pattern
 
 All action-based automations in this guide use `input_datetime` helpers to store the planned start time. This ensures the schedule **survives HA restarts** — unlike `delay` which is lost when HA restarts.
@@ -81,21 +83,77 @@ sequenceDiagram
     X->>X: Start appliance<br/>(Home Connect / smart plug)
 ```
 
+### Appliance blueprints: dishwasher, washing machine, dryer
+
+There is one blueprint per integration. You pick the type of appliance when you create the automation.
+
+The integration can install these four for you. Nothing is installed until you ask for it: open **Settings > Devices & services > Tibber Prices & Planning > Configure > Blueprints** and select the ones you want. You then find them under **Settings > Automations & scenes > Blueprints**.
+
+- Selected blueprints are overwritten with every new version of the integration. To change one, copy it under another name.
+- A blueprint you deselect is deleted. If an automation uses it, or any automation is disabled, it stays and is no longer updated. The same happens when you delete the integration's last entry. Your own files and copies are never touched.
+- The setting applies to all your homes.
+
+| Your appliance is connected through | Appliances | Blueprint |
+|---|---|---|
+| [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass) or [Home Connect Direct](https://github.com/Asmir1975/homeconnect_direct) | all three | Tibber Prices: Appliance (Home Connect Local / Direct) |
+| [Home Connect Alt](https://github.com/ekutner/home-connect-hass) | all three | Tibber Prices: Appliance (Home Connect Alt) |
+| [Home Connect](https://www.home-assistant.io/integrations/home_connect/) | dishwasher, washing machine | Tibber Prices: Appliance (Home Connect) |
+| A smart plug | all three | Tibber Prices: Appliance (Smart Plug) |
+
+An update overwrites changes you made to these files. To adapt one, use **Take control** in the automation editor, or save a copy under another name.
+
+:::warning Experimental blueprints
+A delayed start has been tried with Home Connect Alt and Home Connect Direct on Bosch appliances. The Home Connect and smart plug blueprints have only run against simulated appliances. Watch the first runs.
+:::
+
+The older blueprints with one file per appliance type, and the **Notify Residents** script that went with them, have been removed. A copy you imported keeps working, but gets no updates.
+
+**What all of them do:**
+
+- A notification shows start, finish and the price compared with starting now. Select the phones under **Phones** and German, English, Dutch, Norwegian or Swedish under **Language of the notifications**.
+- The buttons **Finish earlier**, **Finish later** and **No delay** change the plan. Under **Buttons under the plan** you choose which ones the notification shows.
+- Waiting has to pay off: if the cheapest window saves less than **Minimum savings for waiting** (2 per kWh, counted in ct, øre or pence whichever unit your prices are shown in; for kroner, set about 20) compared with starting right away, the program starts right away and the notification says why. 0 always waits for the cheapest window. The smart plug blueprint does this only once **Earliest start** has passed.
+- At night, from **Night starts** until **Must finish by**, a program that would end while you sleep waits for the cheapest window, however little that saves. Both times can come from a helper that you change on a dashboard (**Override: Night starts**, **Override: Must finish by**).
+- **Finish close to getting up** (on for a washer and a dryer) lets a program that ends during the night end as late as it can, while costing at most the minimum savings more than the cheapest window. A wash therefore ends before the price rises in the morning, also if you get up late.
+- **Drying afterwards** (washer only, off by default): enter how long your dryer usually takes. The washer then starts where washing and drying together are cheap, early enough that you can move the laundry before the night, or so that it ends shortly before you get up and the dryer has its cheapest window in the three hours after. Only the washer is started.
+- **Loads still to wash** (washer only) is for a laundry day: choose a number helper and set it to the number of loads before you start. Each load is planned when you load it, leaves time for the others before the night, and counts the helper down when it ends (with Home Connect, not after programs shorter than 14 minutes, such as draining or spinning). Where the time gets short, a load does not wait. When the night starts, the helper is set to 0, so loads you did not get to are forgotten. With **Series ends when nobody is home**, the same happens after nobody has been home for two hours (**Away for**).
+- **Start at the latest after** keeps wet laundry from waiting: a dryer starts within 3 hours, whatever the prices.
+- When the program ends, a last notification replaces the previous one. With **Conditions for finished and reminder notifications** you can limit sound and reminders, for example to the times you are at home. Otherwise the finished notification arrives silently, with the same text.
+- With an **Energy meter** and the **Current price** sensor, that notification also shows consumption, cost and the difference to starting right away.
+- For a washer or dryer, **Unload reminders** come until you unload it, each with buttons to snooze. A washer reminds after 30 minutes and then more often, a dryer after 60 minutes. With Home Connect, switching the appliance off ends them too, also when you do that before you open the door, and so does an appliance that switches itself off after its program. No reminder comes while the appliance is disconnected, and after 2 minutes the last one is taken away.
+- A washer should stand open after a wash, so the drum can dry. If its door is closed and no program is started, you are asked to open it again. **Remind to leave the door open** sets how long that takes (10 minutes, 0 turns it off). With Home Connect, the appliance has to stay switched on for that time. The smart plug blueprint needs a **Door** contact and a **Power** sensor for this; it also notices when you unloaded before it saw the program end, and then sends no reminders.
+- To change the deadline or a duration on a dashboard, create a helper and select it in the field that starts with **Override**.
+- If nothing fits before your deadline, or there are no prices, the program starts right away (a smart plug not before **Earliest start**).
+- The buttons, costs and reminders need a **text** helper under **Memory**. Use one helper per appliance. The smart plug blueprint always needs it, because it holds the planned start.
+
+#### With Home Connect: close the door and enable Remote Start
+
+These blueprints need no planning time: you select the program, close the door and enable Remote Start. The program goes to the appliance with a delay, so the appliance counts down itself and a restart of Home Assistant changes nothing afterwards.
+
+- The order depends on your appliance. With the buttons inside the door, enable Remote Start first and then close the door; the program is sent right after closing. With the buttons outside, close the door first and then enable Remote Start; the program is sent after **Delay after enabling Remote Start** (30 seconds), which is also your time for the buttons in the preview. **OK, set it now** sends it without waiting. It is the fourth button, so Android, which shows three, leaves it out.
+- A dishwasher gets a delayed start, a washer or dryer a finish time. If your appliance rejects the program, set **Delay type** yourself.
+- **Program duration** depends on the integration:
+    - Local and Direct: **Remaining Program Time** on a dishwasher, **Estimated total program time** on a washer or dryer. The remaining time of a washer or dryer stays at 0 until the program runs.
+    - Home Connect Alt: **Estimated Total Program Time**, on a dishwasher **Remaining Program Time**.
+    - Home Connect: the **Finish in relative** number of a washing machine. A dishwasher reports no duration, so enter it under **Program duration** in **Schedule**.
+- With Home Connect and Home Connect Alt, select the sensor under **Time the program takes, once started** (**Program finish time** or **Remaining Program Time**). If the program takes longer or shorter than assumed, the message names the real end and tells you when that is after your deadline. With a **Memory** helper, the duration is used the next time. A dishwasher on Home Connect may report this only once it runs; then nothing changes.
+- Home Connect Local and Direct disable the **Remote start allowed** entity by default. Enable it on the device page before you create the automation.
+- Home Connect Alt must use the translation mode **local**, the default.
+- With **Anti-crease setting** (Local, Direct and Alt), the notifications of a dryer tell you how long that phase still runs.
+
+#### With a smart plug
+
+Your appliance must start its program by itself when the power comes back. Load it, select the program and leave the plug switched off.
+
+- The plan is made every day at **Planning time**, or when you press the button you select under **Plan now button**. The plug is not switched on before **Earliest start**.
+- With the **Power** sensor, the run ends when the appliance stops drawing power. Without it, the run ends after **Program duration**.
+- With a **Door** contact, opening it ends the reminders. Without one, the notifications have an **Emptied** button.
+
 ### Dishwasher: Find Cheapest 2-Hour Window Tonight
 
 The classic use case. Every evening at 20:00, the automation plans when to start the dishwasher overnight.
 
-:::warning Experimental blueprints
-These blueprints are **experimental and have not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
-
-They are not installed with the integration; import the one you want:
-
-| Variant | Import |
-|---------|--------|
-| **Smart Plug** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fdishwasher.yaml) |
-| **Home Connect** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fdishwasher_home_connect.yaml) |
-| **Home Connect Alt** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fdishwasher_home_connect_alt.yaml) |
-:::
+For a ready-made setup, use one of the [appliance blueprints](#appliance-blueprints-dishwasher-washing-machine-dryer).
 
 **Prerequisite:** Create an `input_datetime` helper named `input_datetime.dishwasher_start` (type: Date and time).
 
@@ -153,44 +211,24 @@ automation:
 3. A second automation triggers at the stored time and starts the appliance
 
 :::tip Home Connect appliances
-For **Bosch/Siemens** appliances with Home Connect, use the dedicated **Home Connect blueprints** above instead — they handle `StartInRelative` / `FinishInRelative` automatically. You can also import a blueprint and use **"Take Control"** in the automation editor to customize it.
+For **Bosch/Siemens** appliances with Home Connect, use the [appliance blueprints](#appliance-blueprints-dishwasher-washing-machine-dryer) instead — they handle `StartInRelative` / `FinishInRelative` automatically. You can also import a blueprint and use **"Take Control"** in the automation editor to customize it.
 :::
 
 ### Washing Machine: Cheapest Window Overnight
 
 Same pattern as the dishwasher — change the `duration` to match your program (ECO 40-60 ~1:30h, Cotton 60°C ~2:00h) and swap the entity IDs.
 
-:::warning Experimental blueprints
-These blueprints are **experimental and have not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
-
-They are not installed with the integration; import the one you want:
-
-| Variant | Import |
-|---------|--------|
-| **Smart Plug** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fwashing_machine.yaml) |
-| **Home Connect** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fwashing_machine_home_connect.yaml) |
-| **Home Connect Alt** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fwashing_machine_home_connect_alt.yaml) |
-:::
+For a ready-made setup, use one of the [appliance blueprints](#appliance-blueprints-dishwasher-washing-machine-dryer).
 
 **Prerequisite:** Create an `input_datetime` helper named `input_datetime.washing_machine_start` (type: Date and time).
 
-The YAML is identical to the [dishwasher example above](#dishwasher-find-cheapest-2-hour-window-tonight) — just adjust `duration`, helper name, and switch entity. Use the blueprints above for a one-click setup, including Home Connect support.
+The YAML is identical to the [dishwasher example above](#dishwasher-find-cheapest-2-hour-window-tonight) — just adjust `duration`, helper name, and switch entity.
 
 ### Dryer: Cheapest Window Overnight
 
 Same pattern again — dryer programs are typically shorter (45 min–1:15h depending on load and program).
 
-:::warning Experimental blueprints
-These blueprints are **experimental and have not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
-
-They are not installed with the integration; import the one you want:
-
-| Variant | Import |
-|---------|--------|
-| **Smart Plug** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fdryer.yaml) |
-| **Home Connect** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fdryer_home_connect.yaml) |
-| **Home Connect Alt** | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fdryer_home_connect_alt.yaml) |
-:::
+For a ready-made setup, use one of the [appliance blueprints](#appliance-blueprints-dishwasher-washing-machine-dryer).
 
 **Prerequisite:** Create an `input_datetime` helper named `input_datetime.dryer_start` (type: Date and time).
 
@@ -428,15 +466,13 @@ sequenceDiagram
 These blueprints are **experimental and have not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
 :::
 
-**Choose your variant and import:**
+**Import:**
 
-The blueprint comes in three variants depending on how you control your appliances. Pick the one that matches your setup:
+The pipeline switches appliances through smart plugs. For Home Connect appliances, use the [appliance blueprints](#appliance-blueprints-dishwasher-washing-machine-dryer).
 
 | Variant | Control Method | Import |
 |---------|---------------|--------|
 | **Smart Plug** | Smart plug switches (any brand) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Flaundry_day_pipeline.yaml) |
-| **Home Connect** | HA Core Home Connect integration | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Flaundry_day_pipeline_home_connect.yaml) |
-| **Home Connect Alt** | [HC Alt custom integration](https://github.com/ekutner/home-connect-hass) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Flaundry_day_pipeline_home_connect_alt.yaml) |
 
 **After importing:**
 

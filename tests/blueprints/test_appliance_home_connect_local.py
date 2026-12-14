@@ -1,0 +1,847 @@
+"""Run the Home Connect Local appliance blueprint in a real Home Assistant with faked actions."""
+
+import asyncio
+from collections.abc import AsyncGenerator
+from datetime import timedelta
+from pathlib import Path
+import re
+import shutil
+from typing import Any
+
+from freezegun.api import FrozenDateTimeFactory
+import pytest
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed, async_mock_service
+
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from homeassistant.util.yaml import load_yaml_dict
+
+BLUEPRINT = (
+    Path(__file__).parents[2]
+    / "custom_components/tibber_prices/blueprints/automation/tibber_prices/appliance_home_connect_local.yaml"
+)
+
+DOOR = "binary_sensor.dishwasher_door"
+REMOTE = "binary_sensor.dishwasher_remote_start"
+CONNECTION = "binary_sensor.dishwasher_connection"
+OPERATION = "sensor.dishwasher_operation_state"
+RUNTIME = "sensor.dishwasher_remaining"
+MEMORY = "input_text.dishwasher_memory"
+ENERGY = "sensor.dishwasher_energy"
+PRICE = "sensor.current_price"
+
+
+@pytest.fixture(autouse=True)
+async def stop_automation(hass: HomeAssistant) -> AsyncGenerator[None]:
+    """Cancel the pending "for" timers of the triggers when a test ends."""
+    yield
+    if hass.services.has_service("automation", "turn_off"):
+        await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+
+
+def _memory(hass: HomeAssistant) -> list[float]:
+    return [float(value) for value in hass.states.get(MEMORY).state.split(";")]
+
+
+class Appliance:
+    """The faked surroundings of one dishwasher and everything the automation did to them."""
+
+    def __init__(self, hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+        """Remember the fixtures."""
+        self.hass = hass
+        self.freezer = freezer
+        self.searches: list[dict[str, Any]] = []
+        self.starts: list[dict[str, Any]] = []
+        self.messages: list[ServiceCall] = []
+        self.window_in: timedelta | None = timedelta(hours=4, minutes=30)
+        self.now_price = 24.25
+        self.window_price = 14.25
+        self.price_unit = "ct/kWh"
+        self.reacts = True
+        self.state_after_start = "delayedstart"
+        self.price_error = False
+        self.start_error: type[Exception] | None = None
+        self.device_id = ""
+
+    async def set(self, entity_id: str, state: str, attributes: dict[str, Any] | None = None) -> None:
+        """Set a state and let the automation run."""
+        self.hass.states.async_set(entity_id, state, attributes)
+        await self.hass.async_block_till_done()
+
+    async def wait(self, seconds: int) -> None:
+        """Let time pass."""
+        self.freezer.tick(timedelta(seconds=seconds))
+        async_fire_time_changed(self.hass)
+        await self.hass.async_block_till_done(wait_background_tasks=True)
+
+    async def press(self, button: str) -> None:
+        """Tap a button of the preview notification."""
+        self.hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_{button}_{self.device_id}"})
+        await self.hass.async_block_till_done()
+
+    async def close_door_and_enable_remote_start(self) -> None:
+        """Load the machine the usual way: remote start first, then the door."""
+        await self.set(REMOTE, "on")
+        await self.set(DOOR, "off")
+        await self.wait(4)
+
+
+async def _setup(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    **inputs: object,
+) -> Appliance:
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-12-14T22:00:00+01:00")
+    appliance = Appliance(hass, freezer)
+
+    hass.config.config_dir = str(tmp_path)
+    target = tmp_path / "blueprints" / "automation" / "tibber_prices"
+    target.mkdir(parents=True)
+    shutil.copy(BLUEPRINT, target)
+
+    entry = MockConfigEntry(domain="homeconnect_ws")
+    entry.add_to_hass(hass)
+    appliance.device_id = (
+        dr.async_get(hass)
+        .async_get_or_create(config_entry_id=entry.entry_id, identifiers={("homeconnect_ws", "dw")}, name="Dishwasher")
+        .id
+    )
+
+    async def find_cheapest_block(call: ServiceCall) -> dict[str, Any]:
+        appliance.searches.append(dict(call.data))
+        if appliance.price_error:
+            raise HomeAssistantError("boom")
+        if appliance.window_in is None:
+            return {"success": True, "window_found": False, "window": None}
+        start = dt_util.now() + appliance.window_in
+        return {
+            "success": True,
+            "window_found": True,
+            "currency": "EUR",
+            "price_unit": appliance.price_unit,
+            "window": {"start": start.isoformat(), "price_mean": appliance.window_price},
+            "price_comparison": {
+                "start_now": {
+                    "price_mean": appliance.now_price,
+                    # As the action computes it: no percentage of a price of zero or less.
+                    "savings_percent": round(
+                        (appliance.now_price - appliance.window_price) / appliance.now_price * 100, 1
+                    )
+                    if appliance.now_price > 0
+                    else None,
+                }
+            },
+        }
+
+    async def start_program(call: ServiceCall) -> None:
+        appliance.starts.append(dict(call.data))
+        if appliance.start_error:
+            raise appliance.start_error
+        if appliance.reacts:
+            hass.states.async_set(OPERATION, appliance.state_after_start)
+
+    hass.services.async_register(
+        "tibber_prices", "find_cheapest_block", find_cheapest_block, supports_response=SupportsResponse.OPTIONAL
+    )
+    hass.services.async_register("homeconnect_ws", "start_program", start_program)
+    phone = MockConfigEntry(domain="mobile_app")
+    phone.add_to_hass(hass)
+    phone_id = (
+        dr.async_get(hass)
+        .async_get_or_create(config_entry_id=phone.entry_id, identifiers={("mobile_app", "p")}, name="Phone")
+        .id
+    )
+    appliance.messages = async_mock_service(hass, "notify", "mobile_app_phone")
+
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "on")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, "ready")
+    # 2.5 h, rounded up to 2 h 30 min by the price search.
+    hass.states.async_set(RUNTIME, "2.42", {"unit_of_measurement": "h"})
+
+    assert await async_setup_component(hass, "input_text", {"input_text": {"dishwasher_memory": {"max": 255}}})
+    assert await async_setup_component(
+        hass,
+        "automation",
+        {
+            "automation": {
+                "alias": "Dishwasher",
+                "use_blueprint": {
+                    "path": "tibber_prices/appliance_home_connect_local.yaml",
+                    "input": {
+                        "appliance_type": "dishwasher",
+                        "appliance_device": appliance.device_id,
+                        "connection_sensor": CONNECTION,
+                        "door_sensor": DOOR,
+                        "remote_start_sensor": REMOTE,
+                        "operation_state_sensor": OPERATION,
+                        "runtime_sensor": RUNTIME,
+                        "notify_devices": [phone_id],
+                        # The night rules are off unless a test sets them.
+                        "night_start": inputs.get("must_finish_by", "07:00:00"),
+                        "finish_late": "no",
+                        "latest_start": "0",
+                        **inputs,
+                    },
+                },
+            }
+        },
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("automation.dishwasher").state == "on"
+    return appliance
+
+
+@pytest.mark.parametrize(
+    ("appliance_type", "delay_mode", "option", "seconds"),
+    [
+        ("dishwasher", "auto", "start_in", 4.5 * 3600),
+        ("dryer", "auto", "finish_in", 4.5 * 3600 + 8712 + 48),
+        ("dishwasher", "finish_in", "finish_in", 4.5 * 3600 + 8712 + 48),
+    ],
+)
+async def test_door_close_sends_the_program_with_a_delay(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    appliance_type: str,
+    delay_mode: str,
+    option: str,
+    seconds: float,
+) -> None:
+    """The delay reaches to the start of the window, or to the end of the program."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type=appliance_type, delay_mode=delay_mode)
+
+    await appliance.close_door_and_enable_remote_start()
+
+    assert appliance.starts == [{"device_id": appliance.device_id, option: {"seconds": seconds}}]
+    assert appliance.searches[-1]["duration"] == "02:30:00"
+    assert appliance.searches[-1]["must_finish_by"].startswith("2026-12-15T07:00:00")
+    assert appliance.searches[-1]["allow_relaxation"] is False
+    assert appliance.messages[-1].data["message"] == (
+        "Finished around 04:55, starts about 02:30. Average 14.2 ct/kWh instead of 24.2 ct/kWh when starting now "
+        "(41 % cheaper)."
+    )
+
+
+async def test_remote_start_behind_a_closed_door_sends_after_the_grace_time(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """With the buttons outside, the door is closed before remote start is enabled."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    await appliance.set(DOOR, "off")
+    await appliance.wait(10)
+
+    await appliance.set(REMOTE, "on")
+    await appliance.wait(20)
+    assert appliance.starts == []
+    assert appliance.messages[-1].data["message"].startswith("Finished around")
+
+    await appliance.wait(11)
+    assert len(appliance.starts) == 1
+
+
+async def test_no_window_starts_right_away(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory) -> None:
+    """Without a window before the deadline the program is not held back."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    appliance.window_in = None
+
+    await appliance.close_door_and_enable_remote_start()
+
+    assert appliance.starts == [{"device_id": appliance.device_id}]
+    assert "before the deadline at 07:00" in appliance.messages[-1].data["message"]
+
+
+async def test_a_failing_price_action_starts_right_away(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """An error from the price search must not strand the dishes."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    appliance.price_error = True
+
+    await appliance.close_door_and_enable_remote_start()
+
+    assert appliance.starts == [{"device_id": appliance.device_id}]
+    assert "No price data" in appliance.messages[-1].data["message"]
+
+
+async def test_reconnect_does_not_start(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory) -> None:
+    """A door that comes back from unavailable was not closed by anyone."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    await appliance.set(DOOR, "unavailable")
+    await appliance.set(REMOTE, "unavailable")
+
+    await appliance.set(REMOTE, "on")
+    await appliance.set(DOOR, "off")
+    await appliance.wait(60)
+
+    assert appliance.starts == []
+
+
+@pytest.mark.parametrize(
+    ("state_after_start", "start_error"),
+    [(None, None), ("unavailable", None), ("inactive", None), (None, TimeoutError)],
+)
+async def test_appliance_that_does_not_confirm_is_reported(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    state_after_start: str | None,
+    start_error: type[Exception] | None,
+) -> None:
+    """A start command without effect ends in a warning, not in a success message."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    appliance.start_error = start_error
+    appliance.reacts = state_after_start is not None
+    appliance.state_after_start = state_after_start
+    await appliance.set(REMOTE, "on")
+    hass.states.async_set(DOOR, "off")
+    # async_block_till_done() would wait for the script, which waits for the clock.
+    for _ in range(10):
+        freezer.tick(timedelta(seconds=8))
+        async_fire_time_changed(hass, fire_all=True)
+        for _ in range(100):
+            await asyncio.sleep(0)
+
+    assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: start not confirmed"
+
+
+async def test_preview_without_helper_has_no_buttons(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Enabling remote start with an open door only informs."""
+    appliance = await _setup(hass, tmp_path, freezer)
+
+    await appliance.set(REMOTE, "on")
+    await appliance.wait(60)
+
+    assert appliance.starts == []
+    assert appliance.messages[-1].data["data"]["actions"] == []
+    assert "It is set once the door is closed." in appliance.messages[-1].data["message"]
+
+
+async def test_button_pins_the_end_and_the_program_follows(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """'Finish earlier' moves the shown end by one hour and is used when the door closes."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.set(REMOTE, "on")
+    assert [action["title"] for action in appliance.messages[-1].data["data"]["actions"]] == [
+        "Finish earlier",
+        "Finish later",
+        "No delay",
+    ]
+
+    shown_end = dt_util.now() + appliance.window_in + timedelta(seconds=8712)
+    await appliance.press("EARLIER")
+
+    assert _memory(hass)[0] == pytest.approx((shown_end - timedelta(hours=1)).timestamp())
+    assert len(appliance.messages) == 2
+    assert "search_end" in appliance.searches[-1]
+
+    await appliance.set(DOOR, "off")
+    await appliance.wait(4)
+
+    start_in = appliance.starts[-1]["start_in"]["seconds"]
+    assert start_in == pytest.approx(4.5 * 3600 - 3600 - 4, abs=60)
+    assert _memory(hass)[0] == 0
+
+
+async def test_no_delay_button_starts_without_option(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """'No delay' wins over the cheapest window."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.set(REMOTE, "on")
+
+    await appliance.press("NOW")
+    await appliance.set(DOOR, "off")
+    await appliance.wait(4)
+
+    assert appliance.starts == [{"device_id": appliance.device_id}]
+    assert appliance.messages[-1].data["message"].endswith("It cannot finish earlier.")
+    assert "cheapest" not in appliance.messages[-1].data["message"]
+
+
+async def test_withdrawn_remote_start_clears_the_preview(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Switching remote start off removes the notification and the pinned end."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.set(REMOTE, "on")
+    await appliance.press("LATER")
+
+    await appliance.set(REMOTE, "off")
+
+    assert appliance.starts == []
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    assert _memory(hass)[0] == 0
+
+
+@pytest.mark.parametrize(
+    ("conditions", "level"),
+    [
+        ([], "active"),
+        ([{"condition": "state", "entity_id": DOOR, "state": "off"}], "passive"),
+    ],
+)
+async def test_finished_program_is_announced_if_the_conditions_hold(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    conditions: list[dict[str, str]],
+    level: str,
+) -> None:
+    """The last notification replaces the plan, silently when the conditions say no."""
+    appliance = await _setup(hass, tmp_path, freezer, notify_conditions=conditions)
+    await appliance.set(OPERATION, "run")
+
+    await appliance.set(OPERATION, "finished")
+
+    assert appliance.messages[-1].data["message"].startswith("The program has ended.")
+    assert appliance.messages[-1].data["data"]["push"]["interruption-level"] == level
+    assert appliance.searches == []
+
+
+async def test_entities_replace_the_fixed_deadline_and_duration(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Values set on a dashboard win over the ones in the automation."""
+    hass.states.async_set("input_datetime.finish_by", "2026-01-01 05:30:00")
+    hass.states.async_set("input_number.fallback", "90.0")
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        must_finish_by_override="input_datetime.finish_by",
+        duration_override="input_number.fallback",
+    )
+    await appliance.set(RUNTIME, "unknown")
+
+    await appliance.close_door_and_enable_remote_start()
+
+    assert appliance.searches[-1]["must_finish_by"].startswith("2026-12-15T05:30:00")
+    assert appliance.searches[-1]["duration"] == "01:30:00"
+
+
+async def test_notifications_can_be_german(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory) -> None:
+    """Title, text, numbers and buttons follow the chosen language."""
+    appliance = await _setup(hass, tmp_path, freezer, language="de", memory_helper=MEMORY)
+
+    await appliance.set(REMOTE, "on")
+
+    preview = appliance.messages[-1].data
+    assert preview["title"] == "🍽️ Geschirrspüler: Vorschau"
+    assert preview["message"] == (
+        "Fertig gegen 04:55 Uhr, Start ca. 02:30 Uhr. Ø 14,2 ct/kWh statt 24,2 ct/kWh bei sofortigem Start "
+        "(41 % günstiger). Eingestellt wird, sobald die Tür geschlossen ist."
+    )
+    assert [action["title"] for action in preview["data"]["actions"]] == [
+        "Früher fertig",
+        "Später fertig",
+        "Ohne Verzögerung",
+    ]
+
+
+async def test_confirm_button_sends_the_shown_plan_right_away(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """With the door closed, the fourth button skips the delay and keeps what was chosen."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.set(DOOR, "off")
+    await appliance.set(REMOTE, "on")
+    assert [action["title"] for action in appliance.messages[-1].data["data"]["actions"]] == [
+        "Finish earlier",
+        "Finish later",
+        "No delay",
+        "OK, set it now",
+    ]
+    await appliance.press("EARLIER")
+    pinned = _memory(hass)[0]
+
+    await appliance.press("SEND")
+
+    assert len(appliance.starts) == 1
+    assert _memory(hass)[1] == pytest.approx(pinned, abs=60)
+    await appliance.wait(60)
+    assert len(appliance.starts) == 1
+
+
+async def test_only_the_selected_buttons_are_shown(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The order stays, whatever the order of the selection."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, preview_buttons=["send", "later"])
+    await appliance.set(DOOR, "off")
+
+    await appliance.set(REMOTE, "on")
+
+    assert [action["title"] for action in appliance.messages[-1].data["data"]["actions"]] == [
+        "Finish later",
+        "OK, set it now",
+    ]
+
+
+async def test_finished_message_reports_consumption_and_savings(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The meter steps during the run are priced and compared with an immediate start."""
+    hass.states.async_set(ENERGY, "10.0", {"unit_of_measurement": "kWh"})
+    hass.states.async_set(PRICE, "20.0", {"unit_of_measurement": "ct/kWh"})
+    appliance = await _setup(
+        hass, tmp_path, freezer, language="de", memory_helper=MEMORY, energy_sensor=ENERGY, price_sensor=PRICE
+    )
+    await appliance.close_door_and_enable_remote_start()
+    await appliance.set(OPERATION, "run")
+
+    await appliance.set(ENERGY, "10.5", {"unit_of_measurement": "kWh"})
+    await appliance.set(ENERGY, "11.0", {"unit_of_measurement": "kWh"})
+    await appliance.set(OPERATION, "finished")
+
+    assert appliance.messages[-1].data["message"] == (
+        "Das Programm ist beendet. Verbrauch 1,00 kWh, Kosten 0,20 € (Ø 20,0 ct/kWh). Gespart gegenüber Start "
+        "bei der Programmierung (Ø 24,2 ct/kWh): rund 0,04 € bzw. 18 %. Tür öffnen lässt den Dampf abziehen "
+        "und verringert Wasserflecken."
+    )
+    assert _memory(hass)[2:5] == [0, 0, 0]
+
+
+@pytest.mark.parametrize(
+    ("now_price", "price", "shown", "saved"),
+    [
+        pytest.param(-1.0, -3.0, "-1,0", "rund 0,02 €.", id="negative"),
+        pytest.param(0.0, -3.0, "0,0", "rund 0,03 €.", id="zero"),
+        pytest.param(0.1, -3.0, "0,1", "rund 0,03 €.", id="just-above-zero"),
+    ],
+)
+async def test_prices_of_zero_and_below_are_still_compared(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    now_price: float,
+    price: float,
+    shown: str,
+    saved: str,
+) -> None:
+    """Both notifications compare with an immediate start, without a percentage."""
+    hass.states.async_set(ENERGY, "10.0", {"unit_of_measurement": "kWh"})
+    hass.states.async_set(PRICE, str(price), {"unit_of_measurement": "ct/kWh"})
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        language="de",
+        memory_helper=MEMORY,
+        energy_sensor=ENERGY,
+        price_sensor=PRICE,
+        min_savings=0,
+    )
+    appliance.now_price = now_price
+    appliance.window_price = -5.0
+    await appliance.close_door_and_enable_remote_start()
+
+    assert f"statt {shown} ct/kWh bei sofortigem Start." in appliance.messages[-1].data["message"]
+
+    await appliance.set(OPERATION, "run")
+    await appliance.set(ENERGY, "11.0", {"unit_of_measurement": "kWh"})
+    await appliance.set(OPERATION, "finished")
+
+    message = appliance.messages[-1].data["message"]
+    assert f"(Ø {shown} ct/kWh): {saved}" in message
+    assert "%" not in message
+
+
+@pytest.mark.parametrize(
+    ("unit", "window_price", "now_price", "shown"),
+    [
+        pytest.param("ct/kWh", 14.3, 24.3, "24.3 ct/kWh", id="cent"),
+        pytest.param("\u20ac/kWh", 0.143, 0.243, "0.243 \u20ac/kWh", id="euro"),
+        pytest.param("\u00f8re/kWh", 110.4, 120.4, "120.4 \u00f8re/kWh", id="oere"),
+        pytest.param("kr/kWh", 1.104, 1.204, "1.204 kr/kWh", id="krone"),
+    ],
+)
+@pytest.mark.parametrize("min_savings", [pytest.param(12, id="not-worth-waiting"), pytest.param(8, id="enough")])
+async def test_minimum_savings_are_counted_in_hundredths_in_every_unit(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    unit: str,
+    window_price: float,
+    now_price: float,
+    shown: str,
+    min_savings: int,
+) -> None:
+    """Both price pairs differ by 10 hundredths, and prices in the main unit keep their digits."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, min_savings=min_savings)
+    appliance.price_unit = unit
+    appliance.window_price = window_price
+    appliance.now_price = now_price
+
+    await appliance.close_door_and_enable_remote_start()
+
+    message = appliance.messages[-1].data["message"]
+    assert shown in message
+    assert ("would save only" in message) == (min_savings == 12)
+
+
+async def test_reminders_until_the_washer_is_emptied(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Reminders follow their schedule, can be snoozed and end with the door."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    assert appliance.messages[-1].data["title"] == "Washing machine finished"
+    assert appliance.messages[-1].data["data"]["actions"][0]["title"] == "Snooze 15 min"
+    # A short loss of the connection must not silence the reminders.
+    await appliance.set(CONNECTION, "off")
+    await appliance.wait(60)
+    await appliance.set(CONNECTION, "on")
+    count = len(appliance.messages)
+
+    await appliance.wait(28 * 60)
+    assert len(appliance.messages) == count
+    await appliance.wait(2 * 60)
+
+    assert appliance.messages[-1].data["message"] == (
+        "The laundry has been in the machine for 31 min. Time to take it out!"
+    )
+    await appliance.press("SNOOZE60")
+    await appliance.wait(59 * 60)
+    assert len(appliance.messages) == count + 1
+    await appliance.wait(2 * 60)
+    assert len(appliance.messages) == count + 2
+
+    await appliance.set(DOOR, "on")
+    assert appliance.messages[-1].data["title"] == "Washing machine emptied"
+    assert appliance.messages[-1].data["message"] == "Laundry taken out after 1 h 32 min."
+    await appliance.wait(6 * 60)
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    assert _memory(hass)[5:8] == [0, 0, 0]
+
+
+async def _washed(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str = "washing_machine"
+) -> Appliance:
+    """Run a program to its end with the door closed."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type=appliance_type, memory_helper=MEMORY)
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(45 * 60)
+    await appliance.set(OPERATION, "finished")
+    return appliance
+
+
+async def test_reminders_end_when_the_appliance_stays_away(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A switched-off appliance ends them; its door may be opened and closed unseen."""
+    appliance = await _washed(hass, tmp_path, freezer)
+
+    await appliance.set(CONNECTION, "off")
+    await appliance.wait(3 * 60)
+
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    count = len(appliance.messages)
+    await appliance.set(CONNECTION, "on")
+    await appliance.wait(3600)
+    assert len(appliance.messages) == count
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "state", "said"),
+    [(CONNECTION, "off", []), (OPERATION, "inactive", ["clear_notification"])],
+    ids=["disconnected", "switched off"],
+)
+async def test_no_reminder_for_an_appliance_that_is_off(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, entity_id: str, state: str, said: list[str]
+) -> None:
+    """A reminder that falls due right after switching off is not sent."""
+    appliance = await _washed(hass, tmp_path, freezer)
+    await appliance.wait(29 * 60 + 30)
+    count = len(appliance.messages)
+
+    await appliance.set(entity_id, state)
+    await appliance.wait(60)
+
+    assert [call.data["message"] for call in appliance.messages[count:]] == said
+
+
+async def test_reminders_end_without_the_gone_trigger(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """An appliance already away as Home Assistant starts never fires "gone"."""
+    appliance = await _washed(hass, tmp_path, freezer)
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+    await appliance.set(CONNECTION, "off")
+    await appliance.wait(45 * 60)
+    await hass.services.async_call("automation", "turn_on", {"entity_id": "all"}, blocking=True)
+
+    await _minutes(appliance, 8)
+
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    assert _memory(hass)[5:7] == [0, 0]
+
+
+async def _washed_and_emptied(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str
+) -> Appliance:
+    appliance = await _washed(hass, tmp_path, freezer, appliance_type)
+    await appliance.wait(60)
+    await appliance.set(DOOR, "on")
+    await appliance.set(OPERATION, "ready")
+    await appliance.set(DOOR, "off")
+    return appliance
+
+
+async def test_a_washer_closed_while_wet_asks_for_an_open_door(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The hint comes once the door stays closed, and goes when it is opened."""
+    appliance = await _washed_and_emptied(hass, tmp_path, freezer, "washing_machine")
+
+    def hints() -> list[ServiceCall]:
+        return [call for call in appliance.messages if call.data.get("title") == "Washing machine: leave the door open"]
+
+    await appliance.wait(9 * 60)
+    assert not hints()
+    await appliance.wait(2 * 60)
+
+    (hint,) = [call.data for call in hints()]
+    await appliance.set(DOOR, "on")
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    assert appliance.messages[-1].data["data"]["tag"] == hint["data"]["tag"]
+    # Without a hint on the phone, the door says nothing.
+    count = len(appliance.messages)
+    await appliance.set(DOOR, "off")
+    await appliance.set(DOOR, "on")
+    assert len(appliance.messages) == count
+
+
+async def test_a_door_hint_goes_when_the_next_program_ends(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A program run with the door never seen opening would leave the hint on the phone."""
+    appliance = await _washed_and_emptied(hass, tmp_path, freezer, "washing_machine")
+    await appliance.wait(11 * 60)
+    (hint,) = [call.data for call in appliance.messages if "leave the door open" in call.data.get("title", "")]
+
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(20 * 60)
+    await appliance.set(OPERATION, "finished")
+
+    assert [
+        call
+        for call in appliance.messages
+        if call.data["message"] == "clear_notification" and call.data["data"]["tag"] == hint["data"]["tag"]
+    ]
+
+
+@pytest.mark.parametrize(
+    ("appliance_type", "operation"),
+    [("washing_machine", "run"), ("washing_machine", "delayedstart"), ("dryer", "ready")],
+)
+async def test_no_door_hint_for_a_next_load_or_a_dryer(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str, operation: str
+) -> None:
+    """A door closed for the next program is no reason to write."""
+    appliance = await _washed_and_emptied(hass, tmp_path, freezer, appliance_type)
+    await appliance.set(OPERATION, operation)
+
+    await appliance.wait(11 * 60)
+
+    assert not [call for call in appliance.messages if "leave the door open" in call.data.get("title", "")]
+
+
+async def test_dryer_reminder_waits_for_the_conditions_and_names_anti_crease(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """While the conditions fail nothing is sent, afterwards the rest of the anti-crease phase counts."""
+    hass.states.async_set("select.anticrease", "120 min")
+    hass.states.async_set("input_boolean.meeting", "off")
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        appliance_type="dryer",
+        memory_helper=MEMORY,
+        anticrease_entity="select.anticrease",
+        notify_conditions=[{"condition": "state", "entity_id": "input_boolean.meeting", "state": "off"}],
+    )
+    # A dryer only runs with its door closed, and an open one at reminder time means emptied.
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    assert "another 120 min" in appliance.messages[-1].data["message"]
+    await appliance.set("input_boolean.meeting", "on")
+    count = len(appliance.messages)
+
+    await appliance.wait(61 * 60)
+    assert len(appliance.messages) == count
+    await appliance.set("input_boolean.meeting", "off")
+    await appliance.wait(6 * 60)
+
+    assert appliance.messages[-1].data["title"] == "Laundry is waiting"
+    assert "another 53 min" in appliance.messages[-1].data["message"]
+
+
+async def test_every_language_has_every_text_with_the_same_placeholders() -> None:
+    """A missing key or placeholder would only show up in that language."""
+    texts = load_yaml_dict(str(BLUEPRINT))["variables"]["texts"]
+
+    assert set(texts) == {"de", "en", "nb", "nl", "sv"}
+    reference = {key: sorted(re.findall(r"{(\w+)}", value)) for key, value in texts["en"].items()}
+    for language, entries in texts.items():
+        assert {key: sorted(re.findall(r"{(\w+)}", value)) for key, value in entries.items()} == reference, language
+
+
+async def _minutes(appliance: Appliance, count: int) -> None:
+    """Let the minutes pass one by one, as a template with now() sees them."""
+    for _ in range(count):
+        await appliance.wait(60)
+
+
+async def test_program_that_ended_unseen_is_reported_later(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Home Assistant may be down, or the automation off, when the program ends."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
+    await appliance.close_door_and_enable_remote_start()
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+    await appliance.set(OPERATION, "finished")
+    await hass.services.async_call("automation", "turn_on", {"entity_id": "all"}, blocking=True)
+
+    await _minutes(appliance, 6)
+
+    assert appliance.messages[-1].data["title"] == "Washing machine finished"
+    count = len(appliance.messages)
+    # Reported once: the state stays "finished" until the door is opened.
+    await _minutes(appliance, 6)
+    assert len(appliance.messages) == count
+
+
+async def test_reminder_that_fell_due_while_off_is_sent_later(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A template trigger alone stays silent when it is already true."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
+    await appliance.close_door_and_enable_remote_start()
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    count = len(appliance.messages)
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+    await appliance.wait(45 * 60)
+    await hass.services.async_call("automation", "turn_on", {"entity_id": "all"}, blocking=True)
+    assert len(appliance.messages) == count
+
+    await _minutes(appliance, 6)
+
+    assert len(appliance.messages) == count + 1
+    assert appliance.messages[-1].data["message"].startswith("The laundry has been in the machine")

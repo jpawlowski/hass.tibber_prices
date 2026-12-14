@@ -2,7 +2,7 @@ blueprint:
   name: "Tibber Prices: Laundry Day Pipeline (Smart Plug)"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.1
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.1.0
 
     Schedule multiple wash + dry cycles at the cheapest electricity prices
     using smart plug switches.
@@ -48,11 +48,6 @@ blueprint:
     **Pipeline mode** (optional): When your wash cycle takes longer than
     your dry cycle, the next wash can start while the dryer is still
     running. This significantly reduces total laundry time.
-
-    **Other variants:**
-    [Home Connect](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect.yaml)
-    ·
-    [Home Connect Alt](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/laundry_day_pipeline_home_connect_alt.yaml)
   domain: automation
   author: jpawlowski
   homeassistant:
@@ -222,6 +217,18 @@ blueprint:
             entity:
               filter:
                 domain: input_number
+        deadline_time_override:
+          name: "Override: Must Finish By"
+          description: >
+            A time or date and time helper you can change on a dashboard. Its
+            time of day replaces **Must Finish By**.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain:
+                  - input_datetime
+                  - time
 
     notifications:
       name: Notifications
@@ -277,7 +284,11 @@ variables:
     {% endif %}
   transfer_time: !input transfer_time
   loads_entity: !input loads_entity
-  deadline_time: !input deadline_time
+  _deadline_time_default: !input deadline_time
+  _deadline_time_override: !input deadline_time_override
+  deadline_time: >
+    {% set o = _deadline_time_override %}
+    {{ states(o)[-8:] if o and has_value(o) else _deadline_time_default }}
   pipeline_mode: !input pipeline_mode
   notify_service: !input notify_service
   total_loads: "{{ states(loads_entity) | int(1) }}"
