@@ -1,5 +1,6 @@
 """Pure utility functions for coordinator module."""
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 import logging
 from typing import TYPE_CHECKING, Any, Literal
@@ -16,103 +17,85 @@ def get_intervals_for_day_offsets(
     coordinator_data: dict[str, Any] | None,
     offsets: list[int],
     *,
-    reference_time: datetime | None = None,
+    reference_time: datetime,
 ) -> list[dict[str, Any]]:
     """
-    Get intervals for specific day offsets from coordinator data.
-
-    This is the core function for filtering intervals by date offset.
-    Abstracts the data structure - callers don't need to know where intervals are stored.
-
-    Performance optimized:
-    - Date comparison using .date() on datetime objects (fast)
-    - Single pass through intervals with date caching
-    - Only processes requested offsets
-
-    Time-travel: "today" is not necessarily the real today. The reference date is
-    taken from `reference_time`, falling back to the `referenceTime` key that the
-    data transformer writes into coordinator data. A time-travel subentry
-    therefore resolves offsets against its shifted clock without every caller
-    having to thread a TimeService through.
+    Get the intervals of the given day offsets from coordinator data.
 
     Args:
         coordinator_data: Coordinator data dict (typically coordinator.data).
-        offsets: List of day offsets relative to today (e.g., [0, 1] for today and tomorrow).
-                 Range: -374 to +1 (allows historical comparisons up to one year + one week).
-                 0 = today, -1 = yesterday, +1 = tomorrow, -7 = one week ago, etc.
-        reference_time: Explicit reference for "today". Overrides the value carried
-                 in coordinator_data.
+        offsets: Day offsets relative to the day of `reference_time`.
+        reference_time: The caller's "now", from its time service.
 
     Returns:
-        List of intervals matching the requested day offsets, in chronological order.
-
-    Raises:
-        ValueError: Neither `reference_time` nor the data carry an aware reference time.
-
-    Example:
-        # Get only today's intervals
-        today_intervals = get_intervals_for_day_offsets(coordinator.data, [0])
-
-        # Get today and tomorrow
-        future_intervals = get_intervals_for_day_offsets(coordinator.data, [0, 1])
-
-        # Get all available intervals
-        all = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
-
-        # Compare last week with same week one year ago
-        comparison = get_intervals_for_day_offsets(coordinator.data, [-7, -371])
+        The matching intervals, in chronological order.
 
     """
     if not coordinator_data:
         return []
+    return filter_intervals_by_day_offsets(
+        coordinator_data.get("priceInfo", []), offsets, reference_time=reference_time
+    )
 
-    # Validate offsets are within acceptable range
-    min_offset = -374  # One year + one week for comparisons
-    max_offset = 1  # Tomorrow (we don't have data further in the future)
 
-    # Extract intervals from coordinator data structure (priceInfo is now a list)
-    all_intervals = coordinator_data.get("priceInfo", [])
+def filter_intervals_by_day_offsets(
+    intervals: Sequence[dict[str, Any]],
+    offsets: list[int],
+    *,
+    reference_time: datetime,
+) -> list[dict[str, Any]]:
+    """
+    Keep the intervals that fall on the given day offsets.
 
-    if not all_intervals:
+    "Today" is the date of `reference_time` in its own timezone, which is the
+    home's when it comes from the coordinator's time service, and shifted for a
+    time-travel view.
+
+    Args:
+        intervals: Price intervals with a `startsAt` datetime or ISO string.
+        offsets: Day offsets relative to today (e.g. [0, 1] for today and tomorrow).
+                 Range: -374 to +1 (one year + one week back, tomorrow ahead);
+                 offsets outside it are ignored.
+        reference_time: The caller's "now", from its time service.
+
+    Returns:
+        The matching intervals, in chronological order.
+
+    Raises:
+        ValueError: `reference_time` is naive.
+
+    Example:
+        today = get_intervals_for_day_offsets(coordinator.data, [0], reference_time=time.now())
+
+    """
+    if not intervals:
         return []
 
-    reference = reference_time or coordinator_data.get("referenceTime")
-    if reference is None or reference.tzinfo is None:
-        msg = "Day offsets need an aware reference time from the coordinator's clock"
+    if reference_time.tzinfo is None:
+        msg = "Day offsets need an aware reference time from the time service"
         raise ValueError(msg)
-    # Days in the clock's timezone: the home's, when the data came from a clock that knows it
-    day_tz = reference.tzinfo
-    today_date = reference.date()
+    day_tz = reference_time.tzinfo
+    today_date = reference_time.date()
 
-    # Build set of target dates based on requested offsets
-    target_dates = set()
-    for offset in offsets:
-        # Silently clamp offsets to valid range (don't fail on invalid input)
-        if offset < min_offset or offset > max_offset:
-            continue
-        target_date = today_date + timedelta(days=offset)
-        target_dates.add(target_date)
+    min_offset = -374
+    max_offset = 1
 
+    target_dates = {today_date + timedelta(days=offset) for offset in offsets if min_offset <= offset <= max_offset}
     if not target_dates:
         return []
 
-    # Filter intervals matching target dates
-    # Optimized: single pass, date() called once per interval
     result = []
-    for interval in all_intervals:
+    for interval in intervals:
         starts_at = interval.get("startsAt")
         if not starts_at:
             continue
 
-        # Handle both datetime objects and strings (for flexibility)
         if isinstance(starts_at, str):
-            # Parse if string (should be rare after parse_all_timestamps)
             starts_at = dt_util.parse_datetime(starts_at)
             if not starts_at:
                 continue
 
-        interval_date = starts_at.astimezone(day_tz).date()
-        if interval_date in target_dates:
+        if starts_at.astimezone(day_tz).date() in target_dates:
             result.append(interval)
 
     return result

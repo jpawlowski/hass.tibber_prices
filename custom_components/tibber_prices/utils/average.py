@@ -192,7 +192,7 @@ def calculate_current_trailing_mean(
         return None, None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
     if not all_prices:
         return None, None
 
@@ -221,7 +221,7 @@ def calculate_current_leading_mean(
         return None, None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
     if not all_prices:
         return None, None
 
@@ -362,7 +362,7 @@ def calculate_current_trailing_min(
         return None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
     if not all_prices:
         return None
 
@@ -390,7 +390,7 @@ def calculate_current_trailing_max(
         return None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
     if not all_prices:
         return None
 
@@ -418,7 +418,7 @@ def calculate_current_leading_min(
         return None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
     if not all_prices:
         return None
 
@@ -446,7 +446,7 @@ def calculate_current_leading_max(
         return None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
     if not all_prices:
         return None
 
@@ -480,7 +480,7 @@ def calculate_next_n_hours_mean(
         return None, None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
     if not all_prices:
         return None, None
 

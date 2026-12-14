@@ -64,7 +64,7 @@ def add_average_price_attributes(
     is_trailing = "trailing" in key
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], reference_time=time.now())
 
     if not all_prices:
         return

@@ -198,7 +198,7 @@ def test_outlook_attributes_carry_mean_spread_and_level_in_display_unit(berlin: 
             _intervals(datetime(2026, 10, 15, 0, tzinfo=berlin), datetime(2026, 10, 17, 23, 45, tzinfo=berlin))
         )
     ]
-    coordinator = MagicMock(data={"priceInfo": intervals, "referenceTime": now, "currency": "EUR"})
+    coordinator = MagicMock(data={"priceInfo": intervals, "currency": "EUR"})
     attributes: dict[str, Any] = {}
 
     _add_outlook_attributes(
@@ -279,7 +279,7 @@ def test_quarters_reach_back_as_far_as_the_strips(berlin: ZoneInfo) -> None:
             datetime(2026, 10, 14, 0, tzinfo=berlin), datetime(2026, 10, 16, 23, 45, tzinfo=berlin)
         )
     ]
-    coordinator = MagicMock(data={"priceInfo": intervals, "referenceTime": now, "currency": "EUR"})
+    coordinator = MagicMock(data={"priceInfo": intervals, "currency": "EUR"})
     attributes: dict[str, Any] = {}
 
     _add_outlook_attributes(
@@ -326,9 +326,7 @@ def test_past_periods_cover_what_the_strips_show_before_today(berlin: ZoneInfo) 
         "best_price": {"periods": [period(13, 3, 5), period(15, 2, 4), period(16, 1, 3)]},
         "peak_price": {"periods": [period(15, 18, 20)]},
     }
-    coordinator = MagicMock(
-        data={"priceInfo": intervals, "referenceTime": now, "currency": "EUR", "pricePeriods": periods}
-    )
+    coordinator = MagicMock(data={"priceInfo": intervals, "currency": "EUR", "pricePeriods": periods})
     attributes: dict[str, Any] = {}
 
     _add_outlook_attributes(
@@ -408,7 +406,7 @@ def test_days_follow_the_homes_timezone_when_home_assistant_runs_in_another(
         for interval in _intervals(datetime(2026, 12, 12, tzinfo=berlin), datetime(2026, 12, 14, 23, 45, tzinfo=berlin))
     ]
     time = TibberPricesTimeService(reference_time=now, home_timezone=berlin)
-    coordinator = MagicMock(data={"priceInfo": intervals, "referenceTime": time.now(), "currency": "EUR"})
+    coordinator = MagicMock(data={"priceInfo": intervals, "currency": "EUR"})
     attributes: dict[str, Any] = {}
 
     _add_outlook_attributes(attributes, coordinator, time=time, config_entry=MagicMock(options={}))
@@ -437,7 +435,7 @@ def test_outlook_is_built_again_only_when_its_inputs_change(berlin: ZoneInfo) ->
             datetime(2026, 10, 15, 0, tzinfo=berlin), datetime(2026, 10, 16, 23, 45, tzinfo=berlin)
         )
     ]
-    coordinator = MagicMock(data={"priceInfo": intervals, "referenceTime": now, "currency": "EUR"})
+    coordinator = MagicMock(data={"priceInfo": intervals, "currency": "EUR"})
     config_entry = MagicMock(options={})
     build = MagicMock(side_effect=_build_outlook_attributes)
 

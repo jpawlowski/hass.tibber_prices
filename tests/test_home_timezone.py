@@ -70,10 +70,10 @@ def test_interval_times_are_brought_into_the_homes_timezone() -> None:
 def test_day_offsets_cut_whole_home_days() -> None:
     """Today, yesterday and tomorrow are whole Berlin days, not UTC days sliced an hour off."""
     time = TibberPricesTimeService(reference_time=NOW, home_timezone=BERLIN)
-    data = {"priceInfo": _berlin_days(datetime(2026, 12, 12, tzinfo=BERLIN), 4), "referenceTime": time.now()}
+    data = {"priceInfo": _berlin_days(datetime(2026, 12, 12, tzinfo=BERLIN), 4)}
 
     for offset, day in ((-1, 13), (0, 14), (1, 15)):
-        intervals = get_intervals_for_day_offsets(data, [offset])
+        intervals = get_intervals_for_day_offsets(data, [offset], reference_time=time.now())
         starts = [interval["startsAt"] for interval in intervals]
         assert len(starts) == 96
         assert min(starts) == datetime(2026, 12, day, tzinfo=BERLIN)
@@ -95,7 +95,7 @@ def test_turnover_follows_the_homes_midnight() -> None:
 def test_outlook_names_the_homes_time_zone_and_yesterdays_span() -> None:
     """Cards cut days and show times on the home's clock: the outlook gives them its zone and yesterday's span."""
     time = TibberPricesTimeService(reference_time=NOW, home_timezone=BERLIN)
-    data = {"priceInfo": _berlin_days(datetime(2026, 12, 12, tzinfo=BERLIN), 3), "referenceTime": time.now()}
+    data = {"priceInfo": _berlin_days(datetime(2026, 12, 12, tzinfo=BERLIN), 3)}
     attributes: dict = {}
 
     _add_outlook_attributes(attributes, Mock(data=data), time=time, config_entry=Mock(options={}))
@@ -138,7 +138,7 @@ def test_time_travel_shifts_the_homes_wall_clock() -> None:
 def test_current_interval_is_found_in_the_repeated_hour(now: datetime, starts_at: str) -> None:
     """When Berlin's clocks go back, 02:15 comes twice; each finds its own quarter hour, not the first."""
     time = TibberPricesTimeService(reference_time=now, home_timezone=BERLIN)
-    data = {"priceInfo": _berlin_days(datetime(2026, 10, 24, tzinfo=BERLIN), 2), "referenceTime": time.now()}
+    data = {"priceInfo": _berlin_days(datetime(2026, 10, 24, tzinfo=BERLIN), 2)}
     for interval in data["priceInfo"]:
         interval["startsAt"] = time.as_local(interval["startsAt"])
 
@@ -159,7 +159,7 @@ def test_next_hours_start_after_the_repeated_quarter_hour() -> None:
     for index, interval in enumerate(intervals):
         interval["startsAt"] = time.as_local(interval["startsAt"])
         interval["total"] = float(index)
-    data = {"priceInfo": intervals, "referenceTime": time.now()}
+    data = {"priceInfo": intervals}
     second_0230 = next(
         i
         for i, x in enumerate(intervals)

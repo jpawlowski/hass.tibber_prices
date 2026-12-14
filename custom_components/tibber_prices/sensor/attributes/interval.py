@@ -237,7 +237,7 @@ def _build_outlook_attributes(
     """
     # From the day before yesterday: the strips reach back into yesterday, and the night that
     # began the day before yesterday at 22:00 is shown whole (the coordinator keeps that day)
-    all_prices = get_intervals_for_day_offsets(coordinator.data, [-2, -1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator.data, [-2, -1, 0, 1], reference_time=time.now())
     now = time.get_current_interval_start()
 
     factor = get_display_unit_factor(config_entry)
@@ -317,7 +317,7 @@ def _build_outlook_attributes(
     # night that began yesterday, too); a chart reaching back into it marks yesterday's lowest
     # and highest price where they fall in view, of the whole day, not of the piece shown
     yesterday_start, yesterday_end = time.get_day_boundaries("yesterday")
-    yesterday_intervals = get_intervals_for_day_offsets(coordinator.data, [-1])
+    yesterday_intervals = get_intervals_for_day_offsets(coordinator.data, [-1], reference_time=time.now())
     mean, median = aggregate_average_data(yesterday_intervals, config_entry)
     priced = [interval for interval in yesterday_intervals if "total" in interval]
     lowest = min(priced, key=lambda interval: float(interval["total"])) if priced else None
@@ -501,7 +501,7 @@ def add_current_interval_price_attributes(
     # Rolling hour sensors: the exact time span their value covers
     hour_offset = ROLLING_HOUR_OFFSETS.get(key)
     if hour_offset is not None:
-        all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+        all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], reference_time=time.now())
         _add_rolling_window_attributes(attributes, all_prices, hour_offset, time=time)
         if key in ("current_hour_average_price", "next_hour_average_price"):
             # The clock hour (:00-:59) alongside, for those who want both
@@ -620,7 +620,7 @@ def _add_level_run_attributes(
     current_start = time.get_interval_time(current_interval_data)
     if current_start is None:
         return
-    intervals = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+    intervals = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], reference_time=time.now())
     runs = find_level_run_times(
         intervals, current_start, {"cheap": CHEAP_PRICE_LEVELS, "expensive": EXPENSIVE_PRICE_LEVELS}, time=time
     )

@@ -86,7 +86,9 @@ class TibberPricesBaseCalculator:
         """
         if not self.coordinator_data:
             return []
-        return get_intervals_for_day_offsets(self.coordinator_data, [day_offset])
+        return get_intervals_for_day_offsets(
+            self.coordinator_data, [day_offset], reference_time=self.coordinator.time.now()
+        )
 
     @property
     def intervals_today(self) -> list[dict]:

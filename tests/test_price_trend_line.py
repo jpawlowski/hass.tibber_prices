@@ -138,7 +138,7 @@ def _calculator(now: datetime, prices: list[float]) -> TibberPricesTrendCalculat
         for i, price in enumerate(prices)
     ]
     coordinator = SimpleNamespace(
-        data={"priceInfo": intervals, "referenceTime": now, "currency": "EUR"},
+        data={"priceInfo": intervals, "currency": "EUR"},
         time=TibberPricesTimeService(reference_time=now),
         config_entry=SimpleNamespace(options={"currency_display_mode": "base"}),
         hass=None,

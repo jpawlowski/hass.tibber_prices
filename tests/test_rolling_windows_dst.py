@@ -85,7 +85,7 @@ def _time(now_utc: datetime) -> TibberPricesTimeService:
 
 
 def _coordinator(now_utc: datetime) -> Mock:
-    return Mock(data={"priceInfo": _intervals(), "referenceTime": _home(now_utc)})
+    return Mock(data={"priceInfo": _intervals()})
 
 
 ANCHORS = pytest.mark.parametrize(

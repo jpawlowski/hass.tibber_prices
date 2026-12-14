@@ -89,8 +89,7 @@ coordinator.data ──► sensor/, binary_sensor/, number/, switch/, service_ac
 4. **Periods.** Day patterns are detected first, then `TibberPricesPeriodCalculator` finds the best and peak price
    periods, cached by a hash of prices and settings ([`PERIODS.md`](PERIODS.md)).
 5. **Publish.** `coordinator.data` holds `priceInfo` (one flat list of enriched intervals, from the day before yesterday to tomorrow),
-   `pricePeriods`, `dayPatterns`, `currency`, `home_id` and `referenceTime`, the coordinator's own "now". Entities
-   read only from there.
+   `pricePeriods`, `dayPatterns`, `currency` and `home_id`. Entities read only from there.
 
 Prices are never used raw: entities, periods and actions all rely on the enriched fields.
 

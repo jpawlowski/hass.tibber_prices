@@ -558,7 +558,7 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
         if not self.has_data():
             return None
 
-        all_intervals = get_intervals_for_day_offsets(self.coordinator_data, [-1, 0, 1])
+        all_intervals = get_intervals_for_day_offsets(self.coordinator_data, [-1, 0, 1], reference_time=now)
         current_interval = find_price_data_for_interval(self.coordinator.data, now, time=time)
         if not all_intervals or not current_interval:
             return None

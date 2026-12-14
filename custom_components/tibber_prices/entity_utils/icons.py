@@ -318,7 +318,7 @@ def get_rolling_hour_price_level_for_icon(
         return None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
 
     if not all_prices:
         return None

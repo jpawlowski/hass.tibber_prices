@@ -168,7 +168,6 @@ def test_chart_rolling_window_waits_for_a_complete_tomorrow(
     coordinator = Mock()
     coordinator.time = _time(reference)
     coordinator.data = {
-        "referenceTime": reference,
         "priceInfo": _day(date(2026, 6, 9), berlin)
         + _day(date(2026, 6, 10), berlin)
         + _day(date(2026, 6, 11), berlin, count=tomorrow_count),
@@ -187,7 +186,6 @@ def test_chart_day_tomorrow_returns_a_partial_day(berlin: ZoneInfo) -> None:
     coordinator = Mock()
     coordinator.time = _time(reference)
     coordinator.data = {
-        "referenceTime": reference,
         "priceInfo": _day(date(2026, 6, 10), berlin) + _day(date(2026, 6, 11), berlin, count=48),
     }
 
