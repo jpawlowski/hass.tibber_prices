@@ -120,13 +120,31 @@ resolve_venv_path() {
     return 1
 }
 
+ha_venv_in_container() {
+    [[ -n ${REMOTE_CONTAINERS:-} || -n ${CODESPACES:-} ]]
+}
+
+# Whether this is a local checkout: its root is .local/ha-venv-host, and .local/ha-venv links to it, as the dev
+# container links the same name to its volume. CI keeps the root itself at .local/ha-venv.
+ha_venv_is_host() {
+    ! ha_venv_in_container && [[ -z ${GITHUB_ACTIONS:-} ]]
+}
+
+ha_venv_link_host() {
+    ln -sfn ha-venv-host .local/ha-venv
+}
+
 # Print where bootstrap keeps the venv here: a named volume in the dev container, the workspace everywhere else.
 ha_venv_preferred_path() {
-    if [[ -n ${REMOTE_CONTAINERS:-} || -n ${CODESPACES:-} ]]; then
+    if ha_venv_in_container; then
         printf '%s' "$HOME/ha-venv"
     elif [[ -n ${GITHUB_ACTIONS:-} ]]; then
         printf '%s' "${GITHUB_WORKSPACE:-$PWD}/.local/ha-venv"
     else
+        # Back from the dev container, the link still points at its volume; the host's root beside it is intact.
+        if [[ -L .local/ha-venv && ! -e .local/ha-venv && -d .local/ha-venv-host ]]; then
+            ha_venv_link_host
+        fi
         printf '%s' "$PWD/.local/ha-venv"
     fi
 }

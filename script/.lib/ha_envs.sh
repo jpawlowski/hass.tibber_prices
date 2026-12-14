@@ -285,14 +285,67 @@ for build in builds:
     return 0
 }
 
-# Drop a venv root that is a symlink with no target, as a checkout bootstrapped in the dev container leaves behind on
-# the host. `mkdir -p` does not get past such a link, so bootstrap stops before it builds anything.
-ha_envs_drop_dead_root() {
-    local root
-    root="$(ha_venv_preferred_path)"
-    [[ -L $root && ! -e $root ]] || return 0
-    log_warning "Removing $root: it links to $(readlink "$root"), which does not exist here"
-    rm -f "$root"
+# ha_envs_is_root DIR — whether DIR holds environments: slots and versions, or the single venv of the old layout.
+ha_envs_is_root() {
+    [[ -d $1/versions || -d $1/slots || -f $1/pyvenv.cfg ]]
+}
+
+# ha_envs_set_aside_root DIR — move a venv root out of the way under a free name, never delete it; prints the new name.
+ha_envs_set_aside_root() {
+    local dir="$1" stamp suffix count=1
+    printf -v stamp '%(%Y%m%d-%H%M%S)T' -1
+    suffix="host-$stamp"
+    while ha_envs_backup_taken "${dir%/*}" "$suffix" "${dir##*/}"; do
+        suffix="host-$stamp.$((++count))"
+    done
+    mv "$dir" "$dir.$suffix" && printf '%s' "$dir.$suffix"
+}
+
+# ha_envs_set_aside_host_root LINK — in the dev container, LINK is to point at the venv root in $HOME. A venv root an
+# older host bootstrap kept there instead holds environments for the host's OS; the host takes them back.
+ha_envs_set_aside_host_root() {
+    local link="$1" aside
+    [[ -d $link && ! -L $link ]] || return 0
+    if ha_envs_is_root "$link"; then
+        aside="$(ha_envs_set_aside_root "$link")" || return 1
+        log_warning "Moved the host's environments from $link to $aside — they do not run here"
+        log_info "script/setup/bootstrap on the host takes them back"
+    else
+        rmdir "$link" 2>/dev/null || true
+    fi
+}
+
+# ha_envs_link_host_root — on a local checkout, keep the root in .local/ha-venv-host, which the dev container never
+# claims, and link .local/ha-venv to it. Takes over a root an older bootstrap kept at .local/ha-venv, or the newest one
+# the dev container set aside; their venvs keep working, since they name .local/ha-venv, which leads to them again.
+ha_envs_link_host_root() {
+    local link=.local/ha-venv root=.local/ha-venv-host old="" asides
+    mkdir -p .local
+    if [[ -d $link && ! -L $link ]] && ha_envs_is_root "$link"; then
+        if [[ -e $root ]]; then
+            old="$(ha_envs_set_aside_root "$link")" || return 1
+            log_warning "Moved $link to $old: $root holds this checkout's environments — delete it once unneeded"
+            old=""
+        else
+            old=$link
+        fi
+    elif [[ ! -e $root ]]; then
+        asides=("$link".host-*)
+        [[ -d ${asides[-1]} ]] && ha_envs_is_root "${asides[-1]}" && old=${asides[-1]}
+    fi
+    if [[ -n $old ]]; then
+        if ha_running; then
+            log_error "Home Assistant is running from $old — stop it first, then run this again"
+            return 1
+        fi
+        log_step "Moving the environments from $old to $root"
+        mv "$old" "$root" || return 1
+    fi
+    if [[ -d $link && ! -L $link ]] && ! rmdir "$link" 2>/dev/null; then
+        log_warning "Skipping $link: directory already exists (not a symlink)"
+        return 0
+    fi
+    mkdir -p "$root" && ha_venv_link_host
 }
 
 # Clear a venv root that still holds the single venv of the old layout; the slots are rebuilt from scratch.

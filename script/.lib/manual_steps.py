@@ -26,7 +26,10 @@ TIMEOUT = 120
 HEADING = re.compile(r"^## (.*)$", re.MULTILINE)
 STEP_ID = re.compile(r"`([a-z0-9-]+)`")
 CHECK = re.compile(r"^\*\*Check:\*\* `(.+)`[ \t]*$", re.MULTILINE)
-NEEDS_MORE_THAN_A_CHECKOUT = re.compile(r"(?<![\w./-])gh\s|script/(?:markdown|lint|type-check|test)")
+NEEDS_MORE_THAN_A_CHECKOUT = re.compile(
+    r"(?<![\w./-])gh\s|script/(?:architecture-check|check|decisions|hassfest|lint|markdown|python|skills-check|spell"
+    r"|test|type-check|yaml)"
+)
 RUNNER_VARIABLES = re.compile(r"^(?:ACTIONS_|GH_|GITHUB_|RUNNER_)")
 
 

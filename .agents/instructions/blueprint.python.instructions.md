@@ -47,7 +47,8 @@ sensor/
 **Naming:**
 
 - Files: `snake_case.py`
-- Classes: `PascalCase` prefixed with the integration's class prefix (defined in project identity)
+- Classes: `PascalCase` prefixed with the integration's class prefix (defined in project identity), except in
+  `logic/` ([`blueprint.logic`](blueprint.logic.instructions.md))
 - Functions/methods: `snake_case`
 - Constants: `UPPER_SNAKE_CASE`
 

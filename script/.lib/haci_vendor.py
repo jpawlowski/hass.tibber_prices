@@ -3,9 +3,10 @@ Copy the rules of the pinned haci skills into path-scoped instructions files.
 
 A haci skill keeps its rules in ``references/rules.md``. A plugin cannot ship path-scoped rules, so this writes each one
 to ``.agents/instructions/haci.<topic>.instructions.md`` with the patterns from ``TOPICS`` — they are this repository's
-layout, not the skill's — and the marketplace tag ``.claude/settings.json`` pins. A major tag such as ``v1`` is resolved
-to the release it points at, which the files are copied from and their marker names. Copilot, VS Code and Claude Code
-then load the rules whenever an agent opens a matching file, with or without the skill.
+layout, not the skill's — and the marketplace tag ``.claude/settings.json`` pins. The patterns also match the flat
+modules an imported integration keeps until it is restructured. A major tag such as ``v1`` is resolved to the release
+it points at, which the files are copied from and their marker names. Copilot, VS Code and Claude Code then load the
+rules whenever an agent opens a matching file, with or without the skill.
 
 The tag is read from the settings and nowhere else; the run stops when the Copilot, Codex or OpenCode settings pin
 another one.
@@ -70,6 +71,66 @@ class Topic:
         return OUTPUT_DIR / f"{PREFIX}{self.name}{SUFFIX}"
 
 
+ENTITY_PACKAGES = (
+    "ai_task",
+    "air_quality",
+    "alarm_control_panel",
+    "assist_satellite",
+    "binary_sensor",
+    "button",
+    "calendar",
+    "camera",
+    "climate",
+    "conversation",
+    "cover",
+    "date",
+    "datetime",
+    "device_tracker",
+    "event",
+    "fan",
+    "geo_location",
+    "humidifier",
+    "image",
+    "image_processing",
+    "infrared",
+    "lawn_mower",
+    "light",
+    "lock",
+    "media_player",
+    "notify",
+    "number",
+    "radio_frequency",
+    "remote",
+    "scene",
+    "select",
+    "sensor",
+    "siren",
+    "stt",
+    "switch",
+    "text",
+    "time",
+    "timer_list",
+    "todo",
+    "tts",
+    "update",
+    "vacuum",
+    "valve",
+    "wake_word",
+    "water_heater",
+    "weather",
+    "entity",
+)
+"""Every value of ``homeassistant.const.Platform``, then the base entity."""
+
+
+def _layout(*names: str) -> tuple[str, ...]:
+    """Return the patterns for each name as a package in this layout and as the flat module it starts as."""
+    return (
+        *(f"custom_components/**/{name}/**/*.py" for name in names),
+        *(f"custom_components/*/{name}.py" for name in names),
+    )
+
+
 TOPICS = (
     Topic(
         "config-flow",
@@ -84,10 +145,7 @@ TOPICS = (
         "coordinator",
         "haci-build",
         "haci-coordinator-debug",
-        (
-            "custom_components/**/coordinator/**/*.py",
-            "custom_components/**/api/**/*.py",
-        ),
+        _layout("coordinator", "api"),
     ),
     Topic(
         "diagnostics",
@@ -100,45 +158,16 @@ TOPICS = (
         "entities",
         "haci-build",
         "haci-entity-platform",
-        (
-            "custom_components/**/alarm_control_panel/**/*.py",
-            "custom_components/**/binary_sensor/**/*.py",
-            "custom_components/**/button/**/*.py",
-            "custom_components/**/camera/**/*.py",
-            "custom_components/**/climate/**/*.py",
-            "custom_components/**/cover/**/*.py",
-            "custom_components/**/date/**/*.py",
-            "custom_components/**/datetime/**/*.py",
-            "custom_components/**/device_tracker/**/*.py",
-            "custom_components/**/event/**/*.py",
-            "custom_components/**/fan/**/*.py",
-            "custom_components/**/humidifier/**/*.py",
-            "custom_components/**/image/**/*.py",
-            "custom_components/**/lawn_mower/**/*.py",
-            "custom_components/**/light/**/*.py",
-            "custom_components/**/lock/**/*.py",
-            "custom_components/**/media_player/**/*.py",
-            "custom_components/**/notify/**/*.py",
-            "custom_components/**/number/**/*.py",
-            "custom_components/**/scene/**/*.py",
-            "custom_components/**/select/**/*.py",
-            "custom_components/**/sensor/**/*.py",
-            "custom_components/**/siren/**/*.py",
-            "custom_components/**/switch/**/*.py",
-            "custom_components/**/text/**/*.py",
-            "custom_components/**/time/**/*.py",
-            "custom_components/**/todo/**/*.py",
-            "custom_components/**/update/**/*.py",
-            "custom_components/**/vacuum/**/*.py",
-            "custom_components/**/valve/**/*.py",
-            "custom_components/**/water_heater/**/*.py",
-            "custom_components/**/entity/**/*.py",
-            "custom_components/**/entity_utils/**/*.py",
-        ),
+        (*_layout(*ENTITY_PACKAGES), "custom_components/**/entity_utils/**/*.py"),
     ),
     Topic("manifest", "haci-build", "haci-config-flow", ("**/manifest.json",), rules="rules.manifest"),
     Topic("repairs", "haci-quality", "haci-breaking-changes", ("custom_components/**/repairs.py",)),
-    Topic("service-actions", "haci-build", "haci-service-action", ("custom_components/**/service_actions/**/*.py",)),
+    Topic(
+        "service-actions",
+        "haci-build",
+        "haci-service-action",
+        ("custom_components/**/service_actions/**/*.py", "custom_components/*/services.py"),
+    ),
     Topic("services-yaml", "haci-build", "haci-service-action", ("**/services.yaml",), rules="rules.services-yaml"),
     Topic("tests", "haci-quality", "haci-testing", ("tests/**/*.py",)),
     Topic("translations", "haci-build", "haci-translations", ("**/translations/*.json",)),

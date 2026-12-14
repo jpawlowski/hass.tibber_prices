@@ -1,10 +1,12 @@
 ---
 name: "Home Assistant coordinator and API client"
 description: "Three-layer architecture, sessions, timeouts, the API exception hierarchy, update intervals, pull versus push, and caching"
-applyTo: "custom_components/**/coordinator/**/*.py, custom_components/**/api/**/*.py"
+applyTo: "custom_components/**/coordinator/**/*.py, custom_components/**/api/**/*.py, custom_components/*/coordinator.py, custom_components/*/api.py"
 paths:
   - "custom_components/**/coordinator/**/*.py"
   - "custom_components/**/api/**/*.py"
+  - "custom_components/*/coordinator.py"
+  - "custom_components/*/api.py"
 ---
 
 <!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-build/skills/haci-coordinator-debug/references/rules.md sha256:5780df460fb5016b — written by script/haci-vendor, do not edit -->

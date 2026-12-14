@@ -63,8 +63,10 @@ log_header "Preparing the Home Assistant environments"
 
 VENV_PATH="$(ha_venv_preferred_path)"
 VENV_IS_EXTERNAL=false
-[[ $VENV_PATH == "$HOME/ha-venv" ]] && VENV_IS_EXTERNAL=true
-ha_envs_drop_dead_root
+ha_venv_in_container && VENV_IS_EXTERNAL=true
+if ha_venv_is_host; then
+    ha_envs_link_host_root
+fi
 mkdir -p "$VENV_PATH"
 ha_envs_migrate
 
@@ -73,6 +75,7 @@ if [[ "$VENV_IS_EXTERNAL" == "true" ]]; then
     # DevContainer: Create symlink from workspace to external venv
     log_step "Creating workspace symlink for IDE type checking"
     mkdir -p .local
+    ha_envs_set_aside_host_root .local/ha-venv
     # .local/ha-venv → /home/vscode/ha-venv (absolute path - simpler and more reliable)
     if [[ -d .local/ha-venv && ! -L .local/ha-venv ]]; then
         log_warning "Skipping .local/ha-venv: directory already exists (not a symlink)"
