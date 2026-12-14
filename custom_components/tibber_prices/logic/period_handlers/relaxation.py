@@ -1,19 +1,20 @@
 """Relaxation strategy for finding minimum periods per day."""
 
 from datetime import timedelta
-import logging
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import date, datetime
 
-    from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+    from custom_components.tibber_prices.logic.time import TimeSource
 
-from custom_components.tibber_prices.utils.price import calculate_coefficient_of_variation, calculate_iqr_stats
-from homeassistant.util import dt as dt_util
+from custom_components.tibber_prices.logic.price.distribution import calculate_iqr_stats
+from custom_components.tibber_prices.logic.price.volatility import calculate_coefficient_of_variation
+from custom_components.tibber_prices.logic.time import as_utc
 
 from .core import calculate_periods
+from .loggers import get_logger
 from .period_building import filter_superseded_periods
 from .period_overlap import recalculate_period_metadata, resolve_period_overlaps, touches_any_period
 from .types import (
@@ -26,8 +27,8 @@ from .types import (
     TibberPricesPeriodConfig,
 )
 
-_LOGGER = logging.getLogger(__name__)
-_LOGGER_DETAILS = logging.getLogger(__name__ + ".details")
+_LOGGER = get_logger(__name__)
+_LOGGER_DETAILS = get_logger(__name__, details=True)
 
 # Flex thresholds for warnings (see docs/development/PERIODS.md)
 # With relaxation active, high base flex is counterproductive (reduces relaxation effectiveness)
@@ -51,9 +52,7 @@ LOW_CV_FLAT_DAY_THRESHOLD = 10.0  # %: fallback when IQR% not available (near-ze
 LOW_IQR_PCT_FLAT_DAY_THRESHOLD = 15.0  # %: days with IQR% ≤ this need only 1 period
 
 
-def _check_period_quality(
-    period: dict, all_prices: list[dict], *, time: TibberPricesTimeService
-) -> tuple[bool, float | None]:
+def _check_period_quality(period: dict, all_prices: list[dict], *, time: TimeSource) -> tuple[bool, float | None]:
     """
     Check if a period passes the quality gate (internal CV not too high).
 
@@ -83,21 +82,21 @@ def _check_period_quality(
     for price_data in all_prices:
         interval_time = time.get_interval_time(price_data)
         if interval_time:
-            price_lookup[dt_util.as_utc(interval_time)] = float(price_data["total"])
+            price_lookup[as_utc(interval_time)] = float(price_data["total"])
 
     # Collect prices within the period, stepping in UTC through the repeated hour
     period_prices: list[float] = []
     interval_duration = time.get_interval_duration()
 
-    current = dt_util.as_utc(start_time)
-    end_utc = dt_util.as_utc(end_time)
+    current = as_utc(start_time)
+    end_utc = as_utc(end_time)
     while current < end_utc:
         price = price_lookup.get(current)
         if price is not None:
             period_prices.append(price)
         current = current + interval_duration
 
-    # Need at least 2 prices to calculate CV (same as MIN_PRICES_FOR_VOLATILITY in price.py)
+    # Need at least 2 prices to calculate CV (same as MIN_PRICES_FOR_VOLATILITY in logic/price/volatility.py)
     min_prices_for_cv = 2
     if len(period_prices) < min_prices_for_cv:
         return True, None  # Too few prices to calculate CV
@@ -126,7 +125,7 @@ def _count_quality_periods(
     prices_by_day: dict[date, list[dict]],
     min_periods: int,
     *,
-    time: TibberPricesTimeService,
+    time: TimeSource,
 ) -> tuple[int, int]:
     """
     Count days meeting requirement when considering quality gate.
@@ -250,13 +249,13 @@ def mark_periods_with_relaxation(
         period["relaxation_threshold_applied_percent"] = round(applied_threshold * 100 * sign, 1)
 
 
-def group_prices_by_day(all_prices: list[dict], *, time: TibberPricesTimeService) -> dict[date, list[dict]]:
+def group_prices_by_day(all_prices: list[dict], *, time: TimeSource) -> dict[date, list[dict]]:
     """
     Group price intervals by the day they belong to (today and future only).
 
     Args:
         all_prices: List of price dicts with "startsAt" timestamp
-        time: TibberPricesTimeService instance (required)
+        time: TimeSource instance (required)
 
     Returns:
         Dict mapping date to list of price intervals for that day (only today and future)
@@ -282,7 +281,7 @@ def _try_min_duration_fallback(
     existing_periods: list[dict],
     all_prices: list[dict],
     prices_by_day: dict[date, list[dict]],
-    time: TibberPricesTimeService,
+    time: TimeSource,
     max_relaxation_attempts: int = 0,
     day_patterns_by_date: dict | None = None,
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
@@ -560,7 +559,7 @@ def calculate_periods_with_relaxation(
     min_periods: int,
     max_relaxation_attempts: int,
     should_show_callback: Callable[[str | None], bool],
-    time: TibberPricesTimeService,
+    time: TimeSource,
     config_entry: Any,  # ConfigEntry type
     day_patterns_by_date: dict | None = None,
     time_range: tuple[datetime, datetime] | None = None,
@@ -597,7 +596,7 @@ def calculate_periods_with_relaxation(
         should_show_callback: Callback function(level_override) -> bool
             Returns True if periods should be shown with given filter overrides. Pass None
             to use original configured filter values.
-        time: TibberPricesTimeService instance (required).
+        time: TimeSource instance (required).
         config_entry: Config entry to get display unit configuration.
         day_patterns_by_date: Optional dict mapping date → day pattern dict. Used for
             geometric flex bonus in period detection. Passed through to calculate_periods().
@@ -846,7 +845,7 @@ def calculate_periods_with_relaxation(
         )
 
     # Sort periods by start time
-    all_periods.sort(key=lambda p: dt_util.as_utc(p["start"]))
+    all_periods.sort(key=lambda p: as_utc(p["start"]))
 
     # Recalculate metadata for combined periods
     recalculate_period_metadata(all_periods, time=time)
@@ -888,7 +887,7 @@ def relax_all_prices(
     max_relaxation_attempts: int,
     should_show_callback: Callable[[str | None], bool],
     baseline_periods: list[dict],
-    time: TibberPricesTimeService,
+    time: TimeSource,
     config_entry: Any,  # ConfigEntry type
     day_patterns_by_date: dict | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -908,7 +907,7 @@ def relax_all_prices(
         max_relaxation_attempts: Maximum flex levels to try.
         should_show_callback: Callback to check if a flex level should be shown.
         baseline_periods: Baseline periods (before relaxation).
-        time: TibberPricesTimeService instance.
+        time: TimeSource instance.
         config_entry: Config entry to get display unit configuration.
         day_patterns_by_date: Optional dict mapping date → day pattern dict. Used for
             geometric flex bonus in period detection. Passed through to calculate_periods().

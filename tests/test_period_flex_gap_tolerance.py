@@ -6,15 +6,15 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.tibber_prices.coordinator.period_handlers.core import calculate_periods
-from custom_components.tibber_prices.coordinator.period_handlers.period_building import build_periods
-from custom_components.tibber_prices.coordinator.period_handlers.period_statistics import (
+from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.logic.period_handlers.core import calculate_periods
+from custom_components.tibber_prices.logic.period_handlers.period_building import build_periods
+from custom_components.tibber_prices.logic.period_handlers.period_statistics import (
     _add_interval_flag_counts,
     _strip_geo_from_edges,
 )
-from custom_components.tibber_prices.coordinator.period_handlers.relaxation import calculate_periods_with_relaxation
-from custom_components.tibber_prices.coordinator.period_handlers.types import TibberPricesPeriodConfig
-from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.logic.period_handlers.relaxation import calculate_periods_with_relaxation
+from custom_components.tibber_prices.logic.period_handlers.types import TibberPricesPeriodConfig
 
 TZ = ZoneInfo("Europe/Berlin")
 BASE = datetime(2025, 4, 25, tzinfo=TZ)

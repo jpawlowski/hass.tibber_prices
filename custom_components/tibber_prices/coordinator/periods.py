@@ -17,8 +17,12 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
     from homeassistant.config_entries import ConfigEntry
 
+from custom_components.tibber_prices.logic.period_handlers import (
+    TibberPricesPeriodConfig,
+    calculate_periods_with_relaxation,
+)
+
 from .helpers import filter_intervals_by_day_offsets
-from .period_handlers import TibberPricesPeriodConfig, calculate_periods_with_relaxation
 from .time_service import TibberPricesTimeService
 
 _LOGGER = logging.getLogger(__name__)

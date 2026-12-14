@@ -1,15 +1,13 @@
 """Period overlap resolution logic."""
 
-import logging
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.utils.price import (
-    aggregate_period_levels,
-    aggregate_period_ratings,
+from custom_components.tibber_prices.logic.price.aggregation import aggregate_period_levels, aggregate_period_ratings
+from custom_components.tibber_prices.logic.price.volatility import (
     calculate_coefficient_of_variation,
     calculate_volatility_level,
 )
-from homeassistant.util import dt as dt_util
+from custom_components.tibber_prices.logic.time import as_utc
 
 from .period_building import calculate_reference_prices, split_intervals_by_day
 from .period_statistics import (
@@ -30,12 +28,14 @@ from .types import (
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+    from custom_components.tibber_prices.logic.time import TimeSource
 
     from .types import TibberPricesPeriodConfig
 
-_LOGGER = logging.getLogger(__name__)
-_LOGGER_DETAILS = logging.getLogger(__name__ + ".details")
+from .loggers import get_logger
+
+_LOGGER = get_logger(__name__)
+_LOGGER_DETAILS = get_logger(__name__, details=True)
 
 # Module-local log indentation (each module starts at level 0)
 INDENT_L0 = ""  # Entry point / main function
@@ -116,7 +116,7 @@ def _sum_interval_counts(
             merged[attr] = sum(values)
 
 
-def recalculate_period_metadata(periods: list[dict], *, time: TibberPricesTimeService) -> None:
+def recalculate_period_metadata(periods: list[dict], *, time: TimeSource) -> None:
     """
     Recalculate period metadata after merging periods.
 
@@ -128,14 +128,14 @@ def recalculate_period_metadata(periods: list[dict], *, time: TibberPricesTimeSe
 
     Args:
         periods: List of period summary dicts (mutated in-place)
-        time: TibberPricesTimeService instance (required)
+        time: TimeSource instance (required)
 
     """
     if not periods:
         return
 
     # Sort periods chronologically by start time
-    periods.sort(key=lambda p: dt_util.as_utc(p.get("start") or time.now()))
+    periods.sort(key=lambda p: as_utc(p.get("start") or time.now()))
 
     # Update metadata for all periods
     total_periods = len(periods)
@@ -170,9 +170,9 @@ def _merge_adjacent_periods_from_summaries(period1: dict, period2: dict) -> dict
 
     """
     # Take earliest start and latest end
-    merged_start = min(period1["start"], period2["start"], key=dt_util.as_utc)
-    merged_end = max(period1["end"], period2["end"], key=dt_util.as_utc)
-    merged_duration = int((dt_util.as_utc(merged_end) - dt_util.as_utc(merged_start)).total_seconds() / 60)
+    merged_start = min(period1["start"], period2["start"], key=as_utc)
+    merged_end = max(period1["end"], period2["end"], key=as_utc)
+    merged_duration = int((as_utc(merged_end) - as_utc(merged_start)).total_seconds() / 60)
 
     # Start with period1 as base (keeps period_position, period_count_*, ratings, etc.)
     merged = period1.copy()
@@ -247,18 +247,18 @@ def _build_raw_merge_context(
     all_prices: list[dict],
     config: TibberPricesPeriodConfig,
     *,
-    time: TibberPricesTimeService,
+    time: TimeSource,
 ) -> dict[str, Any] | None:
     """Build reusable context for raw-interval merge recomputation."""
     sorted_prices = sorted(
         all_prices,
-        key=lambda price_data: dt_util.as_utc(time.get_interval_time(price_data) or time.now()),
+        key=lambda price_data: as_utc(time.get_interval_time(price_data) or time.now()),
     )
 
     interval_lookup: dict[datetime, dict] = {}
     for price_data in sorted_prices:
         if (interval_start := time.get_interval_time(price_data)) is not None:
-            interval_lookup[dt_util.as_utc(interval_start)] = price_data
+            interval_lookup[as_utc(interval_start)] = price_data
 
     if not interval_lookup:
         return None
@@ -297,8 +297,8 @@ def _collect_period_price_data(
     interval_duration = merge_context["interval_duration"]
 
     period_price_data: list[dict] = []
-    cursor = dt_util.as_utc(merged_start)
-    end = dt_util.as_utc(merged_end)
+    cursor = as_utc(merged_start)
+    end = as_utc(merged_end)
 
     while cursor < end:
         if (price_data := interval_lookup.get(cursor)) is None:
@@ -315,8 +315,8 @@ def _rebuild_merged_period_from_raw(
     merge_context: dict[str, Any],
 ) -> dict | None:
     """Rebuild merged period statistics from the raw interval union."""
-    merged_start = min(period1["start"], period2["start"], key=dt_util.as_utc)
-    merged_end = max(period1["end"], period2["end"], key=dt_util.as_utc)
+    merged_start = min(period1["start"], period2["start"], key=as_utc)
+    merged_end = max(period1["end"], period2["end"], key=as_utc)
     period_price_data = _collect_period_price_data(merged_start, merged_end, merge_context)
 
     if not period_price_data:
@@ -518,14 +518,14 @@ def _extend_toward_candidate(
         return period
     mean = sum(float(price_data["total"]) for price_data in period_price_data) / len(period_price_data)
     duration = merge_context["interval_duration"]
-    lower = dt_util.as_utc(relaxed["start"])
+    lower = as_utc(relaxed["start"])
     if left_limit is not None:
-        lower = max(lower, dt_util.as_utc(left_limit) + duration)
-    upper = dt_util.as_utc(relaxed["end"])
+        lower = max(lower, as_utc(left_limit) + duration)
+    upper = as_utc(relaxed["end"])
     if right_limit is not None:
-        upper = min(upper, dt_util.as_utc(right_limit) - duration)
+        upper = min(upper, as_utc(right_limit) - duration)
 
-    period_start, period_end = dt_util.as_utc(period["start"]), dt_util.as_utc(period["end"])
+    period_start, period_end = as_utc(period["start"]), as_utc(period["end"])
     start, end = period_start, period_end
     while start - duration >= lower and _is_close_to_mean(start - duration, mean, merge_context):
         start -= duration
@@ -552,13 +552,13 @@ def _extend_toward_candidate(
 
 def _find_adjacent_or_overlapping(relaxed: dict, existing_periods: list[dict]) -> list[tuple[int, dict]]:
     """Find all periods that are adjacent to or overlapping with the relaxed period, comparing in UTC."""
-    relaxed_start = dt_util.as_utc(relaxed["start"])
-    relaxed_end = dt_util.as_utc(relaxed["end"])
+    relaxed_start = as_utc(relaxed["start"])
+    relaxed_end = as_utc(relaxed["end"])
     periods_to_merge = []
 
     for idx, existing in enumerate(existing_periods):
-        existing_start = dt_util.as_utc(existing["start"])
-        existing_end = dt_util.as_utc(existing["end"])
+        existing_start = as_utc(existing["start"])
+        existing_end = as_utc(existing["end"])
 
         # Check if adjacent (no gap) or overlapping
         is_adjacent = relaxed_end == existing_start or relaxed_start == existing_end
@@ -581,8 +581,8 @@ def _find_adjacent_or_overlapping(relaxed: dict, existing_periods: list[dict]) -
 
 def touches_any_period(period: dict, periods: list[dict]) -> bool:
     """Return True when the period overlaps or touches one of the periods."""
-    start, end = dt_util.as_utc(period["start"]), dt_util.as_utc(period["end"])
-    return any(start <= dt_util.as_utc(other["end"]) and end >= dt_util.as_utc(other["start"]) for other in periods)
+    start, end = as_utc(period["start"]), as_utc(period["end"])
+    return any(start <= as_utc(other["end"]) and end >= as_utc(other["start"]) for other in periods)
 
 
 def resolve_period_overlaps(
@@ -591,7 +591,7 @@ def resolve_period_overlaps(
     *,
     all_prices: list[dict],
     config: TibberPricesPeriodConfig,
-    time: TibberPricesTimeService,
+    time: TimeSource,
 ) -> list[dict]:
     """
     Add the periods a relaxation phase found to the ones found before.
@@ -621,14 +621,14 @@ def resolve_period_overlaps(
         len(new_relaxed_periods),
     )
 
-    merged = sorted(existing_periods, key=lambda period: dt_util.as_utc(period["start"]))
+    merged = sorted(existing_periods, key=lambda period: as_utc(period["start"]))
     merge_context: dict[str, Any] | None = None
 
-    for relaxed in sorted(new_relaxed_periods, key=lambda period: dt_util.as_utc(period["start"])):
+    for relaxed in sorted(new_relaxed_periods, key=lambda period: as_utc(period["start"])):
         touching = _find_adjacent_or_overlapping(relaxed, merged)
         if not touching:
             merged.append(relaxed)
-            merged.sort(key=lambda period: dt_util.as_utc(period["start"]))
+            merged.sort(key=lambda period: as_utc(period["start"]))
             _LOGGER_DETAILS.debug(
                 "%sAdded new period %s-%s (no overlap/adjacency)",
                 INDENT_L1,

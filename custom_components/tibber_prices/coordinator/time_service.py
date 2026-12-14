@@ -45,6 +45,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 import math
 from typing import TYPE_CHECKING
 
+from custom_components.tibber_prices.logic.time import shift_real_time
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
@@ -60,16 +61,6 @@ if TYPE_CHECKING:
 #
 # All business logic MUST use TimeService instead.
 # =============================================================================
-
-
-def shift_real_time(moment: datetime, delta: timedelta) -> datetime:
-    """
-    Return `moment` moved by `delta` of real time, in the timezone of `moment`.
-
-    Stepped in UTC: within one zone Python adds by wall clock, so a quarter hour after the
-    first 02:45 on the night the clocks go back would be 03:00, an hour too late.
-    """
-    return (dt_util.as_utc(moment) + delta).astimezone(moment.tzinfo)
 
 
 # Constants (private - use TimeService methods instead)

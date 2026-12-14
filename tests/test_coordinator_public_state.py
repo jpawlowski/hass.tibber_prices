@@ -13,8 +13,8 @@ from custom_components.tibber_prices.coordinator.interval_pool import TibberPric
 from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
 from custom_components.tibber_prices.diagnostics import async_get_config_entry_diagnostics
+from custom_components.tibber_prices.logic.subscription import PHASE_ACTIVE
 from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
-from custom_components.tibber_prices.utils.subscription import PHASE_ACTIVE
 
 _LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 

@@ -5,17 +5,16 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+    from custom_components.tibber_prices.logic.time import TimeSource
 
     from .types import TibberPricesPeriodData, TibberPricesPeriodStatistics, TibberPricesThresholdConfig
 
-from custom_components.tibber_prices.utils.average import calculate_median
-from custom_components.tibber_prices.utils.price import (
-    aggregate_period_levels,
-    aggregate_period_ratings,
+from custom_components.tibber_prices.logic.price.aggregation import aggregate_period_levels, aggregate_period_ratings
+from custom_components.tibber_prices.logic.price.volatility import (
     calculate_coefficient_of_variation,
     calculate_volatility_level,
 )
+from custom_components.tibber_prices.logic.stats import calculate_median
 
 from .types import (
     LOW_PRICE_QUALITY_BYPASS_THRESHOLD,
@@ -288,7 +287,7 @@ def extract_period_summaries(
     price_context: dict[str, Any],
     thresholds: TibberPricesThresholdConfig,
     *,
-    time: TibberPricesTimeService,
+    time: TimeSource,
 ) -> list[dict]:
     """
     Extract complete period summaries with all aggregated attributes.
@@ -309,7 +308,7 @@ def extract_period_summaries(
         all_prices: All price data from the API (enriched with level, difference, rating_level).
         price_context: Dictionary with ref_prices and avg_prices per day.
         thresholds: Threshold configuration for calculations.
-        time: TibberPricesTimeService instance (required).
+        time: TimeSource instance (required).
 
     """
     # Build lookup dictionary for full price data by timestamp

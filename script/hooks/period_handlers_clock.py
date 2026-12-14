@@ -1,9 +1,9 @@
 """
 Keep the period calculation on the time service's clock and zone.
 
-``coordinator/period_handlers/`` reads time only from the ``time`` service passed in, which carries the time-travel
+``logic/period_handlers/`` reads time only from the ``time`` service passed in, which carries the time-travel
 offset and the Tibber home's zone. A function that reads the real clock or assumes Home Assistant's own zone breaks
-time travel, or picks the wrong day where Home Assistant runs in UTC. Pure conversions such as ``dt_util.as_utc`` stay
+time travel, or picks the wrong day where Home Assistant runs in UTC. Pure conversions such as ``as_utc`` stay
 allowed.
 
 Ruff's banned-api cannot be scoped to one package without a nested ruff.toml, which the release would ship. Import
@@ -16,7 +16,7 @@ import ast
 from pathlib import Path
 import sys
 
-PACKAGE = Path("custom_components/tibber_prices/coordinator/period_handlers")
+PACKAGE = Path("custom_components/tibber_prices/logic/period_handlers")
 DT_UTIL = "homeassistant.util.dt"
 BANNED = {
     f"{DT_UTIL}.now": "use time.now()",

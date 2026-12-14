@@ -1,7 +1,7 @@
 """
 Tests for price window algorithms.
 
-Tests the pure algorithm functions in utils/price_window.py:
+Tests the pure algorithm functions in logic/price_window.py:
 - find_cheapest_contiguous_window (sliding window)
 - find_cheapest_n_intervals (cheapest N picks with optional min-segment)
 - group_intervals_into_segments
@@ -10,7 +10,7 @@ Tests the pure algorithm functions in utils/price_window.py:
 
 from datetime import UTC, datetime, timedelta
 
-from custom_components.tibber_prices.utils.price_window import (
+from custom_components.tibber_prices.logic.price_window import (
     calculate_window_statistics,
     find_cheapest_contiguous_window,
     find_cheapest_n_intervals,

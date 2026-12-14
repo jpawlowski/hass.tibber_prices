@@ -11,16 +11,16 @@ user-facing explanation is [`docs/user/docs/period-calculation.md`](../user/docs
 | File (under `custom_components/tibber_prices/coordinator/`) | Does                                                                                 |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `periods.py`                                                | `TibberPricesPeriodCalculator`: reads the options, caches by hash, calls the package |
-| `period_handlers/relaxation.py`                             | `calculate_periods_with_relaxation()`: per-day loops, flex steps, fallback           |
-| `period_handlers/core.py`                                   | `calculate_periods()`: one pass with one configuration, `MAX_SAFE_FLEX`              |
-| `period_handlers/level_filtering.py`                        | `check_interval_criteria()`: the flex and min_distance tests, low-price scaling      |
-| `period_handlers/period_building.py`                        | `build_periods()`: walks the intervals, cross-day validation and bridging            |
-| `period_handlers/outlier_filtering.py`                      | spike smoothing before the periods are built                                         |
-| `period_handlers/period_overlap.py`                         | merging relaxed periods into the existing ones, with the quality gate                |
-| `period_handlers/period_statistics.py`                      | the per-period attributes, including the day volatility values                       |
-| `period_handlers/day_pattern.py`                            | classifies the day's shape and finds the knee points of a valley or peak             |
-| `period_handlers/shape_extension.py`                        | optional extension of a period into adjacent very cheap / very expensive intervals   |
-| `period_handlers/types.py`                                  | `TibberPricesPeriodConfig`, `TibberPricesIntervalCriteria`, shared constants         |
+| `logic/period_handlers/relaxation.py`                       | `calculate_periods_with_relaxation()`: per-day loops, flex steps, fallback           |
+| `logic/period_handlers/core.py`                             | `calculate_periods()`: one pass with one configuration, `MAX_SAFE_FLEX`              |
+| `logic/period_handlers/level_filtering.py`                  | `check_interval_criteria()`: the flex and min_distance tests, low-price scaling      |
+| `logic/period_handlers/period_building.py`                  | `build_periods()`: walks the intervals, cross-day validation and bridging            |
+| `logic/period_handlers/outlier_filtering.py`                | spike smoothing before the periods are built                                         |
+| `logic/period_handlers/period_overlap.py`                   | merging relaxed periods into the existing ones, with the quality gate                |
+| `logic/period_handlers/period_statistics.py`                | the per-period attributes, including the day volatility values                       |
+| `logic/period_handlers/day_pattern.py`                      | classifies the day's shape and finds the knee points of a valley or peak             |
+| `logic/period_handlers/shape_extension.py`                  | optional extension of a period into adjacent very cheap / very expensive intervals   |
+| `logic/period_handlers/types.py`                            | `TibberPricesPeriodConfig`, `TibberPricesIntervalCriteria`, shared constants         |
 
 `periods.py` caches the result and recalculates only when `_compute_periods_hash()` changes: today's and tomorrow's
 interval signatures, both period configurations and both level filters. A new setting that affects the result has to

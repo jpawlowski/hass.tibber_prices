@@ -4,7 +4,7 @@ description: >-
   Change or debug the best price and peak price period calculation of this integration — flex, min_distance, level
   filter, relaxation, outlier smoothing, flat-day and low-price guards, midnight handling. Use when asked "why is
   there no best price period", "why is the period so short / so long", "the peak period is missing", "too many
-  periods", "relaxation does not work", "change how periods are found", or when editing coordinator/period_handlers/
+  periods", "relaxation does not work", "change how periods are found", or when editing logic/period_handlers/
   or coordinator/periods.py. SYMPTOMS — load this if you are about to: change a period threshold without reading the
   filter statistics of a real day first; tune flex or min_distance to fix one day's result; add a period setting
   without adding it to the period hash; or judge a period result from the user's screenshot instead of the debug log.

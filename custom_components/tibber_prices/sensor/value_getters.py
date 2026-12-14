@@ -2,6 +2,7 @@
 
 from typing import TYPE_CHECKING, cast
 
+from custom_components.tibber_prices.logic.stats import calculate_mean, calculate_median
 from custom_components.tibber_prices.sensor.definitions import ROLLING_HOUR_SENSOR_WINDOWS
 from custom_components.tibber_prices.utils.average import (
     calculate_current_leading_max,
@@ -10,8 +11,6 @@ from custom_components.tibber_prices.utils.average import (
     calculate_current_trailing_max,
     calculate_current_trailing_mean,
     calculate_current_trailing_min,
-    calculate_mean,
-    calculate_median,
 )
 
 if TYPE_CHECKING:

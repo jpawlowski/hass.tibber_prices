@@ -19,8 +19,8 @@ from custom_components.tibber_prices.config_flow_handler.validators import (
     validate_api_token,
 )
 from custom_components.tibber_prices.const import DOMAIN, LOGGER, get_default_currency_for_home, get_default_options
+from custom_components.tibber_prices.logic.subscription import PHASE_ENDED, PHASE_PENDING, get_subscription_phase
 from custom_components.tibber_prices.time_travel import SUBENTRY_TYPE_TIME_TRAVEL
-from custom_components.tibber_prices.utils.subscription import PHASE_ENDED, PHASE_PENDING, get_subscription_phase
 from custom_components.tibber_prices.utils.translations import get_translation
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_ACCESS_TOKEN

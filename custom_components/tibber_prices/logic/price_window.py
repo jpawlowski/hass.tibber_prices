@@ -12,8 +12,8 @@ from datetime import datetime, timedelta
 import statistics
 from typing import Any
 
-from custom_components.tibber_prices.utils.price import calculate_coefficient_of_variation
-from homeassistant.util import dt as dt_util
+from custom_components.tibber_prices.logic.price.volatility import calculate_coefficient_of_variation
+from custom_components.tibber_prices.logic.time import as_utc
 
 
 def find_cheapest_contiguous_window(
@@ -392,4 +392,4 @@ def calculate_window_statistics(
 
 def _parse_timestamp(ts: str | datetime) -> datetime:
     """Return an ISO timestamp string or a datetime in UTC, where the repeated hour steps a quarter hour too."""
-    return dt_util.as_utc(ts if isinstance(ts, datetime) else datetime.fromisoformat(ts))
+    return as_utc(ts if isinstance(ts, datetime) else datetime.fromisoformat(ts))

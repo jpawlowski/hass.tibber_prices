@@ -15,8 +15,8 @@ from unittest.mock import Mock
 import pytest
 
 from custom_components.tibber_prices.const import CONF_AVERAGE_SENSOR_DISPLAY, DEFAULT_AVERAGE_SENSOR_DISPLAY
+from custom_components.tibber_prices.logic.stats import calculate_mean, calculate_median
 from custom_components.tibber_prices.sensor.attributes.helpers import add_alternate_average_attribute
-from custom_components.tibber_prices.utils.average import calculate_mean, calculate_median
 
 
 @pytest.fixture

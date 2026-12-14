@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, NamedTuple, TypedDict
 if TYPE_CHECKING:
     from datetime import datetime
 
-from custom_components.tibber_prices.const import (
+from custom_components.tibber_prices.logic.const import (
     DEFAULT_PRICE_RATING_THRESHOLD_HIGH,
     DEFAULT_PRICE_RATING_THRESHOLD_LOW,
     DEFAULT_VOLATILITY_THRESHOLD_HIGH,

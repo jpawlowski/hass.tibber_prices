@@ -5,6 +5,43 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from custom_components.tibber_prices.logic.const import (  # noqa: F401 - Re-exported for the integration
+    CONF_VOLATILITY_THRESHOLD_HIGH,
+    CONF_VOLATILITY_THRESHOLD_MODERATE,
+    CONF_VOLATILITY_THRESHOLD_VERY_HIGH,
+    DEFAULT_PRICE_LEVEL_GAP_TOLERANCE,
+    DEFAULT_PRICE_RATING_GAP_TOLERANCE,
+    DEFAULT_PRICE_RATING_HYSTERESIS,
+    DEFAULT_PRICE_RATING_THRESHOLD_HIGH,
+    DEFAULT_PRICE_RATING_THRESHOLD_LOW,
+    DEFAULT_PRICE_TREND_CHANGE_CONFIRMATION,
+    DEFAULT_PRICE_TREND_MIN_PRICE_CHANGE,
+    DEFAULT_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY,
+    DEFAULT_PRICE_TREND_THRESHOLD_FALLING,
+    DEFAULT_PRICE_TREND_THRESHOLD_RISING,
+    DEFAULT_PRICE_TREND_THRESHOLD_STRONGLY_FALLING,
+    DEFAULT_PRICE_TREND_THRESHOLD_STRONGLY_RISING,
+    DEFAULT_VOLATILITY_THRESHOLD_HIGH,
+    DEFAULT_VOLATILITY_THRESHOLD_MODERATE,
+    DEFAULT_VOLATILITY_THRESHOLD_VERY_HIGH,
+    PRICE_LEVEL_CHEAP,
+    PRICE_LEVEL_EXPENSIVE,
+    PRICE_LEVEL_MAPPING,
+    PRICE_LEVEL_NORMAL,
+    PRICE_LEVEL_VERY_CHEAP,
+    PRICE_LEVEL_VERY_EXPENSIVE,
+    PRICE_RATING_NORMAL,
+    PRICE_TREND_FALLING,
+    PRICE_TREND_MAPPING,
+    PRICE_TREND_RISING,
+    PRICE_TREND_STABLE,
+    PRICE_TREND_STRONGLY_FALLING,
+    PRICE_TREND_STRONGLY_RISING,
+    VOLATILITY_HIGH,
+    VOLATILITY_LOW,
+    VOLATILITY_MODERATE,
+    VOLATILITY_VERY_HIGH,
+)
 from homeassistant.const import CURRENCY_DOLLAR, CURRENCY_EURO, UnitOfPower, UnitOfTime
 
 if TYPE_CHECKING:
@@ -51,9 +88,6 @@ CONF_PRICE_TREND_THRESHOLD_STRONGLY_FALLING = "price_trend_threshold_strongly_fa
 CONF_PRICE_TREND_CHANGE_CONFIRMATION = "price_trend_change_confirmation"
 CONF_PRICE_TREND_MIN_PRICE_CHANGE = "price_trend_min_price_change"
 CONF_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY = "price_trend_min_price_change_strongly"
-CONF_VOLATILITY_THRESHOLD_MODERATE = "volatility_threshold_moderate"
-CONF_VOLATILITY_THRESHOLD_HIGH = "volatility_threshold_high"
-CONF_VOLATILITY_THRESHOLD_VERY_HIGH = "volatility_threshold_very_high"
 CONF_BEST_PRICE_MAX_LEVEL = "best_price_max_level"
 CONF_PEAK_PRICE_MIN_LEVEL = "peak_price_min_level"
 CONF_BEST_PRICE_MAX_LEVEL_GAP_COUNT = "best_price_max_level_gap_count"
@@ -107,29 +141,12 @@ DEFAULT_BEST_PRICE_MIN_PERIOD_LENGTH = 60  # 60 minutes minimum period length fo
 # while best price periods require longer duration to ensure meaningful savings and avoid recommending short,
 # impractical windows.
 DEFAULT_PEAK_PRICE_MIN_PERIOD_LENGTH = 30  # 30 minutes minimum period length for peak price (user-facing, minutes)
-DEFAULT_PRICE_RATING_THRESHOLD_LOW = -10  # Default rating threshold low percentage
-DEFAULT_PRICE_RATING_THRESHOLD_HIGH = 10  # Default rating threshold high percentage
-DEFAULT_PRICE_RATING_HYSTERESIS = 2.0  # Hysteresis percentage to prevent flickering at threshold boundaries
-DEFAULT_PRICE_RATING_GAP_TOLERANCE = 1  # Max consecutive intervals to smooth out (0 = disabled)
-DEFAULT_PRICE_LEVEL_GAP_TOLERANCE = 1  # Max consecutive intervals to smooth out for price level (0 = disabled)
 DEFAULT_AVERAGE_SENSOR_DISPLAY = "median"  # Default: show median in state, mean in attributes
-DEFAULT_PRICE_TREND_THRESHOLD_RISING = 3  # Default trend threshold for rising prices (%)
-DEFAULT_PRICE_TREND_THRESHOLD_FALLING = -3  # Default trend threshold for falling prices (%, negative value)
 # Strong trend thresholds default to 3x the base threshold for perceptual scaling.
 # The non-linear ratio (3% → 9%) ensures "strongly" feels significantly different from "rising/falling".
-DEFAULT_PRICE_TREND_THRESHOLD_STRONGLY_RISING = 9  # Default strong rising threshold (%)
-DEFAULT_PRICE_TREND_THRESHOLD_STRONGLY_FALLING = -9  # Default strong falling threshold (%, negative value)
-DEFAULT_PRICE_TREND_CHANGE_CONFIRMATION = 3  # Default consecutive intervals to confirm trend change (3 x 15min = 45min)
-DEFAULT_PRICE_TREND_MIN_PRICE_CHANGE = 0.005  # Minimum absolute price change for trend (in base currency, e.g. EUR/NOK)
-DEFAULT_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY = (
-    0.015  # Minimum absolute price change for strong trend (in base currency)
-)
 # Default volatility thresholds (relative values using coefficient of variation)
 # Coefficient of variation = (standard_deviation / mean) * 100%
 # These thresholds are unitless and work across different price levels
-DEFAULT_VOLATILITY_THRESHOLD_MODERATE = 15.0  # 15% - moderate price fluctuation
-DEFAULT_VOLATILITY_THRESHOLD_HIGH = 30.0  # 30% - high price fluctuation
-DEFAULT_VOLATILITY_THRESHOLD_VERY_HIGH = 50.0  # 50% - very high price fluctuation
 DEFAULT_BEST_PRICE_MAX_LEVEL = "cheap"  # Default: prefer genuinely cheap periods, relax to "any" if needed
 DEFAULT_PEAK_PRICE_MIN_LEVEL = "expensive"  # Default: prefer genuinely expensive periods, relax to "any" if needed
 DEFAULT_BEST_PRICE_MAX_LEVEL_GAP_COUNT = 1  # Default: allow 1 level gap (e.g., CHEAP→NORMAL→CHEAP stays together)
@@ -548,31 +565,9 @@ MIN_HOURS_FOR_LATER_HALF = 1
 # IMPORTANT: These string constants are the single source of truth for
 # valid enum values.
 
-# Price level constants (from Tibber API)
-PRICE_LEVEL_VERY_CHEAP = "VERY_CHEAP"
-PRICE_LEVEL_CHEAP = "CHEAP"
-PRICE_LEVEL_NORMAL = "NORMAL"
-PRICE_LEVEL_EXPENSIVE = "EXPENSIVE"
-PRICE_LEVEL_VERY_EXPENSIVE = "VERY_EXPENSIVE"
-
 # Price rating constants (calculated values)
 PRICE_RATING_LOW = "LOW"
-PRICE_RATING_NORMAL = "NORMAL"
 PRICE_RATING_HIGH = "HIGH"
-
-# Price volatility level constants
-VOLATILITY_LOW = "LOW"
-VOLATILITY_MODERATE = "MODERATE"
-VOLATILITY_HIGH = "HIGH"
-VOLATILITY_VERY_HIGH = "VERY_HIGH"
-
-# Price trend constants (calculated values with 5-level scale)
-# Used by trend sensors: momentary, short-term, mid-term, long-term
-PRICE_TREND_STRONGLY_FALLING = "strongly_falling"
-PRICE_TREND_FALLING = "falling"
-PRICE_TREND_STABLE = "stable"
-PRICE_TREND_RISING = "rising"
-PRICE_TREND_STRONGLY_RISING = "strongly_rising"
 
 # Valid options for best price maximum level filter
 # Sorted from cheap to expensive: user selects "up to how expensive"
@@ -600,15 +595,6 @@ RELAXATION_NONE = "none"  # No relaxation, normal filters
 RELAXATION_LEVEL_ANY = "level_any"  # Level filter disabled
 RELAXATION_ALL_FILTERS_OFF = "all_filters_off"  # All filters disabled (deprecated, same as level_any)
 
-# Mapping for comparing price levels (used for sorting)
-PRICE_LEVEL_MAPPING = {
-    PRICE_LEVEL_VERY_CHEAP: -2,
-    PRICE_LEVEL_CHEAP: -1,
-    PRICE_LEVEL_NORMAL: 0,
-    PRICE_LEVEL_EXPENSIVE: 1,
-    PRICE_LEVEL_VERY_EXPENSIVE: 2,
-}
-
 # Level groups: "cheap" and "expensive" in the everyday sense (both strengths)
 CHEAP_PRICE_LEVELS = frozenset({PRICE_LEVEL_VERY_CHEAP, PRICE_LEVEL_CHEAP})
 EXPENSIVE_PRICE_LEVELS = frozenset({PRICE_LEVEL_EXPENSIVE, PRICE_LEVEL_VERY_EXPENSIVE})
@@ -618,16 +604,6 @@ PRICE_RATING_MAPPING = {
     PRICE_RATING_LOW: -1,
     PRICE_RATING_NORMAL: 0,
     PRICE_RATING_HIGH: 1,
-}
-
-# Mapping for comparing price trends (used for sorting and automation comparisons)
-# Values range from -2 (strongly falling) to +2 (strongly rising), with 0 = stable
-PRICE_TREND_MAPPING = {
-    PRICE_TREND_STRONGLY_FALLING: -2,
-    PRICE_TREND_FALLING: -1,
-    PRICE_TREND_STABLE: 0,
-    PRICE_TREND_RISING: 1,
-    PRICE_TREND_STRONGLY_RISING: 2,
 }
 
 # Color mapping for price levels (CSS variables for theme compatibility)

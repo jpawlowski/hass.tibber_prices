@@ -1,11 +1,11 @@
 ---
 name: "Tibber Coordinator"
 description: "Time service and time travel, subscription phases, price enrichment, timers, migrations and repair issues"
-applyTo: "custom_components/tibber_prices/coordinator/**, custom_components/tibber_prices/api/**, custom_components/tibber_prices/utils/subscription.py, custom_components/tibber_prices/time_travel.py, custom_components/tibber_prices/migrations.py, custom_components/tibber_prices/repairs.py"
+applyTo: "custom_components/tibber_prices/coordinator/**, custom_components/tibber_prices/api/**, custom_components/tibber_prices/logic/subscription.py, custom_components/tibber_prices/time_travel.py, custom_components/tibber_prices/migrations.py, custom_components/tibber_prices/repairs.py"
 paths:
   - "custom_components/tibber_prices/coordinator/**"
   - "custom_components/tibber_prices/api/**"
-  - "custom_components/tibber_prices/utils/subscription.py"
+  - "custom_components/tibber_prices/logic/subscription.py"
   - "custom_components/tibber_prices/time_travel.py"
   - "custom_components/tibber_prices/migrations.py"
   - "custom_components/tibber_prices/repairs.py"
@@ -30,7 +30,7 @@ components and the data flow: [`ARCHITECTURE.md`](../../docs/development/ARCHITE
   a nearby date.** A comparison against the wrong day is worse than none.
   Source: docs/development/decisions/20261123-time-travel-moved-clock.md
 - **Never pass raw API prices on; every interval goes through `enrich_price_info_with_differences()`
-  (`utils/price.py`).** Entities, periods and service actions all expect the enriched fields.
+  (`logic/price/rating.py`).** Entities, periods and service actions all expect the enriched fields.
 - **Fetch on the coordinator's own unsynchronised timer; the quarter-hour and 30-second timers only notify
   listeners.** Aligning the fetch to the clock would make every installation hit Tibber's API in the same second.
   Source: docs/development/decisions/20261123-fetch-timer-and-boundary-timers.md

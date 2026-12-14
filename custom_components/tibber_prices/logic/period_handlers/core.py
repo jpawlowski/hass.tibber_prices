@@ -1,17 +1,16 @@
 """Core period calculation API - main entry points."""
 
-import logging
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.util import dt as dt_util
+from custom_components.tibber_prices.logic.time import as_utc
 
 if TYPE_CHECKING:
-    from datetime import date, datetime
-
-    from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+    from custom_components.tibber_prices.logic.time import TimeSource
 
     from .types import TibberPricesPeriodConfig
 
+from .loggers import get_logger
 from .outlier_filtering import filter_price_outliers
 from .period_building import (
     add_interval_ends,
@@ -36,23 +35,23 @@ from .types import (
     TibberPricesThresholdConfig,
 )
 
-_LOGGER = logging.getLogger(__name__)
+_LOGGER = get_logger(__name__)
 
 # Flex limits to prevent degenerate behavior (see docs/development/PERIODS.md)
 MAX_SAFE_FLEX = 0.50  # 50% - hard cap: above this, period detection becomes unreliable
 MIN_SEGMENT_FORCING_INTERVALS = 8  # Minimum intervals per day half to attempt segment forcing (< 2 hours is too few)
 
 
-def _utc_start(interval: dict, time: TibberPricesTimeService) -> datetime | None:
+def _utc_start(interval: dict, time: TimeSource) -> datetime | None:
     """Return the interval's start in UTC, where the repeated hour keeps its order and identity."""
     start = time.get_interval_time(interval)
-    return dt_util.as_utc(start) if start is not None else None
+    return as_utc(start) if start is not None else None
 
 
-def _sorted_by_time(intervals: list[dict], time: TibberPricesTimeService, day: date | None = None) -> list[dict]:
+def _sorted_by_time(intervals: list[dict], time: TimeSource, day: date | None = None) -> list[dict]:
     """Return the intervals that have a start time, on ``day`` when given, ordered by it."""
     dated = [
-        (dt_util.as_utc(start), iv)
+        (as_utc(start), iv)
         for iv in intervals
         if (start := time.get_interval_time(iv)) is not None and (day is None or start.date() == day)
     ]
@@ -64,7 +63,7 @@ def calculate_periods(
     all_prices: list[dict],
     *,
     config: TibberPricesPeriodConfig,
-    time: TibberPricesTimeService,
+    time: TimeSource,
     day_patterns_by_date: dict | None = None,
     time_range: tuple[datetime, datetime] | None = None,
 ) -> dict[str, Any]:
@@ -87,7 +86,7 @@ def calculate_periods(
         all_prices: All price data points from yesterday/today/tomorrow.
         config: Period configuration containing reverse_sort, flex, min_distance_from_avg,
                 min_period_length, threshold_low, and threshold_high.
-        time: TibberPricesTimeService instance (required).
+        time: TimeSource instance (required).
         day_patterns_by_date: Optional dict mapping date → day pattern dict for geometric flex bonus.
         time_range: Optional (start_inclusive, end_exclusive) window passed through to
             build_periods(). When set, only intervals within [start, end) are considered
@@ -140,7 +139,7 @@ def calculate_periods(
         }
 
     # Ensure prices are sorted chronologically
-    all_prices_sorted = sorted(all_prices, key=lambda p: _utc_start(p, time) or dt_util.utc_from_timestamp(0))
+    all_prices_sorted = sorted(all_prices, key=lambda p: _utc_start(p, time) or datetime.fromtimestamp(0, UTC))
 
     # Step 1: Split by day and calculate averages
     intervals_by_day, avg_price_by_day = split_intervals_by_day(all_prices_sorted, time=time)
@@ -317,7 +316,7 @@ def _period_belongs_to_side(period: list[dict], side_times: set) -> bool:
     """Return True if the majority of a raw period's intervals are in side_times (UTC starts)."""
     if not period:
         return False
-    in_side = sum(1 for iv in period if dt_util.as_utc(iv["interval_start"]) in side_times)
+    in_side = sum(1 for iv in period if as_utc(iv["interval_start"]) in side_times)
     return in_side * 2 >= len(period)
 
 
@@ -328,7 +327,7 @@ def _apply_segment_forcing(
     config: TibberPricesPeriodConfig,
     *,
     day_patterns_by_date: dict,
-    time: TibberPricesTimeService,
+    time: TimeSource,
 ) -> list[list[dict]]:
     """
     Force at least segment_min_periods periods per segment for W/M-shaped days.
@@ -344,7 +343,7 @@ def _apply_segment_forcing(
         price_context: Context dict with reference/average prices + filter settings.
         config: Period configuration including segment_forcing parameters.
         day_patterns_by_date: Detected day patterns keyed by date.
-        time: TibberPricesTimeService instance.
+        time: TimeSource instance.
 
     Returns:
         Updated periods list with any new segment-forced periods appended.
@@ -381,7 +380,7 @@ def _apply_segment_forcing(
         split_time = time.get_interval_time(split_iv)
         if split_time is None:
             continue
-        split_utc = dt_util.as_utc(split_time)
+        split_utc = as_utc(split_time)
 
         side_a = [iv for iv in day_intervals if (t := _utc_start(iv, time)) is not None and t <= split_utc]
         side_b = [iv for iv in day_intervals if (t := _utc_start(iv, time)) is not None and t > split_utc]
@@ -435,10 +434,9 @@ def _apply_segment_forcing(
             # Add non-duplicate periods; flag them with segment_forced=True
             added = 0
             for new_period in new_raw:
-                new_times = {dt_util.as_utc(iv["interval_start"]) for iv in new_period}
+                new_times = {as_utc(iv["interval_start"]) for iv in new_period}
                 is_dup = any(
-                    bool(new_times & {dt_util.as_utc(iv["interval_start"]) for iv in existing})
-                    for existing in merged_periods
+                    bool(new_times & {as_utc(iv["interval_start"]) for iv in existing}) for existing in merged_periods
                 )
                 if not is_dup:
                     merged_periods.append([{**iv, "segment_forced": True} for iv in new_period])

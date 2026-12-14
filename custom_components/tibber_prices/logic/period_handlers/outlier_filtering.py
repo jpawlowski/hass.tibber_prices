@@ -13,13 +13,14 @@ Uses statistical methods:
 """
 
 from datetime import datetime
-import logging
 from typing import NamedTuple
 
-from custom_components.tibber_prices.utils.price import calculate_coefficient_of_variation
+from custom_components.tibber_prices.logic.price.volatility import calculate_coefficient_of_variation
 
-_LOGGER = logging.getLogger(__name__)
-_LOGGER_DETAILS = logging.getLogger(__name__ + ".details")
+from .loggers import get_logger
+
+_LOGGER = get_logger(__name__)
+_LOGGER_DETAILS = get_logger(__name__, details=True)
 
 # Outlier filtering constants
 MIN_CONTEXT_SIZE = 3  # Minimum intervals needed before/after for analysis
@@ -35,7 +36,7 @@ EXTREMES_PROTECTION_TOLERANCE = 0.001  # Protect prices within 0.1% of daily min
 CONTEXT_STABILITY_RATIO = 0.15
 
 # Adaptive confidence level constants
-# Uses coefficient of variation (CV) from utils/price.py for consistency with volatility sensors
+# Uses coefficient of variation (CV) from logic/price/volatility.py for consistency with volatility sensors
 # On flat days (low CV), we're more conservative (higher confidence = fewer smoothed)
 # On volatile days (high CV), we're more aggressive (lower confidence = more smoothed)
 CONFIDENCE_LEVEL_MIN = 1.5  # Minimum confidence (volatile days: smooth more aggressively)
@@ -313,7 +314,7 @@ def _calculate_daily_cv(intervals: list[dict]) -> dict[str, float]:
         price = float(interval["total"])
         daily_prices.setdefault(date_key, []).append(price)
 
-    # Calculate CV using the shared function from utils/price.py
+    # Calculate CV using the shared function from logic/price/volatility.py
     result = {}
     for date_key, prices in daily_prices.items():
         cv = calculate_coefficient_of_variation(prices)

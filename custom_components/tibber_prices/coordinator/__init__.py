@@ -13,7 +13,7 @@ Main components:
 - cache.py: Persistent storage management
 - data_transformation.py: Raw data → enriched data pipeline
 - listeners.py: Entity refresh scheduling
-- period_handlers/: Period calculation sub-package
+- the period calculation lives in logic/period_handlers/
 """
 
 from .constants import MINUTE_UPDATE_ENTITY_KEYS, STORAGE_VERSION, TIME_SENSITIVE_ENTITY_KEYS

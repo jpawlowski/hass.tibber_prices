@@ -26,6 +26,14 @@ from custom_components.tibber_prices.api import (
 )
 from custom_components.tibber_prices.api.client import extract_home_timezones
 from custom_components.tibber_prices.const import DOMAIN
+from custom_components.tibber_prices.logic.subscription import (
+    PHASE_ACTIVE,
+    PHASE_PENDING,
+    find_subscription,
+    get_subscription_end,
+    get_subscription_last_interval_start,
+    get_subscription_start,
+)
 from custom_components.tibber_prices.time_travel import (
     QUARTER_HOURLY_SINCE,
     TimeShift,
@@ -36,15 +44,7 @@ from custom_components.tibber_prices.time_travel import (
     uses_realistic_tomorrow,
 )
 from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
-from custom_components.tibber_prices.utils.price import find_price_data_for_interval
-from custom_components.tibber_prices.utils.subscription import (
-    PHASE_ACTIVE,
-    PHASE_PENDING,
-    find_subscription,
-    get_subscription_end,
-    get_subscription_last_interval_start,
-    get_subscription_start,
-)
+from custom_components.tibber_prices.utils.price_lookup import find_price_data_for_interval
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util

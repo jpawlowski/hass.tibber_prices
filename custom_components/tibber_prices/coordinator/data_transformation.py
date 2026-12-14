@@ -5,8 +5,8 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices import const as _const
-from custom_components.tibber_prices.coordinator.period_handlers.day_pattern import detect_day_patterns
-from custom_components.tibber_prices.utils.price import enrich_price_info_with_differences
+from custom_components.tibber_prices.logic.period_handlers.day_pattern import detect_day_patterns
+from custom_components.tibber_prices.logic.price.rating import enrich_price_info_with_differences
 
 if TYPE_CHECKING:
     from collections.abc import Callable

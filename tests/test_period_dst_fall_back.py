@@ -7,16 +7,16 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.tibber_prices.coordinator.period_handlers import (
+from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.logic.period_handlers import (
     TibberPricesPeriodConfig,
     calculate_periods_with_relaxation,
 )
-from custom_components.tibber_prices.coordinator.period_handlers.core import _period_belongs_to_side
-from custom_components.tibber_prices.coordinator.period_handlers.period_overlap import touches_any_period
-from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.logic.period_handlers.core import _period_belongs_to_side
+from custom_components.tibber_prices.logic.period_handlers.period_overlap import touches_any_period
+from custom_components.tibber_prices.logic.price_window import group_intervals_into_segments
 from custom_components.tibber_prices.service_actions.find_cheapest_schedule import _find_cheapest_window_in_pool
 from custom_components.tibber_prices.service_actions.helpers import build_response_interval
-from custom_components.tibber_prices.utils.price_window import group_intervals_into_segments
 from homeassistant.util import dt as dt_util
 
 BERLIN = ZoneInfo("Europe/Berlin")

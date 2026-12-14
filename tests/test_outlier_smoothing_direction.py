@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
+from custom_components.tibber_prices.logic.period_handlers.outlier_filtering import filter_price_outliers
 
 INDEX_2000 = 80
 

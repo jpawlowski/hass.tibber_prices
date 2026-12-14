@@ -1,9 +1,9 @@
 ---
 name: "Tibber Periods"
 description: "Best and peak price period calculation: flex, min_distance, relaxation, outlier smoothing, day boundaries"
-applyTo: "custom_components/tibber_prices/coordinator/period_handlers/**, custom_components/tibber_prices/coordinator/periods.py"
+applyTo: "custom_components/tibber_prices/logic/period_handlers/**, custom_components/tibber_prices/coordinator/periods.py"
 paths:
-  - "custom_components/tibber_prices/coordinator/period_handlers/**"
+  - "custom_components/tibber_prices/logic/period_handlers/**"
   - "custom_components/tibber_prices/coordinator/periods.py"
 ---
 
