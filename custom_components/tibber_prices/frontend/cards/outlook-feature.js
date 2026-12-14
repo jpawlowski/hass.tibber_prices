@@ -7,7 +7,7 @@
 
 import { averageOf, barBaseline, levelColor, priceFormatter } from "./util.js";
 import { stringsFor } from "./strings.js";
-import { validatePriceSource } from "./config.js";
+import { validateSharedOptions } from "./config.js";
 import { priceState } from "./data.js";
 import { homeCalendar } from "./time.js";
 import { watchForUpdate } from "./reload.js";
@@ -41,7 +41,7 @@ export class TibberPricesOutlookFeature extends HTMLElement {
 
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
-    validatePriceSource(config);
+    validateSharedOptions(config);
     this._config = config;
     // Drawn again with the new options, also for the same state
     this._drawn = undefined;

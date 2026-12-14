@@ -73,7 +73,7 @@ import {
   quarterSlots,
   scalePrices,
 } from "./data.js";
-import { dayBounds, homeCalendar, sameClockDayBefore, zoneOffset } from "./time.js";
+import { dayBounds, homeCalendar, localFloor, sameClockDayBefore, zoneOffset } from "./time.js";
 import { ACTION_BUTTON_STYLE, BASE_STYLE, LIVE_DOT_STYLE, NO_CONTAINER_QUERIES } from "./styles.js";
 import { TibberPricesCardBase, loadEditors, validateWindowCards } from "./base.js";
 
@@ -210,7 +210,7 @@ const CHART_DEFAULTS = {
   price_unit: "auto",
   price_source: "total",
   price_source_switch: false,
-  time_zone: "home",
+  time_zone: DEFAULTS.time_zone,
   average: "mean",
   appearance: "auto",
   tomorrow_pending: "placeholder",
@@ -567,12 +567,6 @@ export function hashText(text) {
   let hash = 5381;
   for (let i = 0; i < text.length; i += 1) hash = (hash * 33 + text.charCodeAt(i)) | 0;
   return (hash >>> 0).toString(36);
-}
-
-// The start of the local hour (or quarter hour) a moment falls in, in the home's time zone
-export function localFloor(time, size, zone) {
-  const local = time + zoneOffset(time, zone);
-  return time - (((local % size) + size) % size);
 }
 
 /**
@@ -2126,14 +2120,16 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     // Hours along the bottom, as many as fit
     const hours = (to - from) / HOUR_MS;
     const every = [1, 2, 3, 4, 6, 12].find((n) => (plotWidth / hours) * n >= 34) || 24;
-    for (let time = localFloor(from, HOUR_MS, d.clockZone); time <= to; time += HOUR_MS) {
-      if (time < from) continue;
-      const hour = Math.floor(((time + zoneOffset(time, d.clockZone)) % (24 * HOUR_MS)) / HOUR_MS);
-      if (hour % every) continue;
-      // The home's midnight stands out, as the next step up on a time axis: a new day begins
-      const midnight = d.dateOf(time - 1) !== d.dateOf(time);
+    // The home's midnights stand out, as the next step up on a time axis: a new day begins
+    const midnights = new Set();
+    for (let at = dayBounds(d.dateOf(from), d.zone)[1]; at <= to; at = dayBounds(d.dateOf(at), d.zone)[1]) {
+      midnights.add(at);
+    }
+    for (let time = d.clockFloor(from, HOUR_MS); time <= to; time += HOUR_MS) {
+      if (time < from || d.clockHour(time) % every) continue;
       const tx = x(time);
       if (tx < left + 6 || tx > right - 6) continue;
+      const midnight = midnights.has(time);
       // Under the periods' track where it's shown
       const tick = bottom + (periodsShown ? 7 : 0);
       parts.push(`<line class="grid" x1="${tx}" x2="${tx}" y1="${tick}" y2="${tick + (midnight ? 5 : 3)}"></line>`);
@@ -2157,6 +2153,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._drawnView = `${view}|${resolution}`;
     plot.innerHTML = `<svg aria-hidden="true" viewBox="0 0 ${width} ${height}"><defs>${defs.join("")}</defs><g class="${animate ? "base" : ""}">${shades.join("")}${parts.join("")}</g><g class="cursor"></g></svg>`;
     const nowIndex = slots.findIndex((slot) => slot.start <= now && now < slot.end);
+    const dayStart = dayBounds(d.dateOf(from), d.zone)[0];
     this._geo = {
       // The cursor's layer and the averages' numbers, as drawn
       layer: plot.querySelector(".cursor"),
@@ -2192,7 +2189,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       priceRoom: [format(min), format(max)].reduce((a, b) => (b.length > a.length ? b : a)),
       widestRange: [10, 11, 22, 23]
         .map((hour) => {
-          const at = dayBounds(d.dateOf(from), d.zone)[0] + hour * HOUR_MS + 3 * QUARTER_MS;
+          const at = dayStart + hour * HOUR_MS + 3 * QUARTER_MS;
           return timeRange(d.clockLong, at, at + QUARTER_MS);
         })
         .reduce((a, b) => (b.length > a.length ? b : a)),

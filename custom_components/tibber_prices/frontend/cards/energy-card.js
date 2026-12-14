@@ -19,7 +19,7 @@ import {
   timeRange,
 } from "./util.js";
 import { STRINGS, languageStrings } from "./strings.js";
-import { dayBounds } from "./time.js";
+import { dayBounds, localFloor } from "./time.js";
 import { loadEditors } from "./base.js";
 import { NO_CONTAINER_QUERIES } from "./styles.js";
 import {
@@ -29,7 +29,6 @@ import {
   TibberPricesChartCard,
   chartViews,
   hashText,
-  localFloor,
 } from "./chart-card.js";
 
 const SOLAR_MODES = ["power", "energy"];

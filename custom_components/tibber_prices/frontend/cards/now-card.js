@@ -24,7 +24,7 @@ const NOW_CARD_DEFAULTS = {
   style: "tile",
   price_unit: "auto",
   price_source: "total",
-  time_zone: "home",
+  time_zone: DEFAULTS.time_zone,
   average: "mean",
   appearance: "auto",
   tap_opens: "details",

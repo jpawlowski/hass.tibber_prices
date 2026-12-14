@@ -153,7 +153,7 @@ export const SECTION_ICONS = {
 };
 
 // The price shown and the clock its times are on, checked alike by the cards and the tile feature
-export function validatePriceSource(config) {
+export function validateSharedOptions(config) {
   if (config.price_source && !PRICE_SOURCES.includes(config.price_source)) {
     throw new Error("`price_source` is `total` (taxes and fees included) or `energy` (the energy price alone)");
   }
@@ -167,7 +167,7 @@ export function validateConfig(config) {
   if (config.price_unit && !PRICE_UNITS.includes(config.price_unit)) {
     throw new Error("`price_unit` is `auto`, `base` or `subunit`");
   }
-  validatePriceSource(config);
+  validateSharedOptions(config);
   if (config.average && !AVERAGES.includes(config.average)) {
     throw new Error("`average` is `auto` (as set in the integration), `median` or `mean`");
   }
