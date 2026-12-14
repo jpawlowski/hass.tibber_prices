@@ -641,6 +641,8 @@ async def test_dryer_reminder_waits_for_the_conditions_and_names_anti_crease(
         anticrease_entity="select.anticrease",
         notify_conditions=[{"condition": "state", "entity_id": "input_boolean.meeting", "state": "off"}],
     )
+    # A dryer only runs with its door closed, and an open one at reminder time means emptied.
+    await appliance.set(DOOR, "off")
     await appliance.set(OPERATION, "run")
     await appliance.set(OPERATION, "finished")
     assert "another 120 min" in appliance.messages[-1].data["message"]

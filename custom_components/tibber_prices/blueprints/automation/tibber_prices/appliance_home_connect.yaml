@@ -1124,6 +1124,19 @@ actions:
                       level: passive
                       m_due: 0
                   - *send
+              - alias: Taken out without being noticed
+                conditions:
+                  - condition: template
+                    value_template: "{{ states(door_sensor) == 'open' }}"
+                sequence:
+                  - variables:
+                      title: ""
+                      message: clear_notification
+                      actions: []
+                      level: passive
+                      m_finished: 0
+                      m_due: 0
+                  - *send
               - alias: Give up after half a day
                 conditions:
                   - condition: template
@@ -1278,8 +1291,8 @@ actions:
               night_ts: >-
                 {% set wake = as_local(as_datetime(deadline)) %}
                 {% set night = night_start.split(':') %}
-                {{ as_timestamp(wake) - (wake.hour * 3600 + wake.minute * 60
-                      - night[0] | int * 3600 - night[1] | int * 60) % 86400 }}
+                {% set at = wake.replace(hour=night[0] | int, minute=night[1] | int, second=0, microsecond=0) %}
+                {{ as_timestamp(at - timedelta(days=1) if at > wake else at) }}
               asleep: "{{ night_ts <= from_ts + duration_seconds < as_timestamp(deadline) }}"
               loads_left: >-
                 {{ states(loads_helper) | int(0)
@@ -1383,6 +1396,13 @@ actions:
                       {% set extra = min_savings | float
                            / (1 if span.price_unit.split('/')[0] in minor_units else 100) if late_wanted else 0 %}
                       {% set limit = (ns.means | min) + extra + 0.0001 %}
+                      {# A later window has to hold against the cheapest of all, where the night has one that does. #}
+                      {% if late_wanted and reason == 'cheapest' %}
+                        {% set ceiling = prices.window.price_mean + extra + 0.0001 %}
+                        {% if ns.means | min <= ceiling %}
+                          {% set limit = [limit, ceiling] | min %}
+                        {% endif %}
+                      {% endif %}
                       {% for mean in ns.means %}
                         {% if mean <= limit and (latest_ts == 0
                               or as_timestamp(quarters[loop.index0].starts_at) <= latest_ts) %}

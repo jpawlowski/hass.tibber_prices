@@ -13,6 +13,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from homeassistant.components.home_connect.services import SERVICE_START_SELECTED_PROGRAM_SCHEMA
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.template import Template
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml_dict
@@ -314,6 +315,69 @@ async def test_a_program_moves_into_the_night_only_at_hardly_more(
     assert f"starts about {start}" in home.message
 
 
+def _stepped_night(quarter: datetime) -> float:
+    """A little dearer step by step: 10 until midnight, then 11, 12 from 04:00 and 13 from 07:00."""
+    hour = dt_util.as_local(quarter).hour
+    if hour >= 22:
+        return 10.0
+    if hour < 4:
+        return 11.0
+    return 12.0 if hour < 7 else 13.0
+
+
+async def test_the_latest_window_that_holds_against_the_cheapest_wins(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A later, dearer window in the night span does not hide an earlier one that is cheap enough."""
+    home = await _night(
+        hass,
+        tmp_path,
+        freezer,
+        appliance_type="washing_machine",
+        must_finish_by="12:00:00",
+        min_savings=2,
+    )
+    home.window_in = timedelta(minutes=30)
+    home.price_at = _stepped_night
+
+    await home.set(REMOTE, "on")
+
+    assert "starts about 05:30" in home.message
+
+
+def _find_variable(node: object, name: str) -> str | None:
+    """Return the template of a variable, wherever in the blueprint it is set."""
+    if isinstance(node, dict):
+        if name in node:
+            return str(node[name])
+        children = list(node.values())
+    else:
+        children = node if isinstance(node, list) else []
+    return next((found for child in children if (found := _find_variable(child, name))), None)
+
+
+@pytest.mark.parametrize("blueprint", FAMILY)
+@pytest.mark.parametrize(
+    ("deadline", "start"),
+    [
+        ("2027-03-28T07:00:00+02:00", "2027-03-27T22:00:00+01:00"),
+        ("2026-10-25T07:00:00+01:00", "2026-10-24T22:00:00+02:00"),
+    ],
+    ids=["spring forward", "fall back"],
+)
+async def test_the_night_starts_on_the_clock_when_it_changes(
+    hass: HomeAssistant, blueprint: str, deadline: str, start: str
+) -> None:
+    """Nine hours before 07:00 is not 22:00 on the night the clock changes."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    source = _find_variable(load_yaml_dict(str(BLUEPRINTS / f"appliance_{blueprint}.yaml"))["actions"], "night_ts")
+    assert source
+
+    rendered = Template(source, hass).async_render({"deadline": deadline, "night_start": "22:00:00"})
+
+    assert rendered == datetime.fromisoformat(start).timestamp()
+
+
 async def test_wet_laundry_does_not_wait_longer_than_three_hours(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -540,6 +604,22 @@ async def test_a_finished_program_is_reported_silently_when_conditions_say_no(
     assert home.messages[-1].data["data"]["channel"] == "Tibber Prices: quiet"
     assert home.messages[-1].data["data"]["importance"] == "low"
     assert not home.messages[-1].data["data"]["actions"]
+
+
+async def test_no_reminder_while_the_door_stands_open(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A door that was opened unnoticed means the laundry is out."""
+    home = await _night(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
+    hass.states.async_set(DOOR, "off")
+    await home.set(REMOTE, "on")
+    await home.set(OPERATION, f"{ALT}Run")
+    hass.states.async_set(DOOR, "on")
+    await home.set(OPERATION, f"{ALT}Finished")
+
+    await home.wait(1801)
+
+    assert home.message == "clear_notification"
 
 
 async def test_home_connect_alt_reads_a_finish_time_as_the_duration(
@@ -826,6 +906,26 @@ async def test_smart_plug_without_a_window_still_waits_for_the_earliest_start(
 
     assert not switched
     assert "starts about 23:00" in home.message
+
+
+async def test_smart_plug_reads_a_power_sensor_in_kilowatts(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A running appliance drawing 2 kW is not idle."""
+    hass.states.async_set(POWER, "0", {"unit_of_measurement": "kW"})
+    home, _ = await _setup_plug(hass, tmp_path, freezer, power_sensor=POWER)
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    await home.wait(16201)
+    await home.wait(7200)
+
+    await home.set(POWER, "2.1", {"unit_of_measurement": "kW"})
+    await home.set(POWER, "2", {"unit_of_measurement": "kW"})
+    await home.wait(1801)
+    assert home.title == "🧺 Washing machine: started"
+
+    await home.set(POWER, "0.002", {"unit_of_measurement": "kW"})
+    await home.wait(1801)
+    assert home.title != "🧺 Washing machine: started"
 
 
 async def test_smart_plug_counts_the_latest_start_from_the_earliest_start(
