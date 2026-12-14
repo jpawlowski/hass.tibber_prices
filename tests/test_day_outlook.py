@@ -234,6 +234,8 @@ def test_outlook_attributes_carry_mean_spread_and_level_in_display_unit(berlin: 
     # its extremes over the whole day (a chart marks them where they fall in view)
     assert attributes["outlook_yesterday"] == {
         "date": "2026-10-15",
+        "start": "2026-10-15T00:00:00+02:00",
+        "end": "2026-10-16T00:00:00+02:00",
         "price_mean": 11.5,
         "price_median": 11.5,
         "price_reference": 11.5,
@@ -377,6 +379,44 @@ def test_days_are_today_and_tomorrow_once_complete(berlin: ZoneInfo) -> None:
     assert [b.start.day for b in build_day_outlook(today_only, now, _start(berlin))] == [24]
     days = build_day_outlook(both, now, _start(berlin))
     assert [(b.start.day, len(b.intervals)) for b in days] == [(24, 96), (25, 100)]  # 25 October: 25 hours
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("now", "dates"),
+    [
+        # 01:15 in Berlin, tomorrow's prices not out yet: Home Assistant's day runs an hour past them
+        (datetime(2026, 12, 14, 0, 15, tzinfo=UTC), ["2026-12-14"]),
+        # 00:15 in Berlin, still 13 December in Home Assistant: the home's day has turned over
+        (datetime(2026, 12, 13, 23, 15, tzinfo=UTC), ["2026-12-14"]),
+    ],
+)
+def test_days_follow_the_homes_timezone_when_home_assistant_runs_in_another(
+    now: datetime, dates: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Home Assistant on UTC, home in Berlin: the days are Tibber's, whole, and today is there."""
+    from unittest.mock import MagicMock  # noqa: PLC0415
+
+    from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService  # noqa: PLC0415
+    from custom_components.tibber_prices.sensor.attributes.interval import _add_outlook_attributes  # noqa: PLC0415
+    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+    monkeypatch.setattr(dt_util, "DEFAULT_TIME_ZONE", UTC)
+    berlin = ZoneInfo("Europe/Berlin")
+    intervals = [
+        {**interval, "startsAt": interval["startsAt"].isoformat(), "level": "NORMAL"}
+        for interval in _intervals(datetime(2026, 12, 12, tzinfo=berlin), datetime(2026, 12, 14, 23, 45, tzinfo=berlin))
+    ]
+    time = TibberPricesTimeService(reference_time=now, home_timezone=berlin)
+    coordinator = MagicMock(data={"priceInfo": intervals, "referenceTime": time.now(), "currency": "EUR"})
+    attributes: dict[str, Any] = {}
+
+    _add_outlook_attributes(attributes, coordinator, time=time, config_entry=MagicMock(options={}))
+
+    days = attributes["outlook_days"]
+    assert [day["date"] for day in days] == dates
+    assert all(day["start"].endswith("T00:00:00+01:00") for day in days)
+    assert attributes["outlook_yesterday"]["date"] == "2026-12-13"
 
 
 @pytest.mark.unit

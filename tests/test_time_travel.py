@@ -45,6 +45,7 @@ from custom_components.tibber_prices.time_travel import (
     tomorrow_arrival_hour,
     uses_realistic_tomorrow,
 )
+from homeassistant.util import dt as dt_util
 
 TZ = ZoneInfo("Europe/Berlin")
 
@@ -561,6 +562,7 @@ def test_flow_rejects_useless_offsets() -> None:
     )
 
     handler = TibberPricesSubentryFlowHandler()
+    handler._real_now = dt_util.now  # noqa: SLF001 - no entry behind the bare handler
 
     nothing = handler._validate(_normalize_offset({CONF_VIRTUAL_TIME_OFFSET_DAYS: 0}, MODE_DAYS))  # noqa: SLF001
     too_far = handler._validate(_normalize_offset({CONF_VIRTUAL_TIME_OFFSET_DAYS: -3650}, MODE_DAYS))  # noqa: SLF001
@@ -633,6 +635,7 @@ def test_flow_accepts_offsets_that_move_the_clock(label: str, user_input: dict, 
     )
 
     handler = TibberPricesSubentryFlowHandler()
+    handler._real_now = dt_util.now  # noqa: SLF001 - no entry behind the bare handler
 
     assert handler._validate(_normalize_offset(user_input, mode)) == {}, label  # noqa: SLF001
 

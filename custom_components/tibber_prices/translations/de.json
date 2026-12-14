@@ -492,6 +492,9 @@
           "outlook_units": {
             "name": "Einheiten der Vorschau"
           },
+          "home_time_zone": {
+            "name": "Zeitzone des Zuhauses"
+          },
           "outlook_day_part_hours": {
             "name": "Stunden der Tageszeiten in der Vorschau"
           },

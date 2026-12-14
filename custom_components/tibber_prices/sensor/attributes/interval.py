@@ -148,7 +148,7 @@ def _add_rolling_window_attributes(
     if first is None or last is None:
         return
     attributes["window_start"] = first.isoformat()
-    attributes["window_end"] = (last + time.get_interval_duration()).isoformat()
+    attributes["window_end"] = time.get_interval_end(last).isoformat()
 
 
 def _add_clock_hour_attributes(
@@ -297,6 +297,10 @@ def _build_outlook_attributes(
         "base": format_price_unit_base(currency),
         "subunit": format_price_unit_subunit(currency),
     }
+    # The timezone of Tibber's days, which every date and time of the integration follows: cards
+    # show the home's prices on its clock, wherever Home Assistant or the viewer is
+    time_zone = time.time_zone
+    attributes["home_time_zone"] = getattr(time_zone, "key", None) or str(time_zone)
     # When each part of the day begins and ends, so cards needn't hard-code it
     attributes["outlook_day_part_hours"] = DAY_PART_HOURS
     # The priced intervals in order, worked out once for the days, the parts and the quarters
@@ -314,7 +318,7 @@ def _build_outlook_attributes(
     # of yesterday, and its dashed line is yesterday's (the part of the day strip starts with a
     # night that began yesterday, too); a chart reaching back into it marks yesterday's lowest
     # and highest price where they fall in view, of the whole day, not of the piece shown
-    yesterday = (now - timedelta(days=1)).date()
+    yesterday_start, yesterday_end = time.get_day_boundaries("yesterday")
     yesterday_intervals = get_intervals_for_day_offsets(coordinator.data, [-1])
     mean, median = aggregate_average_data(yesterday_intervals, config_entry)
     priced = [interval for interval in yesterday_intervals if "total" in interval]
@@ -322,7 +326,9 @@ def _build_outlook_attributes(
     highest = max(priced, key=lambda interval: float(interval["total"])) if priced else None
     attributes["outlook_yesterday"] = (
         {
-            "date": yesterday.isoformat(),
+            "date": yesterday_start.date().isoformat(),
+            "start": yesterday_start.isoformat(),
+            "end": yesterday_end.isoformat(),
             "price_mean": mean,
             "price_median": median,
             "price_reference": reference_of(mean, median),

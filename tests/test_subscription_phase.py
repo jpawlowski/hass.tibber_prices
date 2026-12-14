@@ -304,6 +304,7 @@ def _coordinator_stub(subscription: dict | None) -> Mock:
     stub._time_shift = TimeShift()  # noqa: SLF001
     stub._home_id = HOME_ID  # noqa: SLF001
     stub.cached_user_data = _user_data(subscription)
+    stub._home_timezone_of = Mock(return_value=BERLIN)  # noqa: SLF001
     stub._time_service_for = MethodType(TibberPricesDataUpdateCoordinator._time_service_for, stub)  # noqa: SLF001
     stub._price_data_manager.subscription = subscription  # noqa: SLF001
     return stub

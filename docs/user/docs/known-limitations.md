@@ -34,6 +34,10 @@ Right after you sign up, Tibber sends no prices until the switch from your old s
 
 The currency of a home is set by Tibber and cannot be changed. You can only choose whether prices show in the base currency (€, kr) or the subunit (ct, øre). See [Currency display](config-currency.md).
 
+## Times follow the home, Home Assistant's own views do not
+
+Tibber's prices belong to the place of the home, so the integration cuts days and shows times in the home's time zone (`home_time_zone`), whatever time zone Home Assistant or your browser uses. The dashboard cards of the integration show them that way. Home Assistant's own views, such as timestamp sensors, history graphs and the entity dialog, convert times to the time zone your user profile chooses, and time triggers in automations run in Home Assistant's time zone. If your home is in another time zone than Home Assistant, for example a holiday home abroad, the same moment can show different clock times there.
+
 ## Time-travel views start in October 2025
 
 Tibber switched to quarter-hourly prices on 1 October 2025, and the integration cannot use the older hourly data, so a time-travel view cannot look further back. How much history Tibber still serves is up to Tibber. See [Time-travel views: limits](time-travel.md#limits).

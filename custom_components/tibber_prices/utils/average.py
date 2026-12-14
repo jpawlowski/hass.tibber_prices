@@ -81,10 +81,11 @@ def clock_hour_bounds(moment: datetime, hour_offset: int = 0) -> tuple[datetime,
     Return start and end of the clock hour `hour_offset` hours after the one containing `moment`.
 
     Steps in UTC, so across a DST change the result is the next real hour (the repeated
-    02:00 at the fall-back is its own hour), and returns local times.
+    02:00 at the fall-back is its own hour), and returns times in the timezone of `moment`.
     """
+    tz = moment.tzinfo
     start = dt_util.as_utc(clock_hour_start(moment)) + timedelta(hours=hour_offset)
-    return dt_util.as_local(start), dt_util.as_local(start + timedelta(hours=1))
+    return start.astimezone(tz), (start + timedelta(hours=1)).astimezone(tz)
 
 
 def calculate_trailing_24h_mean(
@@ -539,7 +540,7 @@ def calculate_next_n_hours_mean(
         starts_at = time.get_interval_time(price_data)
         if starts_at is None:
             continue
-        interval_end = starts_at + time.get_interval_duration()
+        interval_end = time.get_interval_end(starts_at)
 
         if time.is_current_interval(starts_at, interval_end):
             current_idx = idx

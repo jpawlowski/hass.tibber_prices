@@ -66,7 +66,7 @@ class TibberPricesMidnightHandler:
             # Check if we need to catch up on missed midnight turnover
             # If last_actual_turnover exists, we can determine if midnight was missed
             if self._last_actual_turnover is not None:
-                last_turnover_date = self._last_actual_turnover.date()
+                last_turnover_date = self._last_actual_turnover.astimezone(now.tzinfo).date()
                 current_date = now.date()
                 # Turnover needed if we're on a different day than last turnover
                 return current_date > last_turnover_date
@@ -74,7 +74,7 @@ class TibberPricesMidnightHandler:
             return False
 
         # Extract date components
-        last_checked_date = self._last_midnight_check.date()
+        last_checked_date = self._last_midnight_check.astimezone(now.tzinfo).date()
         current_date = now.date()
 
         # Midnight crossed if current date is after last checked date

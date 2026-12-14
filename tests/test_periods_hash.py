@@ -56,6 +56,7 @@ def _create_calculator(options: dict[str, Any]) -> TibberPricesPeriodCalculator:
 
 @pytest.mark.unit
 @pytest.mark.freeze_time("2025-11-22 12:00:00+01:00")
+@pytest.mark.usefixtures("berlin")
 class TestPeriodsHash:
     """Validate that same-day value changes invalidate the period cache."""
 

@@ -69,9 +69,15 @@ class TibberPricesSubentryFlowHandler(ConfigSubentryFlow):
         super().__init__()
         self._mode: str = MODE_DAYS
 
+    def _real_now(self) -> datetime:
+        """Return the real now on the home's clock, once the home's entry has learned its timezone."""
+        runtime_data = getattr(self._get_entry(), "runtime_data", None)
+        now = dt_util.now()
+        return now.astimezone(runtime_data.coordinator.time.time_zone) if runtime_data is not None else now
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Pick the offset mode for a new time-travel view."""
-        today = dt_util.now().date()
+        today = self._real_now().date()
         years_available = max_selectable_years(today)
 
         if user_input is not None:
@@ -192,14 +198,14 @@ class TibberPricesSubentryFlowHandler(ConfigSubentryFlow):
 
         if shift.is_live:
             return {"base": "no_time_offset"}
-        if not shift.has_data_coverage(dt_util.now()):
+        if not shift.has_data_coverage(self._real_now()):
             return {"base": "before_quarter_hourly"}
         return {}
 
     def _offset_schema(self, current: Any = None) -> probatio.Schema:
         """Build the offset form for the active mode, pre-filled from current data."""
         data = current or {}
-        today = dt_util.now().date()
+        today = self._real_now().date()
 
         if self._mode == MODE_YEARLY:
             primary = {
@@ -272,7 +278,7 @@ class TibberPricesSubentryFlowHandler(ConfigSubentryFlow):
 
     def _placeholders(self, current: Any = None) -> dict[str, str]:
         """Provide context for the form description, including a live preview."""
-        real_now = dt_util.now()
+        real_now = self._real_now()
         return {
             "earliest_date": QUARTER_HOURLY_SINCE.isoformat(),
             "max_days": str(max_selectable_days(real_now.date())),
