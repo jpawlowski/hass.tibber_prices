@@ -57,6 +57,9 @@ class Appliance:
         self.starts: list[dict[str, Any]] = []
         self.messages: list[ServiceCall] = []
         self.window_in: timedelta | None = timedelta(hours=4, minutes=30)
+        self.now_price = 24.25
+        self.window_price = 14.25
+        self.price_unit = "ct/kWh"
         self.reacts = True
         self.state_after_start = "delayedstart"
         self.price_error = False
@@ -120,9 +123,19 @@ async def _setup(
             "success": True,
             "window_found": True,
             "currency": "EUR",
-            "price_unit": "ct/kWh",
-            "window": {"start": start.isoformat(), "price_mean": 14.25},
-            "price_comparison": {"start_now": {"price_mean": 24.25, "savings_percent": 41.2}},
+            "price_unit": appliance.price_unit,
+            "window": {"start": start.isoformat(), "price_mean": appliance.window_price},
+            "price_comparison": {
+                "start_now": {
+                    "price_mean": appliance.now_price,
+                    # As the action computes it: no percentage of a price of zero or less.
+                    "savings_percent": round(
+                        (appliance.now_price - appliance.window_price) / appliance.now_price * 100, 1
+                    )
+                    if appliance.now_price > 0
+                    else None,
+                }
+            },
         }
 
     async def start_program(call: ServiceCall) -> None:
@@ -453,6 +466,84 @@ async def test_finished_message_reports_consumption_and_savings(
         "und verringert Wasserflecken."
     )
     assert _memory(hass)[2:5] == [0, 0, 0]
+
+
+@pytest.mark.parametrize(
+    ("now_price", "price", "shown", "saved"),
+    [
+        pytest.param(-1.0, -3.0, "-1,0", "rund 0,02 €.", id="negative"),
+        pytest.param(0.0, -3.0, "0,0", "rund 0,03 €.", id="zero"),
+        pytest.param(0.1, -3.0, "0,1", "rund 0,03 €.", id="just-above-zero"),
+    ],
+)
+async def test_prices_of_zero_and_below_are_still_compared(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    now_price: float,
+    price: float,
+    shown: str,
+    saved: str,
+) -> None:
+    """Both notifications compare with an immediate start, without a percentage."""
+    hass.states.async_set(ENERGY, "10.0", {"unit_of_measurement": "kWh"})
+    hass.states.async_set(PRICE, str(price), {"unit_of_measurement": "ct/kWh"})
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        language="de",
+        memory_helper=MEMORY,
+        energy_sensor=ENERGY,
+        price_sensor=PRICE,
+        min_savings=0,
+    )
+    appliance.now_price = now_price
+    appliance.window_price = -5.0
+    await appliance.close_door_and_enable_remote_start()
+
+    assert f"statt {shown} ct/kWh bei sofortigem Start." in appliance.messages[-1].data["message"]
+
+    await appliance.set(OPERATION, "run")
+    await appliance.set(ENERGY, "11.0", {"unit_of_measurement": "kWh"})
+    await appliance.set(OPERATION, "finished")
+
+    message = appliance.messages[-1].data["message"]
+    assert f"(Ø {shown} ct/kWh): {saved}" in message
+    assert "%" not in message
+
+
+@pytest.mark.parametrize(
+    ("unit", "window_price", "now_price", "shown"),
+    [
+        pytest.param("ct/kWh", 14.3, 24.3, "24.3 ct/kWh", id="cent"),
+        pytest.param("\u20ac/kWh", 0.143, 0.243, "0.243 \u20ac/kWh", id="euro"),
+        pytest.param("\u00f8re/kWh", 110.4, 120.4, "120.4 \u00f8re/kWh", id="oere"),
+        pytest.param("kr/kWh", 1.104, 1.204, "1.204 kr/kWh", id="krone"),
+    ],
+)
+@pytest.mark.parametrize("min_savings", [pytest.param(12, id="not-worth-waiting"), pytest.param(8, id="enough")])
+async def test_minimum_savings_are_counted_in_hundredths_in_every_unit(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    unit: str,
+    window_price: float,
+    now_price: float,
+    shown: str,
+    min_savings: int,
+) -> None:
+    """Both price pairs differ by 10 hundredths, and prices in the main unit keep their digits."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, min_savings=min_savings)
+    appliance.price_unit = unit
+    appliance.window_price = window_price
+    appliance.now_price = now_price
+
+    await appliance.close_door_and_enable_remote_start()
+
+    message = appliance.messages[-1].data["message"]
+    assert shown in message
+    assert ("would save only" in message) == (min_savings == 12)
 
 
 async def test_reminders_until_the_washer_is_emptied(

@@ -166,15 +166,17 @@ blueprint:
           description: >
             If starting later saves less than this per kWh compared with starting
             right away, the program starts right away. 0 always waits for the
-            cheapest window. The value is in your price unit, so set it higher
-            for øre.
+            cheapest window. The value is in hundredths of your currency (ct,
+            øre, pence), no matter which unit your prices are shown in. In Norway,
+            Sweden or Denmark, about 20 øre does what the default of 2 does in
+            euro cents.
           default: 2
           selector:
             number:
               min: 0
               max: 100
               step: 0.1
-              unit_of_measurement: ct/kWh
+              unit_of_measurement: ct or øre/kWh
               mode: box
         fallback_minutes:
           name: Fallback duration
@@ -492,6 +494,7 @@ variables:
       emptied: "Wäsche nach {duration} rausgenommen."
       usage: "Verbrauch {kwh} kWh, Kosten {cost} {currency} (Ø {average} {unit})."
       saved: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency} bzw. {percent} %."
+      saved_plain: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency}."
       lost: "Start bei der Programmierung wäre rund {amount} {currency} günstiger gewesen (Ø {base} {unit})."
       hours: Std
       minutes: Min
@@ -538,6 +541,7 @@ variables:
       emptied: "Laundry taken out after {duration}."
       usage: "Used {kwh} kWh, cost {cost} {currency} (average {average} {unit})."
       saved: "Saved compared with starting when you set it up (average {base} {unit}): about {amount} {currency}, or {percent} %."
+      saved_plain: "Saved compared with starting when you set it up (average {base} {unit}): about {amount} {currency}."
       lost: "Starting when you set it up would have been about {amount} {currency} cheaper (average {base} {unit})."
       hours: h
       minutes: min
@@ -584,6 +588,7 @@ variables:
       emptied: "Was er na {duration} uitgehaald."
       usage: "Verbruik {kwh} kWh, kosten {cost} {currency} (Ø {average} {unit})."
       saved: "Bespaard ten opzichte van starten bij het instellen (Ø {base} {unit}): ongeveer {amount} {currency}, oftewel {percent} %."
+      saved_plain: "Bespaard ten opzichte van starten bij het instellen (Ø {base} {unit}): ongeveer {amount} {currency}."
       lost: "Starten bij het instellen was ongeveer {amount} {currency} goedkoper geweest (Ø {base} {unit})."
       hours: u
       minutes: min
@@ -630,6 +635,7 @@ variables:
       emptied: "Klesvasken ble tatt ut etter {duration}."
       usage: "Forbruk {kwh} kWh, kostnad {cost} {currency} (Ø {average} {unit})."
       saved: "Spart mot start da du stilte inn (Ø {base} {unit}): ca. {amount} {currency}, altså {percent} %."
+      saved_plain: "Spart mot start da du stilte inn (Ø {base} {unit}): ca. {amount} {currency}."
       lost: "Start da du stilte inn hadde vært ca. {amount} {currency} billigere (Ø {base} {unit})."
       hours: t
       minutes: min
@@ -676,6 +682,7 @@ variables:
       emptied: "Tvätten togs ut efter {duration}."
       usage: "Förbrukning {kwh} kWh, kostnad {cost} {currency} (Ø {average} {unit})."
       saved: "Sparat jämfört med start när du ställde in (Ø {base} {unit}): cirka {amount} {currency}, alltså {percent} %."
+      saved_plain: "Sparat jämfört med start när du ställde in (Ø {base} {unit}): cirka {amount} {currency}."
       lost: "Start när du ställde in hade varit cirka {amount} {currency} billigare (Ø {base} {unit})."
       hours: tim
       minutes: min
@@ -761,20 +768,23 @@ actions:
                 {% if m_kwh >= 0.02 and has_value(price_sensor) %}
                   {% set unit = state_attr(price_sensor, 'unit_of_measurement') %}
                   {% set prefix = unit.split('/')[0] %}
-                  {% set money = {'ct': ('€', 100), 'øre': ('kr', 100), 'öre': ('kr', 100)}.get(prefix, (prefix, 1)) %}
+                  {% set money = {'ct': ('€', 100), 'øre': ('kr', 100), 'öre': ('kr', 100),
+                                  '¢': ('$', 100), 'p': ('£', 100)}.get(prefix, (prefix, 1)) %}
+                  {% set digits = '%.1f' if money[1] == 100 else '%.3f' %}
                   {% set average = m_cost / m_kwh %}
                   {% set text = t.usage.format(
                        kwh=('%.2f' | format(m_kwh)) | replace('.', t.decimal),
                        cost=('%.2f' | format(m_cost / money[1])) | replace('.', t.decimal),
                        currency=money[0], unit=unit,
-                       average=('%.1f' | format(average)) | replace('.', t.decimal)) %}
-                  {% if m_base > 0 %}
-                    {% set line = t.saved if average < m_base else t.lost %}
+                       average=(digits | format(average)) | replace('.', t.decimal)) %}
+                  {% if m_base != 0 %}
+                    {% set line = t.lost if average >= m_base
+                         else t.saved if m_base > 0.001 and average >= 0 else t.saved_plain %}
                     {% set text = text ~ ' ' ~ line.format(
-                         base=('%.1f' | format(m_base)) | replace('.', t.decimal), unit=unit,
+                         base=(digits | format(m_base)) | replace('.', t.decimal), unit=unit,
                          amount=('%.2f' | format((m_base - average) | abs * m_kwh / money[1])) | replace('.', t.decimal),
                          currency=money[0],
-                         percent=((m_base - average) / m_base * 100) | round(0) | int) %}
+                         percent=((m_base - average) / (m_base | abs) * 100) | round(0) | int) %}
                   {% endif %}
                   {{ text }}
                 {% endif %}
@@ -1024,8 +1034,9 @@ actions:
                 {% elif found %}
                   {% set now_start = prices.price_comparison.start_now %}
                   {% set wait = as_timestamp(prices.window.start) - as_timestamp(now()) %}
-                  {% set worth = not now_start or wait <= min_delay_seconds
-                       or now_start.price_mean - prices.window.price_mean >= min_savings | float %}
+                  {% set worth = min_savings | float <= 0 or not now_start or wait <= min_delay_seconds
+                       or now_start.price_mean - prices.window.price_mean
+                          >= min_savings | float / (1 if prices.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 100) %}
                   {{ 'cheapest' if worth else 'not_worth' }}
                 {% elif prices is mapping and prices.success %}no_window
                 {% else %}no_data
@@ -1040,7 +1051,7 @@ actions:
                 {{ (((wait / 60) | round(0, 'ceil')) | int) * 60 if wait > min_delay_seconds else 0 }}
               now_price: >-
                 {% set now_start = prices.price_comparison.start_now if found else none %}
-                {{ now_start.price_mean if now_start else 0 }}
+                {{ (now_start.price_mean or 0.0001) if now_start else 0 }}
           - variables:
               delay_type: >-
                 {{ delay_mode if delay_mode != 'auto'
@@ -1049,7 +1060,8 @@ actions:
               plan_text: >-
                 {% set t = texts[language] %}
                 {% set finish = (as_timestamp(now()) + start_in + duration_seconds) | timestamp_custom('%H:%M') %}
-                {% set price = prices.window.price_mean | round(1) | string | replace('.', t.decimal)
+                {% set digits = 1 if found and prices.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 3 %}
+                {% set price = prices.window.price_mean | round(digits) | string | replace('.', t.decimal)
                      if found else '' %}
                 {% set head = t.finish_later.format(
                        finish=finish, start=(as_timestamp(now()) + start_in) | timestamp_custom('%H:%M'))
@@ -1067,15 +1079,15 @@ actions:
                   {% set saving = now_price - prices.window.price_mean %}
                   {% set tail = t.not_worth.format(unit=prices.price_unit,
                        start=as_timestamp(prices.window.start) | timestamp_custom('%H:%M'),
-                       now_price=now_price | round(1) | string | replace('.', t.decimal),
-                       saving=saving | round(1) | string | replace('.', t.decimal)) %}
+                       now_price=now_price | round(digits) | string | replace('.', t.decimal),
+                       saving=saving | round(digits) | string | replace('.', t.decimal)) %}
                 {% elif start_in == 0 %}
                   {% set tail = t.best_now.format(price=price, unit=prices.price_unit) %}
-                {% elif now_price > 0 %}
+                {% elif now_price != 0 %}
                   {% set tail = t.compare.format(price=price, unit=prices.price_unit,
-                       now_price=now_price | round(1) | string | replace('.', t.decimal)) %}
+                       now_price=now_price | round(digits) | string | replace('.', t.decimal)) %}
                   {% set percent = prices.price_comparison.start_now.savings_percent %}
-                  {% if percent is not none and percent > 0 %}
+                  {% if percent is not none and 0 < percent <= 100 %}
                     {% set tail = tail ~ ' (' ~ t.cheaper.format(percent=percent | round(0) | int) ~ ')' %}
                   {% endif %}
                   {% set tail = tail ~ '.' %}
