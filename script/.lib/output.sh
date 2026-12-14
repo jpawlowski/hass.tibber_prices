@@ -9,6 +9,14 @@ if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))); 
     exit 1
 fi
 
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*)
+    printf 'These scripts do not run natively on Windows. Open the repository in WSL2 or the dev container\n' >&2
+    printf '(docs/development/LOCAL_SETUP.md).\n' >&2
+    exit 1
+    ;;
+esac
+
 readonly RED='\033[0;31m'
 readonly GREEN='\033[0;32m'
 readonly YELLOW='\033[1;33m'

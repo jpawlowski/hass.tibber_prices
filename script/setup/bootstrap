@@ -23,6 +23,8 @@ source "$SCRIPT_DIR/../.lib/output.sh"
 source "$SCRIPT_DIR/../.lib/ha_envs.sh"
 # shellcheck source=script/.lib/git_hooks.sh
 source "$SCRIPT_DIR/../.lib/git_hooks.sh"
+# shellcheck source=script/.lib/symlinks.sh
+source "$SCRIPT_DIR/../.lib/symlinks.sh"
 
 # Load environment overrides in two layers (later layers win):
 #   .devcontainer/.env       — project-level defaults, committed to the repo
@@ -203,6 +205,9 @@ log_header "Pruning uv package cache"
 # Remove cache entries that are no longer referenced by any installed environment.
 # Safe to run after every install; avoids unbounded cache growth on the named Docker volume.
 uv cache prune --quiet
+
+# Last, so that it is not lost in the install output.
+report_missing_symlinks
 
 run_hook "setup/bootstrap" "post"
 log_success "Bootstrap complete"

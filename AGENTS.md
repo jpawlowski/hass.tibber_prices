@@ -231,6 +231,7 @@ starts, and it sets up the checkout:
 - **A `haci-*` skill the routing table names but your skill list lacks**: where the developer turned its plugin off
   (`false` under `enabledPlugins` in `.claude/settings.local.json`), work their own way. Otherwise, in Claude Code, read
   its `SKILL.md` under `~/.claude/plugins/marketplaces/*/plugins/*/skills/` and follow it.
+- **No native Windows** — WSL2 or the dev container. Without symlinks, read `.agents/`.
 - **In Codex cloud**, the setup script is `script/setup/codex-cloud`. Nothing else needs configuring.
 
 ## Home Assistant test instance
