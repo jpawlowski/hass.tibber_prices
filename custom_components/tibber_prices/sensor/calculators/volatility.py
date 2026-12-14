@@ -252,9 +252,7 @@ class TibberPricesVolatilityCalculator(TibberPricesBaseCalculator):
             Average price as float or None if unavailable.
 
         """
-        all_prices = get_intervals_for_day_offsets(
-            self.coordinator_data, [-1, 0, 1], reference_time=self.coordinator.time.now()
-        )
+        all_prices = get_intervals_for_day_offsets(self.coordinator_data, [-1, 0, 1], time=self.coordinator.time)
         if not all_prices:
             return None
 

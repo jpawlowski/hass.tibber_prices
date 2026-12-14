@@ -49,7 +49,7 @@ def get_prices_for_volatility(
 
     """
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
+    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], time=time)
 
     if volatility_type == "today":
         # Filter for today's intervals
@@ -117,7 +117,7 @@ def add_volatility_type_attributes(
 
     """
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
+    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], time=time)
     now = time.now()
     today_date = now.date()
     tomorrow_date = (now + timedelta(days=1)).date()
@@ -193,7 +193,7 @@ def add_percentile_rank_attributes(
     coordinator_data = cached_data.get("coordinator_data")
 
     if coordinator_data:
-        all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], reference_time=time.now())
+        all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], time=time)
         now = time.now()
         today_date = now.date()
         tomorrow_date = (now + timedelta(days=1)).date()

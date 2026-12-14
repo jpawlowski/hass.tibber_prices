@@ -5,8 +5,6 @@ from datetime import datetime, timedelta
 import logging
 from typing import TYPE_CHECKING, Any, Literal
 
-from homeassistant.util import dt as dt_util
-
 if TYPE_CHECKING:
     from .time_service import TibberPricesTimeService
 
@@ -17,87 +15,64 @@ def get_intervals_for_day_offsets(
     coordinator_data: dict[str, Any] | None,
     offsets: list[int],
     *,
-    reference_time: datetime,
+    time: TibberPricesTimeService,
 ) -> list[dict[str, Any]]:
     """
     Get the intervals of the given day offsets from coordinator data.
 
     Args:
         coordinator_data: Coordinator data dict (typically coordinator.data).
-        offsets: Day offsets relative to the day of `reference_time`.
-        reference_time: The caller's "now", from its time service.
+        offsets: Day offsets relative to today, see `filter_intervals_by_day_offsets`.
+        time: The caller's time service; its "now" decides which day is today.
 
     Returns:
         The matching intervals, in chronological order.
 
+    Example:
+        today = get_intervals_for_day_offsets(coordinator.data, [0], time=coordinator.time)
+
     """
     if not coordinator_data:
         return []
-    return filter_intervals_by_day_offsets(
-        coordinator_data.get("priceInfo", []), offsets, reference_time=reference_time
-    )
+    return filter_intervals_by_day_offsets(coordinator_data.get("priceInfo", []), offsets, time=time)
 
 
 def filter_intervals_by_day_offsets(
     intervals: Sequence[dict[str, Any]],
     offsets: list[int],
     *,
-    reference_time: datetime,
+    time: TibberPricesTimeService,
 ) -> list[dict[str, Any]]:
     """
     Keep the intervals that fall on the given day offsets.
 
-    "Today" is the date of `reference_time` in its own timezone, which is the
-    home's when it comes from the coordinator's time service, and shifted for a
-    time-travel view.
+    "Today" is the date of `time.now()` in its own timezone: the home's, and
+    shifted for a time-travel view.
 
     Args:
         intervals: Price intervals with a `startsAt` datetime or ISO string.
         offsets: Day offsets relative to today (e.g. [0, 1] for today and tomorrow).
                  Range: -374 to +1 (one year + one week back, tomorrow ahead);
                  offsets outside it are ignored.
-        reference_time: The caller's "now", from its time service.
+        time: The caller's time service.
 
     Returns:
         The matching intervals, in chronological order.
-
-    Raises:
-        ValueError: `reference_time` is naive.
-
-    Example:
-        today = get_intervals_for_day_offsets(coordinator.data, [0], reference_time=time.now())
 
     """
     if not intervals:
         return []
 
-    if reference_time.tzinfo is None:
-        msg = "Day offsets need an aware reference time from the time service"
-        raise ValueError(msg)
-    day_tz = reference_time.tzinfo
-    today_date = reference_time.date()
-
-    min_offset = -374
-    max_offset = 1
-
-    target_dates = {today_date + timedelta(days=offset) for offset in offsets if min_offset <= offset <= max_offset}
+    now = time.now()
+    target_dates = {now.date() + timedelta(days=offset) for offset in offsets if -374 <= offset <= 1}
     if not target_dates:
         return []
 
     result = []
     for interval in intervals:
-        starts_at = interval.get("startsAt")
-        if not starts_at:
-            continue
-
-        if isinstance(starts_at, str):
-            starts_at = dt_util.parse_datetime(starts_at)
-            if not starts_at:
-                continue
-
-        if starts_at.astimezone(day_tz).date() in target_dates:
+        starts_at = time.get_interval_time(interval)
+        if starts_at is not None and starts_at.astimezone(now.tzinfo).date() in target_dates:
             result.append(interval)
-
     return result
 
 

@@ -68,6 +68,6 @@ The debug log of `custom_components.tibber_prices.coordinator` names which path 
 
 - Periods do not change after a price change → check that `_compute_periods_hash()` includes the input that changed.
 - Yesterday's prices shown as today → check the midnight handler's last check time and the time service the caller
-  passes as `reference_time` (`TIME_TRAVEL.md`).
+  passes as `time` (`TIME_TRAVEL.md`).
 - Descriptions or attribute names missing → `async_load_translations()` did not run at setup, or the key is missing
   from `custom_translations/`, which has no English fallback.

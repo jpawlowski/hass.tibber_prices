@@ -84,7 +84,7 @@ def _time(now_utc: datetime) -> TibberPricesTimeService:
     return TibberPricesTimeService(_home(now_utc), home_timezone=BERLIN)
 
 
-def _coordinator(now_utc: datetime) -> Mock:
+def _coordinator() -> Mock:
     return Mock(data={"priceInfo": _intervals()})
 
 
@@ -173,7 +173,7 @@ def test_window_24h_attributes_count_96_intervals(anchor: datetime, key: str, st
     start = anchor + start_offset
     attributes: dict = {}
 
-    add_average_price_attributes(attributes, key, _coordinator(now), time=_time(now))
+    add_average_price_attributes(attributes, key, _coordinator(), time=_time(now))
 
     assert attributes["interval_count"] == len(_expected(start, start + timedelta(hours=24)))
     assert dt_util.as_utc(attributes["timestamp"]) == max(start, FIRST)
@@ -185,7 +185,7 @@ def test_next_avg_window_spans_real_hours() -> None:
     now = FIRST_0215 + timedelta(minutes=5)
     attributes: dict = {}
 
-    add_next_avg_attributes(attributes, "next_avg_3h", _coordinator(now), time=_time(now))
+    add_next_avg_attributes(attributes, "next_avg_3h", _coordinator(), time=_time(now))
 
     assert attributes["interval_count"] == 12
     assert dt_util.as_utc(attributes["timestamp"]) == FIRST_0215 + timedelta(minutes=15)
@@ -195,7 +195,7 @@ def test_next_avg_window_spans_real_hours() -> None:
 @pytest.mark.parametrize("now", [MIDNIGHT_25TH, SECOND_0215])
 def test_volatility_next_24h_spans_24_real_hours(now: datetime) -> None:
     """Rolling volatility over the next 24 hours takes 96 quarter hours."""
-    prices = get_prices_for_volatility("next_24h", _coordinator(now).data, time=_time(now))
+    prices = get_prices_for_volatility("next_24h", _coordinator().data, time=_time(now))
 
     assert prices == _expected(now, now + timedelta(hours=24))
 
@@ -206,9 +206,7 @@ def test_next_hour_attributes_point_one_real_hour_ahead() -> None:
     now = FIRST_0215 + timedelta(minutes=5)
     attributes: dict = {}
 
-    interval = _get_interval_data_for_attributes(
-        "next_hour_average_price", _coordinator(now), attributes, time=_time(now)
-    )
+    interval = _get_interval_data_for_attributes("next_hour_average_price", _coordinator(), attributes, time=_time(now))
 
     assert interval is not None
     assert dt_util.as_utc(interval["startsAt"]) == SECOND_0215
@@ -220,7 +218,7 @@ def test_icon_level_steps_real_quarter_hours(offset: int, expected: datetime) ->
     """From the first 02:50 the next interval is the second 02:00, not 03:00."""
     now = _utc(25, 0, 50)
 
-    level = get_price_level_for_icon(_coordinator(now).data, interval_offset=offset, time=_time(now))
+    level = get_price_level_for_icon(_coordinator().data, interval_offset=offset, time=_time(now))
 
     assert level == f"L{_index(expected)}"
 

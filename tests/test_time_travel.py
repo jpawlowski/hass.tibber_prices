@@ -264,6 +264,7 @@ def test_day_offsets_resolve_against_reference_time() -> None:
     Expected: Offset 0 returns that earlier day, not the real today.
     """
     shifted_today = datetime(2026, 7, 31, 12, 0, tzinfo=TZ)
+    time = TibberPricesTimeService(reference_time=shifted_today)
     data = {
         "priceInfo": [
             _interval(datetime(2026, 7, 31, 8, 0, tzinfo=TZ)),
@@ -271,25 +272,11 @@ def test_day_offsets_resolve_against_reference_time() -> None:
         ],
     }
 
-    today = get_intervals_for_day_offsets(data, [0], reference_time=shifted_today)
-    tomorrow = get_intervals_for_day_offsets(data, [1], reference_time=shifted_today)
+    today = get_intervals_for_day_offsets(data, [0], time=time)
+    tomorrow = get_intervals_for_day_offsets(data, [1], time=time)
 
     assert [i["startsAt"].date() for i in today] == [shifted_today.date()]
     assert [i["startsAt"].date() for i in tomorrow] == [date(2026, 8, 1)]
-
-
-@pytest.mark.unit
-def test_day_offsets_refuse_a_naive_reference() -> None:
-    """
-    Test a naive reference raises instead of cutting days in the host's zone.
-
-    Scenario: The caller passes a datetime without a timezone.
-    Expected: ValueError - Home Assistant's zone would cut the wrong day.
-    """
-    data = {"priceInfo": [_interval(datetime(2026, 7, 31, 8, 0, tzinfo=TZ))]}
-
-    with pytest.raises(ValueError, match="aware reference time"):
-        get_intervals_for_day_offsets(data, [0], reference_time=datetime(2026, 7, 31, 12, 0))
 
 
 @pytest.mark.unit

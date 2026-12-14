@@ -464,7 +464,7 @@ def build_chartdata_response(  # noqa: C901 - one branch per output format and n
         # Use helper to get intervals for requested days
         day_offset_map = {"yesterday": -1, "today": 0, "tomorrow": 1}
         offsets = [day_offset_map[day] for day in days]
-        all_intervals = get_intervals_for_day_offsets(coordinator.data, offsets, reference_time=coordinator.time.now())
+        all_intervals = get_intervals_for_day_offsets(coordinator.data, offsets, time=coordinator.time)
 
         # Build minimal chart_data for metadata calculation
         chart_data_for_meta = []
@@ -622,7 +622,7 @@ def build_chartdata_response(  # noqa: C901 - one branch per output format and n
         # Map day keys to offsets: yesterday=-1, today=0, tomorrow=1
         day_offset_map = {"yesterday": -1, "today": 0, "tomorrow": 1}
         offsets = [day_offset_map[day] for day in days]
-        day_intervals = get_intervals_for_day_offsets(coordinator.data, offsets, reference_time=coordinator.time.now())
+        day_intervals = get_intervals_for_day_offsets(coordinator.data, offsets, time=coordinator.time)
         all_timestamps = _unique_timestamps(day_intervals)
 
     # Calculate average if requested (per day for average_field)
@@ -634,9 +634,7 @@ def build_chartdata_response(  # noqa: C901 - one branch per output format and n
         # Use helper to get intervals for this day
         # Map day key to offset: yesterday=-1, today=0, tomorrow=1
         day_offset = {"yesterday": -1, "today": 0, "tomorrow": 1}[day]
-        day_intervals = get_intervals_for_day_offsets(
-            coordinator.data, [day_offset], reference_time=coordinator.time.now()
-        )
+        day_intervals = get_intervals_for_day_offsets(coordinator.data, [day_offset], time=coordinator.time)
 
         # Build date -> day_key mapping from actual interval data
         for interval in day_intervals:
@@ -658,7 +656,7 @@ def build_chartdata_response(  # noqa: C901 - one branch per output format and n
     # Collect ALL intervals for the selected days as one continuous list
     # This simplifies processing - no special midnight handling needed
     day_offsets = [{"yesterday": -1, "today": 0, "tomorrow": 1}[day] for day in days]
-    all_prices = get_intervals_for_day_offsets(coordinator.data, day_offsets, reference_time=coordinator.time.now())
+    all_prices = get_intervals_for_day_offsets(coordinator.data, day_offsets, time=coordinator.time)
 
     # For hourly resolution, aggregate BEFORE processing
     # This keeps the same data format (startsAt, total, level, rating_level)

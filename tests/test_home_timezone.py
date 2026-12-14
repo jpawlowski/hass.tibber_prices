@@ -73,7 +73,7 @@ def test_day_offsets_cut_whole_home_days() -> None:
     data = {"priceInfo": _berlin_days(datetime(2026, 12, 12, tzinfo=BERLIN), 4)}
 
     for offset, day in ((-1, 13), (0, 14), (1, 15)):
-        intervals = get_intervals_for_day_offsets(data, [offset], reference_time=time.now())
+        intervals = get_intervals_for_day_offsets(data, [offset], time=time)
         starts = [interval["startsAt"] for interval in intervals]
         assert len(starts) == 96
         assert min(starts) == datetime(2026, 12, day, tzinfo=BERLIN)

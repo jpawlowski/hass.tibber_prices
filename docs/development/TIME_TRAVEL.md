@@ -48,9 +48,9 @@ Each of these call sites says so in a comment.
 
 ## Day offsets take the caller's clock
 
-`get_intervals_for_day_offsets()` and `filter_intervals_by_day_offsets()` (`coordinator/helpers.py`) take a required
-`reference_time`, and every caller passes `now()` of the time service it already holds — `coordinator.time` or the
-one a timer handed in. "Today" is that datetime's date in its own zone, the home's; a naive one raises `ValueError`.
+`get_intervals_for_day_offsets()` and `filter_intervals_by_day_offsets()` (`coordinator/helpers.py`) take the
+caller's time service as a required `time` argument — `coordinator.time` or the one a timer handed in. "Today" is the
+date of its `now()` in the home's zone, shifted for a view.
 
 ## Cache lifecycle
 

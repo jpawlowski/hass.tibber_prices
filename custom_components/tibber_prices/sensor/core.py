@@ -401,9 +401,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
 
         # Map day key to offset: yesterday=-1, today=0, tomorrow=1
         day_offset = {"yesterday": -1, "today": 0, "tomorrow": 1}[day]
-        day_intervals = get_intervals_for_day_offsets(
-            self.coordinator.data, [day_offset], reference_time=self.coordinator.time.now()
-        )
+        day_intervals = get_intervals_for_day_offsets(self.coordinator.data, [day_offset], time=self.coordinator.time)
 
         # Collect all prices and their intervals
         price_intervals = []
@@ -460,9 +458,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
 
         # Map day key to offset: yesterday=-1, today=0, tomorrow=1
         day_offset = {"yesterday": -1, "today": 0, "tomorrow": 1}[day]
-        day_intervals = get_intervals_for_day_offsets(
-            self.coordinator.data, [day_offset], reference_time=self.coordinator.time.now()
-        )
+        day_intervals = get_intervals_for_day_offsets(self.coordinator.data, [day_offset], time=self.coordinator.time)
 
         if not day_intervals:
             return None
@@ -577,9 +573,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
             return None
 
         # Use helper to get all intervals (today and tomorrow)
-        all_intervals = get_intervals_for_day_offsets(
-            self.coordinator.data, [0, 1], reference_time=self.coordinator.time.now()
-        )
+        all_intervals = get_intervals_for_day_offsets(self.coordinator.data, [0, 1], time=self.coordinator.time)
         latest_timestamp = None
 
         # Search through intervals to find latest timestamp
