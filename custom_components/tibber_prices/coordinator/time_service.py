@@ -135,7 +135,9 @@ class TibberPricesTimeService:
         # Only touch the base when there is something to shift, so a live service
         # keeps the reference object it was handed.
         reference = base + self._offset if self._offset else base
-        self._reference_time = reference.astimezone(home_timezone) if home_timezone is not None else reference
+        self._reference_time = (
+            dt_util.as_local(reference).astimezone(home_timezone) if home_timezone is not None else reference
+        )
 
     @property
     def offset(self) -> timedelta:

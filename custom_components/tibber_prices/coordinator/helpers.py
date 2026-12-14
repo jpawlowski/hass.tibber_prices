@@ -76,6 +76,8 @@ def get_intervals_for_day_offsets(
     # Resolve the reference date: explicit argument > value carried in the data
     # (set by the transformer, shifted for time-travel subentries) > real time.
     reference = reference_time or coordinator_data.get("referenceTime") or dt_util.now()
+    if reference.tzinfo is None:
+        reference = dt_util.as_local(reference)
     # Days in the clock's timezone: the home's, when the data came from a clock that knows it
     day_tz = reference.tzinfo
     today_date = reference.date()

@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, parse_all_timestamps
+from custom_components.tibber_prices.coordinator.midnight_handler import TibberPricesMidnightHandler
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from homeassistant.util import dt as dt_util
 
@@ -70,6 +71,18 @@ def test_day_offsets_cut_whole_home_days() -> None:
         starts = [interval["startsAt"] for interval in intervals]
         assert len(starts) == 96
         assert min(starts) == datetime(2026, 12, day, tzinfo=BERLIN)
+
+
+@pytest.mark.unit
+def test_turnover_follows_the_homes_midnight() -> None:
+    """Berlin's midnight turns the day over while Home Assistant's UTC date stays; a check stored in UTC counts by Berlin's date."""
+    handler = TibberPricesMidnightHandler()
+    handler.update_check_time(datetime(2026, 12, 13, 22, 50, tzinfo=UTC))  # 23:50 in Berlin
+
+    assert handler.is_turnover_needed(TibberPricesTimeService(reference_time=NOW, home_timezone=BERLIN).now())
+
+    handler.mark_turnover_done(datetime(2026, 12, 13, 23, 5, tzinfo=UTC))  # 00:05 in Berlin, stored in UTC
+    assert not handler.is_turnover_needed(TibberPricesTimeService(reference_time=NOW, home_timezone=BERLIN).now())
 
 
 @pytest.mark.unit
