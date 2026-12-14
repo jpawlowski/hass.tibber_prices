@@ -1,6 +1,6 @@
 # The blueprint's tool pins for every environment. This integration's own tools go in .config/mise/conf.d/project.toml,
 # which template sync leaves alone; personal overrides in the gitignored mise.local.toml.
-min_version = "2026.12.3"
+min_version = "2026.12.6"
 
 # Unset, these fall back to a source build when no precompiled one matches; false makes that an error instead.
 [settings]
@@ -10,7 +10,7 @@ node.compile = false
 [tools]
 # Follows the Python version Home Assistant requires.
 python = "3.14.9"
-uv = "0.13.12"
+uv = "0.13.14"
 shellcheck = "0.12.0"
 shfmt = "3.15.0"
 jq = "1.8.2"
