@@ -4,8 +4,9 @@
 #
 # Conservative source checks for AGENTS.md rules that no linter or type checker enforces:
 # EntityDescription must not hardcode name=/icon=, device_trigger.py/device_condition.py/
-# device_action.py must never exist, and device registry lookups must stay scoped
-# (no unscoped async_get_device()).
+# device_action.py must never exist, device registry lookups must stay scoped
+# (no unscoped async_get_device()), and api/ and logic/ import neither Home Assistant
+# nor the rest of the integration.
 #
 # Checks tracked and untracked, non-ignored integration files without hardcoding a domain.
 #

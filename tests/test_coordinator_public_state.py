@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
+from custom_components.tibber_prices.api.client import calculate_day_before_yesterday_midnight
 from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.coordinator.interval_pool import TibberPricesIntervalPool
 from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
@@ -158,6 +159,7 @@ async def test_get_intervals_fetches_with_the_pools_client_and_the_managers_user
     start = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
     fetched = [{"startsAt": (start + timedelta(minutes=15 * step)).isoformat(), "total": 0.2} for step in range(4)]
     api = Mock()
+    api.day_before_yesterday_midnight = lambda tz: calculate_day_before_yesterday_midnight(tz, datetime.now(UTC))
     api.async_get_price_info = AsyncMock(return_value={"price_info": fetched})
     pool = TibberPricesIntervalPool(home_id="home1", api=api)
     manager = TibberPricesPriceDataManager(

@@ -257,3 +257,47 @@ def test_a_rejected_icon_names_fallback_icon(tmp_path: Path) -> None:
     )
     assert result.returncode == 1
     assert "fallback_icon=" in result.stdout
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("filename", "source"),
+    [
+        ("api/client.py", "from homeassistant.core import HomeAssistant\n"),
+        ("logic/periods.py", "import homeassistant.util.dt as dt_util\n"),
+        ("logic/periods.py", "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import homeassistant\n"),
+        ("api/provider/client.py", "def f():\n    from homeassistant.helpers import aiohttp_client\n"),
+        ("logic/periods.py", "from custom_components.example.const import DOMAIN\n"),
+        ("api/client.py", "import custom_components.example.coordinator\n"),
+        ("logic/periods.py", "from custom_components.example import const\n"),
+        ("logic/periods.py", "from ..const import DOMAIN\n"),
+        ("api/provider/client.py", "from ... import coordinator\n"),
+    ],
+)
+def test_detects_home_assistant_in_a_library_package(tmp_path: Path, filename: str, source: str) -> None:
+    """api/ and logic/ may not import Home Assistant or the rest of the integration, wherever the import sits."""
+    result = _run_checker(tmp_path, source, filename=filename)
+
+    assert result.returncode == 1
+    assert "must depend on neither Home Assistant nor the rest of the integration" in result.stdout
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("filename", "source"),
+    [
+        ("api/client.py", "import aiohttp\nfrom .exceptions import ClientError\n"),
+        ("api/provider/client.py", "from custom_components.example.api.exceptions import ClientError\n"),
+        ("api/provider/client.py", "from custom_components.example import api\n"),
+        ("api/provider/client.py", "from ..exceptions import ClientError\n"),
+        ("api/provider/client.py", "from ... import api\n"),
+        ("coordinator/base.py", "from homeassistant.core import HomeAssistant\n"),
+        ("coordinator/sources/other_integration.py", "from homeassistant.core import HomeAssistant\n"),
+        ("api.py", "from homeassistant.core import HomeAssistant\n"),
+    ],
+)
+def test_allows_home_assistant_outside_the_library_packages(tmp_path: Path, filename: str, source: str) -> None:
+    """The coordinator, its source adapters and a flat module of an imported integration may import Home Assistant."""
+    result = _run_checker(tmp_path, source, filename=filename)
+
+    assert result.returncode == 0, result.stdout

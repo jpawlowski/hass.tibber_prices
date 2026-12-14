@@ -16,7 +16,7 @@ description: >-
 A test protects the one place it checks. A lesson protects every place an agent could repeat the mistake — but only if
 it lives where the next agent working on that code will meet it.
 
-**Read first:** the rule-versus-procedure split in `AGENTS.md` › _Where the rules live_ and the comment gates in
+**Read first:** the rule-versus-procedure split in `AGENTS.md` › _Working With Developers_ › _Documentation_ and the comment gates in
 [`blueprint.comments`](../../instructions/blueprint.comments.instructions.md). Decisions — a trade-off that was
 chosen — are [`blueprint-decisions`](../blueprint-decisions/SKILL.md), not this.
 

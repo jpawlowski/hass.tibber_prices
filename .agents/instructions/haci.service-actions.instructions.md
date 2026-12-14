@@ -1,9 +1,10 @@
 ---
 name: "Home Assistant service actions"
 description: "Registration in async_setup(), schemas, target resolution, exceptions, permissions and response data"
-applyTo: "custom_components/**/service_actions/**/*.py"
+applyTo: "custom_components/**/service_actions/**/*.py, custom_components/*/services.py"
 paths:
   - "custom_components/**/service_actions/**/*.py"
+  - "custom_components/*/services.py"
 ---
 
 <!-- haci-vendor: jpawlowski/ha-custom-integration-skills@v1.1.0 plugins/haci-build/skills/haci-service-action/references/rules.md sha256:6cb2672af099f13f — written by script/haci-vendor, do not edit -->

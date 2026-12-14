@@ -57,13 +57,18 @@ def test_ci_leaves_what_needs_github_or_the_tools_unchecked(tmp_path: Path, syst
     steps = (
         _step("asks-github", "! gh api repos/x/y && touch ran-gh")
         + _step("needs-tools", "script/markdown-check && touch ran-tools")
+        + _step("needs-the-venv", "script/architecture-check >/dev/null && touch ran-venv")
         + _step("missing-command", "no-such-command-here")
     )
     project = _project(tmp_path, steps)
 
     result = _run(project, system_path, "--ci", "--ids")
 
-    assert result.stdout.splitlines() == ["open=", "unchecked=asks-github needs-tools missing-command"]
+    assert result.stdout.splitlines() == [
+        "open=",
+        "unchecked=asks-github needs-tools needs-the-venv missing-command",
+    ]
+    assert not (project / "ran-venv").exists()
     assert not (project / "ran-gh").exists()
     assert not (project / "ran-tools").exists()
 

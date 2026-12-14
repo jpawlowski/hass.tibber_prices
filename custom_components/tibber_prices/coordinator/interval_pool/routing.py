@@ -7,14 +7,14 @@ This module handles intelligent routing between different Tibber API endpoints:
 - PRICE_INFO_RANGE: Historical data (before "day before yesterday midnight")
 - Automatic splitting and merging when range spans the boundary
 
-CRITICAL: Uses REAL TIME (dt_util.now()) for API boundary calculation,
+CRITICAL: The API boundary comes from the API client's REAL TIME clock,
 NOT TimeService.now() which may be shifted for internal simulation.
 """
 
 import logging
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.api.client import calculate_day_before_yesterday_midnight, extract_home_timezones
+from custom_components.tibber_prices.api.client import extract_home_timezones
 from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientError
 from homeassistant.helpers.redact import partial_redact
 from homeassistant.util import dt as dt_util
@@ -43,7 +43,7 @@ async def get_price_intervals_for_range(
     - PRICE_INFO: For intervals from "day before yesterday midnight" onwards
     - Both: If range spans across the boundary, splits the request
 
-    CRITICAL: Uses REAL TIME (dt_util.now()) for API boundary calculation,
+    CRITICAL: The boundary comes from the API client's REAL TIME clock,
     NOT TimeService.now() which may be shifted for internal simulation.
     This ensures predictable API responses.
 
@@ -82,7 +82,7 @@ async def get_price_intervals_for_range(
         raise TibberPricesApiClientError(msg)
 
     # Calculate boundary: day before yesterday midnight (REAL TIME, not TimeService)
-    boundary = _calculate_boundary(user_data, home_id)
+    boundary = _calculate_boundary(api_client, user_data, home_id)
 
     _LOGGER_DETAILS.debug(
         "Routing price interval request for home %s: range %s to %s, boundary %s",
@@ -133,6 +133,7 @@ async def get_price_intervals_for_range(
 
 
 def _calculate_boundary(
+    api_client: TibberPricesApiClient,
     user_data: dict[str, Any],
     home_id: str,
 ) -> datetime:
@@ -140,6 +141,7 @@ def _calculate_boundary(
     Calculate the API boundary (day before yesterday midnight).
 
     Args:
+        api_client: Client whose clock decides the boundary.
         user_data: User data dict containing home metadata.
         home_id: Home ID to get timezone for.
 
@@ -151,7 +153,7 @@ def _calculate_boundary(
     home_timezones = extract_home_timezones(user_data)
     home_tz = home_timezones.get(home_id)
 
-    return calculate_day_before_yesterday_midnight(home_tz)
+    return api_client.day_before_yesterday_midnight(home_tz)
 
 
 def _parse_timestamp(timestamp_str: str) -> datetime:

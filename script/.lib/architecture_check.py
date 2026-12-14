@@ -7,6 +7,8 @@ importing the integration or requiring Home Assistant to start:
 - EntityDescription constructors and subclasses do not set ``name=`` or ``icon=`` directly.
 - The integration does not ship frozen device automation platform files.
 - DeviceRegistry instances use entry-scoped device lookups instead of ``async_get_device()``.
+- The ``api/`` and ``logic/`` packages import nothing from ``homeassistant`` or the rest of the integration, so they
+  can become a library unchanged.
 
 The checker deliberately does not claim to prove arbitrary dynamic code. Import aliases, local
 subclasses, direct aliases, and literal ``**{...}`` metadata are resolved; factories and values
@@ -30,6 +32,7 @@ BANNED_FILENAMES = {
 DESCRIPTION_SUFFIX = "EntityDescription"
 DESCRIPTION_METADATA_FIELDS = {"icon", "name"}
 DEVICE_REGISTRY_MODULE = "homeassistant.helpers.device_registry"
+HOME_ASSISTANT_FREE_PACKAGES = ("api", "logic")
 
 
 @dataclass(frozen=True, slots=True)
@@ -402,6 +405,45 @@ def check_unscoped_device_lookup(tree: ast.Module, file: Path, symbols: SourceSy
     return findings
 
 
+def check_home_assistant_free(tree: ast.Module, file: Path) -> list[Finding]:
+    """Flag an import that ties a package meant to move into a library to Home Assistant or the integration."""
+    parts = file.parts
+    if len(parts) < 4 or parts[0] != "custom_components" or parts[2] not in HOME_ASSISTANT_FREE_PACKAGES:
+        return []
+    package = parts[2]
+    own = f"custom_components.{parts[1]}.{package}"
+    above_package = len(parts) - 3
+    findings: list[Finding] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.level > above_package:
+            if node.level == above_package + 1 and not node.module and {a.name for a in node.names} == {package}:
+                continue
+            modules = ["." * node.level + (node.module or "")]
+        elif isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            parent = node.module == own.rpartition(".")[0]
+            modules = [f"{node.module}.{alias.name}" for alias in node.names] if parent else [node.module]
+        else:
+            continue
+        for module in modules:
+            root = module.partition(".")[0]
+            if (
+                module.startswith(".")
+                or root == "homeassistant"
+                or (root == "custom_components" and not f"{module}.".startswith(f"{own}."))
+            ):
+                findings.append(
+                    Finding(
+                        str(file),
+                        node.lineno,
+                        f"`{package}/` imports `{module}` — it must depend on neither Home Assistant nor the rest of "
+                        "the integration; what needs either belongs in the coordinator",
+                    )
+                )
+    return findings
+
+
 def check_file(file: Path) -> list[Finding]:
     """Run every AST-based check against one source file."""
     if not file.is_file():
@@ -415,6 +457,7 @@ def check_file(file: Path) -> list[Finding]:
     return [
         *check_entity_description_metadata(tree, file, symbols),
         *check_unscoped_device_lookup(tree, file, symbols),
+        *check_home_assistant_free(tree, file),
     ]
 
 

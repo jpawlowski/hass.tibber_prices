@@ -100,7 +100,8 @@ job proves less than it looks. What it checks, and why `ignore` is never the fix
 
 `script/architecture-check` enforces a handful of AGENTS.md rules that are source-pattern violations rather than
 runtime behaviour: `EntityDescription` hardcoding `name=`/`icon=` instead of `translation_key`, a banned
-`device_trigger.py`/`device_condition.py`/`device_action.py` file, an unscoped `async_get_device()` call. It resolves
+`device_trigger.py`/`device_condition.py`/`device_action.py` file, an unscoped `async_get_device()` call, and an
+import of Home Assistant or the rest of the integration in `api/` or `logic/`. It resolves
 tracked and untracked, non-ignored integration files with `git ls-files`, not a hardcoded domain, so the same script
 runs unmodified in the template repository and in initialized integrations. It follows common import aliases, local
 subclasses, literal dictionary unpacking, and known `DeviceRegistry` receivers. General `**kwargs`, factories, and

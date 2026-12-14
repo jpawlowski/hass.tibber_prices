@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from custom_components.tibber_prices.api.client import calculate_day_before_yesterday_midnight
 from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientAuthenticationError,
     TibberPricesApiClientPermissionError,
@@ -20,6 +21,7 @@ USER_DATA: dict[str, Any] = {"viewer": {"homes": [{"id": HOME_ID, "timeZone": "E
 def _pool_covering_now(error: Exception) -> tuple[TibberPricesIntervalPool, Any, Any]:
     """Return a pool whose cache covers the current hour but not the next one, and whose API raises ``error``."""
     api = MagicMock()
+    api.day_before_yesterday_midnight = lambda tz: calculate_day_before_yesterday_midnight(tz, dt_util.now())
     api.async_get_price_info = AsyncMock(side_effect=error)
     api.async_get_price_info_range = AsyncMock(side_effect=error)
     pool = TibberPricesIntervalPool(home_id=HOME_ID, api=api)

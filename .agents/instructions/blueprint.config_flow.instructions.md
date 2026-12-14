@@ -39,11 +39,20 @@ config_flow_handler/
   creates `options_flow.py` and `schemas/options.py` with its first real option.
 - Its `data` and `data_description` strings go into `translations/en.json` only
   (`haci-translations`).
+- With several sources ([`blueprint.coordinator`](blueprint.coordinator.instructions.md#several-sources)), the `user`
+  step chooses one, and the next step is that source's: its fields in `schemas/<source>.py`, its connection check in
+  `validators/<source>.py`. The choice is stored in `entry.data`; one entry has one source, and a second source is a
+  second entry.
 
 ## Unique IDs
 
 - **Never** use an email address or a username, not even for a cloud service where Core's docs accept them — the user
   can change both at the provider. Use the account ID the API returns.
+- A source with no device and no account — a market zone, a weather station, a value computed from other entities —
+  takes the provider's fixed code for what it covers, or its coordinates, prefixed with the source key. Never the
+  zone's display name.
+- Where nothing stable exists, set no unique ID and stop duplicates with `self._async_abort_entries_match()` on the
+  fields that identify the entry.
 
 ## Validate and walk the flow
 

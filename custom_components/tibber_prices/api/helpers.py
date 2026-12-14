@@ -3,8 +3,6 @@
 import logging
 from typing import TYPE_CHECKING
 
-from homeassistant.const import __version__ as ha_version
-
 if TYPE_CHECKING:
     import aiohttp
 
@@ -286,12 +284,12 @@ def is_data_empty(data: dict, query_type: str) -> bool:
         return False
 
 
-def prepare_headers(access_token: str, version: str) -> dict[str, str]:
+def prepare_headers(access_token: str, user_agent: str) -> dict[str, str]:
     """Prepare headers for API request."""
     return {
         "Authorization": f"Bearer {access_token}",
         "Accept": "application/json",
-        "User-Agent": f"HomeAssistant/{ha_version} tibber_prices/{version}",
+        "User-Agent": user_agent,
     }
 
 

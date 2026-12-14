@@ -4,6 +4,39 @@ What an integration repository has to do by hand because template sync cannot do
 for the `skipped` list in `.agents/blueprint-update.json`, the date it entered the blueprint, and a check that passes
 once it is done. Run the check from the repository root.
 
+## `logic-and-sources-layout` — 2026-12-13
+
+**Check:** `grep -qs '^- .logic/. ' AGENTS.md && grep -qs 'coordinator/sources/' AGENTS.md && script/architecture-check >/dev/null`
+
+The package list gained `logic/`, for a data model and computation without Home Assistant, and `coordinator/sources/`,
+for one adapter per source in an integration with several. Both are optional, and `api/` and `logic/` must now import
+nothing from `homeassistant` or the rest of the integration, which `script/architecture-check` enforces. `AGENTS.md`
+is not synced:
+
+1. In _Integration Structure_, add the `logic/` line and the `coordinator/sources/` note from the blueprint's
+   `AGENTS.md`, and to the unique-ID contract the sentence pointing to `blueprint.config_flow` for a source with no
+   device and no account. Keep the file within 32 KiB (`agents-md-codex-limit`).
+2. Run `script/architecture-check`. A client in `api/` that imports Home Assistant moves that code into the
+   coordinator, and a constant it takes from `const.py` moves into `api/`; computation found in `coordinator/` or
+   `utils/` that needs no Home Assistant can move to `logic/` now or later.
+
+## `readme-marketplace-page` — 2026-12-13
+
+**Check:** `awk 'NF { print; exit }' README.md | grep -q 'ha-marketplace:exclude-start'`
+
+The Marketplace's repository page already shows the name, description and author and installs the integration itself,
+so the README leaves those parts out there. `README.md` is never synced; copy the placement from the blueprint's
+`README.template.md`:
+
+1. Put the H1, a header logo and any intro paragraph that only repeats the repository description inside the first
+   exclude block, so the README starts with `<!-- ha-marketplace:exclude-start -->`.
+2. Mark the whole Quick Start section, or the install section under its own name, as one block, and the
+   "Made with ❤️ by" line as another.
+3. A prerequisite only Quick Start names, such as an access token or a specific device, goes into a visible section,
+   for example the _During Setup_ table.
+
+Keep the AI development note, affiliation notices and documentation links visible.
+
 ## `agents-md-codex-limit` — 2026-12-08
 
 **Check:** `test "$(wc -c < AGENTS.md)" -le 32768`
@@ -281,7 +314,7 @@ path from the old marketplace skill: the ZIP asset, the draft release, the CI ga
 
 ## `haci-build-skills` — 2026-11-25
 
-**Check:** `for s in entity-platform service-action config-flow translations user-experience coordinator-debug; do test ! -e .agents/skills/ha-$s || exit 1; done && ! grep -qE 'skills/ha-(entity-platform|service-action|config-flow|translations|user-experience|coordinator-debug)/' AGENTS.md && grep -q 'blueprint-dev-instance' AGENTS.md && grep -q 'haci.entities' AGENTS.md`
+**Check:** `for s in entity-platform service-action config-flow translations user-experience coordinator-debug; do test ! -e .agents/skills/ha-$s || exit 1; done && ! grep -qE 'skills/ha-(entity-platform|service-action|config-flow|translations|user-experience|coordinator-debug)/' AGENTS.md && grep -q 'blueprint-dev-instance' AGENTS.md && grep -q 'haci-entity-platform' AGENTS.md`
 
 The building skills are now the `haci-build` plugin: `haci-entity-platform`, `haci-service-action`,
 `haci-config-flow`, `haci-translations`, `haci-user-experience` and `haci-coordinator-debug`; in Claude Code they are
@@ -303,7 +336,7 @@ OpenCode now loads the plugins from the catalog URLs in `opencode.json`.
 
 ## `haci-quality-skills` — 2026-11-24
 
-**Check:** `test ! -e .agents/skills/ha-modern-apis && test ! -e .agents/skills/ha-breaking-changes && test ! -e .agents/skills/ha-quality-review && ! grep -qE 'skills/ha-(modern-apis|breaking-changes|quality-review)/' AGENTS.md && grep -q 'haci.repairs' AGENTS.md`
+**Check:** `test ! -e .agents/skills/ha-modern-apis && test ! -e .agents/skills/ha-breaking-changes && test ! -e .agents/skills/ha-quality-review && ! grep -qE 'skills/ha-(modern-apis|breaking-changes|quality-review)/' AGENTS.md && grep -q 'haci-breaking-changes' AGENTS.md`
 
 `ha-modern-apis`, `ha-breaking-changes` and `ha-quality-review` are now `haci-modern-apis`, `haci-breaking-changes`
 and `haci-quality-review` in the `haci-quality` plugin, next to `haci-testing`; in Claude Code they are
@@ -322,7 +355,7 @@ only this repository's additions. Bumping the Home Assistant version moved to `b
 
 ## `haci-testing` — 2026-11-23
 
-**Check:** `test ! -e .agents/skills/ha-testing && ! grep -q 'skills/ha-testing/' AGENTS.md && grep -q 'haci.tests' AGENTS.md`
+**Check:** `test ! -e .agents/skills/ha-testing && ! grep -q 'skills/ha-testing/' AGENTS.md && grep -q 'haci-testing' AGENTS.md`
 
 The testing skill is now `haci-testing` in the `haci-quality` plugin, which the synced agent settings enable; in Claude
 Code it is `/haci-quality:haci-testing`. Its Home Assistant rules arrive as `.agents/instructions/haci.tests.instructions.md`,
