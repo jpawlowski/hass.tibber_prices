@@ -160,7 +160,7 @@ def test_intervals_without_a_price_are_not_known(berlin: ZoneInfo) -> None:
         )
     ]
 
-    blocks = build_day_outlook(today + tomorrow, datetime(2026, 10, 16, tzinfo=berlin), _start(berlin))
+    blocks = build_day_outlook(today + tomorrow, datetime(2026, 10, 16, 13, tzinfo=berlin), _start(berlin))
 
     assert [block.start.date().isoformat() for block in blocks] == ["2026-10-16"]
 
@@ -370,7 +370,7 @@ def test_quarter_series_counts_real_time_over_a_clock_change(berlin: ZoneInfo) -
 @pytest.mark.unit
 def test_days_are_today_and_tomorrow_once_complete(berlin: ZoneInfo) -> None:
     """Tomorrow joins only when its prices reach midnight; a clock change day has 23 or 25 hours."""
-    now = datetime(2026, 10, 24, tzinfo=berlin)
+    now = datetime(2026, 10, 24, 15, 0, tzinfo=berlin)
     today_only = _intervals(datetime(2026, 10, 24, 0, tzinfo=berlin), datetime(2026, 10, 24, 23, 45, tzinfo=berlin))
     both = _intervals(datetime(2026, 10, 24, 0, tzinfo=berlin), datetime(2026, 10, 25, 23, 45, tzinfo=berlin))
 

@@ -135,9 +135,7 @@ class TibberPricesTimeService:
         # Only touch the base when there is something to shift, so a live service
         # keeps the reference object it was handed.
         reference = base + self._offset if self._offset else base
-        if home_timezone is not None and reference.tzinfo is not home_timezone:
-            reference = reference.astimezone(home_timezone)
-        self._reference_time = reference
+        self._reference_time = reference.astimezone(home_timezone) if home_timezone is not None else reference
 
     @property
     def offset(self) -> timedelta:
@@ -197,7 +195,7 @@ class TibberPricesTimeService:
         """
         if self._home_timezone is None:
             return dt_util.as_local(dt)
-        return dt if dt.tzinfo is self._home_timezone else dt.astimezone(self._home_timezone)
+        return dt.astimezone(self._home_timezone)
 
     def parse_datetime(self, dt_str: str) -> datetime | None:
         """
@@ -243,7 +241,7 @@ class TibberPricesTimeService:
         target = dt if dt is not None else self._reference_time
         if self._home_timezone is None:
             return dt_util.start_of_local_day(target)
-        return datetime.combine(self.as_local(target).date(), datetime.min.time(), tzinfo=self._home_timezone)
+        return self._midnight(self.as_local(target).date())
 
     # =========================================================================
     # High-Level API: Domain-Specific Methods
@@ -271,10 +269,9 @@ class TibberPricesTimeService:
         if not starts_at:
             return None
 
-        # Already a datetime (parsed from cache): in the home's timezone, which it was parsed
-        # in unless the home's timezone was not known yet
+        # If already a datetime object (parsed from cache), return as-is
         if isinstance(starts_at, datetime):
-            return starts_at if self._home_timezone is None else self.as_local(starts_at)
+            return starts_at
 
         # Otherwise parse the string
         return self.parse_and_localize(starts_at)
@@ -653,11 +650,13 @@ class TibberPricesTimeService:
             offset_days=-1 → yesterday 00:00
 
         """
-        target_date = self._reference_time.date() + timedelta(days=offset_days)
+        return self._midnight(self._reference_time.date() + timedelta(days=offset_days))
+
+    def _midnight(self, day: date) -> datetime:
+        """Return the midnight that begins `day`, in the home's timezone (Home Assistant's without one)."""
         if self._home_timezone is not None:
-            return datetime.combine(target_date, datetime.min.time(), tzinfo=self._home_timezone)
-        target_datetime = datetime.combine(target_date, datetime.min.time())
-        return dt_util.as_local(target_datetime)
+            return datetime.combine(day, datetime.min.time(), tzinfo=self._home_timezone)
+        return dt_util.as_local(datetime.combine(day, datetime.min.time()))
 
     def get_day_boundaries(self, day: str = "today") -> tuple[datetime, datetime]:
         """
@@ -697,25 +696,16 @@ class TibberPricesTimeService:
         """
         Get start and end of the day Tibber publishes at an offset from today.
 
-        With the home's timezone known, today is the home's day and this is
-        that day's midnight to midnight. A clock in another timezone (a
-        reference time handed in without one) takes the home's day that holds
-        its own day's noon.
-
         Args:
             offset_days: Days from today. 0 = today, 1 = tomorrow.
 
         Returns:
-            Midnight of that day and of the next one (exclusive), in the home's timezone.
+            Midnight of that day and of the next one (exclusive), in the home's timezone
+            (without one, in the timezone of the reference time).
 
         """
-        local_noon = datetime.combine(
-            self._reference_time.date() + timedelta(days=offset_days),
-            datetime.min.time(),
-            tzinfo=self._reference_time.tzinfo,
-        ) + timedelta(hours=12)
         tz = self._home_tz()
-        day = local_noon.astimezone(tz).date()
+        day = self._reference_time.date() + timedelta(days=offset_days)
         start = datetime.combine(day, datetime.min.time(), tzinfo=tz)
         end = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=tz)
         return start, end

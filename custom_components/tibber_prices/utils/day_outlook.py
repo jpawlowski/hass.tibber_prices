@@ -174,7 +174,7 @@ def build_day_part_outlook(
 
 def build_day_outlook(
     intervals: Sequence[dict[str, Any]],
-    today_start: datetime,
+    now: datetime,
     interval_time: Callable[[dict[str, Any]], datetime | None],
     *,
     known: Any = _WORK_OUT,
@@ -183,12 +183,11 @@ def build_day_outlook(
     Group intervals into today and tomorrow (calendar days, midnight to midnight).
 
     Like the day parts, a day is only included while its prices are complete, so tomorrow
-    appears once its prices are published. The days are Tibber's: cut on another timezone's
-    midnight, today would end an hour or more after its prices and never count as complete.
+    appears once its prices are published.
 
     Args:
         intervals: Price intervals, any order
-        today_start: Midnight that begins today, in the home's timezone
+        now: Reference time, timezone-aware in the home's timezone
         interval_time: Returns an interval's start time
         known: known_starts() of the intervals, if already worked out
 
@@ -200,7 +199,7 @@ def build_day_outlook(
     starts, data_end = known
 
     blocks = []
-    day_start = today_start
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     for _ in range(2):
         # Wall-clock midnight of the next day (23 or 25 hours on clock change days)
         day_end = (day_start + timedelta(days=1)).replace(hour=0)

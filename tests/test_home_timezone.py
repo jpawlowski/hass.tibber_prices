@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, parse_all_timestamps
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from homeassistant.util import dt as dt_util
 
@@ -40,9 +40,23 @@ def test_clock_works_in_the_homes_timezone() -> None:
         datetime(2026, 12, 14, tzinfo=BERLIN),
     )
     assert time.start_of_local_day() == datetime(2026, 12, 14, tzinfo=BERLIN)
-    interval_time = time.get_interval_time({"startsAt": datetime(2026, 12, 13, 23, 0, tzinfo=UTC)})
-    assert interval_time is not None
-    assert (interval_time.tzinfo, interval_time.date()) == (BERLIN, datetime(2026, 12, 14).date())
+
+
+@pytest.mark.unit
+def test_interval_times_are_brought_into_the_homes_timezone() -> None:
+    """API strings and cached datetimes alike, so a stored start's date is the home's."""
+    time = TibberPricesTimeService(reference_time=NOW, home_timezone=BERLIN)
+    data = {
+        "price_info": [
+            {"startsAt": "2026-12-13T23:00:00+00:00"},
+            {"startsAt": datetime(2026, 12, 13, 23, 15, tzinfo=UTC)},
+        ]
+    }
+
+    parse_all_timestamps(data, time=time)
+
+    starts = [interval["startsAt"] for interval in data["price_info"]]
+    assert [(start.tzinfo, start.hour, start.minute) for start in starts] == [(BERLIN, 0, 0), (BERLIN, 0, 15)]
 
 
 @pytest.mark.unit

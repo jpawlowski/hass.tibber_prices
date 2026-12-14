@@ -83,7 +83,7 @@ def clock_hour_bounds(moment: datetime, hour_offset: int = 0) -> tuple[datetime,
     Steps in UTC, so across a DST change the result is the next real hour (the repeated
     02:00 at the fall-back is its own hour), and returns times in the timezone of `moment`.
     """
-    tz = moment.tzinfo or dt_util.get_default_time_zone()
+    tz = moment.tzinfo
     start = dt_util.as_utc(clock_hour_start(moment)) + timedelta(hours=hour_offset)
     return start.astimezone(tz), (start + timedelta(hours=1)).astimezone(tz)
 

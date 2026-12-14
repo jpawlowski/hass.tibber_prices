@@ -1,14 +1,12 @@
 """Pure utility functions for coordinator module."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import TYPE_CHECKING, Any, Literal
 
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from .time_service import TibberPricesTimeService
 
 _LOGGER = logging.getLogger(__name__)
@@ -79,9 +77,8 @@ def get_intervals_for_day_offsets(
     # (set by the transformer, shifted for time-travel subentries) > real time.
     reference = reference_time or coordinator_data.get("referenceTime") or dt_util.now()
     # Days in the clock's timezone: the home's, when the data came from a clock that knows it
-    local_reference = reference if reference.tzinfo is not None else dt_util.as_local(reference)
-    day_tz = local_reference.tzinfo
-    today_date = local_reference.date()
+    day_tz = reference.tzinfo
+    today_date = reference.date()
 
     # Build set of target dates based on requested offsets
     target_dates = set()
@@ -110,9 +107,7 @@ def get_intervals_for_day_offsets(
             if not starts_at:
                 continue
 
-        if starts_at.tzinfo is not day_tz:
-            starts_at = starts_at.astimezone(day_tz)
-        interval_date = starts_at.date()
+        interval_date = starts_at.astimezone(day_tz).date()
         if interval_date in target_dates:
             result.append(interval)
 
@@ -189,11 +184,13 @@ def parse_all_timestamps(price_data: dict[str, Any], *, time: TibberPricesTimeSe
     if not isinstance(price_info, list):
         return price_data
 
-    # Parse timestamps in flat interval list
+    # Parse once, into the clock's timezone; a datetime from the cache may come from a clock
+    # that did not know the home's timezone yet
     for interval in price_info:
-        if (starts_at_str := interval.get("startsAt")) and isinstance(starts_at_str, str):
-            # Parse once, convert to local timezone, store as datetime object
-            interval["startsAt"] = time.parse_and_localize(starts_at_str)
-            # If already datetime (e.g., from cache), skip parsing
+        starts_at = interval.get("startsAt")
+        if isinstance(starts_at, str) and starts_at:
+            interval["startsAt"] = time.parse_and_localize(starts_at)
+        elif isinstance(starts_at, datetime):
+            interval["startsAt"] = time.as_local(starts_at)
 
     return price_data
