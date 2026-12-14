@@ -49,7 +49,7 @@ Style rules are `.agents/instructions/<name>.instructions.md`. A `haci-*` skill'
 | --------------------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------- |
 | an entity platform or an individual entity                      | `haci-entity-platform`   | `blueprint.entities`, `tibber.entities`                                |
 | a service action                                                | `haci-service-action`    | `blueprint.service_actions`, `blueprint.services_yaml`                 |
-| config flow, options, reauth, discovery; `manifest.json`        | `haci-config-flow`       | `blueprint.config_flow`, `blueprint.manifest`                          |
+| config flow, options, reauth, discovery; `manifest.json`        | `haci-config-flow`       | `blueprint.config_flow`, `blueprint.manifest`, `tibber.config_flow`    |
 | the coordinator, the API client, debugging; diagnostics         | `haci-coordinator-debug` | `blueprint.coordinator`, `blueprint.diagnostics`, `tibber.coordinator` |
 | translations, `icons.json`, user docs in `docs/user/`           | `haci-translations`      | `blueprint.translations`, `tibber.translations`                        |
 | what users see: states, attributes, options, help text          | `haci-user-experience`   | —                                                                      |

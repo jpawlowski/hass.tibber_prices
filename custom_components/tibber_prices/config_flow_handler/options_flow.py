@@ -837,7 +837,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
         # Show info-only form with status-dependent description
         return self.async_show_form(
             step_id="chart_data_export",
-            data_schema=get_chart_data_export_schema(self.config_entry.options),
+            data_schema=get_chart_data_export_schema(),
             description_placeholders={
                 "sensor_status_info": await self._get_chart_export_status_info(is_enabled=is_enabled),
             },
