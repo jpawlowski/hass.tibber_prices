@@ -32,6 +32,7 @@ from .helpers import (
     calculate_search_range_avg,
     check_min_distance_from_avg,
     filter_intervals_by_price_level,
+    interval_end,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
@@ -238,10 +239,7 @@ def _build_found_response(
     for seg in result["segments"]:
         seg_stats = calculate_window_statistics(seg["intervals"], unit_factor=unit_factor, round_decimals=4)
         last_start = seg["intervals"][-1]["startsAt"]
-        if isinstance(last_start, str):
-            seg_end = datetime.fromisoformat(last_start) + timedelta(minutes=INTERVAL_MINUTES)
-        else:
-            seg_end = last_start + timedelta(minutes=INTERVAL_MINUTES)
+        seg_end = interval_end(datetime.fromisoformat(last_start) if isinstance(last_start, str) else last_start)
 
         response_segments.append(
             {

@@ -313,15 +313,11 @@ def calculate_periods(
 # ─── Segment forcing helpers ──────────────────────────────────────────────────
 
 
-def _period_belongs_to_side(
-    period: list[dict],
-    side_times: set,
-    time: TibberPricesTimeService,
-) -> bool:
-    """Return True if the majority of a period's intervals are in side_times."""
+def _period_belongs_to_side(period: list[dict], side_times: set) -> bool:
+    """Return True if the majority of a raw period's intervals are in side_times (UTC starts)."""
     if not period:
         return False
-    in_side = sum(1 for iv in period if _utc_start(iv, time) in side_times)
+    in_side = sum(1 for iv in period if dt_util.as_utc(iv["interval_start"]) in side_times)
     return in_side * 2 >= len(period)
 
 
@@ -402,7 +398,7 @@ def _apply_segment_forcing(
 
         for side_name, side_intervals in (("A", side_a), ("B", side_b)):
             side_times = {_utc_start(iv, time) for iv in side_intervals}
-            count_in_side = sum(1 for p in merged_periods if _period_belongs_to_side(p, side_times, time))
+            count_in_side = sum(1 for p in merged_periods if _period_belongs_to_side(p, side_times))
 
             _LOGGER.debug(
                 "%sSide %s: %d existing periods (need %d)",
@@ -439,9 +435,9 @@ def _apply_segment_forcing(
             # Add non-duplicate periods; flag them with segment_forced=True
             added = 0
             for new_period in new_raw:
-                new_times = {t for iv in new_period if (t := _utc_start(iv, time)) is not None}
+                new_times = {dt_util.as_utc(iv["interval_start"]) for iv in new_period}
                 is_dup = any(
-                    bool(new_times & {t for iv in existing if (t := _utc_start(iv, time)) is not None})
+                    bool(new_times & {dt_util.as_utc(iv["interval_start"]) for iv in existing})
                     for existing in merged_periods
                 )
                 if not is_dup:

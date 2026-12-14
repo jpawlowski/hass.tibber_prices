@@ -6,6 +6,7 @@ import math
 from typing import Any
 
 from custom_components.tibber_prices.utils.price_window import group_intervals_into_segments
+from homeassistant.util import dt as dt_util
 
 _INTERVAL_TOLERANCE = 1e-9
 
@@ -67,8 +68,9 @@ def minimum_operating_power_w(
 
 
 def _interval_start(interval: dict[str, Any]) -> datetime:
+    """Return the interval's start in UTC, so order and quarter-hour steps hold in the repeated hour."""
     starts_at = interval["startsAt"]
-    return datetime.fromisoformat(starts_at) if isinstance(starts_at, str) else starts_at
+    return dt_util.as_utc(datetime.fromisoformat(starts_at) if isinstance(starts_at, str) else starts_at)
 
 
 def _sort_price(interval: dict[str, Any]) -> float:

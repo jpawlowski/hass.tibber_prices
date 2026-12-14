@@ -35,6 +35,7 @@ from .helpers import (
     calculate_search_range_avg,
     check_min_distance_from_avg,
     filter_intervals_by_price_level,
+    interval_end,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
@@ -166,9 +167,7 @@ def _compute_price_comparison(
         last_start = comparison_result["intervals"][-1]["startsAt"]
         if not isinstance(last_start, str):
             last_start = last_start.isoformat()
-        result["comparison_window_end"] = (
-            datetime.fromisoformat(last_start) + timedelta(minutes=INTERVAL_MINUTES)
-        ).isoformat()
+        result["comparison_window_end"] = interval_end(datetime.fromisoformat(last_start)).isoformat()
 
     return result
 
@@ -498,10 +497,7 @@ async def _handle_find_block(
 
     # Calculate end time (last interval start + 15 min)
     last_start = result["intervals"][-1]["startsAt"]
-    if isinstance(last_start, str):
-        end_time = datetime.fromisoformat(last_start) + timedelta(minutes=INTERVAL_MINUTES)
-    else:
-        end_time = last_start + timedelta(minutes=INTERVAL_MINUTES)
+    end_time = interval_end(datetime.fromisoformat(last_start) if isinstance(last_start, str) else last_start)
 
     # Calculate seconds until window start for scheduling convenience
     window_start_str = (

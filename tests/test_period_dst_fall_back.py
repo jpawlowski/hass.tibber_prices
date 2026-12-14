@@ -11,10 +11,12 @@ from custom_components.tibber_prices.coordinator.period_handlers import (
     TibberPricesPeriodConfig,
     calculate_periods_with_relaxation,
 )
+from custom_components.tibber_prices.coordinator.period_handlers.core import _period_belongs_to_side
 from custom_components.tibber_prices.coordinator.period_handlers.period_overlap import touches_any_period
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from custom_components.tibber_prices.service_actions.find_cheapest_schedule import _find_cheapest_window_in_pool
 from custom_components.tibber_prices.service_actions.helpers import build_response_interval
+from custom_components.tibber_prices.utils.price_window import group_intervals_into_segments
 from homeassistant.util import dt as dt_util
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -130,3 +132,24 @@ def test_response_interval_ends_a_quarter_hour_after_its_start() -> None:
     response = build_response_interval({"startsAt": start, "total": 0.1}, 1, {})
 
     assert response["ends_at"] == "2026-10-25T02:00:00+01:00"
+
+
+@pytest.mark.unit
+def test_price_window_segment_runs_through_the_repeated_hour() -> None:
+    """02:30 CEST to 02:15 CET is one contiguous segment of four quarter hours, not two."""
+    intervals = [
+        {"startsAt": (WINDOW_START + timedelta(minutes=15 * i)).astimezone(BERLIN), "total": 0.1} for i in range(4)
+    ]
+
+    segments = group_intervals_into_segments(intervals)
+
+    assert [segment["interval_count"] for segment in segments] == [4]
+
+
+@pytest.mark.unit
+def test_segment_forcing_counts_a_raw_period_on_its_side() -> None:
+    """A raw period, whose intervals carry `interval_start`, belongs to the side holding its start times."""
+    starts = [WINDOW_START + timedelta(minutes=15 * i) for i in range(4)]
+    period = [{"interval_start": start.astimezone(BERLIN)} for start in starts]
+
+    assert _period_belongs_to_side(period, set(starts))
