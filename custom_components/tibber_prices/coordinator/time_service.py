@@ -41,7 +41,7 @@ CRITICAL: The tolerance is ONLY for Timer #2 and #3 to correct HA's
 scheduling delays. It is NOT used for Timer #1's offset tracking.
 """
 
-from datetime import datetime, timedelta, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 import math
 from typing import TYPE_CHECKING
 
@@ -298,7 +298,7 @@ class TibberPricesTimeService:
             True if dt < now()
 
         """
-        return dt < self.now()
+        return dt.astimezone(UTC) < self.now().astimezone(UTC)
 
     def is_in_future(self, dt: datetime) -> bool:
         """
@@ -311,7 +311,7 @@ class TibberPricesTimeService:
             True if dt >= now()
 
         """
-        return dt >= self.now()
+        return dt.astimezone(UTC) >= self.now().astimezone(UTC)
 
     def is_current_interval(self, start: datetime, end: datetime) -> bool:
         """
@@ -325,8 +325,7 @@ class TibberPricesTimeService:
             True if start <= now() < end
 
         """
-        now = self.now()
-        return start <= now < end
+        return self.is_time_in_period(start, end)
 
     def is_in_day(self, dt: datetime, day: str) -> bool:
         """
@@ -404,8 +403,10 @@ class TibberPricesTimeService:
             is_time_in_period(window_start, window_end, some_timestamp)
 
         """
+        # In UTC: times in one zone compare by wall clock, so the repeated hour when clocks go back
+        # would count as the first one
         t = check_time if check_time is not None else self.now()
-        return start <= t < end
+        return start.astimezone(UTC) <= t.astimezone(UTC) < end.astimezone(UTC)
 
     def is_time_within_horizon(self, target_time: datetime, hours: int) -> bool:
         """
@@ -634,7 +635,8 @@ class TibberPricesTimeService:
         """
         current_start = self.get_current_interval_start()
         delta = timedelta(minutes=_DEFAULT_INTERVAL_MINUTES * offset)
-        return current_start + delta
+        # Stepped in UTC: a quarter hour after the repeated 02:15 is the second 02:30, not the first
+        return (current_start.astimezone(UTC) + delta).astimezone(current_start.tzinfo)
 
     # -------------------------------------------------------------------------
     # Day Boundaries (midnight-to-midnight windows)

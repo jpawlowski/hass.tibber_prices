@@ -1,7 +1,7 @@
 """Utility functions for price data calculations."""
 
 import bisect
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 import statistics
 from typing import TYPE_CHECKING, Any
@@ -1021,20 +1021,16 @@ def find_price_data_for_interval(
     """
     # Round to nearest quarter-hour to handle edge cases where we're called
     # slightly before the boundary (e.g., 14:59:59.999 → 15:00:00)
-    rounded_time = time.round_to_nearest_quarter(target_time)
-    rounded_date = rounded_time.date()
+    # Compared in UTC: in one zone the repeated hour when clocks go back would match the first
+    # one, and an interval parsed before the home's timezone was known still matches
+    rounded_time = time.round_to_nearest_quarter(target_time).astimezone(UTC)
 
     # Get all intervals (yesterday, today, tomorrow) via helper
     all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
 
-    # Search for matching interval
     for price_data in all_intervals:
         starts_at = time.get_interval_time(price_data)
-        if starts_at is None:
-            continue
-
-        # Exact match after rounding (both time and date must match)
-        if starts_at == rounded_time and starts_at.date() == rounded_date:
+        if starts_at is not None and starts_at.astimezone(UTC) == rounded_time:
             return price_data
 
     return None

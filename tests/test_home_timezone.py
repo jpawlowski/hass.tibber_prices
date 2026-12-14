@@ -12,6 +12,7 @@ from custom_components.tibber_prices.coordinator.midnight_handler import TibberP
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from custom_components.tibber_prices.sensor.attributes.interval import _add_outlook_attributes
 from custom_components.tibber_prices.time_travel import MODE_DAYS, TimeShift
+from custom_components.tibber_prices.utils.price import find_price_data_for_interval
 from homeassistant.util import dt as dt_util
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -123,6 +124,29 @@ def test_time_travel_shifts_the_homes_wall_clock() -> None:
         time = TibberPricesDataUpdateCoordinator._time_service_for(coordinator, {"viewer": {}})  # noqa: SLF001
 
     assert time.now() == datetime(2026, 3, 24, 0, 30, tzinfo=BERLIN)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("now", "starts_at"),
+    [
+        pytest.param(datetime(2026, 10, 25, 0, 15, tzinfo=UTC), "2026-10-25T00:15:00+00:00", id="first-02-15"),
+        pytest.param(datetime(2026, 10, 25, 1, 15, tzinfo=UTC), "2026-10-25T01:15:00+00:00", id="repeated-02-15"),
+    ],
+)
+def test_current_interval_is_found_in_the_repeated_hour(now: datetime, starts_at: str) -> None:
+    """When Berlin's clocks go back, 02:15 comes twice; each finds its own quarter hour, not the first."""
+    time = TibberPricesTimeService(reference_time=now, home_timezone=BERLIN)
+    data = {"priceInfo": _berlin_days(datetime(2026, 10, 24, tzinfo=BERLIN), 2), "referenceTime": time.now()}
+    for interval in data["priceInfo"]:
+        interval["startsAt"] = time.as_local(interval["startsAt"])
+
+    found = find_price_data_for_interval(data, time.now(), time=time)
+
+    assert found is not None
+    assert found["startsAt"].astimezone(UTC).isoformat() == starts_at
+    assert time.is_current_interval(found["startsAt"], time.get_next_interval_start())
+    assert time.get_next_interval_start().astimezone(UTC) == found["startsAt"].astimezone(UTC) + timedelta(minutes=15)
 
 
 @pytest.mark.unit
