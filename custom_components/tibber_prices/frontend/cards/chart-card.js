@@ -150,7 +150,7 @@ export const CHART_VIEW_DEFAULTS = {
   header_level_at: [],
   header_delta: "always",
   header_delta_from: 0,
-  header_rank: "reading",
+  header_rank: "always",
   header_compare: "always",
 };
 // A view's field set to this is as for all views (the editor's choice for "not set")
@@ -617,6 +617,7 @@ const EXTREME_ROOM = 28;
 const NARROW_CHART_STYLE = `
     .price { font-size: 24px; }
     .chip { padding: 0 7px; font-size: 12px; }
+    .chip.compare .part { padding: 0 7px; }
     .segments button { font-size: 12px; padding: 0 10px; }
     .price-source { font-size: 12px; }
 `;
@@ -667,7 +668,19 @@ const CHART_STYLE = `
                         stroke-linejoin: round; }
   .chip.extreme-low .extreme-icon { stroke: var(--success-color, #43a047); }
   .chip.extreme-high .extreme-icon { stroke: var(--error-color, #db4437); }
-  .chip.delta { color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+  /* The comparisons: one pill of two halves, each tinted in its direction */
+  .chip.compare { gap: 0; padding: 0; overflow: hidden; background: none; }
+  .chip.compare .part { display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 9px;
+                        background: color-mix(in srgb, var(--chip) 16%, transparent); }
+  .chip.compare .part + .part { box-shadow: inset 1px 0 rgba(127, 127, 127, 0.25); }
+  /* The day before fainter, so the halves stay apart where both point the same way */
+  .chip.compare .part.previous { background: color-mix(in srgb, var(--chip) 7%, transparent); }
+  .chip.compare.is-compact .previous { display: none; }
+  /* The rank in the day: a mark on a bar from the cheapest price to the dearest, in the levels' colors */
+  .rank-meter { position: relative; flex: none; width: 28px; height: 6px; margin-left: 2px; border-radius: 3px;
+                background: linear-gradient(90deg, ${LEVEL_STEPS.map((step) => LEVEL_COLORS[step]).join(", ")}); }
+  .rank-meter i { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px;
+                  background: var(--primary-text-color); }
   /* Text that keeps the width of its widest usual value (the gap's "↑ 100 %") */
   .steady { display: inline-grid; justify-items: end; }
   .steady > * { grid-area: 1 / 1; }
@@ -701,6 +714,8 @@ const CHART_STYLE = `
     .dial-arc { transition: stroke-dasharray 0.18s ease-out, stroke 0.18s ease-out; }
     .readout .chip, .readout .day-pill { transition: background-color 0.18s ease-out, color 0.18s ease-out; }
     .readout .chip-dot, .readout .chip svg { transition: background-color 0.18s ease-out, fill 0.18s ease-out; }
+    .readout .chip .part { transition: background-color 0.18s ease-out; }
+    .rank-meter i { transition: left 0.18s ease-out; }
     .readout .chip, .readout .day-pill { animation: readout-in 0.18s ease-out; }
     @keyframes readout-in { from { opacity: 0; } }
   }
@@ -722,8 +737,9 @@ const CHART_STYLE = `
   .dial-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .dial-day { font-size: 14px; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dial-side .chips { margin-left: 0; }
-  .chip.level.compact { padding: 0 8px; }
-  .chip.level.compact .chip-text { display: none; }
+  .chip.level.is-compact { padding: 0 8px; }
+  .chip.level.is-compact .chip-text, .chip.period.is-compact .chip-text { display: none; }
+  .chip.period.is-compact { padding: 0 6px; }
   .to-now { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 30px; margin-top: 2px; padding: 0 12px 0 8px;
             border: 0; border-radius: 15px; font: inherit; font-size: 13px; cursor: pointer; color: var(--primary-text-color);
             background: color-mix(in srgb, var(--now-color, var(--primary-color, #03a9f4)) 16%, transparent); }
@@ -2453,47 +2469,45 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       !view.hide.includes("header_average") &&
       this._chip(`${d.averageLabel} ${g.format(reference)}`, {
         title: viewWide ? delta : t.day_reference[d.averageKind],
-        cls: "plain",
+        cls: "average plain",
       });
+    // Its rank in the day: a mark on a bar from the cheapest to the dearest price, at the end of
+    // the level's chip (on its own without it); the sentence as its tooltip. Not beside the ring,
+    // which shows where the price lies already
+    const dial = this._config.header === "dial";
+    const rank = shows(view.header_rank) ? this._rankInDay(slot) : undefined;
+    const rankText =
+      rank && fill(t.detail.pick.rank[rank.word], { percent: formatPercent(this._hass.language, rank.share, "never") });
+    const meter =
+      rank && !dial
+        ? `<span class="rank-meter"><i style="left:${((rank.word === "dearer" ? rank.share : 1 - rank.share) * 100).toFixed(1)}%"></i></span>`
+        : "";
     const levelChip =
-      level &&
-      levelShown &&
-      this._chip(`<span class="chip-text">${level}</span>`, {
-        color: levelColor(slot.level),
-        dot: true,
-        title: level,
-        cls: "level",
-      });
+      level && levelShown
+        ? this._chip(`<span class="chip-text">${level}</span>${meter}`, {
+            color: levelColor(slot.level),
+            dot: true,
+            title: [level, rankText].filter(Boolean).join(" · "),
+            cls: "level",
+          })
+        : meter && this._chip(meter, { title: rankText, cls: "rank" });
     const periodChip =
       period &&
-      this._chip(period.partial ? timeRange(d.clockLong, period.start, period.end) : t[period.k], {
+      this._chip(`<span class="chip-text">${period.partial ? timeRange(d.clockLong, period.start, period.end) : t[period.k]}</span>`, {
         color: MARK_COLORS[period.k],
         icon: PERIOD_PATHS[period.k],
         title: periodName,
         cls: `period ${period.k}`,
       });
-    const gapChip =
-      delta &&
-      deltaShown &&
-      this._chip(
-        // As wide as for three digits whatever it holds, the arrow in front and the percent
-        // sign at fixed places, so moving the cursor doesn't shake the line (wider only from
-        // 1000 % on)
-        `${steadyText("↑", change > 0 ? "↑" : change < 0 ? "↓" : "=", "center")} ${steadyText(
-          formatPercent(this._hass.language, 1),
-          `<span data-tween="percent" data-value="${Math.abs(change)}">${formatPercent(this._hass.language, Math.abs(change))}</span>`
-        )} ${d.averageLabel}`,
-        { color: change > 0 ? colors.line.above : colors.line.below, title: delta, cls: "delta" }
+    // A change with its sign, as wide as for three digits whatever it holds, so moving the cursor
+    // doesn't shake the line (wider only from 1000 %); the number counts over, the sign doesn't
+    const lang = this._hass.language;
+    const changeHtml = (value) =>
+      steadyText(
+        formatPercent(lang, 1, "always"),
+        `<span>${formatPercent(lang, value, "always").replace(formatPercent(lang, Math.abs(value)), "")}<span data-tween="percent" data-value="${Math.abs(value)}">${formatPercent(lang, Math.abs(value))}</span></span>`
       );
-    // Its rank in the day, said whichever way says more (the full sentence as its tooltip)
-    const rank = shows(view.header_rank) ? this._rankInDay(slot) : undefined;
-    const rankText = rank && fill(t.detail.pick.rank[rank.word], { percent: formatPercent(this._hass.language, rank.share, "never") });
-    const rankChip =
-      rank &&
-      this._chip(fill(t.chart.rank[rank.word], { percent: formatPercent(this._hass.language, rank.share, "never") }), {
-        title: rankText,
-        cls: "rank plain",
-      });
+    const changeColor = (value) => (value > 0 ? colors.line.above : colors.line.below);
     // Against the day before at the same time, where the view draws it
     const previous = g.previous ? g.previous[index] : null;
     const previousDate = previous !== null ? d.dateOf(this._dayBefore(slot.start)) : undefined;
@@ -2503,30 +2517,35 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     const previousText =
       previousChange !== undefined &&
       fill(t.chart.vs_previous[previousKind], {
-        percent: formatPercent(this._hass.language, previousChange, "always"),
+        percent: formatPercent(lang, previousChange, "always"),
       });
-    const previousChip =
+    // Both comparisons in one chip, each half tinted in its direction: against the average, then
+    // against the day before (the half that gives way first where the line is short)
+    const parts = [
+      delta &&
+        deltaShown &&
+        `<span class="part gap" style="--chip:${changeColor(change)}" title="${delta}">${changeHtml(change)} ${d.averageLabel}</span>`,
       previousText &&
-      this._chip(previousText, {
-        title: `${this._dayWord(previousDate, slot.start)} ${g.format(previous)} ${d.unit}`,
-        cls: "previous plain",
-      });
-    // The gap first, at a steady width, then the day before and the average; the level, the rank
-    // and the period last: the level's names differ in length and the period comes and goes, so
-    // what followed them would jump from slot to slot (the line and the ring alike)
-    const chips = [gapChip, previousChip, averageChip, levelChip, rankChip, periodChip, ...this._extraChips(slot)];
+        `<span class="part previous" style="--chip:${changeColor(previousChange)}" title="${previousText} (${this._dayWord(previousDate, slot.start)} ${g.format(previous)} ${d.unit})">${changeHtml(previousChange)} ${t.chart.previous_word[previousKind]}</span>`,
+    ].filter(Boolean);
+    const compareChip = parts.length > 0 && this._chip(parts.join(""), { cls: "compare" });
+    // The comparisons first, at a steady width, then the average; the level and the period last:
+    // the level's names differ in length and the period comes and goes, so what followed them would
+    // jump from slot to slot (the line and the ring alike). What gives way where it's short is
+    // decided apart from this order (see _fitChips)
+    const chips = [compareChip, averageChip, levelChip, periodChip, ...this._extraChips(slot)];
     // The ring: the price where it lies between the view's lowest and highest, in the area's
     // color; below it the day (or now), the average it's measured against, how far off, a period
     const span = g.valueMax - g.valueMin;
-    const dial = {
+    const ring = {
       day: pill,
       range,
       steadyRange,
       share: span > 0 ? (slot.price - g.valueMin) / span : 0.5,
       color: g.fillColorAt(slot),
-      title: [level, periodName].filter(Boolean).join(", "),
+      title: [level, rankText, periodName].filter(Boolean).join(", "),
     };
-    this._setReadout(whenHtml, slot.price, chips, g.averaged ? d.averageLabel : "", dial);
+    this._setReadout(whenHtml, slot.price, chips, g.averaged ? d.averageLabel : "", ring);
     plot.setAttribute("aria-valuenow", String(index));
     plot.setAttribute(
       "aria-valuetext",
@@ -2708,20 +2727,34 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._fitChips();
   }
 
-  // Chips that don't fit aren't cut in half: the level's goes down to its dot first, then the
-  // last ones give way, whole
+  // Chips that don't fit aren't cut in half. Step by step until they fit: the average's text goes,
+  // the level shrinks to its dot (and rank), the period to its sign (their colors still tell them);
+  // then the comparison with the day before goes, then the comparisons, and only then the last
+  // ones, whole
   _fitChips() {
     const row = this.shadowRoot.querySelector(".readout .chips");
     if (!row || !row.clientWidth) return;
     const chips = [...row.children];
-    // Measured once each way (a chip hidden never moves those before it), not in a loop
     const right = row.getBoundingClientRect().right + 1;
-    const ends = () => chips.map((chip) => chip.getBoundingClientRect().right);
-    if (ends().every((end) => end <= right)) return;
-    const level = row.querySelector(".chip.level");
-    if (level) level.classList.add("compact");
-    ends().forEach((end, i) => {
-      if (i > 0 && end > right) chips[i].hidden = true;
+    const fits = () => chips.every((chip) => chip.hidden || chip.getBoundingClientRect().right <= right);
+    const compare = row.querySelector(".chip.compare");
+    const steps = [
+      () => row.querySelectorAll(".chip.average").forEach((chip) => (chip.hidden = true)),
+      () => row.querySelectorAll(".chip.level").forEach((chip) => chip.classList.add("is-compact")),
+      () => row.querySelectorAll(".chip.period").forEach((chip) => chip.classList.add("is-compact")),
+      () => compare && compare.children.length > 1 && compare.classList.add("is-compact"),
+      () => compare && (compare.hidden = true),
+    ];
+    for (const step of steps) {
+      if (fits()) return;
+      step();
+    }
+    if (fits()) return;
+    // Measured once (a chip hidden never moves those before it), not in a loop
+    const first = chips.find((chip) => !chip.hidden);
+    const ends = chips.map((chip) => chip.getBoundingClientRect().right);
+    ends.forEach((end, i) => {
+      if (chips[i] !== first && end > right) chips[i].hidden = true;
     });
   }
 
