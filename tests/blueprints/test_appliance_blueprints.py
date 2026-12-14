@@ -959,6 +959,7 @@ async def test_smart_plug_asks_for_an_open_washer_door(
     await home.wait(3600)
     await home.set(POWER, "2", {"unit_of_measurement": "W"})
     await home.wait(1801)
+    await home.wait(60)
     await home.set(DOOR, "on")
     await home.set(DOOR, "off")
     await home.set(POWER, watts, {"unit_of_measurement": "W"})

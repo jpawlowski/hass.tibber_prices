@@ -602,11 +602,11 @@ async def test_reminders_until_the_washer_is_emptied(
     assert appliance.messages[-1].data["data"]["actions"][0]["title"] == "Snooze 15 min"
     # A short loss of the connection must not silence the reminders.
     await appliance.set(CONNECTION, "off")
-    await appliance.wait(9 * 60)
+    await appliance.wait(60)
     await appliance.set(CONNECTION, "on")
     count = len(appliance.messages)
 
-    await appliance.wait(20 * 60)
+    await appliance.wait(28 * 60)
     assert len(appliance.messages) == count
     await appliance.wait(2 * 60)
 
@@ -630,20 +630,43 @@ async def test_reminders_until_the_washer_is_emptied(
 async def test_reminders_end_when_the_appliance_stays_away(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
-    """After ten minutes without the appliance its door may have been opened and closed unseen."""
+    """A switched-off appliance ends them; its door may be opened and closed unseen."""
     appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
     await appliance.set(DOOR, "off")
     await appliance.set(OPERATION, "run")
+    await appliance.wait(45 * 60)
     await appliance.set(OPERATION, "finished")
 
     await appliance.set(CONNECTION, "off")
-    await appliance.wait(11 * 60)
+    await appliance.wait(3 * 60)
 
     assert appliance.messages[-1].data["message"] == "clear_notification"
     count = len(appliance.messages)
     await appliance.set(CONNECTION, "on")
     await appliance.wait(3600)
     assert len(appliance.messages) == count
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "state", "said"),
+    [(CONNECTION, "off", []), (OPERATION, "inactive", ["clear_notification"])],
+    ids=["disconnected", "switched off"],
+)
+async def test_no_reminder_for_an_appliance_that_is_off(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, entity_id: str, state: str, said: list[str]
+) -> None:
+    """A reminder that falls due right after switching off is not sent."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.wait(29 * 60 + 30)
+    count = len(appliance.messages)
+
+    await appliance.set(entity_id, state)
+    await appliance.wait(60)
+
+    assert [call.data["message"] for call in appliance.messages[count:]] == said
 
 
 async def _washed_and_emptied(
@@ -654,6 +677,7 @@ async def _washed_and_emptied(
     await appliance.set(OPERATION, "run")
     await appliance.wait(45 * 60)
     await appliance.set(OPERATION, "finished")
+    await appliance.wait(60)
     await appliance.set(DOOR, "on")
     await appliance.set(OPERATION, "ready")
     await appliance.set(DOOR, "off")

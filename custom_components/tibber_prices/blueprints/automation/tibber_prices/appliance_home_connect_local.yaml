@@ -547,7 +547,7 @@ triggers:
       - unavailable
       - unknown
     for:
-      minutes: 10
+      minutes: 2
   - trigger: state
     id: energy
     entity_id: !input energy_sensor
@@ -1168,6 +1168,28 @@ actions:
                       m_finished: 0
                       m_due: 0
                   - *send
+              # Nothing is said while the appliance is away; "gone" ends it shortly.
+              - alias: Not connected
+                conditions:
+                  - condition: template
+                    value_template: "{{ not is_state(connection_sensor, 'on') }}"
+                sequence:
+                  - variables:
+                      m_due: "{{ as_timestamp(now()) + 60 }}"
+              - alias: Switched off but still connected
+                conditions:
+                  - condition: template
+                    value_template: >-
+                      {{ (states(operation_state_sensor).split('.') | last | lower) == 'inactive' }}
+                sequence:
+                  - variables:
+                      title: ""
+                      message: clear_notification
+                      actions: []
+                      level: passive
+                      m_finished: 0
+                      m_due: 0
+                  - *send
               - alias: Give up after half a day
                 conditions:
                   - condition: template
@@ -1221,7 +1243,8 @@ actions:
           - condition: template
             value_template: >-
               {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
-                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
+                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200
+                 and as_timestamp(trigger.to_state.last_changed) > m_wet }}
           - condition: template
             value_template: >-
               {{ (states(operation_state_sensor).split('.') | last | lower)

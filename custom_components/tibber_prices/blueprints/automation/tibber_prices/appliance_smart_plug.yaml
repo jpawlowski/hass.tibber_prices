@@ -1203,7 +1203,8 @@ actions:
           - condition: template
             value_template: >-
               {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
-                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
+                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200
+                 and as_timestamp(trigger.to_state.last_changed) > m_wet }}
           # Without a power sensor a program started by hand would go unnoticed.
           - condition: template
             value_template: >-
