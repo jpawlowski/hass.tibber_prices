@@ -23,7 +23,13 @@ RENOVATE_CONFIG = Path(".github/renovate.json")
 MANAGERS: dict[str, tuple[list[str], re.Pattern[str]]] = {
     "mise": (
         [r"(^|/)\.?mise\.toml$", r"(^|/)\.?mise/config\.toml$"],
-        re.compile(r'^(?P<key>[A-Za-z0-9_.:@/"\'-]+)\s*=\s*(?P<value>"(?P<version>\d[^"]*)")', re.MULTILINE),
+        # A key starts its line or follows the brace or comma of an inline table; its version is the string itself
+        # or the `version` entry of a table, `key = { version = "1" }`.
+        re.compile(
+            r"""(?:^|[{,])[ \t]*(?P<key>(?:"[^"\n]*"|'[^'\n]*'|[A-Za-z0-9_.:@/-])+)[ \t]*=[ \t]*"""
+            r"""(?:\{[^{}\n]*?\bversion[ \t]*=[ \t]*)?(?P<value>"(?P<version>\d[^"\n]*)")""",
+            re.MULTILINE,
+        ),
     ),
     "pip_requirements": (
         [r"(^|/)[\w-]*requirements([-._]\w+)?\.(txt|pip)$"],
@@ -43,6 +49,9 @@ MANAGERS: dict[str, tuple[list[str], re.Pattern[str]]] = {
 PRE_RELEASE = re.compile(r"[-._]?(dev|a|alpha|b|beta|c|rc|pre|preview)[-._]?(\d*)", re.IGNORECASE)
 PRE_RELEASE_ORDER = {"dev": 0, "a": 1, "alpha": 1, "b": 2, "beta": 2, "c": 3, "rc": 3, "pre": 3, "preview": 3}
 
+TOML_STRING = re.compile(r""""[^"\n]*"|'[^'\n]*'""")
+TOML_TABLE = re.compile(r"^\[+(?P<table>[^\[\]\s].*?)\]+[ \t]*(?:#.*)?$", re.MULTILINE)
+
 Occurrence = tuple[str, tuple[int, int], str]
 
 
@@ -53,6 +62,7 @@ class Reader:
     files: tuple[re.Pattern[str], ...]
     pattern: re.Pattern[str]
     key: str | None = None
+    toml: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +112,8 @@ def readers(settings: dict) -> list[Reader]:
         if manager in MANAGERS:
             defaults, pattern = MANAGERS[manager]
             extra = settings.get(manager, {}).get("managerFilePatterns", [])
-            found.append(Reader(tuple(renovate_pattern(file) for file in [*defaults, *extra]), pattern))
+            files = tuple(renovate_pattern(file) for file in [*defaults, *extra])
+            found.append(Reader(files, pattern, toml=manager == "mise"))
     if "custom.regex" not in enabled:
         return found
     for custom in settings.get("customManagers", []):
@@ -117,12 +128,27 @@ def readers(settings: dict) -> list[Reader]:
 
 
 def pins(text: str, reader: Reader) -> dict[str, list[Occurrence]]:
-    """Return every pin a reader finds, per dependency in file order: (version, span of the value, value)."""
+    """
+    Return every pin a reader finds, in file order: (version, span of the value, value).
+
+    Grouped per dependency; in TOML per table and dependency, so that one tool pinned in two tables is never compared
+    across them. In a ``[tools.<name>]`` table the dependency of ``version`` is the table's name.
+    """
     found: dict[str, list[Occurrence]] = {}
     groups = reader.pattern.groupindex
     value, version = ("value", "version") if "value" in groups else ("currentValue", "currentValue")
+    tables = list(TOML_TABLE.finditer(text)) if reader.toml else []
     for match in reader.pattern.finditer(text):
         key = reader.key or match["key" if "key" in groups else "depName"]
+        if reader.toml:
+            before = text[text.rfind("\n", 0, match.start()) + 1 : match.start()]
+            if "#" in TOML_STRING.sub("", before):
+                continue
+            table = next((header["table"] for header in reversed(tables) if header.start() < match.start()), "")
+            key = key.replace('"', "").replace("'", "")
+            if key == "version" and table.startswith("tools."):
+                key = table.removeprefix("tools.").strip("\"'")
+            key = f"{table}\n{key}"
         found.setdefault(key, []).append((match[version], match.span(value), match[value]))
     return found
 
@@ -159,11 +185,15 @@ def guard(base: str, *, fix: bool) -> list[Restore]:
                     occurrences, kept.get(key, []), strict=False
                 ):
                     if lower(version, old_version):
-                        restores.append(Restore(path, key, version, old_version))
+                        restores.append(Restore(path, key.rpartition("\n")[2], version, old_version))
                         replacements.add((span, old_value))
         if fix and replacements:
+            untouched = len(text)
             for (start, end), value in sorted(replacements, reverse=True):
-                text = text[:start] + value + text[end:]
+                # Two readers can find one pin, one with the quotes and one without: the inner value is enough.
+                if end <= untouched:
+                    text = text[:start] + value + text[end:]
+                    untouched = start
             Path(path).write_text(text, encoding="utf-8")
     return list(dict.fromkeys(restores))
 
