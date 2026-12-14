@@ -148,7 +148,7 @@ def _add_rolling_window_attributes(
     if first is None or last is None:
         return
     attributes["window_start"] = first.isoformat()
-    attributes["window_end"] = (last + time.get_interval_duration()).isoformat()
+    attributes["window_end"] = time.get_interval_end(last).isoformat()
 
 
 def _add_clock_hour_attributes(

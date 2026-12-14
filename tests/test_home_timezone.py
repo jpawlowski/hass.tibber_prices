@@ -12,6 +12,7 @@ from custom_components.tibber_prices.coordinator.midnight_handler import TibberP
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from custom_components.tibber_prices.sensor.attributes.interval import _add_outlook_attributes
 from custom_components.tibber_prices.time_travel import MODE_DAYS, TimeShift
+from custom_components.tibber_prices.utils.average import calculate_next_n_hours_mean
 from custom_components.tibber_prices.utils.price import find_price_data_for_interval
 from homeassistant.util import dt as dt_util
 
@@ -147,6 +148,27 @@ def test_current_interval_is_found_in_the_repeated_hour(now: datetime, starts_at
     assert found["startsAt"].astimezone(UTC).isoformat() == starts_at
     assert time.is_current_interval(found["startsAt"], time.get_next_interval_start())
     assert time.get_next_interval_start().astimezone(UTC) == found["startsAt"].astimezone(UTC) + timedelta(minutes=15)
+    assert time.get_interval_end(found["startsAt"]) == time.get_next_interval_start()
+
+
+@pytest.mark.unit
+def test_next_hours_start_after_the_repeated_quarter_hour() -> None:
+    """At the second 02:15 in Berlin, the next hour's average begins at the second 02:30."""
+    time = TibberPricesTimeService(reference_time=datetime(2026, 10, 25, 1, 15, tzinfo=UTC), home_timezone=BERLIN)
+    intervals = _berlin_days(datetime(2026, 10, 24, tzinfo=BERLIN), 2)
+    for index, interval in enumerate(intervals):
+        interval["startsAt"] = time.as_local(interval["startsAt"])
+        interval["total"] = float(index)
+    data = {"priceInfo": intervals, "referenceTime": time.now()}
+    second_0230 = next(
+        i
+        for i, x in enumerate(intervals)
+        if x["startsAt"].astimezone(UTC) == time.get_next_interval_start().astimezone(UTC)
+    )
+
+    mean, _ = calculate_next_n_hours_mean(data, 1, time=time)
+
+    assert mean == sum(range(second_0230, second_0230 + 4)) / 4
 
 
 @pytest.mark.unit

@@ -540,7 +540,7 @@ def calculate_next_n_hours_mean(
         starts_at = time.get_interval_time(price_data)
         if starts_at is None:
             continue
-        interval_end = starts_at + time.get_interval_duration()
+        interval_end = time.get_interval_end(starts_at)
 
         if time.is_current_interval(starts_at, interval_end):
             current_idx = idx

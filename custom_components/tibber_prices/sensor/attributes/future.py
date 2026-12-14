@@ -122,7 +122,7 @@ def get_future_prices(
         if starts_at is None:
             continue
 
-        interval_end = starts_at + time.get_interval_duration()
+        interval_end = time.get_interval_end(starts_at)
 
         # Use TimeService to check if interval is in future
         if time.is_in_future(starts_at):

@@ -511,6 +511,15 @@ class TibberPricesTimeService:
         """
         return timedelta(minutes=_DEFAULT_INTERVAL_MINUTES)
 
+    def get_interval_end(self, start: datetime) -> datetime:
+        """
+        Return the end of the interval that begins at `start`, in the timezone of `start`.
+
+        Stepped in UTC: the interval from the repeated 02:45 when clocks go back ends at the
+        second 03:00, a quarter hour later, not 75 minutes.
+        """
+        return (start.astimezone(UTC) + self.get_interval_duration()).astimezone(start.tzinfo)
+
     def minutes_to_intervals(self, minutes: int) -> int:
         """
         Convert minutes to number of intervals.

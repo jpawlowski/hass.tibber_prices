@@ -766,8 +766,7 @@ def build_chartdata_response(  # noqa: C901 - one branch per output format and n
 
                 # Still inside a period — check for a temporal gap (new disjoint period starting)
                 if prev_start_time is not None:
-                    interval_duration = coordinator.time.get_interval_duration()
-                    expected = prev_start_time + interval_duration
+                    expected = coordinator.time.get_interval_end(prev_start_time)
                     if start_time != expected:
                         prev_str = (
                             prev_start_time.isoformat() if hasattr(prev_start_time, "isoformat") else prev_start_time
