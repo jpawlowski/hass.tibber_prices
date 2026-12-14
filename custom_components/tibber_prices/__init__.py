@@ -111,6 +111,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up the Tibber Prices component from configuration.yaml."""
     await async_register_frontend(hass)
     async_setup_services(hass)
+    if await async_install_selected(hass):
+        async_at_started(hass, async_reload_automations)
 
     chart_config = config.get(DOMAIN, {}).get("chart_export", {})
     hass.data[DOMAIN] = {DATA_CHART_CONFIG: chart_config}
@@ -216,9 +218,6 @@ async def async_setup_entry(
 
     # Migrate config options if needed (e.g., set default currency display mode for existing configs)
     await _migrate_config_options(hass, entry)
-
-    if await async_install_selected(hass):
-        async_at_started(hass, async_reload_automations)
 
     # Check for entity migrations (renames, breaking changes) and create repairs
     check_entity_migrations(hass, entry)

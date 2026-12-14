@@ -3,6 +3,8 @@
 from pathlib import Path
 from unittest.mock import patch
 
+from pytest_homeassistant.common import async_mock_service
+
 from custom_components.tibber_prices.utils.blueprints import (
     APPLIANCE_BLUEPRINTS,
     async_apply_selection,
@@ -35,6 +37,8 @@ def test_every_appliance_blueprint_can_be_selected_and_has_no_source_url() -> No
 
     assert [file.stem for file in files] == list(APPLIANCE_BLUEPRINTS)
     assert not any("source_url" in file.read_text() for file in files)
+    # Without the mark a file would be installed once and then never updated or removed.
+    assert all(file.read_text().startswith("# Managed by the tibber_prices integration.\n") for file in files)
 
 
 def test_only_the_selection_is_installed(tmp_path: Path) -> None:
@@ -97,10 +101,12 @@ async def test_a_deselected_blueprint_stays_while_an_automation_uses_it(hass: Ho
     await async_apply_selection(hass, [HC, PLUG])
     assert await async_load_selection(hass) == [HC, PLUG]
 
+    reloads = async_mock_service(hass, "automation", "reload")
     with patch(USES, side_effect=lambda _hass, path: ["automation.a"] if PLUG in path else []):
         await async_apply_selection(hass, [])
 
     assert _names(tmp_path) == [PLUG]
+    assert len(reloads) == 1
     assert await async_load_selection(hass) == []
 
 
