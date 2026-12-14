@@ -46,13 +46,11 @@ other's window. So every coordinator has its own pool under its own storage key 
 
 Each of these call sites says so in a comment.
 
-## Day offsets travel with the data
+## Day offsets take the caller's clock
 
-`get_intervals_for_day_offsets()` (`coordinator/helpers.py`) is called from the sensors, binary sensors, icons,
-service actions and the price and average utilities. Instead of threading a time service through all of them, the
-transformer writes `referenceTime` into the coordinator data, and the helper resolves offsets against it, raising
-`ValueError` when it is absent or naive. A caller that builds a minimal `{"priceInfo": ...}` dict itself, as
-`coordinator/periods.py` does, adds `referenceTime` from its own clock.
+`get_intervals_for_day_offsets()` and `filter_intervals_by_day_offsets()` (`coordinator/helpers.py`) take the
+caller's time service as a required `time` argument — `coordinator.time` or the one a timer handed in. "Today" is the
+date of its `now()` in the home's zone, shifted for a view.
 
 ## Cache lifecycle
 
@@ -94,4 +92,4 @@ parent's `entry_id` and would otherwise raise and clear the live coordinator's i
 ## Adding to a view
 
 Anything that asks "what time is it?" reads `coordinator.time`, never `dt_util.now()`, apart from the three real-time
-cases above. A new consumer of day offsets gets the full coordinator data, so `referenceTime` comes with it.
+cases above.

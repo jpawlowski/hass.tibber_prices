@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
     from homeassistant.config_entries import ConfigEntry
 
-from .helpers import get_intervals_for_day_offsets
+from .helpers import filter_intervals_by_day_offsets
 from .period_handlers import TibberPricesPeriodConfig, calculate_periods_with_relaxation
 from .time_service import TibberPricesTimeService
 
@@ -152,11 +152,8 @@ class TibberPricesPeriodCalculator:
         # Get today and tomorrow intervals for hash calculation.
         # Hash full interval signatures instead of only the first startsAt so we also
         # invalidate when prices or enriched levels change within the same calendar day.
-        # referenceTime keeps day-offset filtering on this calculator's clock
-        # (shifted for time-travel subentries).
-        coordinator_data = {"priceInfo": price_info, "referenceTime": self.time.now()}
-        today_intervals = get_intervals_for_day_offsets(coordinator_data, [0])
-        tomorrow_intervals = get_intervals_for_day_offsets(coordinator_data, [1])
+        today_intervals = filter_intervals_by_day_offsets(price_info, [0], time=self.time)
+        tomorrow_intervals = filter_intervals_by_day_offsets(price_info, [1], time=self.time)
 
         def _build_interval_signature(intervals: list[dict[str, Any]]) -> tuple[tuple[Any, Any, Any, Any, Any], ...]:
             signature: list[tuple[Any, Any, Any, Any, Any]] = []
@@ -754,12 +751,7 @@ class TibberPricesPeriodCalculator:
         if level_config == "any":
             return True
 
-        # Get today's intervals from flat list
-        # Build minimal coordinator_data structure for get_intervals_for_day_offsets
-        # referenceTime keeps day-offset filtering on this calculator's clock
-        # (shifted for time-travel subentries).
-        coordinator_data = {"priceInfo": price_info, "referenceTime": self.time.now()}
-        today_intervals = get_intervals_for_day_offsets(coordinator_data, [0])
+        today_intervals = filter_intervals_by_day_offsets(price_info, [0], time=self.time)
 
         if not today_intervals:
             return True  # If no data, don't filter
@@ -838,10 +830,7 @@ class TibberPricesPeriodCalculator:
         # Get all intervals at once (day before yesterday + yesterday + today + tomorrow)
         # CRITICAL: 4 days ensure stable historical period calculations
         # (periods calculated today for yesterday match periods calculated yesterday)
-        # referenceTime keeps day-offset filtering on this calculator's clock
-        # (shifted for time-travel subentries).
-        coordinator_data = {"priceInfo": price_info, "referenceTime": self.time.now()}
-        all_prices = get_intervals_for_day_offsets(coordinator_data, [-2, -1, 0, 1])
+        all_prices = filter_intervals_by_day_offsets(price_info, [-2, -1, 0, 1], time=self.time)
 
         # Convert day_patterns (keyed by "yesterday"/"today"/"tomorrow") to date-keyed dict
         # Needed for geometric valley/peak zone flex bonus in period calculation

@@ -48,7 +48,7 @@ class TibberPricesRollingHourCalculator(TibberPricesBaseCalculator):
             return None
 
         # Get all available price data (yesterday, today, tomorrow)
-        all_prices = get_intervals_for_day_offsets(self.coordinator_data, [-1, 0, 1])
+        all_prices = get_intervals_for_day_offsets(self.coordinator_data, [-1, 0, 1], time=self.coordinator.time)
 
         if not all_prices:
             return None

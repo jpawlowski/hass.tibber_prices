@@ -192,7 +192,7 @@ def get_period_data(
         # Map day keys to offsets: yesterday=-1, today=0, tomorrow=1
         day_offset_map = {"yesterday": -1, "today": 0, "tomorrow": 1}
         offsets = [day_offset_map[day] for day in days]
-        day_intervals = get_intervals_for_day_offsets(coordinator.data, offsets)
+        day_intervals = get_intervals_for_day_offsets(coordinator.data, offsets, time=coordinator.time)
         allowed_dates = {interval["startsAt"].date() for interval in day_intervals if interval.get("startsAt")}
 
         # Calculate day boundaries for trimming

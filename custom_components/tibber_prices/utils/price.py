@@ -1018,7 +1018,7 @@ def find_price_data_for_interval(
     rounded_time = time.round_to_nearest_quarter(target_time).astimezone(UTC)
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1])
+    all_intervals = get_intervals_for_day_offsets(coordinator_data, [-1, 0, 1], time=time)
 
     for price_data in all_intervals:
         starts_at = time.get_interval_time(price_data)

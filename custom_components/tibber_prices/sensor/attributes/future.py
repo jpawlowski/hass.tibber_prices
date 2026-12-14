@@ -47,7 +47,7 @@ def add_next_avg_attributes(
     next_interval_start, window_end = time.get_next_n_hours_window(hours)
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], time=time)
 
     if not all_prices:
         return
@@ -101,7 +101,7 @@ def get_future_prices(
         return None
 
     # Get all intervals (yesterday, today, tomorrow) via helper
-    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1])
+    all_prices = get_intervals_for_day_offsets(coordinator.data, [-1, 0, 1], time=time)
 
     if not all_prices:
         return None

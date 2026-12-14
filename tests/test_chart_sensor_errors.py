@@ -77,7 +77,7 @@ async def test_chart_data_reports_invalid_config_as_error(hass: HomeAssistant, c
 def _coordinator(entry: MockConfigEntry, now: datetime, price: float) -> SimpleNamespace:
     """Stub a coordinator whose clock stands at `now`, with one interval priced `price`."""
     interval = {"startsAt": now, "total": price, "energy": price, "tax": 0.0}
-    data = {"priceInfo": [interval], "currency": "EUR", "referenceTime": now}
+    data = {"priceInfo": [interval], "currency": "EUR"}
     return SimpleNamespace(
         data=data, config_entry=entry, log=TibberPricesLogAdapter(_LOGGER, "[test]"), time=TibberPricesTimeService(now)
     )

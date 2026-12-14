@@ -84,9 +84,7 @@ class TibberPricesBaseCalculator:
             List of interval dictionaries, empty list if unavailable.
 
         """
-        if not self.coordinator_data:
-            return []
-        return get_intervals_for_day_offsets(self.coordinator_data, [day_offset])
+        return get_intervals_for_day_offsets(self.coordinator_data, [day_offset], time=self.coordinator.time)
 
     @property
     def intervals_today(self) -> list[dict]:

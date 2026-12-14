@@ -122,7 +122,6 @@ def coordinator(monkeypatch: pytest.MonkeyPatch) -> TibberPricesDataUpdateCoordi
     coordinator = _Coordinator.__new__(_Coordinator)
     coordinator.time = time
     coordinator.data = {
-        "referenceTime": NOW,
         "priceInfo": _price_info(time),
         "currency": "EUR",
         "home_id": "home",
