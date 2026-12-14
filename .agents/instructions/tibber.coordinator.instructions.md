@@ -30,7 +30,7 @@ components and the data flow: [`ARCHITECTURE.md`](../../docs/development/ARCHITE
   a nearby date.** A comparison against the wrong day is worse than none.
   Source: docs/development/decisions/20261123-time-travel-moved-clock.md
 - **Hand the full coordinator data to anything that reads day offsets.** `referenceTime` travels in it; a minimal
-  dict without it makes the helpers fall back to real time.
+  dict without it makes the helpers raise `ValueError`.
   Source: docs/development/decisions/20261123-time-travel-moved-clock.md
 - **Never pass raw API prices on; every interval goes through `enrich_price_info_with_differences()`
   (`utils/price.py`).** Entities, periods and service actions all expect the enriched fields.

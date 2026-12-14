@@ -3,7 +3,6 @@
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.const import PRICE_RATING_MAPPING, get_display_precision, get_display_unit_factor
-from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -66,52 +65,6 @@ def _get_day_midnight_timestamp(key: str, *, time: TibberPricesTimeService) -> d
     # Use TimeService to get midnight for that day
     local_midnight, _ = time.get_day_boundaries(day)
     return local_midnight
-
-
-def _get_day_key_from_sensor_key(key: str) -> str:
-    """
-    Extract day key (yesterday/today/tomorrow) from sensor key.
-
-    Args:
-        key: The sensor entity key
-
-    Returns:
-        Day key: "yesterday", "today", or "tomorrow"
-
-    """
-    if "yesterday" in key:
-        return "yesterday"
-    if "tomorrow" in key:
-        return "tomorrow"
-    return "today"
-
-
-def _add_fallback_timestamp(
-    attributes: dict,
-    key: str,
-    price_info: dict,
-) -> None:
-    """
-    Add fallback timestamp to attributes based on the day in the sensor key.
-
-    Args:
-        attributes: Dictionary to add timestamp to
-        key: The sensor entity key
-        price_info: Price info dictionary from coordinator data (flat structure)
-
-    """
-    day_key = _get_day_key_from_sensor_key(key)
-
-    # Use helper to get intervals for this day
-    # Build minimal coordinator_data structure for helper
-    coordinator_data = {"priceInfo": price_info}
-    # Map day key to offset: yesterday=-1, today=0, tomorrow=1
-    day_offset = {"yesterday": -1, "today": 0, "tomorrow": 1}[day_key]
-    day_intervals = get_intervals_for_day_offsets(coordinator_data, [day_offset])
-
-    # Use first interval's timestamp if available
-    if day_intervals:
-        attributes["timestamp"] = day_intervals[0].get("startsAt")
 
 
 def add_statistics_attributes(
