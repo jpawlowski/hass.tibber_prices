@@ -88,6 +88,31 @@ def clock_hour_bounds(moment: datetime, hour_offset: int = 0) -> tuple[datetime,
     return start.astimezone(tz), (start + timedelta(hours=1)).astimezone(tz)
 
 
+def _prices_in_24h_window(
+    all_prices: list[dict],
+    interval_start: datetime,
+    *,
+    leading: bool,
+    time: TibberPricesTimeService,
+) -> list[float]:
+    """
+    Return the totals of the intervals starting in the 24 real hours before or after `interval_start`.
+
+    Bounds and starts are compared in UTC: within one zone the repeated hour when clocks go back
+    compares equal to the first, and a wall-clock day is 23 or 25 hours long on a clock-change day.
+    """
+    anchor = dt_util.as_utc(interval_start)
+    other = anchor + timedelta(hours=24 if leading else -24)
+    window_start, window_end = (anchor, other) if leading else (other, anchor)
+
+    prices: list[float] = []
+    for price_data in all_prices:
+        starts_at = time.get_interval_time(price_data)
+        if starts_at is not None and window_start <= dt_util.as_utc(starts_at) < window_end:
+            prices.append(float(price_data["total"]))
+    return prices
+
+
 def calculate_trailing_24h_mean(
     all_prices: list[dict],
     interval_start: datetime,
@@ -107,19 +132,7 @@ def calculate_trailing_24h_mean(
         or (None, None) if no data in window
 
     """
-    # Define the 24-hour window: from 24 hours before interval_start up to interval_start
-    window_start = interval_start - timedelta(hours=24)
-    window_end = interval_start
-
-    # Filter prices within the 24-hour window
-    prices_in_window = []
-    for price_data in all_prices:
-        starts_at = time.get_interval_time(price_data)
-        if starts_at is None:
-            continue
-        # Include intervals that start within the window (not including the current interval's end)
-        if window_start <= starts_at < window_end:
-            prices_in_window.append(float(price_data["total"]))
+    prices_in_window = _prices_in_24h_window(all_prices, interval_start, leading=False, time=time)
 
     # Calculate mean and median
     # CRITICAL: Return None instead of 0.0 when no data available
@@ -150,19 +163,7 @@ def calculate_leading_24h_mean(
         or (None, None) if no data in window
 
     """
-    # Define the 24-hour window: from interval_start up to 24 hours after
-    window_start = interval_start
-    window_end = interval_start + timedelta(hours=24)
-
-    # Filter prices within the 24-hour window
-    prices_in_window = []
-    for price_data in all_prices:
-        starts_at = time.get_interval_time(price_data)
-        if starts_at is None:
-            continue
-        # Include intervals that start within the window
-        if window_start <= starts_at < window_end:
-            prices_in_window.append(float(price_data["total"]))
+    prices_in_window = _prices_in_24h_window(all_prices, interval_start, leading=True, time=time)
 
     # Calculate mean and median
     # CRITICAL: Return None instead of 0.0 when no data available
@@ -250,19 +251,7 @@ def calculate_trailing_24h_min(
         Minimum price for the 24 hours preceding the interval, or None if no data in window
 
     """
-    # Define the 24-hour window: from 24 hours before interval_start up to interval_start
-    window_start = interval_start - timedelta(hours=24)
-    window_end = interval_start
-
-    # Filter prices within the 24-hour window
-    prices_in_window = []
-    for price_data in all_prices:
-        starts_at = time.get_interval_time(price_data)
-        if starts_at is None:
-            continue
-        # Include intervals that start within the window (not including the current interval's end)
-        if window_start <= starts_at < window_end:
-            prices_in_window.append(float(price_data["total"]))
+    prices_in_window = _prices_in_24h_window(all_prices, interval_start, leading=False, time=time)
 
     # Calculate minimum
     # CRITICAL: Return None instead of 0.0 when no data available
@@ -290,19 +279,7 @@ def calculate_trailing_24h_max(
         Maximum price for the 24 hours preceding the interval, or None if no data in window
 
     """
-    # Define the 24-hour window: from 24 hours before interval_start up to interval_start
-    window_start = interval_start - timedelta(hours=24)
-    window_end = interval_start
-
-    # Filter prices within the 24-hour window
-    prices_in_window = []
-    for price_data in all_prices:
-        starts_at = time.get_interval_time(price_data)
-        if starts_at is None:
-            continue
-        # Include intervals that start within the window (not including the current interval's end)
-        if window_start <= starts_at < window_end:
-            prices_in_window.append(float(price_data["total"]))
+    prices_in_window = _prices_in_24h_window(all_prices, interval_start, leading=False, time=time)
 
     # Calculate maximum
     # CRITICAL: Return None instead of 0.0 when no data available
@@ -330,19 +307,7 @@ def calculate_leading_24h_min(
         Minimum price for up to 24 hours following the interval, or None if no data in window
 
     """
-    # Define the 24-hour window: from interval_start up to 24 hours after
-    window_start = interval_start
-    window_end = interval_start + timedelta(hours=24)
-
-    # Filter prices within the 24-hour window
-    prices_in_window = []
-    for price_data in all_prices:
-        starts_at = time.get_interval_time(price_data)
-        if starts_at is None:
-            continue
-        # Include intervals that start within the window
-        if window_start <= starts_at < window_end:
-            prices_in_window.append(float(price_data["total"]))
+    prices_in_window = _prices_in_24h_window(all_prices, interval_start, leading=True, time=time)
 
     # Calculate minimum
     # CRITICAL: Return None instead of 0.0 when no data available
@@ -370,19 +335,7 @@ def calculate_leading_24h_max(
         Maximum price for up to 24 hours following the interval, or None if no data in window
 
     """
-    # Define the 24-hour window: from interval_start up to 24 hours after
-    window_start = interval_start
-    window_end = interval_start + timedelta(hours=24)
-
-    # Filter prices within the 24-hour window
-    prices_in_window = []
-    for price_data in all_prices:
-        starts_at = time.get_interval_time(price_data)
-        if starts_at is None:
-            continue
-        # Include intervals that start within the window
-        if window_start <= starts_at < window_end:
-            prices_in_window.append(float(price_data["total"]))
+    prices_in_window = _prices_in_24h_window(all_prices, interval_start, leading=True, time=time)
 
     # Calculate maximum
     # CRITICAL: Return None instead of 0.0 when no data available

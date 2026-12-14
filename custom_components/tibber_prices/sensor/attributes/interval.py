@@ -98,7 +98,7 @@ def _get_interval_data_for_attributes(
         return interval_data
 
     if key in next_hour:
-        target_time = now + timedelta(hours=1)
+        target_time = (now.astimezone(UTC) + timedelta(hours=1)).astimezone(now.tzinfo)
         interval_data = find_price_data_for_interval(coordinator.data, target_time, time=time)
         if interval_data:
             attributes["timestamp"] = interval_data["startsAt"]

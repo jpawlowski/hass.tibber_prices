@@ -307,8 +307,9 @@ def calculate_trailing_average_for_interval(
     if not all_prices:
         return None
 
-    # Calculate the lookback period: 24 hours before this interval
-    lookback_start = interval_start - timedelta(hours=24)
+    # In UTC: 24 real hours back, and the repeated hour when clocks go back stays apart from the first
+    interval_start_utc = interval_start.astimezone(UTC)
+    lookback_start = interval_start_utc - timedelta(hours=24)
 
     # Collect all prices that fall within the 24-hour lookback window
     matching_prices = []
@@ -318,9 +319,7 @@ def calculate_trailing_average_for_interval(
         if not price_time:
             continue
 
-        # Check if this price falls within our lookback window
-        # Include prices that start >= lookback_start and start < interval_start
-        if lookback_start <= price_time < interval_start:
+        if lookback_start <= price_time.astimezone(UTC) < interval_start_utc:
             total_price = price_data.get("total")
             if total_price is not None:
                 matching_prices.append(float(total_price))

@@ -2,7 +2,6 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -12,9 +11,6 @@ from custom_components.tibber_prices.const import BINARY_SENSOR_ICON_MAPPING, PR
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.entity_utils.helpers import get_rolling_hour_window
 from custom_components.tibber_prices.utils.price import aggregate_level_data, find_price_data_for_interval
-
-# Icon update logic uses timedelta directly (cosmetic, independent of the time service)
-_INTERVAL_MINUTES = 15  # Tibber's 15-minute intervals
 
 
 @dataclass
@@ -286,10 +282,7 @@ def get_price_level_for_icon(
     if not coordinator_data or interval_offset is None:
         return None
 
-    now = time.now()
-
-    # Interval-based lookup
-    target_time = now + timedelta(minutes=_INTERVAL_MINUTES * interval_offset)
+    target_time = time.get_interval_offset_time(interval_offset)
     interval_data = find_price_data_for_interval(coordinator_data, target_time, time=time)
 
     if not interval_data or "level" not in interval_data:

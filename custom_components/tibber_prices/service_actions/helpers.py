@@ -561,7 +561,12 @@ def calculate_end_of_tomorrow(home_tz: ZoneInfo, now: datetime | None = None) ->
 
 def interval_end(start: datetime) -> datetime:
     """Return the end of the interval starting at `start`, stepped in UTC through the repeated hour."""
-    return (dt_util.as_utc(start) + timedelta(minutes=INTERVAL_MINUTES)).astimezone(start.tzinfo)
+    return shift_real_time(start, timedelta(minutes=INTERVAL_MINUTES))
+
+
+def shift_real_time(moment: datetime, delta: timedelta) -> datetime:
+    """Return `moment` moved by `delta` of real time, stepped in UTC, in the timezone of `moment`."""
+    return (dt_util.as_utc(moment) + delta).astimezone(moment.tzinfo)
 
 
 def floor_to_quarter_hour(dt_value: datetime) -> datetime:
@@ -578,7 +583,7 @@ def ceil_to_quarter_hour(dt_value: datetime) -> datetime:
     anything in between advances to the next boundary.
     """
     floored = floor_to_quarter_hour(dt_value)
-    return floored if floored == dt_value else floored + timedelta(minutes=INTERVAL_MINUTES)
+    return floored if floored == dt_value else interval_end(floored)
 
 
 def ceil_to_next_quarter_hour(dt_value: datetime) -> datetime:
@@ -594,7 +599,7 @@ def ceil_to_next_quarter_hour(dt_value: datetime) -> datetime:
     an index keyed on :00/:15/:30/:45, so a raw ``now`` like ``14:47:00.167996``
     matches nothing at all and yields no intervals.
     """
-    return floor_to_quarter_hour(dt_value) + timedelta(minutes=INTERVAL_MINUTES)
+    return interval_end(floor_to_quarter_hour(dt_value))
 
 
 def _resolve_time_with_day_offset(
@@ -651,9 +656,9 @@ def _resolve_scope(
     if scope == "remaining_today":
         return rolling_start, tomorrow_start
     if scope == "next_24h":
-        return rolling_start, ceil_to_quarter_hour(now + timedelta(hours=24))
+        return rolling_start, ceil_to_quarter_hour(shift_real_time(now, timedelta(hours=24)))
     if scope == "next_48h":
-        return rolling_start, ceil_to_quarter_hour(now + timedelta(hours=48))
+        return rolling_start, ceil_to_quarter_hour(shift_real_time(now, timedelta(hours=48)))
 
     raise ServiceValidationError(
         translation_domain=DOMAIN,
@@ -807,7 +812,7 @@ def resolve_search_range(
         raw_start = _resolve_time_with_day_offset(call_data["search_start_time"], day_offset, home_tz, now)
         search_start = floor_to_quarter_hour(raw_start) if include_current else ceil_to_quarter_hour(raw_start)
     elif "search_start_offset_minutes" in call_data:
-        raw_start = now + timedelta(minutes=call_data["search_start_offset_minutes"])
+        raw_start = shift_real_time(now, timedelta(minutes=call_data["search_start_offset_minutes"]))
         search_start = floor_to_quarter_hour(raw_start) if include_current else ceil_to_quarter_hour(raw_start)
     else:
         raw_start = now
@@ -820,13 +825,13 @@ def resolve_search_range(
         day_offset = call_data.get("search_end_day_offset", 0)
         raw_end = _resolve_time_with_day_offset(call_data["search_end_time"], day_offset, home_tz, now)
     elif "search_end_offset_minutes" in call_data:
-        raw_end = now + timedelta(minutes=call_data["search_end_offset_minutes"])
+        raw_end = shift_real_time(now, timedelta(minutes=call_data["search_end_offset_minutes"]))
     else:
         raw_end = calculate_end_of_tomorrow(home_tz, now)
 
     # Validate on the values the caller actually asked for. Snapping can still shrink
     # a range below one interval, and that is "no window fits", not a bad request.
-    if raw_end <= raw_start:
+    if dt_util.as_utc(raw_end) <= dt_util.as_utc(raw_start):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="end_before_start",

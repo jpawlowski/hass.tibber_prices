@@ -1,6 +1,6 @@
 """Volatility attribute builders for Tibber Prices sensors."""
 
-from datetime import timedelta
+from datetime import UTC, timedelta
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
@@ -69,9 +69,9 @@ def get_prices_for_volatility(
         ]
 
     if volatility_type == "next_24h":
-        # Rolling 24h from now
+        # Rolling 24 real hours from now, compared in UTC
         now = time.now()
-        end_time = now + timedelta(hours=24)
+        end_time = now.astimezone(UTC) + timedelta(hours=24)
         prices = []
 
         for price_data in all_intervals:
@@ -79,7 +79,7 @@ def get_prices_for_volatility(
             if starts_at is None:
                 continue
 
-            if time.is_in_future(starts_at) and starts_at < end_time and "total" in price_data:
+            if time.is_in_future(starts_at) and starts_at.astimezone(UTC) < end_time and "total" in price_data:
                 prices.append(float(price_data["total"]))
         return prices
 
