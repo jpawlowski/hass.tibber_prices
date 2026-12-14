@@ -248,6 +248,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Price",
+      previous: "The day before",
       forecast: "Forecast",
       actual: "Production",
       charge: "Battery charge",
@@ -550,6 +551,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Preis",
+      previous: "Vortag",
       forecast: "Prognose",
       actual: "Produktion",
       charge: "Batterie laden",
@@ -847,6 +849,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Pris",
+      previous: "Dagen før",
       forecast: "Prognose",
       actual: "Produksjon",
       charge: "Batteri lading",
@@ -1145,6 +1148,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Prijs",
+      previous: "Dag ervoor",
       forecast: "Voorspelling",
       actual: "Productie",
       charge: "Batterij laden",
@@ -1442,6 +1446,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Pris",
+      previous: "Dagen före",
       forecast: "Prognos",
       actual: "Produktion",
       charge: "Batteri laddning",

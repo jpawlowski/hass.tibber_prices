@@ -66,6 +66,8 @@ const SOLAR_MEASURED = ["actual", "charge", "discharge", "grid_import", "grid_ex
 const SOLAR_KINDS = ["forecast", ...SOLAR_MEASURED];
 // The price as the backdrop of the solar curves: the text color, muted
 const SOLAR_PRICE_COLOR = "color-mix(in srgb, var(--primary-text-color, #212121) 55%, transparent)";
+// The day before's line as the chart card draws it: the secondary text color, faded
+const SOLAR_PREVIOUS_COLOR = "color-mix(in srgb, var(--secondary-text-color, #727272) 50%, transparent)";
 // The production's area in the power mode, at its top (it fades out towards the bottom)
 const SOLAR_FILL_OPACITY = 0.25;
 const SOLAR_CURVES = ["price", ...SOLAR_KINDS];
@@ -110,6 +112,7 @@ const SOLAR_BAR_STYLE = `
   .plot.no-price path.line, .plot.no-price .reference, .plot.no-price .reference-label,
   .plot.no-price .extreme-dot, .plot.no-price .extreme-label, .plot.no-price .cursor-halo,
   .plot.no-price .cursor-band:not(.energy-band), .plot.no-price .cursor-dot:not(.energy-dot) { display: none; }
+  .plot.no-previous :is(.previous, .cursor-previous) { display: none; }
   .plot.has-solar .cursor-line { display: none; }
   .readout.is-energy { min-height: 0; container-type: inline-size; }
   .readout.is-energy .main { display: flex; flex-direction: column; gap: 8px; }
@@ -362,6 +365,9 @@ export class TibberPricesEnergyCard extends TibberPricesChartCard {
     const key = `tibber-prices-energy:${hashText(JSON.stringify(config))}`;
     this._modeKey = `${key}:mode`;
     this._curvesKey = `${key}:curves`;
+    this._previousKey = `${key}:previous`;
+    // The day before's faded line, where a view draws it: on unless the legend switched it off
+    this._previousOff = storedValue(this._previousKey) === "off";
     this._storedMode = storedValue(this._modeKey);
     let stored;
     try {
@@ -443,6 +449,7 @@ export class TibberPricesEnergyCard extends TibberPricesChartCard {
 
   // The legend's swatch of a curve: the price's line is the muted one it is drawn in
   _legendColor(kind) {
+    if (kind === "previous") return SOLAR_PREVIOUS_COLOR;
     return kind === "price" ? SOLAR_PRICE_COLOR : this._solarColor(kind);
   }
 
@@ -688,6 +695,7 @@ export class TibberPricesEnergyCard extends TibberPricesChartCard {
     const plot = this._els.plot;
     plot.classList.toggle("has-solar", available.length > 0);
     plot.classList.toggle("no-price", available.length > 0 && !this._visible.has("price"));
+    plot.classList.toggle("no-previous", this._previousOff);
     const series = this._shownSeries();
     const mode = this._mode;
     if (!available.length || !series.length) return { under: [], over: sun };
@@ -1276,6 +1284,12 @@ export class TibberPricesEnergyCard extends TibberPricesChartCard {
         if (!curve && !section && !mode) return;
         // Not the card's tap action on the head
         ev.stopPropagation();
+        if (curve && curve.dataset.curve === "previous") {
+          this._previousOff = !this._previousOff;
+          storeValue(this._previousKey, this._previousOff ? "off" : "on");
+          this._refreshSolar();
+          return;
+        }
         if (mode) {
           if (mode.dataset.mode === this._mode) return;
           this._storedMode = mode.dataset.mode;
@@ -1325,9 +1339,11 @@ export class TibberPricesEnergyCard extends TibberPricesChartCard {
     }
     const on = this._visible;
     // (The name in a span of its own: narrow tiles show the swatch alone, the name as its tooltip)
+    const pressed = (kind) => (kind === "previous" ? !this._previousOff : on.has(kind));
     const curve = (kind, label = s[kind]) =>
-      `<button type="button" data-curve="${kind}" aria-pressed="${on.has(kind)}" title="${s[kind]}"><i class="${kind}" style="--swatch:${this._legendColor(kind)}"></i><span class="curve-name">${label}</span></button>`;
+      `<button type="button" data-curve="${kind}" aria-pressed="${pressed(kind)}" title="${s[kind]}"><i class="${kind}" style="--swatch:${this._legendColor(kind)}"></i><span class="curve-name">${label}</span></button>`;
     const hero = [curve("price", b.mean !== undefined ? `${s.price} <b>⌀ ${priceText(b.mean)}</b>` : s.price)];
+    if (this._viewOptions().compare === "previous_day") hero.push(curve("previous"));
     if (ahead !== undefined) {
       hero.push(...this._aheadKpis(ahead, g.to));
     } else if (b.paid !== undefined) {
