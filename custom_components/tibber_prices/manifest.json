@@ -1,6 +1,9 @@
 {
   "domain": "tibber_prices",
   "name": "Tibber Prices & Planning",
+  "after_dependencies": [
+    "automation"
+  ],
   "categories": [
     "energy.energy_prices"
   ],

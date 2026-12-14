@@ -190,6 +190,7 @@
           "peak_price": "🔴 Peak Price Period",
           "price_trend": "📈 Price Trend",
           "chart_data_export": "📊 Chart Data Export Sensor",
+          "blueprints": "🧩 Blueprints",
           "reset_to_defaults": "🔄 Reset to Defaults",
           "finish": "⬅️ Back"
         }
@@ -418,6 +419,16 @@
         "title": "📊 Chart Data Export Sensor",
         "description": "The Chart Data Export Sensor provides price data as sensor attributes.\n\n⚠️ **Note:** This sensor is a legacy feature for compatibility with older tools.\n\n**Recommended for new setups:** Use the `tibber_prices.get_chartdata` **service directly** - it's more flexible, efficient, and the modern Home Assistant approach.\n\n**When this sensor makes sense:**\n\n✅ Your dashboard tool can **only** read attributes (no service calls)\n✅ You need static data that updates automatically\n❌ **Not for automations:** Use `tibber_prices.get_chartdata` directly there - more flexible and efficient!\n\n---\n\n{sensor_status_info}",
         "submit": "↩ Ok & Back"
+      },
+      "blueprints": {
+        "title": "🧩 Appliance Blueprints",
+        "description": "Automation blueprints for your dishwasher, washing machine and dryer. Nothing is installed until you select it here.\n\nSelected blueprints are installed and **overwritten with every new version** of the integration. To change one, copy it under another name.\n\nA blueprint you deselect is deleted. If an automation uses it, it stays and is no longer updated. The same applies while any automation is disabled.\n\nThis setting applies to all your homes.",
+        "data": {
+          "blueprints": "Installed blueprints"
+        },
+        "data_description": {
+          "blueprints": "You find them under **Settings > Automations & scenes > Blueprints**."
+        }
       },
       "reset_to_defaults": {
         "title": "🔄 Reset to Defaults",
@@ -6899,6 +6910,14 @@
       "options": {
         "tibber_prices": "Tibber Prices chart card",
         "apexcharts": "ApexCharts"
+      }
+    },
+    "blueprints": {
+      "options": {
+        "appliance_home_connect": "Home Connect",
+        "appliance_home_connect_alt": "Home Connect Alt",
+        "appliance_home_connect_local": "Home Connect Local / Direct",
+        "appliance_smart_plug": "Smart plug"
       }
     }
   }

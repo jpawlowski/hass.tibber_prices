@@ -1,3 +1,4 @@
+# Managed by the tibber_prices integration.
 blueprint:
   name: "Tibber Prices: Appliance (Home Connect)"
   description: >
@@ -34,7 +35,6 @@ blueprint:
   author: jpawlowski
   homeassistant:
     min_version: "2026.12.0"
-  source_url: https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/appliance_home_connect.yaml
   input:
     appliance:
       name: Appliance

@@ -15,6 +15,7 @@ from custom_components.tibber_prices.config_flow_handler.entity_check import (
 from custom_components.tibber_prices.config_flow_handler.schemas import (
     ConfigOverrides,
     get_best_price_schema,
+    get_blueprints_schema,
     get_chart_data_export_schema,
     get_display_settings_schema,
     get_options_init_schema,
@@ -79,6 +80,7 @@ from custom_components.tibber_prices.const import (
     get_display_unit_string,
 )
 from custom_components.tibber_prices.time_travel import entry_log
+from custom_components.tibber_prices.utils.blueprints import async_apply_selection, async_load_selection
 from custom_components.tibber_prices.utils.currency import get_entry_currency
 from custom_components.tibber_prices.utils.translations import async_load_translations, get_translation
 from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
@@ -429,9 +431,21 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
                 "peak_price",
                 "price_trend",
                 "chart_data_export",
+                "blueprints",
                 "reset_to_defaults",
                 "finish",
             ],
+        )
+
+    async def async_step_blueprints(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Select which appliance blueprints the integration installs."""
+        if user_input is not None:
+            await async_apply_selection(self.hass, user_input.get("blueprints", []))
+            return await self.async_step_init()
+
+        return self.async_show_form(
+            step_id="blueprints",
+            data_schema=get_blueprints_schema(await async_load_selection(self.hass)),
         )
 
     async def async_step_reset_to_defaults(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

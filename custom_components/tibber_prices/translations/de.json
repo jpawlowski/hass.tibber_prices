@@ -190,6 +190,7 @@
           "peak_price": "🔴 Spitzenpreis",
           "price_trend": "📈 Preistrend",
           "chart_data_export": "📊 Diagrammdaten-Export",
+          "blueprints": "🧩 Blueprints",
           "reset_to_defaults": "🔄 Auf Werkseinstellungen zurücksetzen",
           "finish": "⬅️ Zurück"
         }
@@ -418,6 +419,16 @@
         "title": "📊 Chart-Daten-Export-Sensor",
         "description": "Der Chart Data Export Sensor stellt Preisdaten als Sensor-Attribute zur Verfügung.\n\n⚠️ **Hinweis:** Dieser Sensor ist ein Legacy-Feature für Kompatibilität mit älteren Tools.\n\n**Für neue Setups empfohlen:** Nutze den `tibber_prices.get_chartdata` **Service direkt** - er ist flexibler, effizienter und der moderne Home Assistant-Ansatz.\n\n**Wann dieser Sensor sinnvoll ist:**\n\n✅ Dein Dashboard-Tool kann **nur** Attribute lesen (keine Service-Aufrufe)\n✅ Du brauchst statische Daten, die automatisch aktualisiert werden\n❌ **Nicht für Automationen:** Nutze dort direkt `tibber_prices.get_chartdata` - flexibler und effizienter!\n\n---\n\n{sensor_status_info}",
         "submit": "↩ Ok & Zurück"
+      },
+      "blueprints": {
+        "title": "🧩 Geräte-Blueprints",
+        "description": "Automations-Blueprints für Spülmaschine, Waschmaschine und Trockner. Installiert wird nur, was du hier auswählst.\n\nAusgewählte Blueprints werden installiert und **mit jeder neuen Version** der Integration **überschrieben**. Zum Ändern kopierst du einen unter anderem Namen.\n\nEin abgewählter Blueprint wird gelöscht. Nutzt ihn eine Automation, bleibt er liegen und wird nicht mehr aktualisiert. Das gilt auch, solange irgendeine Automation deaktiviert ist.\n\nDie Einstellung gilt für alle deine Zuhause.",
+        "data": {
+          "blueprints": "Installierte Blueprints"
+        },
+        "data_description": {
+          "blueprints": "Du findest sie unter **Einstellungen > Automationen & Szenen > Blueprints**."
+        }
       },
       "reset_to_defaults": {
         "title": "🔄 Auf Werkseinstellungen zurücksetzen",
@@ -6899,6 +6910,14 @@
       "options": {
         "tibber_prices": "Chart-Karte von Tibber Prices",
         "apexcharts": "ApexCharts"
+      }
+    },
+    "blueprints": {
+      "options": {
+        "appliance_home_connect": "Home Connect",
+        "appliance_home_connect_alt": "Home Connect Alt",
+        "appliance_home_connect_local": "Home Connect Local / Direct",
+        "appliance_smart_plug": "Smarte Steckdose"
       }
     }
   }

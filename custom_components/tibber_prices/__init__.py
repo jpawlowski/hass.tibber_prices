@@ -49,7 +49,7 @@ from .frontend import async_register_frontend
 from .migrations import async_migrate_entry_version, check_entity_migrations
 from .service_actions import async_setup_services
 from .time_travel import build_log_prefix, entry_log, iter_time_travel_subentries, subentry_storage_id
-from .utils.blueprints import install_blueprints, remove_blueprints
+from .utils.blueprints import async_forget_blueprints, async_install_selected, async_reload_automations
 from .utils.log_adapter import TibberPricesLogAdapter
 from .utils.translations import async_load_translations
 from .utils.user_agent import build_user_agent
@@ -105,12 +105,6 @@ CONFIG_SCHEMA = probatio.Schema(
     },
     extra=probatio.ALLOW_EXTRA,
 )
-
-
-async def _async_reload_automations(hass: HomeAssistant) -> None:
-    """Make automations that use an updated blueprint read it again."""
-    if hass.services.has_service("automation", "reload"):
-        await hass.services.async_call("automation", "reload")
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
@@ -223,9 +217,8 @@ async def async_setup_entry(
     # Migrate config options if needed (e.g., set default currency display mode for existing configs)
     await _migrate_config_options(hass, entry)
 
-    # Here and not in async_setup: removing the last entry deletes them, and a new one must bring them back.
-    if await hass.async_add_executor_job(install_blueprints, hass.config.config_dir):
-        async_at_started(hass, _async_reload_automations)
+    if await async_install_selected(hass):
+        async_at_started(hass, async_reload_automations)
 
     # Check for entity migrations (renames, breaking changes) and create repairs
     check_entity_migrations(hass, entry)
@@ -552,4 +545,4 @@ async def async_remove_entry(
         LOGGER.debug("[tibber_prices] async_remove_entry removed storage for time-travel view %s", storage_id)
 
     if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
-        await hass.async_add_executor_job(remove_blueprints, hass.config.config_dir)
+        await async_forget_blueprints(hass)

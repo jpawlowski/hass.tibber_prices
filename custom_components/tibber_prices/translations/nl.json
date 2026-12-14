@@ -190,6 +190,7 @@
           "peak_price": "🔴 Piekprijs Periode",
           "price_trend": "📈 Prijstrend",
           "chart_data_export": "📊 Grafiekdata Export Sensor",
+          "blueprints": "🧩 Blueprints",
           "reset_to_defaults": "🔄 Standaardwaarden Herstellen",
           "finish": "⬅️ Terug"
         }
@@ -418,6 +419,16 @@
         "title": "📊 Grafiekdata Export Sensor",
         "description": "De Grafiekdata Export Sensor biedt prijsgegevens als sensor attributen.\n\n⚠️ **Let op:** Deze sensor is een legacy functie voor compatibiliteit met oudere tools.\n\n**Aanbevolen voor nieuwe setups:** Gebruik de `tibber_prices.get_chartdata` **service direct** - het is flexibeler, efficïnter, en de moderne Home Assistant aanpak.\n\n**Wanneer deze sensor zinvol is:**\n\n✅ Je dashboardtool kan **alleen** attributen lezen (geen service calls)\n✅ Je hebt statische data nodig die automatisch update\n❌ **Niet voor automatiseringen:** Gebruik `tibber_prices.get_chartdata` daar direct - flexibeler en efficïnter!\n\n---\n\n{sensor_status_info}",
         "submit": "↩ Ok & Terug"
+      },
+      "blueprints": {
+        "title": "🧩 Blueprints voor apparaten",
+        "description": "Automatiseringsblueprints voor vaatwasser, wasmachine en droger. Er wordt niets geïnstalleerd tot je het hier selecteert.\n\nGeselecteerde blueprints worden geïnstalleerd en **bij elke nieuwe versie** van de integratie **overschreven**. Wil je er een aanpassen, kopieer die dan onder een andere naam.\n\nEen blueprint die je uitvinkt, wordt verwijderd. Gebruikt een automatisering hem, dan blijft hij staan en wordt hij niet meer bijgewerkt. Dat geldt ook zolang er een automatisering is uitgeschakeld.\n\nDe instelling geldt voor al je woningen.",
+        "data": {
+          "blueprints": "Geïnstalleerde blueprints"
+        },
+        "data_description": {
+          "blueprints": "Je vindt ze onder **Instellingen > Automatiseringen & scènes > Blueprints**."
+        }
       },
       "reset_to_defaults": {
         "title": "🔄 Standaardwaarden Herstellen",
@@ -6899,6 +6910,14 @@
       "options": {
         "tibber_prices": "Grafiekkaart van Tibber Prices",
         "apexcharts": "ApexCharts"
+      }
+    },
+    "blueprints": {
+      "options": {
+        "appliance_home_connect": "Home Connect",
+        "appliance_home_connect_alt": "Home Connect Alt",
+        "appliance_home_connect_local": "Home Connect Local / Direct",
+        "appliance_smart_plug": "Slimme stekker"
       }
     }
   }
