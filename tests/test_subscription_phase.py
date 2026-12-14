@@ -20,15 +20,15 @@ from custom_components.tibber_prices.const import get_default_currency_for_count
 from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.coordinator.lifecycle import TibberPricesLifecycle
 from custom_components.tibber_prices.coordinator.price_data_manager import TibberPricesPriceDataManager
-from custom_components.tibber_prices.time_travel import TimeShift
-from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
-from custom_components.tibber_prices.utils.subscription import (
+from custom_components.tibber_prices.logic.subscription import (
     PHASE_ACTIVE,
     PHASE_ENDED,
     PHASE_PENDING,
     get_subscription_last_interval_start,
     get_subscription_phase,
 )
+from custom_components.tibber_prices.time_travel import TimeShift
+from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 
 _LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 

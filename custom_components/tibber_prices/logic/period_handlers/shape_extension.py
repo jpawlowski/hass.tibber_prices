@@ -22,15 +22,15 @@ from datetime import timedelta
 import statistics
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.const import (
+from custom_components.tibber_prices.logic.const import (
     PRICE_LEVEL_CHEAP,
     PRICE_LEVEL_EXPENSIVE,
     PRICE_LEVEL_MAPPING,
     PRICE_LEVEL_VERY_CHEAP,
     PRICE_LEVEL_VERY_EXPENSIVE,
 )
-from custom_components.tibber_prices.utils.price import aggregate_period_levels, aggregate_period_ratings
-from homeassistant.util import dt as dt_util
+from custom_components.tibber_prices.logic.price.aggregation import aggregate_period_levels, aggregate_period_ratings
+from custom_components.tibber_prices.logic.time import as_utc
 
 from .period_overlap import check_merge_quality_gate, merge_adjacent_periods
 from .period_statistics import (
@@ -42,7 +42,7 @@ from .period_statistics import (
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+    from custom_components.tibber_prices.logic.time import TimeSource
 
     from .types import TibberPricesThresholdConfig
 
@@ -58,7 +58,7 @@ def extend_periods_for_shape(
     reverse_sort: bool,
     max_extension_intervals: int,
     thresholds: TibberPricesThresholdConfig,
-    time: TibberPricesTimeService,
+    time: TimeSource,
 ) -> list[dict[str, Any]]:
     """
     Extend each period into adjacent cheap/expensive intervals.
@@ -109,9 +109,9 @@ def extend_periods_for_shape(
     for iv in all_prices:
         t = time.get_interval_time(iv)
         if t is not None:
-            interval_index[dt_util.as_utc(t)] = iv
+            interval_index[as_utc(t)] = iv
 
-    ordered = sorted(periods, key=lambda period: dt_util.as_utc(period["start"]))
+    ordered = sorted(periods, key=lambda period: as_utc(period["start"]))
     extended: list[dict[str, Any]] = []
     for idx, period in enumerate(ordered):
         extended.append(
@@ -138,10 +138,10 @@ def extend_periods_for_shape(
     merged: list[dict[str, Any]] = [extended[0]]
     for idx in range(1, len(extended)):
         period = extended[idx]
-        start = dt_util.as_utc(period["start"])
-        previous_end = dt_util.as_utc(extended[idx - 1]["end"])
+        start = as_utc(period["start"])
+        previous_end = as_utc(extended[idx - 1]["end"])
         made_touch = start == previous_end and (
-            start != dt_util.as_utc(ordered[idx]["start"]) or previous_end != dt_util.as_utc(ordered[idx - 1]["end"])
+            start != as_utc(ordered[idx]["start"]) or previous_end != as_utc(ordered[idx - 1]["end"])
         )
         if made_touch and check_merge_quality_gate([merged[-1]], period):
             merged[-1] = merge_adjacent_periods(merged[-1], period, merge_context=merge_context)
@@ -296,12 +296,12 @@ def _extend_period_edges(
     # ``end`` is the exclusive boundary: the last included interval starts at
     # ``end - _INTERVAL_DURATION``.
     tz = period["start"].tzinfo
-    start = dt_util.as_utc(period["start"])
-    end = dt_util.as_utc(period["end"])
+    start = as_utc(period["start"])
+    end = as_utc(period["end"])
     if left_limit is not None:
-        left_limit = dt_util.as_utc(left_limit)
+        left_limit = as_utc(left_limit)
     if right_limit is not None:
-        right_limit = dt_util.as_utc(right_limit)
+        right_limit = as_utc(right_limit)
 
     reverse_sort = primary_level == PRICE_LEVEL_VERY_EXPENSIVE
     backward_step = -_INTERVAL_DURATION

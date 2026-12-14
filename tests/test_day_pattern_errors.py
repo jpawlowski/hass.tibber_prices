@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.tibber_prices.coordinator.period_handlers import day_pattern
+from custom_components.tibber_prices.logic.period_handlers import day_pattern
 
 
 @pytest.mark.parametrize("error", [ZeroDivisionError(), IndexError(), KeyError("total"), TypeError(), ValueError()])

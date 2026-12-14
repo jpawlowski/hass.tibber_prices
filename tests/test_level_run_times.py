@@ -7,7 +7,7 @@ import pytest
 
 from custom_components.tibber_prices.const import CHEAP_PRICE_LEVELS, EXPENSIVE_PRICE_LEVELS
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
-from custom_components.tibber_prices.utils.price import find_level_run_times
+from custom_components.tibber_prices.utils.price_lookup import find_level_run_times
 from homeassistant.util import dt as dt_util
 
 BASE = datetime(2026, 10, 13, 20, 0, tzinfo=dt_util.get_default_time_zone())

@@ -4,8 +4,8 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.coordinator.time_service import shift_real_time
-from custom_components.tibber_prices.utils.price import calculate_volatility_level
+from custom_components.tibber_prices.logic.price.volatility import calculate_volatility_level
+from custom_components.tibber_prices.logic.time import shift_real_time
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService

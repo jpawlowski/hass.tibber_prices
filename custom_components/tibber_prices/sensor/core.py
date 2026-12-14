@@ -25,12 +25,9 @@ from custom_components.tibber_prices.entity_utils.icons import (
     get_dynamic_icon,
     uses_icons_json,
 )
+from custom_components.tibber_prices.logic.price.aggregation import aggregate_level_data, aggregate_rating_data
+from custom_components.tibber_prices.logic.price.volatility import calculate_volatility_level
 from custom_components.tibber_prices.utils.average import calculate_next_n_hours_mean
-from custom_components.tibber_prices.utils.price import (
-    aggregate_level_data,
-    aggregate_rating_data,
-    calculate_volatility_level,
-)
 from custom_components.tibber_prices.utils.translations import get_custom_translation
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass
 from homeassistant.const import EntityCategory

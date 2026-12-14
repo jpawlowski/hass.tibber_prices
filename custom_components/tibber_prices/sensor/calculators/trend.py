@@ -4,7 +4,7 @@ Trend calculator for price trend analysis sensors.
 This module handles all trend-related calculations:
 - Price outlook (1h-12h): Current price vs average of the next N hours
 - Price trajectory (2h-12h): First-half vs second-half average in the window (shows turning points)
-- Current trend: robust trend line through 1.5h back and 1.5h ahead (see utils/trend.py)
+- Current trend: robust trend line through 1.5h back and 1.5h ahead (see logic/trend.py)
 - Next trend change and trend duration: read from the same confirmed trend timeline
   (configurable N-interval confirmation, default 3), so state, start and next change agree
 
@@ -31,10 +31,12 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.entity_utils.colors import get_icon_color
+from custom_components.tibber_prices.logic.price.price_trend import calculate_price_trend
+from custom_components.tibber_prices.logic.stats import calculate_mean
+from custom_components.tibber_prices.logic.trend import TibberPricesTrendThresholds, build_trend_timeline
 from custom_components.tibber_prices.sensor.helpers import aggregate_average_data
-from custom_components.tibber_prices.utils.average import calculate_mean, calculate_next_n_hours_mean
-from custom_components.tibber_prices.utils.price import calculate_price_trend, find_price_data_for_interval
-from custom_components.tibber_prices.utils.trend import TibberPricesTrendThresholds, build_trend_timeline
+from custom_components.tibber_prices.utils.average import calculate_next_n_hours_mean
+from custom_components.tibber_prices.utils.price_lookup import find_price_data_for_interval
 
 from .base import TibberPricesBaseCalculator
 
@@ -538,7 +540,7 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
         """
         Centralized trend calculation for the current trend and next trend change sensors.
 
-        All three values come from one timeline (utils/trend.py), so they always agree.
+        All three values come from one timeline (logic/trend.py), so they always agree.
         The heavy part is cached there per price data; this cache only spares the
         per-minute bookkeeping for TREND_CACHE_SECONDS.
 

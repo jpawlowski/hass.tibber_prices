@@ -21,10 +21,10 @@ from custom_components.tibber_prices.binary_sensor.definitions import ENTITY_DES
 from custom_components.tibber_prices.const import CONF_AVERAGE_SENSOR_DISPLAY, get_default_options
 from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.logic.price.rating import enrich_price_info_with_differences
 from custom_components.tibber_prices.sensor.core import TibberPricesSensor
 from custom_components.tibber_prices.sensor.definitions import ENTITY_DESCRIPTIONS as SENSOR_DESCRIPTIONS
 from custom_components.tibber_prices.utils import attribute_specs
-from custom_components.tibber_prices.utils.price import enrich_price_info_with_differences
 from homeassistant.components.recorder.db_schema import StateAttributes
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant

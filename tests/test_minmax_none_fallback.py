@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
-from custom_components.tibber_prices.utils.average import (
+from custom_components.tibber_prices.logic.stats import (
     calculate_leading_24h_max,
     calculate_leading_24h_min,
     calculate_trailing_24h_max,

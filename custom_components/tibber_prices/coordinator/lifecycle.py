@@ -9,7 +9,7 @@ so there is exactly one computation of it.
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from custom_components.tibber_prices.utils.subscription import PHASE_ENDED, PHASE_PENDING
+from custom_components.tibber_prices.logic.subscription import PHASE_ENDED, PHASE_PENDING
 
 from .constants import TOMORROW_DATA_CHECK_HOUR, UPDATE_INTERVAL
 

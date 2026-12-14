@@ -19,7 +19,7 @@ from itertools import combinations
 import statistics
 from typing import TYPE_CHECKING, NamedTuple
 
-from custom_components.tibber_prices.const import (
+from custom_components.tibber_prices.logic.const import (
     DEFAULT_PRICE_TREND_CHANGE_CONFIRMATION,
     DEFAULT_PRICE_TREND_MIN_PRICE_CHANGE,
     DEFAULT_PRICE_TREND_MIN_PRICE_CHANGE_STRONGLY,
@@ -35,7 +35,8 @@ from custom_components.tibber_prices.const import (
     PRICE_TREND_STRONGLY_FALLING,
     PRICE_TREND_STRONGLY_RISING,
 )
-from custom_components.tibber_prices.utils.price import calculate_volatility_factor, classify_price_trend
+from custom_components.tibber_prices.logic.price.price_trend import classify_price_trend
+from custom_components.tibber_prices.logic.price.volatility import calculate_volatility_factor
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

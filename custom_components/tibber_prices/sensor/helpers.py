@@ -13,7 +13,7 @@ see entity_utils/helpers.py:
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.const import get_display_precision, get_display_unit_factor
-from custom_components.tibber_prices.utils.average import calculate_mean, calculate_median
+from custom_components.tibber_prices.logic.stats import calculate_mean, calculate_median
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry

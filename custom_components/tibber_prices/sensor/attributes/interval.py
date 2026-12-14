@@ -18,6 +18,11 @@ from custom_components.tibber_prices.const import (
 )
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.entity_utils import add_icon_color_attribute, get_rolling_hour_window
+from custom_components.tibber_prices.logic.price.aggregation import aggregate_level_data
+from custom_components.tibber_prices.logic.price.volatility import (
+    calculate_volatility_with_cv,
+    get_volatility_thresholds,
+)
 from custom_components.tibber_prices.sensor.definitions import ROLLING_HOUR_SENSOR_WINDOWS
 from custom_components.tibber_prices.sensor.helpers import aggregate_average_data
 from custom_components.tibber_prices.utils.average import clock_hour_bounds, clock_hour_key
@@ -29,13 +34,7 @@ from custom_components.tibber_prices.utils.day_outlook import (
     build_hour_outlook,
     known_starts,
 )
-from custom_components.tibber_prices.utils.price import (
-    aggregate_level_data,
-    calculate_volatility_with_cv,
-    find_level_run_times,
-    find_price_data_for_interval,
-    get_volatility_thresholds,
-)
+from custom_components.tibber_prices.utils.price_lookup import find_level_run_times, find_price_data_for_interval
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator

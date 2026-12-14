@@ -13,7 +13,7 @@ from custom_components.tibber_prices.coordinator.time_service import TibberPrice
 from custom_components.tibber_prices.sensor.attributes.interval import _add_outlook_attributes
 from custom_components.tibber_prices.time_travel import MODE_DAYS, TimeShift
 from custom_components.tibber_prices.utils.average import calculate_next_n_hours_mean
-from custom_components.tibber_prices.utils.price import find_price_data_for_interval
+from custom_components.tibber_prices.utils.price_lookup import find_price_data_for_interval
 from homeassistant.util import dt as dt_util
 
 BERLIN = ZoneInfo("Europe/Berlin")

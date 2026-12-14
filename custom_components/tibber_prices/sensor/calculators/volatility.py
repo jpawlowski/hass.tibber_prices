@@ -6,14 +6,13 @@ from typing import TYPE_CHECKING
 from custom_components.tibber_prices.const import get_display_precision, get_display_unit_factor
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
 from custom_components.tibber_prices.entity_utils import add_icon_color_attribute, get_rolling_hour_window
-from custom_components.tibber_prices.sensor.attributes import add_volatility_type_attributes, get_prices_for_volatility
-from custom_components.tibber_prices.utils.average import calculate_mean
-from custom_components.tibber_prices.utils.price import (
-    calculate_iqr_stats,
-    calculate_percentile_rank,
+from custom_components.tibber_prices.logic.price.distribution import calculate_iqr_stats, calculate_percentile_rank
+from custom_components.tibber_prices.logic.price.volatility import (
     calculate_volatility_with_cv,
     get_volatility_thresholds,
 )
+from custom_components.tibber_prices.logic.stats import calculate_mean
+from custom_components.tibber_prices.sensor.attributes import add_volatility_type_attributes, get_prices_for_volatility
 
 from .base import TibberPricesBaseCalculator
 

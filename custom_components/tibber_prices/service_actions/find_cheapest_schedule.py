@@ -15,15 +15,15 @@ from zoneinfo import ZoneInfo
 import probatio
 
 from custom_components.tibber_prices.const import DOMAIN, get_display_unit_factor, get_display_unit_string
+from custom_components.tibber_prices.logic.price_window import (
+    calculate_window_statistics,
+    find_cheapest_contiguous_window,
+)
 from custom_components.tibber_prices.utils.currency import get_entry_currency
 from custom_components.tibber_prices.utils.entity_resolver import (
     or_entity_ref,
     resolve_entity_references,
     resolve_task_entity_references,
-)
-from custom_components.tibber_prices.utils.price_window import (
-    calculate_window_statistics,
-    find_cheapest_contiguous_window,
 )
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv

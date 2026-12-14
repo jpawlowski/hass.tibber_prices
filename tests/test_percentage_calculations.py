@@ -4,8 +4,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from custom_components.tibber_prices.coordinator.period_handlers.period_statistics import calculate_period_price_diff
-from custom_components.tibber_prices.utils.price import calculate_price_trend
+from custom_components.tibber_prices.logic.period_handlers.period_statistics import calculate_period_price_diff
+from custom_components.tibber_prices.logic.price.price_trend import calculate_price_trend
 
 
 @pytest.fixture

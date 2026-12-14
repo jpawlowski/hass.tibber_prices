@@ -35,6 +35,10 @@ the sensor platform is built: [`ARCHITECTURE.md`](../../docs/development/ARCHITE
   `state_class=TOTAL`; every other monetary sensor gets none, rolling present-time ones included.** The hourly
   statistics table is never purged, and the other values are derivable or forecasts.
   Source: docs/development/decisions/20261123-long-term-statistics-three-sensors.md
+- **Deviation: entities may call the pure functions of `logic/` directly (rolling windows, volatility, trend).** The
+  template wants entities to read only `coordinator.data`; here the per-entity variants would multiply what the
+  coordinator stores. What needs Home Assistant or `coordinator_data` stays in `utils/`.
+  Source: docs/development/decisions/20261214-pure-computation-in-logic.md
 - **Deviation: every sensor and binary sensor keeps its `timestamp` attribute, first in the dict.** Removing or
   renaming it breaks users' automations; a new time attribute follows `blueprint.entities` and is named for what it
   means.

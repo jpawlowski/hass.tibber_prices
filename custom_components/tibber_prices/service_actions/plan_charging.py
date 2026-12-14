@@ -9,18 +9,7 @@ from zoneinfo import ZoneInfo
 import probatio
 
 from custom_components.tibber_prices.const import DOMAIN, get_display_unit_factor, get_display_unit_string
-from custom_components.tibber_prices.utils.currency import get_entry_currency
-from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
-from custom_components.tibber_prices.utils.price_window import (
-    calculate_window_statistics,
-    find_cheapest_n_intervals,
-    group_intervals_into_segments,
-)
-from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv
-from homeassistant.util import dt as dt_util
-
-from .charging import (
+from custom_components.tibber_prices.logic.charging import (
     apply_segment_constraints,
     build_deadline_schedule,
     build_power_schedule,
@@ -34,6 +23,17 @@ from .charging import (
     resolve_deadline,
     soc_percent_to_kwh,
 )
+from custom_components.tibber_prices.logic.price_window import (
+    calculate_window_statistics,
+    find_cheapest_n_intervals,
+    group_intervals_into_segments,
+)
+from custom_components.tibber_prices.utils.currency import get_entry_currency
+from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.util import dt as dt_util
+
 from .helpers import (
     INTERVAL_MINUTES,
     PRICE_LEVEL_ORDER,
@@ -46,6 +46,7 @@ from .helpers import (
     check_min_distance_from_avg,
     filter_intervals_by_price_level,
     interval_end,
+    localize_to_home_tz,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
@@ -742,12 +743,13 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
     max_interval_energy = energy_for_power(effective_max_power_w, INTERVAL_MINUTES)
     requested_intervals = max(1, int((requested_energy_needed_grid_kwh / max_interval_energy) + 0.999999))
 
+    must_reach_by = data.get("must_reach_by")
     try:
         deadline, deadline_source = resolve_deadline(
             coordinator_data=coordinator_data,
             now=now,
             home_tz=home_tz,
-            must_reach_by=data.get("must_reach_by"),
+            must_reach_by=localize_to_home_tz(must_reach_by, home_tz) if must_reach_by is not None else None,
             must_reach_by_event=data.get("must_reach_by_event"),
         )
     except ValueError as error:

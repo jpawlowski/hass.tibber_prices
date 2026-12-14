@@ -21,11 +21,10 @@ Intra-day segments are surfaced as a list of consecutive region dicts, allowing
 automations to query "is the current hour in a rising segment?".
 
 All functions are pure (no side effects) and operate on already-enriched
-interval dicts produced by utils/price.py.
+interval dicts produced by logic/price/rating.py.
 """
 
 from datetime import timedelta
-import logging
 import math
 from typing import TYPE_CHECKING, Any
 
@@ -34,10 +33,12 @@ from .period_building import split_intervals_by_day
 if TYPE_CHECKING:
     from datetime import date, datetime
 
-    from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+    from custom_components.tibber_prices.logic.time import TimeSource
 
-_LOGGER = logging.getLogger(__name__)
-_LOGGER_DETAILS = logging.getLogger(__name__ + ".details")
+from .loggers import get_logger
+
+_LOGGER = get_logger(__name__)
+_LOGGER_DETAILS = get_logger(__name__, details=True)
 
 # ─── constants ────────────────────────────────────────────────────────────────
 
@@ -83,7 +84,7 @@ SEGMENT_TYPE_FLAT = "flat"
 def detect_day_patterns(
     all_prices: list[dict[str, Any]],
     *,
-    time: TibberPricesTimeService,
+    time: TimeSource,
 ) -> dict[str, dict[str, Any] | None]:
     """
     Detect price patterns for yesterday, today, and tomorrow.
@@ -95,7 +96,7 @@ def detect_day_patterns(
     Args:
         all_prices: Flat list of enriched price interval dicts (the same list
                     that ``coordinator.data["priceInfo"]`` holds).
-        time:       TibberPricesTimeService (needed for timezone-aware date boundaries).
+        time:       TimeSource (needed for timezone-aware date boundaries).
 
     Returns:
         ``{"yesterday": <dict|None>, "today": <dict|None>, "tomorrow": <dict|None>}``
@@ -143,7 +144,7 @@ def detect_day_patterns(
 def _detect_single_day_pattern(
     intervals: list[dict[str, Any]],
     *,
-    time: TibberPricesTimeService,
+    time: TimeSource,
 ) -> dict[str, Any]:
     """
     Analyse a single day's intervals and return a DayPatternDict.

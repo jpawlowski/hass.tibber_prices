@@ -4,7 +4,7 @@ from datetime import date, time as dt_time
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.entity_utils.helpers import find_current_segment_in_data
-from custom_components.tibber_prices.utils.price import find_price_data_for_interval
+from custom_components.tibber_prices.utils.price_lookup import find_price_data_for_interval
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.core import TibberPricesDataUpdateCoordinator

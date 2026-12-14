@@ -3,9 +3,8 @@
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from custom_components.tibber_prices.service_actions.helpers import localize_to_home_tz
-from custom_components.tibber_prices.utils.price_window import group_intervals_into_segments
-from homeassistant.util import dt as dt_util
+from custom_components.tibber_prices.logic.price_window import group_intervals_into_segments
+from custom_components.tibber_prices.logic.time import as_utc
 
 from .power_scheduler import build_power_schedule
 
@@ -28,12 +27,12 @@ def resolve_deadline(
     must_reach_by: datetime | None = None,
     must_reach_by_event: str | None = None,
 ) -> tuple[datetime | None, str | None]:
-    """Resolve an absolute deadline from an explicit datetime or a known event."""
+    """Resolve an absolute deadline from an explicit, timezone-aware datetime or a known event."""
     if must_reach_by is not None and must_reach_by_event is not None:
         raise ValueError("deadline_conflict")
 
     if must_reach_by is not None:
-        return localize_to_home_tz(must_reach_by, home_tz), "explicit"
+        return must_reach_by.astimezone(home_tz), "explicit"
 
     if must_reach_by_event is None:
         return None, None
@@ -132,4 +131,4 @@ def build_deadline_schedule(
 def _interval_start(interval: dict[str, Any]) -> datetime:
     """Return the interval's start in UTC, so order and quarter-hour steps hold in the repeated hour."""
     starts_at = interval["startsAt"]
-    return dt_util.as_utc(datetime.fromisoformat(starts_at) if isinstance(starts_at, str) else starts_at)
+    return as_utc(datetime.fromisoformat(starts_at) if isinstance(starts_at, str) else starts_at)

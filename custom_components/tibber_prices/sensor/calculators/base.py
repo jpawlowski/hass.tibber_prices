@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.utils.price import find_price_data_for_interval
+from custom_components.tibber_prices.utils.price_lookup import find_price_data_for_interval
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator

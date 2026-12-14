@@ -7,13 +7,13 @@ from zoneinfo import ZoneInfo
 import pytest
 from pytest_homeassistant.common import load_json_array_fixture
 
-from custom_components.tibber_prices.coordinator.period_handlers import TibberPricesPeriodConfig, relaxation
-from custom_components.tibber_prices.coordinator.period_handlers.period_overlap import (
+from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.logic.period_handlers import TibberPricesPeriodConfig, relaxation
+from custom_components.tibber_prices.logic.period_handlers.period_overlap import (
     merge_adjacent_periods,
     resolve_period_overlaps,
 )
-from custom_components.tibber_prices.coordinator.period_handlers.relaxation import calculate_periods_with_relaxation
-from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.logic.period_handlers.relaxation import calculate_periods_with_relaxation
 
 TZ = ZoneInfo("Europe/Berlin")
 DAY = datetime(2026, 11, 7, tzinfo=TZ)

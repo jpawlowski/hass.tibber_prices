@@ -24,13 +24,9 @@ from custom_components.tibber_prices.const import (
     DEFAULT_PRICE_RATING_THRESHOLD_LOW,
 )
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
-from custom_components.tibber_prices.utils.average import (
-    calculate_mean,
-    calculate_median,
-    clock_hour_key,
-    clock_hour_start,
-)
-from custom_components.tibber_prices.utils.price import aggregate_level_data, aggregate_rating_data
+from custom_components.tibber_prices.logic.price.aggregation import aggregate_level_data, aggregate_rating_data
+from custom_components.tibber_prices.logic.stats import calculate_mean, calculate_median
+from custom_components.tibber_prices.utils.average import clock_hour_key, clock_hour_start
 from custom_components.tibber_prices.utils.translations import get_translation
 
 

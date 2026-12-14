@@ -30,8 +30,8 @@ from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientTransientError,
 )
 from custom_components.tibber_prices.const import DOMAIN
-from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
-from custom_components.tibber_prices.coordinator.time_service import shift_real_time
+from custom_components.tibber_prices.logic.period_handlers.outlier_filtering import filter_price_outliers
+from custom_components.tibber_prices.logic.time import shift_real_time
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, service
@@ -928,7 +928,7 @@ def check_min_distance_from_avg(
     1.05 makes a negative average MORE negative, i.e. cheaper, which is the
     wrong direction for a "most expensive" threshold). This mirrors the
     abs()-based normalization already used for the period system's
-    min_distance_from_avg handling (see coordinator/period_handlers/level_filtering.py).
+    min_distance_from_avg handling (see logic/period_handlers/level_filtering.py).
 
     Args:
         window_mean_base: Window mean price in BASE currency (not display unit).

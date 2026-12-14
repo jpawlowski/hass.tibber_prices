@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from custom_components.tibber_prices.utils.price import _apply_rating_gap_tolerance, calculate_rating_level
+from custom_components.tibber_prices.logic.price.gaps import _apply_rating_gap_tolerance
+from custom_components.tibber_prices.logic.price.rating import calculate_rating_level
 
 if TYPE_CHECKING:
     from _pytest.logging import LogCaptureFixture

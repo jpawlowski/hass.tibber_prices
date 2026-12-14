@@ -14,17 +14,19 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
-from custom_components.tibber_prices.utils.price import (
+from custom_components.tibber_prices.logic.price.aggregation import (
     aggregate_period_levels,
     aggregate_period_ratings,
     aggregate_price_levels,
     aggregate_price_rating,
+)
+from custom_components.tibber_prices.logic.price.distribution import calculate_trailing_average_for_interval
+from custom_components.tibber_prices.logic.price.rating import (
     calculate_difference_percentage,
     calculate_rating_level,
-    calculate_trailing_average_for_interval,
-    calculate_volatility_level,
     enrich_price_info_with_differences,
 )
+from custom_components.tibber_prices.logic.price.volatility import calculate_volatility_level
 
 # =============================================================================
 # Volatility Calculation (Coefficient of Variation) - Parametrized

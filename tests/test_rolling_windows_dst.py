@@ -9,6 +9,16 @@ import pytest
 
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from custom_components.tibber_prices.entity_utils.icons import get_price_level_for_icon
+from custom_components.tibber_prices.logic.price.distribution import calculate_trailing_average_for_interval
+from custom_components.tibber_prices.logic.price.rating import enrich_price_info_with_differences
+from custom_components.tibber_prices.logic.stats import (
+    calculate_leading_24h_max,
+    calculate_leading_24h_mean,
+    calculate_leading_24h_min,
+    calculate_trailing_24h_max,
+    calculate_trailing_24h_mean,
+    calculate_trailing_24h_min,
+)
 from custom_components.tibber_prices.sensor.attributes.future import add_next_avg_attributes
 from custom_components.tibber_prices.sensor.attributes.interval import _get_interval_data_for_attributes
 from custom_components.tibber_prices.sensor.attributes.volatility import get_prices_for_volatility
@@ -17,18 +27,6 @@ from custom_components.tibber_prices.service_actions.helpers import (
     ceil_to_next_quarter_hour,
     ceil_to_quarter_hour,
     resolve_search_range,
-)
-from custom_components.tibber_prices.utils.average import (
-    calculate_leading_24h_max,
-    calculate_leading_24h_mean,
-    calculate_leading_24h_min,
-    calculate_trailing_24h_max,
-    calculate_trailing_24h_mean,
-    calculate_trailing_24h_min,
-)
-from custom_components.tibber_prices.utils.price import (
-    calculate_trailing_average_for_interval,
-    enrich_price_info_with_differences,
 )
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
