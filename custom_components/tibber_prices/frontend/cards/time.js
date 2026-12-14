@@ -68,6 +68,12 @@ export function clockChange(start, end, zone, isHour) {
   return delta < 0 ? "back" : delta > 0 ? "forward" : "";
 }
 
+// The same clock time a day earlier (the clocks may have changed in between)
+export function sameClockDayBefore(time, zone) {
+  const earlier = time - 24 * HOUR_MS;
+  return earlier + zoneOffset(time, zone) - zoneOffset(earlier, zone);
+}
+
 // Midnight starting a calendar date (YYYY-MM-DD) in the home's time zone, and the next one
 export function dayBounds(date, zone) {
   const [year, month, day] = date.split("-").map(Number);

@@ -29,6 +29,7 @@ import {
   levelColor,
   periodsTouching,
   rankAmong,
+  rankText,
   shownChange,
   storeValue,
   storedValue,
@@ -72,7 +73,7 @@ import {
   quarterSlots,
   scalePrices,
 } from "./data.js";
-import { dayBounds, homeCalendar, zoneOffset } from "./time.js";
+import { dayBounds, homeCalendar, sameClockDayBefore, zoneOffset } from "./time.js";
 import { ACTION_BUTTON_STYLE, BASE_STYLE, LIVE_DOT_STYLE, NO_CONTAINER_QUERIES } from "./styles.js";
 import { TibberPricesCardBase, loadEditors, validateWindowCards } from "./base.js";
 
@@ -686,7 +687,6 @@ const CHART_STYLE = `
   .steady > * { grid-area: 1 / 1; }
   .steady > .room { visibility: hidden; }
   .steady.start { justify-items: start; }
-  .steady.center { justify-items: center; }
   .when-line .steady, .dial-day .steady { font-variant-numeric: tabular-nums; }
   /* Price and unit in the top line: laid out as they were on the line itself */
   .value-line .steady { align-self: stretch; }
@@ -970,11 +970,13 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._viewKey = `${key}:view`;
     this._styleKey = `${key}:style`;
     this._view = storedValue(this._viewKey);
+    // (Leaves the old group first, letting go of the cards that followed this one's cursor)
+    this._joinCursorGroup();
     this._cursor = undefined;
+    this._hover = undefined;
     // A new config sets the price shown again (the tick box's pick is kept with the card only)
     this._pickedSource = undefined;
     this._viewCache = new Map();
-    this._joinCursorGroup();
     this._configApplied();
   }
 
@@ -991,10 +993,23 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
   _leaveCursorGroup() {
     const group = this._cursorGroup && CURSOR_GROUPS.get(this._cursorGroup);
     if (group) {
+      // The others don't stay where this card's cursor held them
+      if (!this._following && (this._cursor !== undefined || this._hover !== undefined)) {
+        for (const card of group) if (card !== this) card._followCursor(undefined, undefined);
+      }
       group.delete(this);
       if (!group.size) CURSOR_GROUPS.delete(this._cursorGroup);
     }
     this._cursorGroup = undefined;
+  }
+
+  // The cursor where the user just put it (or let it go): drawn, and the same in the group's cards
+  _moveCursor(cursor, hover) {
+    this._following = false;
+    this._cursor = cursor;
+    this._hover = hover;
+    this._drawCursor();
+    this._shareCursor();
   }
 
   // The cursor as the user just moved it, to the other cards of the group
@@ -1004,16 +1019,23 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     for (const card of group) if (card !== this) card._followCursor(this._cursor, this._hover);
   }
 
-  // Another card's cursor: at the same time where this view shows it, else back to now. It goes
-  // back with the card it came from, not by a timer of its own
+  // Another card's cursor, where this view shows its time (else now), drawn at the next frame; it
+  // goes back with the card it came from, not by a timer of its own
   _followCursor(cursor, hover) {
-    const g = this._geo;
-    const inView = (time) => (g && time !== undefined && g.from <= time && time < g.to ? time : undefined);
     clearTimeout(this._returnTimer);
-    if (this._cursor === inView(cursor) && this._hover === inView(hover)) return;
-    this._cursor = inView(cursor);
-    this._hover = inView(hover);
-    this._drawCursor();
+    this._followed = { cursor, hover };
+    if (this._followFrame) return;
+    this._followFrame = requestAnimationFrame(() => {
+      this._followFrame = 0;
+      const g = this._geo;
+      const inView = (time) => (g && time !== undefined && g.from <= time && time < g.to ? time : undefined);
+      const { cursor: at, hover: over } = this._followed;
+      if (this._cursor === inView(at) && this._hover === inView(over)) return;
+      this._cursor = inView(at);
+      this._hover = inView(over);
+      this._following = this._cursor !== undefined || this._hover !== undefined;
+      this._drawCursor();
+    });
   }
 
   connectedCallback() {
@@ -1028,6 +1050,8 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._leaveCursorGroup();
     clearInterval(this._ticker);
     clearTimeout(this._returnTimer);
+    cancelAnimationFrame(this._followFrame);
+    this._followFrame = 0;
     if (this._resizeObserver) this._resizeObserver.disconnect();
     this._observed = false;
   }
@@ -1280,6 +1304,8 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         this._view = button.dataset.view;
         storeValue(this._viewKey, this._view);
         this._cursor = undefined;
+        this._hover = undefined;
+        this._shareCursor();
         this._render();
       } else if (button.dataset.styleMenu !== undefined) {
         this._openStyleMenu(button);
@@ -1541,33 +1567,38 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     return quarterSlots(d, start, localFloor(to - 1, HOUR_MS, d.zone) + HOUR_MS, HOUR_MS, d.averageKind);
   }
 
-  // The same clock time a day earlier (the clocks may have changed in between)
-  _dayBefore(time) {
-    const zone = this._data.zone;
-    const earlier = time - 24 * HOUR_MS;
-    return earlier + zoneOffset(time, zone) - zoneOffset(earlier, zone);
-  }
-
-  // The day before's price at each slot's clock time (null where it's not known), where the view
-  // compares with it; else undefined
+  // The day before's price at each slot's clock time (null: not known) where the view compares;
+  // without a clock change in between simply 24 hours earlier, not asking the zone per slot
   _previousOf(slots) {
-    if (this._viewOptions().compare !== "previous_day") return undefined;
+    if (this._viewOptions().compare !== "previous_day" || !slots.length) return undefined;
     const d = this._data;
+    const first = slots[0].start;
+    const last = slots[slots.length - 1].end;
+    const steady = zoneOffset(first - 24 * HOUR_MS, d.zone) === zoneOffset(last, d.zone);
+    const before = (time) => (steady ? time - 24 * HOUR_MS : sameClockDayBefore(time, d.zone));
     return slots.map((slot) => {
-      const from = this._dayBefore(slot.start);
-      const to = this._dayBefore(slot.end);
+      const from = before(slot.start);
+      const to = before(slot.end);
       return to > from ? quarterSlots(d, from, to, to - from, d.averageKind)[0].price : null;
     });
   }
 
-  // Where a slot's price ranks in its day, among the quarter hours or the hours as shown
-  _rankInDay(slot) {
+  // Where a slot's price ranks in its day, among the quarter hours or the hours as shown (each
+  // day's prices gathered once per draw, not on every move of the cursor)
+  _rankInDay(slot, date) {
     const d = this._data;
-    const bounds = dayBounds(d.dateOf(slot.start), d.zone);
-    const prices = this._geo.averaged
-      ? quarterSlots(d, ...bounds, HOUR_MS, d.averageKind).map((hour) => hour.price)
-      : dayQuarterPrices(d, bounds);
-    return rankAmong(prices, slot.price);
+    const g = this._geo;
+    if (!g.dayPrices) g.dayPrices = new Map();
+    if (!g.dayPrices.has(date)) {
+      const bounds = dayBounds(date, d.zone);
+      g.dayPrices.set(
+        date,
+        g.averaged
+          ? quarterSlots(d, ...bounds, HOUR_MS, d.averageKind).map((hour) => hour.price)
+          : dayQuarterPrices(d, bounds)
+      );
+    }
+    return rankAmong(g.dayPrices.get(date), slot.price);
   }
 
   _dayWord(date, time) {
@@ -1662,14 +1693,15 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     // switching between them leaves the axis where it is. A view without prices (only added
     // curves) takes the scale of all prices known
     const scaleFrom = Math.min(this._span(view, "quarter_hour", now)[0], this._span(view, "hour", now)[0]);
-    let scaleValues = this._slots(scaleFrom, to, "quarter_hour")
-      .filter((slot) => slot.price !== null)
-      .map((slot) => slot.price);
+    const scaleSlots = this._slots(scaleFrom, to, "quarter_hour");
+    let scaleValues = scaleSlots.filter((slot) => slot.price !== null).map((slot) => slot.price);
     if (!scaleValues.length) scaleValues = d.prices.filter((price) => typeof price === "number");
-    // The day before fits the scale too, where it's shown
+    // The ring measures against the view's own prices; the day before only widens the axis
+    const ownMin = Math.min(...scaleValues);
+    const ownMax = Math.max(...scaleValues);
     const previous = this._previousOf(slots);
     if (previous) {
-      for (const price of this._previousOf(this._slots(scaleFrom, to, "quarter_hour"))) {
+      for (const price of this._previousOf(scaleSlots)) {
         if (price !== null) scaleValues.push(price);
       }
     }
@@ -2142,8 +2174,8 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       format,
       colorAt,
       fillColorAt,
-      valueMin: min,
-      valueMax: max,
+      valueMin: ownMin,
+      valueMax: ownMax,
       // An hour's price is its quarter hours' average: marked so wherever it's shown
       averaged: resolution === "hour",
       labels,
@@ -2167,7 +2199,11 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     plot.setAttribute("aria-valuemin", "0");
     plot.setAttribute("aria-valuemax", String(slots.length - 1));
     // A cursor outside the view (another day) is let go
-    if (this._cursor !== undefined && !(from <= this._cursor && this._cursor < to)) this._cursor = undefined;
+    // (Only the card the cursor came from lets the others go)
+    if (this._cursor !== undefined && !(from <= this._cursor && this._cursor < to)) {
+      this._cursor = undefined;
+      if (!this._following) this._shareCursor();
+    }
     this._drawCursor();
   }
 
@@ -2475,22 +2511,22 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     // the level's chip (on its own without it); the sentence as its tooltip. Not beside the ring,
     // which shows where the price lies already
     const dial = this._config.header === "dial";
-    const rank = shows(view.header_rank) ? this._rankInDay(slot) : undefined;
-    const rankText =
-      rank && fill(t.detail.pick.rank[rank.word], { percent: formatPercent(this._hass.language, rank.share, "never") });
+    const rank = shows(view.header_rank) ? this._rankInDay(slot, date) : undefined;
+    const rankSentence = rank && rankText(t.detail.pick.rank, this._hass.language, rank);
+    // The mark amid the prices as high as this one (several quarter hours often share a price)
     const meter =
       rank && !dial
-        ? `<span class="rank-meter"><i style="left:${((rank.word === "dearer" ? rank.share : 1 - rank.share) * 100).toFixed(1)}%"></i></span>`
+        ? `<span class="rank-meter"><i style="left:${(((rank.cheaper + 1 - rank.dearer) / 2) * 100).toFixed(1)}%"></i></span>`
         : "";
     const levelChip =
       level && levelShown
         ? this._chip(`<span class="chip-text">${level}</span>${meter}`, {
             color: levelColor(slot.level),
             dot: true,
-            title: [level, rankText].filter(Boolean).join(" · "),
+            title: [level, rankSentence].filter(Boolean).join(" · "),
             cls: "level",
           })
-        : meter && this._chip(meter, { title: rankText, cls: "rank" });
+        : meter && this._chip(meter, { title: rankSentence, cls: "rank" });
     const periodChip =
       period &&
       this._chip(`<span class="chip-text">${period.partial ? timeRange(d.clockLong, period.start, period.end) : t[period.k]}</span>`, {
@@ -2502,16 +2538,20 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     // A change with its sign, as wide as for three digits whatever it holds, so moving the cursor
     // doesn't shake the line (wider only from 1000 %); the number counts over, the sign doesn't
     const lang = this._hass.language;
-    const changeHtml = (value) =>
-      steadyText(
+    const changeHtml = (value) => {
+      const plain = formatPercent(lang, Math.abs(value));
+      const sign = formatPercent(lang, value, "always").replace(plain, "");
+      return steadyText(
         formatPercent(lang, 1, "always"),
-        `<span>${formatPercent(lang, value, "always").replace(formatPercent(lang, Math.abs(value)), "")}<span data-tween="percent" data-value="${Math.abs(value)}">${formatPercent(lang, Math.abs(value))}</span></span>`
+        `<span>${sign}<span data-tween="percent" data-value="${Math.abs(value)}">${plain}</span></span>`
       );
+    };
     const changeColor = (value) => (value > 0 ? colors.line.above : colors.line.below);
     // Against the day before at the same time, where the view draws it
     const previous = g.previous ? g.previous[index] : null;
-    const previousDate = previous !== null ? d.dateOf(this._dayBefore(slot.start)) : undefined;
-    const previousKind = previousDate === d.yesterday ? "yesterday" : previousDate === d.today ? "today" : undefined;
+    // (The same clock time a day earlier lies on the day before this slot's)
+    const previousKind =
+      previous === null ? undefined : date === d.today ? "yesterday" : date === d.tomorrow ? "today" : undefined;
     const previousChange =
       previousKind && shows(view.header_compare) ? shownChange(slot.price, previous, g.format) : undefined;
     const previousText =
@@ -2526,13 +2566,11 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         deltaShown &&
         `<span class="part gap" style="--chip:${changeColor(change)}" title="${delta}">${changeHtml(change)} ${d.averageLabel}</span>`,
       previousText &&
-        `<span class="part previous" style="--chip:${changeColor(previousChange)}" title="${previousText} (${this._dayWord(previousDate, slot.start)} ${g.format(previous)} ${d.unit})">${changeHtml(previousChange)} ${t.chart.previous_word[previousKind]}</span>`,
+        `<span class="part previous" style="--chip:${changeColor(previousChange)}" title="${previousText} (${t[previousKind]} ${g.format(previous)} ${d.unit})">${changeHtml(previousChange)} ${t.chart.previous_word[previousKind]}</span>`,
     ].filter(Boolean);
     const compareChip = parts.length > 0 && this._chip(parts.join(""), { cls: "compare" });
-    // The comparisons first, at a steady width, then the average; the level and the period last:
-    // the level's names differ in length and the period comes and goes, so what followed them would
-    // jump from slot to slot (the line and the ring alike). What gives way where it's short is
-    // decided apart from this order (see _fitChips)
+    // Steady widths first, the level's names and the period that comes and goes last, so nothing
+    // jumps from slot to slot; what gives way where it's short is _fitChips' order
     const chips = [compareChip, averageChip, levelChip, periodChip, ...this._extraChips(slot)];
     // The ring: the price where it lies between the view's lowest and highest, in the area's
     // color; below it the day (or now), the average it's measured against, how far off, a period
@@ -2543,7 +2581,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       steadyRange,
       share: span > 0 ? (slot.price - g.valueMin) / span : 0.5,
       color: g.fillColorAt(slot),
-      title: [level, rankText, periodName].filter(Boolean).join(", "),
+      title: [level, rankSentence, periodName].filter(Boolean).join(", "),
     };
     this._setReadout(whenHtml, slot.price, chips, g.averaged ? d.averageLabel : "", ring);
     plot.setAttribute("aria-valuenow", String(index));
@@ -2557,7 +2595,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         periodName,
         delta,
         previousText,
-        rankText,
+        rankSentence,
       ]
         .filter(Boolean)
         .join(", ")
@@ -2727,16 +2765,14 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._fitChips();
   }
 
-  // Chips that don't fit aren't cut in half. Step by step until they fit: the average's text goes,
-  // the level shrinks to its dot (and rank), the period to its sign (their colors still tell them);
-  // then the comparison with the day before goes, then the comparisons, and only then the last
-  // ones, whole
+  // Chips that don't fit give way step by step, never cut in half: the average, the level's and
+  // the period's text, the day before's half, the comparisons, then the last chips whole
   _fitChips() {
     const row = this.shadowRoot.querySelector(".readout .chips");
     if (!row || !row.clientWidth) return;
     const chips = [...row.children];
     const right = row.getBoundingClientRect().right + 1;
-    const fits = () => chips.every((chip) => chip.hidden || chip.getBoundingClientRect().right <= right);
+    const fits = () => row.scrollWidth <= row.clientWidth + 1;
     const compare = row.querySelector(".chip.compare");
     const steps = [
       () => row.querySelectorAll(".chip.average").forEach((chip) => (chip.hidden = true)),
@@ -2806,29 +2842,21 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     const changed = this._cursor !== slot.start;
     // (A drag within the same slot changes nothing)
     if (!changed && this._hover === undefined) return;
-    this._cursor = slot.start;
-    this._hover = undefined;
     if (haptic && changed) this._haptic("selection");
-    this._drawCursor();
-    this._shareCursor();
+    this._moveCursor(slot.start, undefined);
   }
 
   // The pointer over a slot, as a mouse hovering (ticking at each new slot where asked)
   _hoverAt(clientX, haptic) {
     const slot = this._geo && this._geo.slots[this._indexAt(clientX)];
     if (!slot || slot.start === this._hover) return;
-    this._hover = slot.start;
     if (haptic) this._haptic("selection");
-    this._drawCursor();
-    this._shareCursor();
+    this._moveCursor(this._cursor, slot.start);
   }
 
   _backToNow() {
     clearTimeout(this._returnTimer);
-    this._cursor = undefined;
-    this._hover = undefined;
-    this._drawCursor();
-    this._shareCursor();
+    this._moveCursor(undefined, undefined);
   }
 
   _scheduleReturn() {
@@ -2871,10 +2899,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         plot.classList.remove("is-dragging");
         if (held) {
           // Let go: the cursor stays where the finger left it, like after a tap
-          if (this._hover !== undefined) this._cursor = this._hover;
-          this._hover = undefined;
-          this._drawCursor();
-          this._shareCursor();
+          this._moveCursor(this._hover !== undefined ? this._hover : this._cursor, undefined);
         } else if (!cancelled) {
           // A tap sets the cursor until the timer runs out
           this._setCursor(this._indexAt(ev.clientX));
@@ -2899,11 +2924,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         ev.clientY >= box.top - near &&
         ev.clientY <= box.bottom + near
       ) {
-        if (this._hover !== undefined) {
-          this._hover = undefined;
-          this._drawCursor();
-          this._shareCursor();
-        }
+        if (this._hover !== undefined) this._moveCursor(this._cursor, undefined);
         return;
       }
       this._hoverAt(ev.clientX, false);
@@ -2915,9 +2936,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     plot.addEventListener("pointercancel", release);
     plot.addEventListener("pointerleave", (ev) => {
       if (ev.pointerType !== "mouse" || pressed !== undefined) return;
-      this._hover = undefined;
-      this._drawCursor();
-      this._shareCursor();
+      this._moveCursor(this._cursor, undefined);
       this._scheduleReturn();
     });
     plot.addEventListener("keydown", (ev) => {

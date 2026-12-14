@@ -25,6 +25,7 @@ import {
   periodsTouching,
   priceFormatter,
   rankAmong,
+  rankText,
   shownChange,
   shownPrice,
   storeValue,
@@ -3406,7 +3407,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       );
     }
     if (live && live.rank) {
-      prose.push(fill(x.now.rank[live.rank.word], { percent: formatPercent(language, live.rank.share, "never") }));
+      prose.push(rankText(x.now.rank, language, live.rank));
     }
     if (!ranged && known.length >= 2) {
       const first = known[0].price;
@@ -3583,7 +3584,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     };
     // Its rank among the day's quarter hours, whichever way says more
     const ranked = quarters && rankAmong(dayQuarterPrices(quarters, dayBounds(dateOf(slot.start), zone)), slot.price);
-    const rank = ranked ? fill(pk.rank[ranked.word], { percent: formatPercent(language, ranked.share, "never") }) : "";
+    const rank = ranked ? rankText(pk.rank, language, ranked) : "";
     const isNow = slot.start <= now && now < slot.end;
     const notes = [
       vs(pk.vs_hour, block[average.key]),
