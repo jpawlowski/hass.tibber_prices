@@ -1470,7 +1470,7 @@ actions:
                   {% set tail = t.compare.format(price=price, unit=prices.price_unit,
                        now_price=now_price | round(digits) | string | replace('.', t.decimal)) %}
                   {% set percent = prices.price_comparison.start_now.savings_percent %}
-                  {% if percent is not none and 0 < percent <= 100 %}
+                  {% if percent is not none and 1 <= percent | round(0) <= 100 %}
                     {% set tail = tail ~ ' (' ~ t.cheaper.format(percent=percent | round(0) | int) ~ ')' %}
                   {% endif %}
                   {% set tail = tail ~ '.' %}
