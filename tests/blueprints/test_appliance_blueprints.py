@@ -300,6 +300,20 @@ async def test_at_night_the_dishwasher_waits_however_little_it_saves(
     assert "starts about 02:30" in home.message
 
 
+@pytest.mark.parametrize(("night_price", "start"), [(14.25, "04:30"), (30.0, "22:30")], ids=["as cheap", "dearer"])
+async def test_a_program_moves_into_the_night_only_at_hardly_more(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, night_price: float, start: str
+) -> None:
+    """The night is compared with the cheapest window of all, not only with itself."""
+    home = await _night(hass, tmp_path, freezer, appliance_type="washing_machine")
+    home.window_in = timedelta(minutes=30)
+    home.late_price = night_price
+
+    await home.set(REMOTE, "on")
+
+    assert f"starts about {start}" in home.message
+
+
 async def test_wet_laundry_does_not_wait_longer_than_three_hours(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -523,6 +537,8 @@ async def test_a_finished_program_is_reported_silently_when_conditions_say_no(
     assert "finished" in home.messages[-1].data["title"]
     assert "Time to take out the laundry" in home.message
     assert home.messages[-1].data["data"]["push"]["interruption-level"] == "passive"
+    assert home.messages[-1].data["data"]["channel"] == "Tibber Prices: quiet"
+    assert home.messages[-1].data["data"]["importance"] == "low"
     assert not home.messages[-1].data["data"]["actions"]
 
 
@@ -796,6 +812,20 @@ async def test_smart_plug_skips_the_wait_only_once_it_may_switch_on(
     await home.wait(1)
 
     assert len(switched) == switched_on
+
+
+async def test_smart_plug_without_a_window_still_waits_for_the_earliest_start(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Missing prices do not switch on a plug that may not be switched on yet."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer, earliest_start="23:00:00")
+    home.window_in = None
+
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    await home.wait(1)
+
+    assert not switched
+    assert "starts about 23:00" in home.message
 
 
 async def test_smart_plug_counts_the_latest_start_from_the_earliest_start(

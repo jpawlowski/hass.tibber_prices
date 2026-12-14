@@ -133,9 +133,6 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     else:
         ir.async_delete_issue(hass, DOMAIN, DEPRECATED_YAML_ISSUE_ID)
 
-    if await hass.async_add_executor_job(install_blueprints, hass.config.config_dir):
-        async_at_started(hass, _async_reload_automations)
-
     return True
 
 
@@ -225,6 +222,10 @@ async def async_setup_entry(
 
     # Migrate config options if needed (e.g., set default currency display mode for existing configs)
     await _migrate_config_options(hass, entry)
+
+    # Here and not in async_setup: removing the last entry deletes them, and a new one must bring them back.
+    if await hass.async_add_executor_job(install_blueprints, hass.config.config_dir):
+        async_at_started(hass, _async_reload_automations)
 
     # Check for entity migrations (renames, breaking changes) and create repairs
     check_entity_migrations(hass, entry)

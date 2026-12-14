@@ -4,7 +4,8 @@ Install the appliance blueprints into the Home Assistant configuration.
 Only the files matching `MANAGED_BLUEPRINTS` belong to the integration: they are
 overwritten on every start, and removed with the last config entry. The other
 blueprints in this repository are imported by hand, and nothing here touches
-them or a file the user put into the same directory.
+them or a file the user put into the same directory, a renamed copy of an
+appliance blueprint included.
 """
 
 from pathlib import Path
@@ -20,6 +21,15 @@ def _target(config_dir: str) -> Path:
     return Path(config_dir) / "blueprints" / "automation" / DOMAIN
 
 
+def _installed(target: Path) -> list[Path]:
+    """Return the files this integration wrote: their source URL names them."""
+    return [
+        file
+        for file in target.glob(MANAGED_BLUEPRINTS)
+        if f"/blueprints/automation/{DOMAIN}/{file.name}\n".encode() in file.read_bytes()
+    ]
+
+
 def install_blueprints(config_dir: str) -> bool:
     """Bring the installed blueprints up to date and return whether a file changed."""
     target = _target(config_dir)
@@ -32,7 +42,7 @@ def install_blueprints(config_dir: str) -> bool:
             if not file.is_file() or file.read_bytes() != content:
                 file.write_bytes(content)
                 changed = True
-        for file in target.glob(MANAGED_BLUEPRINTS):
+        for file in _installed(target):
             if file.name not in shipped:
                 file.unlink()
                 changed = True
@@ -45,7 +55,7 @@ def remove_blueprints(config_dir: str) -> None:
     """Remove the installed blueprints, and their directory if nothing else is in it."""
     target = _target(config_dir)
     try:
-        for file in target.glob(MANAGED_BLUEPRINTS):
+        for file in _installed(target):
             file.unlink()
         if target.is_dir() and not any(target.iterdir()):
             target.rmdir()

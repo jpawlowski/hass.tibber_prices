@@ -118,7 +118,7 @@ The older blueprints with one file per appliance type, and the **Notify Resident
 - With an **Energy meter** and the **Current price** sensor, that notification also shows consumption, cost and the difference to starting right away.
 - For a washer or dryer, **Unload reminders** come until you unload it, each with buttons to snooze. A washer reminds after 30 minutes and then more often, a dryer after 60 minutes.
 - To change the deadline or a duration on a dashboard, create a helper and select it in the field that starts with **Override**.
-- If nothing fits before your deadline, or there are no prices, the program starts right away.
+- If nothing fits before your deadline, or there are no prices, the program starts right away (a smart plug not before **Earliest start**).
 - The buttons, costs and reminders need a **text** helper under **Memory**. Use one helper per appliance. The smart plug blueprint always needs it, because it holds the planned start.
 
 #### With Home Connect: close the door and enable Remote Start

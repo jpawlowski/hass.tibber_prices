@@ -115,7 +115,7 @@ blueprint:
           name: Must finish by
           description: >
             The next occurrence of this time. If the program no longer fits, it
-            starts right away.
+            starts right away, but not before **Earliest start**.
             For the night rules this is also when you get up.
           default: "07:00:00"
           selector:
@@ -171,8 +171,8 @@ blueprint:
           description: >
             For a laundry day with several loads: a number helper (**Settings >
             Devices & services > Helpers**, 0 to 10) that you set to the number
-            of loads, the current one included, before you enable Remote Start.
-            Every load is planned when you load it and leaves time for the rest
+            of loads, the current one included, before you plan the first one.
+            Each plan is for one load and leaves time for the rest
             before the night. The helper counts down after each wash, and is set to 0
             when the night starts.
           default: ""
@@ -571,6 +571,8 @@ variables:
   preview_buttons: !input preview_buttons
   language: !input language
   min_delay_seconds: 60
+  # Price units that count in hundredths of the currency.
+  minor_units: ['ct', 'øre', 'öre', '¢', 'p']
   icons:
     dishwasher: "🍽️"
     washing_machine: "🧺"
@@ -578,6 +580,7 @@ variables:
   texts:
     de:
       decimal: ","
+      quiet_channel: "Tibber Prices: leise"
       dishwasher: Geschirrspüler
       washing_machine: Waschmaschine
       dryer: Trockner
@@ -632,6 +635,7 @@ variables:
       emptied_button: Ausgeräumt
     en:
       decimal: "."
+      quiet_channel: "Tibber Prices: quiet"
       dishwasher: Dishwasher
       washing_machine: Washing machine
       dryer: Dryer
@@ -686,6 +690,7 @@ variables:
       emptied_button: Emptied
     nl:
       decimal: ","
+      quiet_channel: "Tibber Prices: stil"
       dishwasher: Vaatwasser
       washing_machine: Wasmachine
       dryer: Droger
@@ -740,6 +745,7 @@ variables:
       emptied_button: Leeggehaald
     nb:
       decimal: ","
+      quiet_channel: "Tibber Prices: stille"
       dishwasher: Oppvaskmaskin
       washing_machine: Vaskemaskin
       dryer: Tørketrommel
@@ -794,6 +800,7 @@ variables:
       emptied_button: Tømt
     sv:
       decimal: ","
+      quiet_channel: "Tibber Prices: tyst"
       dishwasher: Diskmaskin
       washing_machine: Tvättmaskin
       dryer: Torktumlare
@@ -975,11 +982,11 @@ actions:
                       data:
                         title: "{{ title }}"
                         message: "{{ message }}"
-                        data:
-                          tag: "{{ tag }}"
-                          actions: "{{ actions }}"
-                          push:
-                            interruption-level: "{{ level }}"
+                        data: >-
+                          {% set data = {'tag': tag, 'actions': actions, 'push': {'interruption-level': level}} %}
+                          {# Android ignores that level and takes the volume from the channel. #}
+                          {{ dict(data, channel=texts[language].quiet_channel, importance='low')
+                             if level == 'passive' else data }}
 
       - alias: Program finished
         conditions:
@@ -1110,15 +1117,18 @@ actions:
             default:
               - if: !input notify_conditions
                 then:
-                  - variables:
+                  - &elapsed
+                    variables:
                       elapsed_minutes: "{{ ((as_timestamp(now()) - m_finished) / 60) | round(0) | int }}"
-                      waiting: true
-                  - variables:
+                  - &elapsed_text
+                    variables:
                       duration_text: >-
                         {% set t = texts[language] %}
                         {% set h, m = elapsed_minutes // 60, elapsed_minutes % 60 %}
                         {{ m ~ ' ' ~ t.minutes if h == 0
                            else h ~ ' ' ~ t.hours ~ (' ' ~ m ~ ' ' ~ t.minutes if m else '') }}
+                  - variables:
+                      waiting: true
                   - variables:
                       title: "{{ texts[language].waiting_title }}"
                       message: "{{ texts[language]['waiting_' ~ appliance_type].format(duration=duration_text) }}"
@@ -1145,14 +1155,8 @@ actions:
           - condition: template
             value_template: "{{ m_finished > 0 }}"
         sequence:
-          - variables:
-              elapsed_minutes: "{{ ((as_timestamp(now()) - m_finished) / 60) | round(0) | int }}"
-          - variables:
-              duration_text: >-
-                {% set t = texts[language] %}
-                {% set h, m = elapsed_minutes // 60, elapsed_minutes % 60 %}
-                {{ m ~ ' ' ~ t.minutes if h == 0
-                   else h ~ ' ' ~ t.hours ~ (' ' ~ m ~ ' ' ~ t.minutes if m else '') }}
+          - *elapsed
+          - *elapsed_text
           - variables:
               title: "{{ texts[language].empty_title.format(name=appliance_name) }}"
               message: "{{ texts[language].emptied.format(duration=duration_text) }}"
@@ -1207,12 +1211,6 @@ actions:
                   {% set earliest = earliest - timedelta(days=1) %}
                 {% endif %}
                 {{ as_timestamp([earliest, now()] | max) }}
-              asleep: >-
-                {% set wake = as_local(as_datetime(deadline)) %}
-                {% set night = night_start.split(':') %}
-                {% set length = (wake.hour * 3600 + wake.minute * 60
-                                 - night[0] | int * 3600 - night[1] | int * 60) % 86400 %}
-                {{ as_timestamp(wake) - length <= from_ts + duration_seconds < as_timestamp(wake) }}
               late_wanted: >-
                 {{ appliance_type in ['washing_machine', 'dryer']
                    if finish_late == 'auto' else finish_late in ['yes', true] }}
@@ -1226,6 +1224,7 @@ actions:
                 {% set night = night_start.split(':') %}
                 {{ as_timestamp(wake) - (wake.hour * 3600 + wake.minute * 60
                       - night[0] | int * 3600 - night[1] | int * 60) % 86400 }}
+              asleep: "{{ night_ts <= from_ts + duration_seconds < as_timestamp(deadline) }}"
               loads_left: >-
                 {{ states(loads_helper) | int(0)
                    if loads_helper and appliance_type == 'washing_machine' else 0 }}
@@ -1287,7 +1286,7 @@ actions:
                   {% set worth = asleep or min_savings | float <= 0 or not now_start or wait <= min_delay_seconds
                        or as_timestamp(query.search_start) - as_timestamp(now()) > min_delay_seconds
                        or now_start.price_mean - prices.window.price_mean
-                          >= min_savings | float / (1 if prices.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 100) %}
+                          >= min_savings | float / (1 if prices.price_unit.split('/')[0] in minor_units else 100) %}
                   {{ 'cheapest' if worth else 'not_worth' }}
                 {% elif prices is mapping and prices.success %}no_window
                 {% else %}no_data
@@ -1298,7 +1297,10 @@ actions:
               - condition: template
                 value_template: >-
                   {{ pinned_end == 0 and not series and reason in ['cheapest', 'not_worth']
-                     and (late_wanted or (appliance_type == 'washing_machine' and followup_minutes | int > 0)) }}
+                     and ((appliance_type == 'washing_machine' and followup_minutes | int > 0 and latest_ts == 0)
+                          or (late_wanted and reason == 'cheapest'
+                              and night_ts < as_timestamp(prices.window.start) + duration_seconds
+                                  <= as_timestamp(deadline))) }}
             then:
               - variables:
                   span_from: >-
@@ -1329,7 +1331,7 @@ actions:
                              + [quarters[i:i + size] | map(attribute='price') | sum / size] %}
                       {% endfor %}
                       {% set extra = min_savings | float
-                           / (1 if span.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 100) if late_wanted else 0 %}
+                           / (1 if span.price_unit.split('/')[0] in minor_units else 100) if late_wanted else 0 %}
                       {% set limit = (ns.means | min) + extra + 0.0001 %}
                       {% for mean in ns.means %}
                         {% if mean <= limit and (latest_ts == 0
@@ -1358,7 +1360,9 @@ actions:
                        if reason == 'cheapest' else 0 %}
                   {{ late_wanted and night_ts < ends <= as_timestamp(deadline)
                      and night_plan is mapping and night_plan.get('window_found', false)
-                     and as_timestamp(night_plan.window.start) > as_timestamp(prices.window.start) }}
+                     and as_timestamp(night_plan.window.start) > as_timestamp(prices.window.start)
+                     and night_plan.window.price_mean <= prices.window.price_mean + 0.0001 + min_savings | float
+                         / (1 if prices.price_unit.split('/')[0] in minor_units else 100) }}
             then:
               - variables:
                   prices: "{{ night_plan }}"
@@ -1400,7 +1404,8 @@ actions:
               # where the dryer picks its own cheapest window.
               - if:
                   - condition: template
-                    value_template: "{{ not series }}"
+                    value_template: >-
+                      {{ not series and night_plan is mapping and night_plan.get('window_found', false) }}
                 then:
                   - variables:
                       night: "{{ night_plan }}"
@@ -1472,14 +1477,14 @@ actions:
                              or from_ts - as_timestamp(now()) > min_delay_seconds
                              or start - as_timestamp(now()) <= min_delay_seconds
                              or follow_saving | float >= min_savings | float
-                                / (1 if prices.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 100) %}
+                                / (1 if prices.price_unit.split('/')[0] in minor_units else 100) %}
                         {{ 'cheapest' if worth else 'not_worth' }}
           - variables:
               # 0 means: start right away.
               start_in: >-
                 {% set start = pinned_end - duration_seconds if reason == 'pinned'
                      else as_timestamp(prices.window.start) if reason in ['cheapest', 'late']
-                     else 0 %}
+                     else from_ts %}
                 {% set wait = start - as_timestamp(now()) %}
                 {{ (((wait / 60) | round(0, 'ceil')) | int) * 60 if wait > min_delay_seconds else 0 }}
               now_price: >-
@@ -1489,7 +1494,7 @@ actions:
               plan_text: >-
                 {% set t = texts[language] %}
                 {% set finish = (as_timestamp(now()) + start_in + duration_seconds) | timestamp_custom('%H:%M') %}
-                {% set digits = 1 if found and prices.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 3 %}
+                {% set digits = 1 if found and prices.price_unit.split('/')[0] in minor_units else 3 %}
                 {% set price = prices.window.price_mean | round(digits) | string | replace('.', t.decimal)
                      if found else '' %}
                 {% set head = t.finish_later.format(

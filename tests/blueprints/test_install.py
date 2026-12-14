@@ -27,7 +27,11 @@ def test_an_update_replaces_its_own_files_and_keeps_the_rest(tmp_path: Path) -> 
     install_blueprints(str(tmp_path))
     folder = _folder(tmp_path)
     (folder / "appliance_smart_plug.yaml").write_text("old")
-    (folder / "appliance_gone.yaml").write_text("old")
+    (folder / "appliance_gone.yaml").write_text(
+        "source_url: https://example.org/blueprints/automation/tibber_prices/appliance_gone.yaml\n"
+    )
+    copy = (folder / "appliance_home_connect.yaml").read_text()
+    (folder / "appliance_home_connect_mine.yaml").write_text(copy)
     (folder / "ev_charging.yaml").write_text("mine")
 
     assert install_blueprints(str(tmp_path))
@@ -35,6 +39,7 @@ def test_an_update_replaces_its_own_files_and_keeps_the_rest(tmp_path: Path) -> 
     assert (folder / "appliance_smart_plug.yaml").read_text() != "old"
     assert not (folder / "appliance_gone.yaml").exists()
     assert (folder / "ev_charging.yaml").read_text() == "mine"
+    assert (folder / "appliance_home_connect_mine.yaml").read_text() == copy
 
 
 def test_removal_takes_only_what_was_installed(tmp_path: Path) -> None:
