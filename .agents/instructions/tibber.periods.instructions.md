@@ -53,8 +53,10 @@ period calculation. The design and every filter in detail: [`PERIODS.md`](../../
 - **Judge each interval against its own day's reference (`ref_date = date_key`), not the period's start day.** A
   period across midnight would otherwise lend one day's threshold to the other.
   Source: docs/development/decisions/20261123-period-day-boundaries.md
-- **Read time from the `time` service passed in, never `dt_util.now()`.** A time-travel view runs this code on a
-  shifted clock, and real time would pick the wrong day.
+- **Read time and zone from the `time` service passed in, never `dt_util.now()`, `utcnow()`, `as_local()`,
+  `start_of_local_day()` or `get_default_time_zone()`.** A time-travel view runs this code on a shifted clock, and
+  Home Assistant's zone is UTC in Docker; either picks the wrong day. Pure conversions such as `dt_util.as_utc()` are
+  fine. `script/architecture-check` enforces it (`script/hooks/period_handlers_clock.py`).
 - **A setting that changes the result goes into `_compute_periods_hash()` in `periods.py`.** The calculator returns
   the cached periods while the hash matches, so a missing input keeps the old periods on screen.
 - **Indent period log lines with the `INDENT_L0` … `INDENT_L5` constants, one level per nesting step.** The debug
