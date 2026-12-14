@@ -151,7 +151,7 @@ def _calculate_boundary(
     home_timezones = extract_home_timezones(user_data)
     home_tz = home_timezones.get(home_id)
 
-    return calculate_day_before_yesterday_midnight(home_tz)
+    return calculate_day_before_yesterday_midnight(home_tz, dt_util.now())
 
 
 def _parse_timestamp(timestamp_str: str) -> datetime:

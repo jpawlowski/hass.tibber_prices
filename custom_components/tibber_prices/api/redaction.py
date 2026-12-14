@@ -6,7 +6,9 @@ Both end up attached to public issues. Entry titles are built from the home's ad
 credential. Matching is by key name at any depth.
 """
 
-from typing import Final
+from typing import Any, Final
+
+REDACTED: Final = "**REDACTED**"
 
 REDACT_KEYS: Final = frozenset(
     {
@@ -41,3 +43,22 @@ REDACT_KEYS: Final = frozenset(
         "userId",
     }
 )
+
+
+def redact_data(data: Any) -> Any:
+    """Return a copy with the values of REDACT_KEYS replaced, as Home Assistant's `async_redact_data` does."""
+    if isinstance(data, list):
+        return [redact_data(item) for item in data]
+    if not isinstance(data, dict):
+        return data
+    return {
+        key: REDACTED if key in REDACT_KEYS and value is not None and value != "" else redact_data(value)
+        for key, value in data.items()
+    }
+
+
+def partial_redact(value: object) -> str:
+    """Keep the first and last four characters of an ID, or nothing of a short one."""
+    if not isinstance(value, str) or len(value) < 16:
+        return REDACTED
+    return f"{value[:4]}***{value[-4:]}"

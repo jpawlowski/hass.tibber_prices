@@ -22,6 +22,7 @@ from custom_components.tibber_prices.coordinator.price_data_manager import Tibbe
 from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.util import dt as dt_util
 
 _LOG = TibberPricesLogAdapter(logging.getLogger(__name__), "[Test]")
 
@@ -44,7 +45,9 @@ def _server_error() -> Mock:
 def _client(*responses: Any) -> tuple[TibberPricesApiClient, AsyncMock]:
     session = Mock()
     session.request = AsyncMock(side_effect=list(responses))
-    return TibberPricesApiClient(access_token="token", session=session, version="1.0.0"), session.request
+    return TibberPricesApiClient(
+        access_token="token", session=session, version="1.0.0", ha_version="2026.12.0", now=dt_util.now
+    ), session.request
 
 
 def _manager() -> TibberPricesPriceDataManager:

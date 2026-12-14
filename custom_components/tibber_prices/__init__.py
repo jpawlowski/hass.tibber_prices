@@ -12,12 +12,13 @@ from typing import TYPE_CHECKING, Any
 import probatio
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import CONF_ACCESS_TOKEN, Platform
+from homeassistant.const import CONF_ACCESS_TOKEN, Platform, __version__ as HA_VERSION
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_loaded_integration
+from homeassistant.util import dt as dt_util
 
 from .api import TibberPricesApiClient
 from .const import (
@@ -289,6 +290,8 @@ async def async_setup_entry(
         access_token=access_token,
         session=async_get_clientsession(hass),
         version=str(integration.version) if integration.version else "unknown",
+        ha_version=HA_VERSION,
+        now=dt_util.now,
     )
 
     interval_pool = await _async_create_interval_pool(hass, entry, api_client, home_id)

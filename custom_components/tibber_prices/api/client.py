@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+from collections.abc import Callable
 from datetime import datetime, timedelta
 import logging
 import socket
@@ -10,9 +11,6 @@ from zoneinfo import ZoneInfo
 
 import aiohttp
 
-from homeassistant.helpers.redact import async_redact_data, partial_redact
-from homeassistant.util import dt as dt_util
-
 from .exceptions import (
     TibberPricesApiClientCommunicationError,
     TibberPricesApiClientError,
@@ -20,7 +18,7 @@ from .exceptions import (
 )
 from .helpers import flatten_price_info, prepare_headers, verify_graphql_response, verify_response_or_raise
 from .queries import TibberPricesQueryType
-from .redaction import REDACT_KEYS
+from .redaction import partial_redact, redact_data
 
 _LOGGER = logging.getLogger(__name__)
 _LOGGER_API_DETAILS = logging.getLogger(__name__ + ".details")
@@ -56,40 +54,33 @@ def extract_home_timezones(user_data: dict[str, Any]) -> dict[str, str]:
     return home_timezones
 
 
-def calculate_day_before_yesterday_midnight(home_timezone: str | None) -> datetime:
+def calculate_day_before_yesterday_midnight(home_timezone: str | None, now: datetime) -> datetime:
     """
     Calculate day before yesterday midnight in home's timezone.
 
-    CRITICAL: Uses REAL TIME (dt_util.now()), NOT TimeService.now().
+    CRITICAL: `now` must be REAL TIME, NOT TimeService.now().
     This ensures API boundary calculations are based on actual current time,
     not simulated time from TimeService.
 
     Args:
         home_timezone: Timezone string (e.g., "Europe/Oslo").
-                      If None, falls back to HA system timezone.
+                      If None, falls back to the timezone of `now`.
+        now: Current time, aware, in the HA system timezone.
 
     Returns:
         Timezone-aware datetime for day before yesterday midnight.
 
     """
-    # Get current REAL time (not TimeService)
-    now = dt_util.now()
-
-    # Convert to home's timezone or fallback to HA system timezone
+    now_in_home_tz = now
     if home_timezone:
         try:
-            tz = ZoneInfo(home_timezone)
-            now_in_home_tz = now.astimezone(tz)
+            now_in_home_tz = now.astimezone(ZoneInfo(home_timezone))
         except (KeyError, ValueError, OSError) as error:
             _LOGGER.warning(
                 "Invalid timezone %s (%s), falling back to HA system timezone",
                 home_timezone,
                 error,
             )
-            now_in_home_tz = dt_util.as_local(now)
-    else:
-        # Fallback to HA system timezone
-        now_in_home_tz = dt_util.as_local(now)
 
     # Calculate day before yesterday midnight
     return (now_in_home_tz - timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -103,11 +94,19 @@ class TibberPricesApiClient:
         access_token: str,
         session: aiohttp.ClientSession,
         version: str,
+        ha_version: str,
+        now: Callable[[], datetime],
     ) -> None:
-        """Tibber API Client."""
+        """
+        Tibber API Client.
+
+        `now` returns the current real time, aware, in the HA system timezone.
+        """
         self._access_token = access_token
         self._session = session
         self._version = version
+        self._ha_version = ha_version
+        self._now = now
         self._request_semaphore = asyncio.Semaphore(2)  # Max 2 concurrent requests
 
         # Timeout configuration - more granular control
@@ -226,7 +225,7 @@ class TibberPricesApiClient:
         home_tz = home_timezones.get(home_id)
 
         # Calculate cursor: day before yesterday midnight in home's timezone
-        cursor = self._encode_cursor(calculate_day_before_yesterday_midnight(home_tz))
+        cursor = self._encode_cursor(calculate_day_before_yesterday_midnight(home_tz, self._now()))
 
         # Simple single-home query (no alias needed)
         query = f"""
@@ -572,19 +571,6 @@ class TibberPricesApiClient:
         iso_string = timestamp.isoformat()
         return base64.b64encode(iso_string.encode()).decode()
 
-    def _parse_timestamp(self, timestamp_str: str) -> datetime:
-        """
-        Parse ISO timestamp string to timezone-aware datetime.
-
-        Args:
-            timestamp_str: ISO format timestamp string.
-
-        Returns:
-            Timezone-aware datetime object.
-
-        """
-        return dt_util.parse_datetime(timestamp_str) or dt_util.now()
-
     async def _make_request(
         self,
         headers: dict[str, str],
@@ -613,7 +599,7 @@ class TibberPricesApiClient:
             verify_response_or_raise(response)
             response_json = await response.json()
             if _LOGGER_API_DETAILS.isEnabledFor(logging.DEBUG):
-                _LOGGER_API_DETAILS.debug("Received API response: %s", async_redact_data(response_json, REDACT_KEYS))
+                _LOGGER_API_DETAILS.debug("Received API response: %s", redact_data(response_json))
 
             await verify_graphql_response(response_json, query_type)
 
@@ -706,6 +692,6 @@ class TibberPricesApiClient:
         exception hierarchy in ``exceptions.py``, and the coordinator tries again
         on its next update.
         """
-        headers = headers or prepare_headers(self._access_token, self._version)
+        headers = headers or prepare_headers(self._access_token, self._version, self._ha_version)
         async with self._request_semaphore:
             return await self._make_request(headers, data or {}, query_type)
