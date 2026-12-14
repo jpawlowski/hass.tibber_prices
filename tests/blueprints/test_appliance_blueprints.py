@@ -329,6 +329,18 @@ async def test_the_cheaper_of_both_drying_plans_wins(
     assert "Drying afterwards is part of the plan." in home.message
 
 
+async def test_a_helper_replaces_the_start_of_the_night(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """With the night moved past the end of the program, little saving is not worth waiting for."""
+    hass.states.async_set("input_datetime.night", "04:00:00")
+
+    home = await _night(hass, tmp_path, freezer, min_savings=12, night_start_override="input_datetime.night")
+    await home.set(REMOTE, "on")
+
+    assert "starts about" not in home.message.split(".")[0]
+
+
 async def test_a_dryer_ignores_drying_afterwards(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:

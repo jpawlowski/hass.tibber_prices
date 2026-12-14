@@ -163,6 +163,7 @@ blueprint:
           description: >
             The next occurrence of this time. If the program no longer fits, it
             starts right away.
+            For the night rules this is also when you get up.
           default: "07:00:00"
           selector:
             time:
@@ -233,6 +234,18 @@ blueprint:
           default: "22:00:00"
           selector:
             time:
+        night_start_override:
+          name: "Override: Night starts"
+          description: >
+            A time or date and time helper you can change on a dashboard. Its
+            time of day replaces **Night starts**.
+          default: []
+          selector:
+            entity:
+              filter:
+                domain:
+                  - input_datetime
+                  - time
         finish_before:
           name: Finished at most this long before you get up
           description: >
@@ -560,7 +573,11 @@ variables:
   must_finish_by: !input must_finish_by
   must_finish_by_override: !input must_finish_by_override
   min_savings: !input min_savings
-  night_start: !input night_start
+  night_start_default: !input night_start
+  night_start_override: !input night_start_override
+  night_start: >-
+    {{ states(night_start_override)[-8:]
+       if night_start_override and has_value(night_start_override) else night_start_default }}
   finish_before: !input finish_before
   latest_start: !input latest_start
   followup_minutes: !input followup_minutes
