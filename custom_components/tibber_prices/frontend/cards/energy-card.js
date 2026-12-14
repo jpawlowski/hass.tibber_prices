@@ -66,8 +66,6 @@ const SOLAR_MEASURED = ["actual", "charge", "discharge", "grid_import", "grid_ex
 const SOLAR_KINDS = ["forecast", ...SOLAR_MEASURED];
 // The price as the backdrop of the solar curves: the text color, muted
 const SOLAR_PRICE_COLOR = "color-mix(in srgb, var(--primary-text-color, #212121) 55%, transparent)";
-// The day before's line as the chart card draws it: the secondary text color, faded
-const SOLAR_PREVIOUS_COLOR = "color-mix(in srgb, var(--secondary-text-color, #727272) 50%, transparent)";
 // The production's area in the power mode, at its top (it fades out towards the bottom)
 const SOLAR_FILL_OPACITY = 0.25;
 const SOLAR_CURVES = ["price", ...SOLAR_KINDS];
@@ -128,6 +126,7 @@ const SOLAR_BAR_STYLE = `
   .energy-head button[data-curve][aria-pressed="false"] { opacity: 0.45; text-decoration: line-through; }
   .energy-head i { display: inline-block; flex: none; width: 16px; height: 0; border-top: 2px solid var(--swatch); }
   .energy-head i.forecast { border-top-style: dashed; }
+  .energy-head i.previous { opacity: 0.5; }
   .energy-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
   .energy-tile { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px 6px; border-radius: 10px;
     background: color-mix(in srgb, var(--tile) 9%, transparent); border-left: 3px solid var(--tile);
@@ -449,7 +448,7 @@ export class TibberPricesEnergyCard extends TibberPricesChartCard {
 
   // The legend's swatch of a curve: the price's line is the muted one it is drawn in
   _legendColor(kind) {
-    if (kind === "previous") return SOLAR_PREVIOUS_COLOR;
+    if (kind === "previous") return "var(--secondary-text-color)";
     return kind === "price" ? SOLAR_PRICE_COLOR : this._solarColor(kind);
   }
 
@@ -695,7 +694,7 @@ export class TibberPricesEnergyCard extends TibberPricesChartCard {
     const plot = this._els.plot;
     plot.classList.toggle("has-solar", available.length > 0);
     plot.classList.toggle("no-price", available.length > 0 && !this._visible.has("price"));
-    plot.classList.toggle("no-previous", this._previousOff);
+    plot.classList.toggle("no-previous", available.length > 0 && this._previousOff);
     const series = this._shownSeries();
     const mode = this._mode;
     if (!available.length || !series.length) return { under: [], over: sun };
@@ -1343,7 +1342,7 @@ export class TibberPricesEnergyCard extends TibberPricesChartCard {
     const curve = (kind, label = s[kind]) =>
       `<button type="button" data-curve="${kind}" aria-pressed="${pressed(kind)}" title="${s[kind]}"><i class="${kind}" style="--swatch:${this._legendColor(kind)}"></i><span class="curve-name">${label}</span></button>`;
     const hero = [curve("price", b.mean !== undefined ? `${s.price} <b>⌀ ${priceText(b.mean)}</b>` : s.price)];
-    if (this._viewOptions().compare === "previous_day") hero.push(curve("previous"));
+    if (g.previous && g.previous.some((price) => price !== null)) hero.push(curve("previous"));
     if (ahead !== undefined) {
       hero.push(...this._aheadKpis(ahead, g.to));
     } else if (b.paid !== undefined) {
