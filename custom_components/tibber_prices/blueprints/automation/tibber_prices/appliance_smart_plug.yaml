@@ -324,6 +324,22 @@ blueprint:
               multiple: true
               filter:
                 integration: mobile_app
+        preview_buttons:
+          name: Buttons under the plan
+          description: >
+            The buttons in the notification with the plan.
+          default: [earlier, later, now]
+          selector:
+            select:
+              multiple: true
+              mode: list
+              options:
+                - label: Finish earlier
+                  value: earlier
+                - label: Finish later
+                  value: later
+                - label: No delay
+                  value: now
         notify_conditions:
           name: Conditions for finished and reminder notifications (optional)
           description: >
@@ -462,6 +478,7 @@ variables:
   unload_reminders: !input unload_reminders
   entry_id: !input entry_id
   notify_devices: !input notify_devices
+  preview_buttons: !input preview_buttons
   language: !input language
   min_delay_seconds: 60
   icons:
@@ -1191,10 +1208,13 @@ actions:
               message: "{{ plan_text }}"
               actions: >-
                 {% set t = texts[language] %}
-                {{ [{'action': 'TP_EARLIER_' ~ appliance_switch, 'title': t.earlier},
-                    {'action': 'TP_LATER_' ~ appliance_switch, 'title': t.later},
-                    {'action': 'TP_NOW_' ~ appliance_switch, 'title': t.now}]
-                   if start_in > 0 else [] }}
+                {% set change = ([{'action': 'TP_EARLIER_' ~ appliance_switch, 'title': t.earlier}]
+                    if 'earlier' in preview_buttons else [])
+                     + ([{'action': 'TP_LATER_' ~ appliance_switch, 'title': t.later}]
+                    if 'later' in preview_buttons else [])
+                     + ([{'action': 'TP_NOW_' ~ appliance_switch, 'title': t.now}]
+                    if 'now' in preview_buttons else []) %}
+                {{ change if start_in > 0 else [] }}
               level: time-sensitive
           - if:
               - condition: template

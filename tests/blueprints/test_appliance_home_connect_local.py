@@ -448,6 +448,45 @@ async def test_notifications_can_be_german(hass: HomeAssistant, tmp_path: Path, 
     ]
 
 
+async def test_confirm_button_sends_the_shown_plan_right_away(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """With the door closed, the fourth button skips the delay and keeps what was chosen."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.set(DOOR, "off")
+    await appliance.set(REMOTE, "on")
+    assert [action["title"] for action in appliance.messages[-1].data["data"]["actions"]] == [
+        "Finish earlier",
+        "Finish later",
+        "No delay",
+        "OK, set it now",
+    ]
+    await appliance.press("EARLIER")
+    pinned = _memory(hass)[0]
+
+    await appliance.press("SEND")
+
+    assert len(appliance.starts) == 1
+    assert _memory(hass)[1] == pytest.approx(pinned, abs=60)
+    await appliance.wait(60)
+    assert len(appliance.starts) == 1
+
+
+async def test_only_the_selected_buttons_are_shown(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The order stays, whatever the order of the selection."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, preview_buttons=["send", "later"])
+    await appliance.set(DOOR, "off")
+
+    await appliance.set(REMOTE, "on")
+
+    assert [action["title"] for action in appliance.messages[-1].data["data"]["actions"]] == [
+        "Finish later",
+        "OK, set it now",
+    ]
+
+
 async def test_finished_message_reports_consumption_and_savings(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:

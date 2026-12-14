@@ -105,7 +105,7 @@ The older blueprints with one file per appliance type are deprecated. They still
 **What all of them do:**
 
 - A notification shows start, finish and the price compared with starting now. Select the phones under **Phones** and German, English, Dutch, Norwegian or Swedish under **Language of the notifications**.
-- The buttons **Finish earlier**, **Finish later** and **No delay** change the plan.
+- The buttons **Finish earlier**, **Finish later** and **No delay** change the plan. Under **Buttons under the plan** you choose which ones the notification shows.
 - Waiting has to pay off: if the cheapest window saves less than **Minimum savings for waiting** (2 per kWh, counted in ct, øre or pence whichever unit your prices are shown in; for kroner, set about 20) compared with starting right away, the program starts right away and the notification says why. 0 always waits for the cheapest window. The smart plug blueprint does this only once **Earliest start** has passed.
 - At night, from **Night starts** until **Must finish by**, a program that would end while you sleep waits for the cheapest window, however little that saves.
 - **Finished at most this long before you get up** moves a washer (2 hours) or dryer (1 hour) close to the morning, if that costs at most the minimum savings more than the cheapest window. A dishwasher has no such limit.
@@ -121,7 +121,7 @@ The older blueprints with one file per appliance type are deprecated. They still
 
 These blueprints need no planning time: you select the program, close the door and enable Remote Start. The program goes to the appliance with a delay, so the appliance counts down itself and a restart of Home Assistant changes nothing afterwards.
 
-- The order depends on your appliance. With the buttons inside the door, enable Remote Start first and then close the door; the program is sent right after closing. With the buttons outside, close the door first and then enable Remote Start; the program is sent after **Delay after enabling Remote Start** (30 seconds), which is also your time for the buttons in the preview.
+- The order depends on your appliance. With the buttons inside the door, enable Remote Start first and then close the door; the program is sent right after closing. With the buttons outside, close the door first and then enable Remote Start; the program is sent after **Delay after enabling Remote Start** (30 seconds), which is also your time for the buttons in the preview. **OK, set it now** sends it without waiting. It is the fourth button, so Android, which shows three, leaves it out.
 - A dishwasher gets a delayed start, a washer or dryer a finish time. If your appliance rejects the program, set **Delay type** yourself.
 - **Program duration** depends on the integration:
     - Local and Direct: **Remaining Program Time** on a dishwasher, **Estimated total program time** on a washer or dryer. The remaining time of a washer or dryer stays at 0 until the program runs.

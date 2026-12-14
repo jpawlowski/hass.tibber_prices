@@ -565,6 +565,17 @@ async def test_smart_plug_counts_the_latest_start_from_the_earliest_start(
     assert home.searches[-1]["must_finish_by"].startswith("2026-12-15T04:00:00")
 
 
+async def test_smart_plug_shows_only_the_selected_buttons(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The plan of the plug takes the same selection."""
+    home, _ = await _setup_plug(hass, tmp_path, freezer, preview_buttons=["now"])
+
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+
+    assert [action["title"] for action in home.messages[-1].data["data"]["actions"]] == ["No delay"]
+
+
 async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None:
     """One wording for all integrations; only the smart plug has two texts of its own."""
     texts = {name: load_yaml_dict(str(BLUEPRINTS / f"appliance_{name}.yaml"))["variables"]["texts"] for name in FAMILY}
@@ -578,6 +589,9 @@ async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None
             "home_connect_alt": {"actual", "late"},
         }.get(name, set())
         assert set(blueprint) == set(local), name
+        # Only Home Connect has a preview to confirm.
+        missing = {"confirm"} if name == "smart_plug" else set()
         for language, strings in blueprint.items():
-            assert set(strings) == set(local[language]) | extra, (name, language)
-            assert {key: strings[key] for key in local[language]} == local[language], (name, language)
+            assert set(strings) == (set(local[language]) | extra) - missing, (name, language)
+            shared = {key: value for key, value in local[language].items() if key not in missing}
+            assert {key: strings[key] for key in shared} == shared, (name, language)

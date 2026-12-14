@@ -378,6 +378,25 @@ blueprint:
               multiple: true
               filter:
                 integration: mobile_app
+        preview_buttons:
+          name: Buttons under the plan
+          description: >
+            The buttons in the notification with the plan, in this order. All but **OK, set it
+            now** need a **Memory** helper. Android shows the first three.
+          default: [earlier, later, now, send]
+          selector:
+            select:
+              multiple: true
+              mode: list
+              options:
+                - label: Finish earlier
+                  value: earlier
+                - label: Finish later
+                  value: later
+                - label: No delay
+                  value: now
+                - label: OK, set it now
+                  value: send
         notify_conditions:
           name: Conditions for finished and reminder notifications (optional)
           description: >
@@ -469,6 +488,11 @@ triggers:
     event_data:
       action: "TP_NOW_{{ appliance_device }}"
   - trigger: event
+    id: send
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SEND_{{ appliance_device }}"
+  - trigger: event
     id: snooze15
     event_type: mobile_app_notification_action
     event_data:
@@ -518,6 +542,7 @@ variables:
   unload_reminders: !input unload_reminders
   entry_id: !input entry_id
   notify_devices: !input notify_devices
+  preview_buttons: !input preview_buttons
   language: !input language
   min_delay_seconds: 60
   icons:
@@ -533,6 +558,7 @@ variables:
       earlier: Früher fertig
       later: Später fertig
       now: Ohne Verzögerung
+      confirm: "Passt, jetzt einstellen"
       preview: Vorschau
       after_door: Eingestellt wird, sobald die Tür geschlossen ist.
       after_grace: "Eingestellt wird in {seconds} Sekunden."
@@ -583,6 +609,7 @@ variables:
       earlier: Finish earlier
       later: Finish later
       now: No delay
+      confirm: "OK, set it now"
       preview: Preview
       after_door: It is set once the door is closed.
       after_grace: "It is set in {seconds} seconds."
@@ -633,6 +660,7 @@ variables:
       earlier: Eerder klaar
       later: Later klaar
       now: Zonder uitstel
+      confirm: "Prima, nu instellen"
       preview: Voorbeeld
       after_door: Wordt ingesteld zodra de deur dicht is.
       after_grace: "Wordt over {seconds} seconden ingesteld."
@@ -683,6 +711,7 @@ variables:
       earlier: Ferdig tidligere
       later: Ferdig senere
       now: Uten forsinkelse
+      confirm: "Greit, still inn nå"
       preview: Forhåndsvisning
       after_door: Stilles inn når døren er lukket.
       after_grace: "Stilles inn om {seconds} sekunder."
@@ -733,6 +762,7 @@ variables:
       earlier: Klar tidigare
       later: Klar senare
       now: Utan fördröjning
+      confirm: "Bra, ställ in nu"
       preview: Förhandsvisning
       after_door: Ställs in när luckan är stängd.
       after_grace: "Ställs in om {seconds} sekunder."
@@ -1063,6 +1093,7 @@ actions:
               - earlier
               - later
               - now
+              - send
           # Checked here and not in "conditions", so that a queued run is judged when it runs.
           - condition: template
             value_template: "{{ (states(operation_state_sensor).split('.') | last | lower) == 'ready' }}"
@@ -1071,8 +1102,8 @@ actions:
             state: "on"
           - condition: template
             value_template: >-
-              {{ (trigger.id != 'start' or is_state(door_sensor, 'off'))
-                 and (trigger.id in ['preview', 'start'] or m_shown > 0) }}
+              {{ (trigger.id not in ['start', 'send'] or is_state(door_sensor, 'off'))
+                 and (trigger.id in ['preview', 'start', 'send'] or m_shown > 0) }}
         sequence:
           - variables:
               duration_seconds: >-
@@ -1098,7 +1129,7 @@ actions:
               pinned_end: >-
                 {% set value = {'earlier': m_shown - 3600, 'later': m_shown + 3600,
                                 'now': as_timestamp(now()),
-                                'start': m_pinned}.get(trigger.id, 0) %}
+                                'start': m_pinned, 'send': m_pinned}.get(trigger.id, 0) %}
                 {{ value if value > as_timestamp(now()) - 43200 else 0 }}
               deadline: >-
                 {% set at = today_at(states(must_finish_by_override)[-8:]
@@ -1242,7 +1273,9 @@ actions:
               - alias: Send the program
                 conditions:
                   - condition: trigger
-                    id: start
+                    id:
+                      - start
+                      - send
                 sequence:
                   # Before the call, so that the run is counted from the start.
                   - variables:
@@ -1336,10 +1369,16 @@ actions:
                        else texts[language].after_grace.format(seconds=start_grace_seconds) }}
                   actions: >-
                     {% set t = texts[language] %}
-                    {{ [{'action': 'TP_EARLIER_' ~ appliance_device, 'title': t.earlier},
-                        {'action': 'TP_LATER_' ~ appliance_device, 'title': t.later},
-                        {'action': 'TP_NOW_' ~ appliance_device, 'title': t.now}]
-                       if has_memory else [] }}
+                    {% set change = ([{'action': 'TP_EARLIER_' ~ appliance_device, 'title': t.earlier}]
+                        if 'earlier' in preview_buttons else [])
+                         + ([{'action': 'TP_LATER_' ~ appliance_device, 'title': t.later}]
+                        if 'later' in preview_buttons else [])
+                         + ([{'action': 'TP_NOW_' ~ appliance_device, 'title': t.now}]
+                        if 'now' in preview_buttons else []) %}
+                    {# Last, because Android shows only three. #}
+                    {% set confirm = [{'action': 'TP_SEND_' ~ appliance_device, 'title': t.confirm}]
+                         if 'send' in preview_buttons and not is_state(door_sensor, 'on') else [] %}
+                    {{ (change if has_memory else []) + confirm }}
                   level: time-sensitive
               - *remember
               - *send
