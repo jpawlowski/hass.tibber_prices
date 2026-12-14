@@ -462,8 +462,9 @@ blueprint:
         notify_conditions:
           name: Conditions for finished and reminder notifications (optional)
           description: >
-            All must be true, for example that you are at home and not asleep. A
-            reminder is retried every 5 minutes until they are.
+            All must be true, for example that you are at home and not asleep.
+            Otherwise the finished notification arrives silently and without buttons,
+            and a reminder is retried every 5 minutes until they are.
           default: []
           selector:
             condition:
@@ -1093,8 +1094,10 @@ actions:
                           push:
                             interruption-level: "{{ level }}"
             else:
+              # The result stays readable, without a sound or buttons.
               - variables:
-                  message: clear_notification
+                  level: passive
+                  actions: []
               - *send
           - variables:
               m_kwh: 0

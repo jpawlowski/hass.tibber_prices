@@ -385,10 +385,10 @@ async def test_withdrawn_remote_start_clears_the_preview(
 
 
 @pytest.mark.parametrize(
-    ("conditions", "message"),
+    ("conditions", "level"),
     [
-        ([], "The program has ended. Opening the door lets the steam out and reduces water spots."),
-        ([{"condition": "state", "entity_id": DOOR, "state": "off"}], "clear_notification"),
+        ([], "active"),
+        ([{"condition": "state", "entity_id": DOOR, "state": "off"}], "passive"),
     ],
 )
 async def test_finished_program_is_announced_if_the_conditions_hold(
@@ -396,15 +396,16 @@ async def test_finished_program_is_announced_if_the_conditions_hold(
     tmp_path: Path,
     freezer: FrozenDateTimeFactory,
     conditions: list[dict[str, str]],
-    message: str,
+    level: str,
 ) -> None:
-    """The last notification replaces the plan, or only removes it."""
+    """The last notification replaces the plan, silently when the conditions say no."""
     appliance = await _setup(hass, tmp_path, freezer, notify_conditions=conditions)
     await appliance.set(OPERATION, "run")
 
     await appliance.set(OPERATION, "finished")
 
-    assert appliance.messages[-1].data["message"] == message
+    assert appliance.messages[-1].data["message"].startswith("The program has ended.")
+    assert appliance.messages[-1].data["data"]["push"]["interruption-level"] == level
     assert appliance.searches == []
 
 

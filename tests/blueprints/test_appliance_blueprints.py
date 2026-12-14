@@ -503,6 +503,29 @@ async def test_a_series_ends_when_nobody_stays_home(
     assert values == [{"entity_id": [LOADS], "value": 0}]
 
 
+async def test_a_finished_program_is_reported_silently_when_conditions_say_no(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Asleep or away, the result still arrives, without a sound or buttons."""
+    hass.states.async_set("input_boolean.awake", "off")
+    home = await _night(
+        hass,
+        tmp_path,
+        freezer,
+        appliance_type="washing_machine",
+        notify_conditions=[{"condition": "state", "entity_id": "input_boolean.awake", "state": "on"}],
+    )
+    await home.set(REMOTE, "on")
+
+    await home.set(OPERATION, f"{ALT}Run")
+    await home.set(OPERATION, f"{ALT}Finished")
+
+    assert "finished" in home.messages[-1].data["title"]
+    assert "Time to take out the laundry" in home.message
+    assert home.messages[-1].data["data"]["push"]["interruption-level"] == "passive"
+    assert not home.messages[-1].data["data"]["actions"]
+
+
 async def test_home_connect_alt_reads_a_finish_time_as_the_duration(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
