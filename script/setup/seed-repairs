@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+
+# script/seed-repairs: Ignore repair issues that are expected in development
+#
+# A virtualenv instance is a "Core" installation, which Home Assistant reports
+# as unsupported in Repairs after every start. This script stores the issue as
+# already ignored, the same record the "Ignore" button leaves behind.
+#
+# Home Assistant must be stopped; the script skips itself otherwise.
+#
+# Usage:
+#   ./script/setup/seed-repairs
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$SCRIPT_DIR/.."
+
+# shellcheck source=script/.lib/output.sh
+source "$SCRIPT_DIR/.lib/output.sh"
+
+run_hook "setup/seed-repairs" "pre"
+
+activate_venv
+
+# A virtualenv instance reports this on every start; it says nothing about the integration.
+ISSUE_DOMAIN=homeassistant
+ISSUE_ID=deprecated_method
+
+# The usual start has nothing to do, and importing Home Assistant takes a second.
+if jq -e --arg domain "$ISSUE_DOMAIN" --arg id "$ISSUE_ID" \
+    'any(.data.issues[]; .domain == $domain and .issue_id == $id and .dismissed_version != null)' \
+    "$HA_CONFIG_DIR/.storage/repairs.issue_registry" >/dev/null 2>&1; then
+    log_info "Repair issue $ISSUE_DOMAIN/$ISSUE_ID is already ignored"
+else
+    mkdir -p "$HA_CONFIG_DIR"
+    message=$(
+        PYTHONPATH="$SCRIPT_DIR/.lib" python3 - "$ISSUE_DOMAIN" "$ISSUE_ID" <<'PY'
+import asyncio
+import sys
+
+from ha_cli.instance import CONFIG_DIR, run_lock
+
+from homeassistant.config_entries import ConfigEntries
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+
+
+async def ignore_issue(domain: str, issue_id: str) -> None:
+    """Store the issue as ignored through Home Assistant's own registry."""
+    hass = HomeAssistant(str(CONFIG_DIR.resolve()))
+    hass.config_entries = ConfigEntries(hass, {})
+    # Together and in this order, as in bootstrap: the registry waits for the config entries, and an issue they
+    # create before the registry has read its store would replace everything stored.
+    await asyncio.gather(ir.async_load(hass), hass.config_entries.async_initialize())
+    if ir.async_get(hass).async_get_issue(domain, issue_id) is None:
+        ir.async_create_issue(
+            hass, domain, issue_id, is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key=issue_id
+        )
+    ir.async_ignore_issue(hass, domain, issue_id, True)
+    # force=True flushes the delayed registry save.
+    await hass.async_stop(force=True)
+
+
+with run_lock() as acquired:
+    if acquired:
+        asyncio.run(ignore_issue(*sys.argv[1:]))
+        print(f"Ignored the repair issue {sys.argv[1]}/{sys.argv[2]}")
+    else:
+        print("Home Assistant is running - repair issues left as they are")
+PY
+    )
+    log_info "$message"
+fi
+
+run_hook "setup/seed-repairs" "post"

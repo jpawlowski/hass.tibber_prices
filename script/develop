@@ -103,6 +103,7 @@ ha_envs_guard_config "$HA_CONFIG_DIR" "$HA_RUNNING_VERSION"
 
 "$SCRIPT_DIR/setup/seed-http-config"
 "$SCRIPT_DIR/setup/sync-hacs"
+"$SCRIPT_DIR/setup/seed-repairs" || log_warning "Continuing with the development repair issues shown"
 
 run_hook "develop" "pre"
 
