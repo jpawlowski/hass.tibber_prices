@@ -94,14 +94,15 @@ def test_status_follows_dst(berlin: ZoneInfo, tomorrow: date, length: int, expec
     [
         pytest.param("Europe/Berlin", 18, None, "full", id="home-day-complete"),
         pytest.param("Europe/Berlin", 18, 95, "partial", id="home-day-one-short"),
-        pytest.param("Europe/Berlin", 23, None, "full", id="home-already-past-midnight"),
+        # 00:30 in Berlin: the home's day has turned over, its tomorrow is 9 December
+        pytest.param("Europe/Berlin", 23, None, "none", id="home-already-past-midnight"),
         pytest.param(None, 18, None, "partial", id="without-home-timezone-ha-day"),
     ],
 )
 def test_status_follows_the_homes_day_when_home_assistant_runs_in_utc(
     berlin: ZoneInfo, home_timezone: str | None, hour: int, tomorrow_count: int | None, expected: str
 ) -> None:
-    """Tibber's Berlin day ends at 23:00 UTC: Home Assistant on UTC still sees a whole day once the home's day is there."""
+    """Tibber's Berlin day ends at 23:00 UTC: Home Assistant on UTC still sees a whole day, and days turn over at the home's midnight."""
     utc = ZoneInfo("UTC")
     data = {"priceInfo": _day(date(2026, 12, 7), berlin) + _day(date(2026, 12, 8), berlin, count=tomorrow_count)}
     time = TibberPricesTimeService(

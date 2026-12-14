@@ -78,7 +78,10 @@ def get_intervals_for_day_offsets(
     # Resolve the reference date: explicit argument > value carried in the data
     # (set by the transformer, shifted for time-travel subentries) > real time.
     reference = reference_time or coordinator_data.get("referenceTime") or dt_util.now()
-    today_date = dt_util.as_local(reference).date()
+    # Days in the clock's timezone: the home's, when the data came from a clock that knows it
+    local_reference = reference if reference.tzinfo is not None else dt_util.as_local(reference)
+    day_tz = local_reference.tzinfo
+    today_date = local_reference.date()
 
     # Build set of target dates based on requested offsets
     target_dates = set()
@@ -106,9 +109,9 @@ def get_intervals_for_day_offsets(
             starts_at = dt_util.parse_datetime(starts_at)
             if not starts_at:
                 continue
-            starts_at = dt_util.as_local(starts_at)
 
-        # Fast date comparison using datetime.date()
+        if starts_at.tzinfo is not day_tz:
+            starts_at = starts_at.astimezone(day_tz)
         interval_date = starts_at.date()
         if interval_date in target_dates:
             result.append(interval)

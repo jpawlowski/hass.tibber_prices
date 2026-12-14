@@ -1096,7 +1096,7 @@ def find_level_run_times(
                 index += 1
             # Only a level change inside known data is a real end
             if follows(index):
-                until = dt_util.as_local(timeline[index][0] + duration)
+                until = time.as_local(timeline[index][0] + duration)
             index += 1
         next_start = next((local for _, local, level in timeline[index:] if level in levels), None)
         results[name] = (until, next_start)

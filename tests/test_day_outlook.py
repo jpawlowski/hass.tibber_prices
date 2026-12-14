@@ -385,8 +385,8 @@ def test_days_are_today_and_tomorrow_once_complete(berlin: ZoneInfo) -> None:
     [
         # 01:15 in Berlin, tomorrow's prices not out yet: Home Assistant's day runs an hour past them
         (datetime(2026, 12, 14, 0, 15, tzinfo=UTC), ["2026-12-14"]),
-        # 00:15 in Berlin, still 13 December in Home Assistant: its day and the one after
-        (datetime(2026, 12, 13, 23, 15, tzinfo=UTC), ["2026-12-13", "2026-12-14"]),
+        # 00:15 in Berlin, still 13 December in Home Assistant: the home's day has turned over
+        (datetime(2026, 12, 13, 23, 15, tzinfo=UTC), ["2026-12-14"]),
     ],
 )
 def test_days_follow_the_homes_timezone_when_home_assistant_runs_in_another(
@@ -405,19 +405,16 @@ def test_days_follow_the_homes_timezone_when_home_assistant_runs_in_another(
         {**interval, "startsAt": interval["startsAt"].isoformat(), "level": "NORMAL"}
         for interval in _intervals(datetime(2026, 12, 12, tzinfo=berlin), datetime(2026, 12, 14, 23, 45, tzinfo=berlin))
     ]
-    coordinator = MagicMock(data={"priceInfo": intervals, "referenceTime": now, "currency": "EUR"})
+    time = TibberPricesTimeService(reference_time=now, home_timezone=berlin)
+    coordinator = MagicMock(data={"priceInfo": intervals, "referenceTime": time.now(), "currency": "EUR"})
     attributes: dict[str, Any] = {}
 
-    _add_outlook_attributes(
-        attributes,
-        coordinator,
-        time=TibberPricesTimeService(reference_time=now, home_timezone=berlin),
-        config_entry=MagicMock(options={}),
-    )
+    _add_outlook_attributes(attributes, coordinator, time=time, config_entry=MagicMock(options={}))
 
     days = attributes["outlook_days"]
     assert [day["date"] for day in days] == dates
     assert all(day["start"].endswith("T00:00:00+01:00") for day in days)
+    assert attributes["outlook_yesterday"]["date"] == "2026-12-13"
 
 
 @pytest.mark.unit
