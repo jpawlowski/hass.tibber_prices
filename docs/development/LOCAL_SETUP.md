@@ -6,7 +6,7 @@ cloud sessions of coding agents, with the same tool versions, because `mise.toml
 ## Windows
 
 Work inside WSL2 or the dev container. The scripts and Home Assistant need Linux or macOS, so a native Windows checkout
-is not supported: the scripts under `script/` stop there, and an agent session reports it where Git Bash is installed.
+is not supported: the development scripts stop there, and an agent session reports it where Git Bash is installed.
 Clone inside the WSL2 distribution rather than opening a folder on the Windows drive.
 
 In Claude Desktop, choose the distribution under **WSL** in the environment selector of the Code tab; it does not install
