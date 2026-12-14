@@ -168,6 +168,16 @@ def mock_setup_entry() -> Iterator[AsyncMock]:
         yield setup_entry
 
 
+@pytest.fixture(autouse=True)
+def keep_blueprints_out_of_the_test_config() -> Iterator[None]:
+    """Setup installs blueprints into the config directory, which the tests share."""
+    with (
+        patch("custom_components.tibber_prices.install_blueprints", return_value=False),
+        patch("custom_components.tibber_prices.remove_blueprints"),
+    ):
+        yield
+
+
 @pytest.fixture
 async def init_integration(
     hass: HomeAssistant,

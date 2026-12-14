@@ -5,8 +5,6 @@ For more details about this integration, please refer to
 https://github.com/jpawlowski/hass.tibber_prices
 """
 
-from pathlib import Path
-import shutil
 from typing import TYPE_CHECKING, Any
 
 import probatio
@@ -16,6 +14,7 @@ from homeassistant.const import CONF_ACCESS_TOKEN, Platform
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_loaded_integration
 from homeassistant.util import dt as dt_util
@@ -50,6 +49,7 @@ from .frontend import async_register_frontend
 from .migrations import async_migrate_entry_version, check_entity_migrations
 from .service_actions import async_setup_services
 from .time_travel import build_log_prefix, entry_log, iter_time_travel_subentries, subentry_storage_id
+from .utils.blueprints import install_blueprints, remove_blueprints
 from .utils.log_adapter import TibberPricesLogAdapter
 from .utils.translations import async_load_translations
 from .utils.user_agent import build_user_agent
@@ -107,51 +107,10 @@ CONFIG_SCHEMA = probatio.Schema(
 )
 
 
-def _install_blueprints(config_dir: str) -> None:
-    """Copy bundled blueprints to the HA config blueprints directory.
-
-    Always overwrites existing files so blueprints stay in sync with the
-    integration version.  Removes orphan files that are no longer shipped.
-    Handles both automation and script blueprint domains.
-    """
-    for bp_domain in ("automation", "script"):
-        src = Path(__file__).parent / "blueprints" / bp_domain
-        dst = Path(config_dir) / "blueprints" / bp_domain / DOMAIN
-
-        if not src.is_dir():
-            LOGGER.debug("No bundled %s blueprints directory found, skipping", bp_domain)
-            continue
-
-        dst.mkdir(parents=True, exist_ok=True)
-
-        shipped: set[str] = set()
-        for src_file in src.rglob("*.yaml"):
-            rel = src_file.relative_to(src)
-            # Only copy files from the tibber_prices sub-folder
-            if rel.parts[0] != DOMAIN:
-                continue
-            dest_file = Path(config_dir) / "blueprints" / bp_domain / rel
-            dest_file.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src_file, dest_file)
-            shipped.add(rel.parts[-1])
-
-        # Remove orphan blueprints no longer shipped with the integration
-        if dst.is_dir():
-            for existing in dst.glob("*.yaml"):
-                if existing.name not in shipped:
-                    existing.unlink()
-                    LOGGER.info("Removed orphan %s blueprint %s", bp_domain, existing.name)
-
-        LOGGER.debug("Installed %d bundled %s blueprints to %s", len(shipped), bp_domain, dst)
-
-
-def _remove_blueprints(config_dir: str) -> None:
-    """Remove all integration-managed blueprints from the config directory."""
-    for bp_domain in ("automation", "script"):
-        bp_dir = Path(config_dir) / "blueprints" / bp_domain / DOMAIN
-        if bp_dir.is_dir():
-            shutil.rmtree(bp_dir)
-            LOGGER.info("Removed bundled %s blueprints directory %s", bp_domain, bp_dir)
+async def _async_reload_automations(hass: HomeAssistant) -> None:
+    """Make automations that use an updated blueprint read it again."""
+    if hass.services.has_service("automation", "reload"):
+        await hass.services.async_call("automation", "reload")
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
@@ -174,8 +133,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     else:
         ir.async_delete_issue(hass, DOMAIN, DEPRECATED_YAML_ISSUE_ID)
 
-    # Blueprints are kept in the repo but not distributed yet.
-    # await hass.async_add_executor_job(_install_blueprints, hass.config.config_dir)
+    if await hass.async_add_executor_job(install_blueprints, hass.config.config_dir):
+        async_at_started(hass, _async_reload_automations)
 
     return True
 
@@ -591,7 +550,5 @@ async def async_remove_entry(
         await async_remove_pool_storage(hass, storage_id)
         LOGGER.debug("[tibber_prices] async_remove_entry removed storage for time-travel view %s", storage_id)
 
-    # Blueprints are kept in the repo but not distributed yet.
-    # remaining = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
-    # if not remaining:
-    #     await hass.async_add_executor_job(_remove_blueprints, hass.config.config_dir)
+    if not any(other.entry_id != entry.entry_id for other in hass.config_entries.async_entries(DOMAIN)):
+        await hass.async_add_executor_job(remove_blueprints, hass.config.config_dir)

@@ -87,20 +87,24 @@ sequenceDiagram
 
 There is one blueprint per integration. You pick the type of appliance when you create the automation.
 
-| Your appliance is connected through | Appliances | Import |
+The integration installs these four and updates them with every new version. You find them under **Settings > Automations & scenes > Blueprints**; there is nothing to import.
+
+| Your appliance is connected through | Appliances | Blueprint |
 |---|---|---|
-| [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass) or [Home Connect Direct](https://github.com/Asmir1975/homeconnect_direct) | all three | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fappliance_home_connect_local.yaml) |
-| [Home Connect Alt](https://github.com/ekutner/home-connect-hass) | all three | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fappliance_home_connect_alt.yaml) |
-| [Home Connect](https://www.home-assistant.io/integrations/home_connect/) | dishwasher, washing machine | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fappliance_home_connect.yaml) |
-| A smart plug | all three | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fappliance_smart_plug.yaml) |
+| [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass) or [Home Connect Direct](https://github.com/Asmir1975/homeconnect_direct) | all three | Tibber Prices: Appliance (Home Connect Local / Direct) |
+| [Home Connect Alt](https://github.com/ekutner/home-connect-hass) | all three | Tibber Prices: Appliance (Home Connect Alt) |
+| [Home Connect](https://www.home-assistant.io/integrations/home_connect/) | dishwasher, washing machine | Tibber Prices: Appliance (Home Connect) |
+| A smart plug | all three | Tibber Prices: Appliance (Smart Plug) |
+
+An update overwrites changes you made to these files. To adapt one, use **Take control** in the automation editor, or save a copy under another name.
 
 :::warning Experimental blueprints
-They have been tested against simulated appliances only. Watch their first runs.
-
-They are not installed with the integration; import the one you need.
+A delayed start has been tried with Home Connect Alt and Home Connect Direct on Bosch appliances. The Home Connect and smart plug blueprints have only run against simulated appliances. Watch the first runs.
 :::
 
 The older blueprints with one file per appliance type are deprecated. They still work, but get no new functions.
+
+Their companion script blueprint **Notify Residents** is experimental and imported by hand: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fscript%2Ftibber_prices%2Fnotify_residents.yaml)
 
 **What all of them do:**
 
