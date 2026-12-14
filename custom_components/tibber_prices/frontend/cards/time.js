@@ -118,7 +118,12 @@ export function homeCalendar(hass, stateObj, shown) {
       timeZone: clockZone,
     });
     const hourFormat = new Intl.DateTimeFormat(language, { hour: "2-digit", hourCycle: "h23", timeZone: clockZone });
-    const hourName = (time) => hourFormat.format(new Date(time)).replace(/\D+$/, "");
+    // A home hour that doesn't start on the hour of the clock shown (a half-hour offset) keeps its
+    // minutes: "05:30", not "05"
+    const hourName = (time) =>
+      localFloor(time, HOUR_MS, clockZone) === time
+        ? hourFormat.format(new Date(time)).replace(/\D+$/, "")
+        : clockFormat.format(new Date(time));
     const mark = (time) => repeatMark(time, clockZone);
     CALENDARS.set(key, {
       zone,
