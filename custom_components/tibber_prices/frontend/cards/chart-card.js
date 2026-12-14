@@ -210,6 +210,7 @@ const CHART_DEFAULTS = {
   price_unit: "auto",
   price_source: "total",
   price_source_switch: false,
+  time_zone: "home",
   average: "mean",
   appearance: "auto",
   tomorrow_pending: "placeholder",
@@ -1468,7 +1469,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
   // Everything a view is drawn from, once per update of the sensors
   _collect(t) {
     const entities = this._entities || homeEntities(this._hass, this._config);
-    const stateObj = priceState(this._hass, entities.price && this._hass.states[entities.price], this._priceSource());
+    const stateObj = priceState(entities.price && this._hass.states[entities.price], this._priceSource());
     const { factor, unit } = stateObj ? priceUnit(stateObj, this._config.price_unit) : {};
     const quarters = stateObj && quarterSeries(stateObj, factor);
     if (!quarters || !quarters.prices.length) return undefined;
@@ -1477,7 +1478,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     while (last >= 0 && prices[last] === null) last -= 1;
     if (last < 0) return undefined;
     const units = stateObj.attributes.outlook_units;
-    const calendar = homeCalendar(this._hass);
+    const calendar = homeCalendar(this._hass, stateObj, this._timeZone());
     const { zone, dateOf } = calendar;
     const now = Date.now();
     const today = dateOf(now);
@@ -2125,16 +2126,16 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     // Hours along the bottom, as many as fit
     const hours = (to - from) / HOUR_MS;
     const every = [1, 2, 3, 4, 6, 12].find((n) => (plotWidth / hours) * n >= 34) || 24;
-    for (let time = localFloor(from, HOUR_MS, d.zone); time <= to; time += HOUR_MS) {
+    for (let time = localFloor(from, HOUR_MS, d.clockZone); time <= to; time += HOUR_MS) {
       if (time < from) continue;
-      const hour = Math.floor(((time + zoneOffset(time, d.zone)) % (24 * HOUR_MS)) / HOUR_MS);
+      const hour = Math.floor(((time + zoneOffset(time, d.clockZone)) % (24 * HOUR_MS)) / HOUR_MS);
       if (hour % every) continue;
+      // The home's midnight stands out, as the next step up on a time axis: a new day begins
+      const midnight = d.dateOf(time - 1) !== d.dateOf(time);
       const tx = x(time);
       if (tx < left + 6 || tx > right - 6) continue;
       // Under the periods' track where it's shown
       const tick = bottom + (periodsShown ? 7 : 0);
-      // Midnight stands out, as the next step up on a time axis: a new day begins
-      const midnight = hour === 0;
       parts.push(`<line class="grid" x1="${tx}" x2="${tx}" y1="${tick}" y2="${tick + (midnight ? 5 : 3)}"></line>`);
       parts.push(
         `<text${midnight ? ' class="midnight"' : ""} x="${tx}" y="${height - 3 - (xTitle ? 14 : 0) - foot}" text-anchor="middle">${d.hourTag(time)}</text>`
@@ -2191,7 +2192,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       priceRoom: [format(min), format(max)].reduce((a, b) => (b.length > a.length ? b : a)),
       widestRange: [10, 11, 22, 23]
         .map((hour) => {
-          const at = new Date(from).setHours(hour, 45, 0, 0);
+          const at = dayBounds(d.dateOf(from), d.zone)[0] + hour * HOUR_MS + 3 * QUARTER_MS;
           return timeRange(d.clockLong, at, at + QUARTER_MS);
         })
         .reduce((a, b) => (b.length > a.length ? b : a)),
@@ -3007,6 +3008,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
             { name: "title", visible: { field: "show_title", value: true }, selector: { text: {} } },
             EDITOR_FIELDS.priceUnit(e),
             EDITOR_FIELDS.priceSource(e),
+            EDITOR_FIELDS.timeZone(e),
             // The tick box "Energy price only" beside the views, to switch while looking
             { name: "price_source_switch", selector: { boolean: {} } },
             // Where the unit shows, and how much of it (nested under units)

@@ -36,7 +36,7 @@ The currency of a home is set by Tibber and cannot be changed. You can only choo
 
 ## Times follow the home, Home Assistant's own views do not
 
-Tibber's prices belong to the place of the home, so the integration cuts days and shows times in the home's time zone (`home_time_zone`), whatever time zone Home Assistant or your browser uses. The dashboard cards of the integration show them that way. Home Assistant's own views, such as timestamp sensors, history graphs and the entity dialog, convert times to the time zone your user profile chooses, and time triggers in automations run in Home Assistant's time zone. If your home is in another time zone than Home Assistant, for example a holiday home abroad, the same moment can show different clock times there.
+Tibber's prices belong to the place of the home, so the integration cuts days and shows times in the home's time zone (`home_time_zone`), whatever time zone Home Assistant or your browser uses. The dashboard cards of the integration show them that way; their `time_zone` option can show the times on another clock, while the days stay the home's (see [Days and clock times](dashboard-cards.md#days-and-clock-times)). Home Assistant's own views, such as timestamp sensors, history graphs and the entity dialog, convert times to the time zone your user profile chooses, and time triggers in automations run in Home Assistant's time zone. If your home is in another time zone than Home Assistant, for example a holiday home abroad, the same moment can show different clock times there.
 
 ## Time-travel views start in October 2025
 

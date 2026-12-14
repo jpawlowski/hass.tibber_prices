@@ -30,6 +30,7 @@ show_title: false # Optional: true shows a title inside the card, top left like 
 title: Strompreise # Optional: your own title (empty: “Electricity prices” in the card's language)
 price_unit: auto # Optional: auto (as set in the integration), base (€/kWh) or subunit (ct/kWh)
 price_source: total # Optional: total (taxes and fees included, default) or energy (the energy price alone)
+time_zone: home # Optional: the clock times are shown on: home (the home's time zone, default), server (Home Assistant's) or browser (the device's)
 average: mean # Optional: the average of the prices shown and the strips' dashed line: auto (as set for the ⌀ sensors), mean (default) or median
 show: # Optional, default: all four, in this order (shown in the order you list them)
   - now # The current price on today's scale and what to make of it
@@ -136,6 +137,7 @@ device_id: YOUR_HOME_DEVICE_ID
 style: tile # tile (default), gauge or clock
 price_unit: auto # Optional, as for the forecast card
 price_source: total # Optional: total (default) or energy, as for the forecast card
+time_zone: home # Optional: home (default), server or browser, as for the forecast card
 average: mean # Optional: the day's average on the scale: auto, mean (default) or median
 now_decimals: entity # Optional: decimals of the current price: entity (default) or 0–4
 hide: [] # Optional: verdict (what to make of it), trend (the icon top right)
@@ -181,6 +183,7 @@ header: chips # Optional: chips (the price with its chips in a line, default), d
 price_unit: auto # Optional: auto, base (€/kWh) or subunit (ct/kWh)
 price_source: total # Optional: total (default) or energy (the energy price alone)
 price_source_switch: false # Optional: true adds an “Energy price only” tick box beside the views, to switch while looking
+time_zone: home # Optional: home (default), server or browser, as for the forecast card
 average: mean # Optional: what the 60-minute prices and the dashed line are: mean (default), median or auto
 appearance: auto # Optional: auto, light or dark
 tomorrow_pending: placeholder # Optional: until tomorrow's prices are in, the tomorrow view says when they come (placeholder), stays away (hide) or shows yesterday instead (yesterday)
@@ -313,6 +316,12 @@ Tibber sends two prices for every quarter hour: the **total** you pay, with taxe
 
 Only the numbers and the curve change. The price levels and their colors, the best and peak price periods and the volatility are the integration's, worked out from the total price, so the cards never disagree with your sensors and automations.
 
+## Days and clock times
+
+Tibber's days are the days of your home: "today", "tomorrow", the day averages and where a day starts and ends always follow the home's time zone (`home_time_zone` on the price sensor), as in the integration's sensors. This cannot be changed, so the cards never disagree with your sensors and automations.
+
+The clock the times are shown on is yours to choose. By default (`time_zone: home`, in the visual editor: **Clock shown → The home's time zone**) it is the home's clock, so a holiday home abroad shows its prices on its own clock. Set `server` for Home Assistant's time zone or `browser` for the time zone of the device you open the dashboard on. On another clock than the home's, a day keeps the home's bounds: with a home in Berlin and the clock in London, "today" starts at 23:00 the evening before. A card opened in a window shows the same clock as the card it opened from, unless its own options set `time_zone`.
+
 ## Cards inside cards
 
 The cards can open each other in a window, which is handy on a main dashboard with little room:
@@ -344,6 +353,7 @@ features_position: bottom # or inline: next to the name on wide tiles
 features:
   - type: custom:tibber-prices-outlook-feature
     price_source: total # Optional, YAML only: total (default) or energy (the energy price alone)
+    time_zone: home # Optional, YAML only: home (default), server or browser, as for the cards
 ```
 
 Below the tile the bars carry their hour; inline, where it's too narrow for labels, an outline marks the hour now. Home Assistant's own **Trend graph** feature fits the same tile well: it shows where the price came from, ours where it's going.

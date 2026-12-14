@@ -74,7 +74,7 @@ export class TibberPricesOutlookFeature extends HTMLElement {
     const { key } = averageOf(t, "mean");
     // Now and six hours ahead: a tile has room for that, with readable labels (`price_source`
     // in YAML, like the cards: the energy price alone)
-    const stateObj = priceState(this._hass, this._stateObj, this._config.price_source);
+    const stateObj = priceState(this._stateObj, this._config.price_source);
     const hours = (stateObj.attributes.outlook_hours || [])
       .filter((h) => Date.parse(h.end) > now && typeof h[key] === "number")
       .slice(0, FEATURE_HOURS);
@@ -87,7 +87,7 @@ export class TibberPricesOutlookFeature extends HTMLElement {
     const low = barBaseline(prices);
     const high = Math.max(...prices);
     const format = priceFormatter(this._hass, prices);
-    const { hourTag } = homeCalendar(this._hass);
+    const { hourTag } = homeCalendar(this._hass, stateObj, this._config.time_zone);
     const unit = this._stateObj.attributes.unit_of_measurement || "";
     const columns = hours.map((h) => {
       const current = Date.parse(h.start) <= now;

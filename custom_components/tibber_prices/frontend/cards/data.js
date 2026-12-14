@@ -4,7 +4,6 @@
  */
 
 import { aggregate, levelOfMany } from "./util.js";
-import { dayBounds, homeCalendar } from "./time.js";
 
 /**
  * Prices in the unit the card is set to: as the integration shows them ("auto"), or always in
@@ -86,12 +85,11 @@ export const PRICE_SOURCES = ["total", "energy"];
  * sends no energy prices. One object per state, so redraws of the same state compare equal
  */
 const ENERGY_STATES = new WeakMap();
-export function priceState(hass, stateObj, source) {
+export function priceState(stateObj, source) {
   if (!stateObj || source !== "energy") return stateObj;
   const attributes = stateObj.attributes;
   const series = attributes.outlook_quarters;
   if (!series || !Array.isArray(series.energy)) return stateObj;
-  const { zone } = homeCalendar(hass);
   const start = Date.parse(series.start);
   const step = (series.minutes || 15) * 60000;
   // The energy price now: the sensor's, else the running quarter hour's; never the total beside
@@ -102,7 +100,7 @@ export function priceState(hass, stateObj, source) {
     return typeof price === "number" ? String(price) : "unknown";
   };
   const cached = ENERGY_STATES.get(stateObj);
-  if (cached && cached.zone === zone) {
+  if (cached) {
     if (cached.quarter !== quarter) {
       cached.quarter = quarter;
       cached.state = { ...cached.state, state: nowState() };
@@ -165,12 +163,12 @@ export function priceState(hass, stateObj, source) {
       outlook_hours: (attributes.outlook_hours || []).map((entry) => block(span(entry), entry)),
       outlook_day_parts: (attributes.outlook_day_parts || []).map((entry) => block(span(entry), entry)),
       outlook_days: days,
-      outlook_yesterday: yesterday && day(pricesOf(...dayBounds(yesterday.date, zone)), yesterday, days[0]?.reference),
+      outlook_yesterday: yesterday && day(span(yesterday), yesterday, days[0]?.reference),
       // The total prices kept beside them, for what buying costs (see quarterSeries)
       outlook_quarters: { ...series, prices: series.energy, totals: series.prices },
     },
   };
-  ENERGY_STATES.set(stateObj, { zone, quarter, state });
+  ENERGY_STATES.set(stateObj, { quarter, state });
   return state;
 }
 

@@ -435,6 +435,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
             },
             EDITOR_FIELDS.priceUnit(e),
             EDITOR_FIELDS.priceSource(e),
+            EDITOR_FIELDS.timeZone(e),
             EDITOR_FIELDS.average(e),
             EDITOR_FIELDS.appearance(e),
             {
@@ -585,7 +586,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     );
     const t = stringsFor(this._hass);
     const entities = this._entities || homeEntities(this._hass, this._config);
-    const stateObj = priceState(this._hass, entities.price && this._hass.states[entities.price], this._priceSource());
+    const stateObj = priceState(entities.price && this._hass.states[entities.price], this._priceSource());
     if (!stateObj) {
       this._setHidden(false);
       card.innerHTML = `<div class="empty">${t.no_data}</div>`;
@@ -603,7 +604,8 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
 
     const periods = homePeriods(this._hass, entities, stateObj);
     const now = Date.now();
-    const { zone, dateOf, weekday, clock, clockLong, hourName: hourNumber, hourTag } = homeCalendar(this._hass);
+    const calendar = homeCalendar(this._hass, stateObj, this._timeZone());
+    const { zone, dateOf, weekday, clock, clockLong, hourName: hourNumber, hourTag } = calendar;
     const today = dateOf(now);
     const yesterday = dateOf(dayBounds(today, zone)[0] - 1);
     // The parts of the day reach back as far as the hours (scroll back to see them); four show at
@@ -716,6 +718,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     this._renderInfo = {
       t,
       unit,
+      calendar,
       clock: clockLong,
       zone,
       averageKind,
@@ -2951,9 +2954,9 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
 
   // The parts of the day under a day's chart, as wide as their hours
   _partBands(slots) {
-    const { t, hourName } = this._renderInfo;
+    const { t, calendar } = this._renderInfo;
     const partOf = (time) => {
-      const hour = Number(hourName(time));
+      const hour = calendar.homeHour(time);
       const found = Object.entries(this._dayPartHours || {}).find(([, [from, to]]) =>
         from < to ? from <= hour && hour < to : hour >= from || hour < to
       );
@@ -3233,8 +3236,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
    * line next to "Today" and ‹ ›), its bounds, and the hour labels of its chart (every third)
    */
   _dayHead(date) {
-    const { zone, hourName, hourTag } = this._renderInfo;
-    const calendar = homeCalendar(this._hass);
+    const { zone, hourName, hourTag, calendar } = this._renderInfo;
     const noon = new Date(`${date}T12:00:00Z`);
     const [start, end] = dayBounds(date, zone);
     return {
@@ -3319,6 +3321,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       nowPrice,
       currentQuarter,
       formatNowFor,
+      calendar,
     } = this._renderInfo;
     const { key } = average;
     const { block, strip } = info;
@@ -3341,7 +3344,6 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     const p = x.prose;
     const start = Date.parse(block.start);
     const end = Date.parse(block.end);
-    const calendar = homeCalendar(this._hass);
     const dayName = calendar.weekday.format(new Date(start));
     const when = ranged ? this._partName(block) : dayName;
     // A short title that fits one line next to ‹ ›: an hour's time, a part's name. The rest
@@ -3391,11 +3393,11 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     const ahead = known.filter((s) => s.end > now);
     if (isPast) prose.push(ranged ? p.past_part : p.past_hour);
     // The clocks change in it: an hour that occurs twice or is skipped
-    const change = clockChange(start, end, calendar.zone, !ranged);
+    const change = clockChange(start, end, calendar.clockZone, !ranged);
     if (change) {
       // Summer time first, then standard time, each with its abbreviation: "summer time (CEST)".
       // A repeated hour is one of the two passes, the other is an hour away
-      const second = !ranged && repeatMark(start, calendar.zone) === REPEAT_MARKS.second;
+      const second = !ranged && repeatMark(start, calendar.clockZone) === REPEAT_MARKS.second;
       const before = ranged ? start : second ? start - HOUR_MS : start;
       const after = ranged ? end - 1 : second ? start : start + HOUR_MS;
       const names = {

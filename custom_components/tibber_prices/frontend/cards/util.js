@@ -21,10 +21,10 @@ export function numberLocale(hass) {
   return format in locales ? locales[format] : hass.language;
 }
 
-// The user's profile decides: the server's time zone or the browser's
-export function timeZone(hass) {
-  const locale = hass.locale || {};
-  return locale.time_zone === "local" ? undefined : hass.config.time_zone;
+// The home's time zone from the price sensor, whatever the user's profile chooses: Tibber's days
+// are the home's, and the sensors' days, dates and times follow it. Home Assistant's without one
+export function homeTimeZone(hass, stateObj) {
+  return (stateObj && stateObj.attributes.home_time_zone) || hass.config.time_zone;
 }
 
 // The integration's entities of one home (device), found by translation key: the card is set
