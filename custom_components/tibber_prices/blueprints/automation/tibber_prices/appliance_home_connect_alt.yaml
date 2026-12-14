@@ -195,6 +195,62 @@ blueprint:
               step: 0.1
               unit_of_measurement: ct or øre/kWh
               mode: box
+        night_start:
+          name: Night starts
+          description: >
+            From this time until **Must finish by** you are asleep. A program that
+            would end then waits for the cheapest window, however little that
+            saves. Set the same time as **Must finish by** to switch this off.
+          default: "22:00:00"
+          selector:
+            time:
+        finish_before:
+          name: Finished at most this long before you get up
+          description: >
+            For laundry that should not sit around. A program planned for the
+            night ends at most this long before **Must finish by**, if that costs
+            at most **Minimum savings for waiting** more than the cheapest window.
+            Automatic: 2 hours for a washer, 1 hour for a dryer, no limit for a
+            dishwasher.
+          default: auto
+          selector:
+            select:
+              options:
+                - label: Automatic
+                  value: auto
+                - label: No limit
+                  value: "0"
+                - label: 1 hour
+                  value: "1"
+                - label: 2 hours
+                  value: "2"
+                - label: 3 hours
+                  value: "3"
+                - label: 4 hours
+                  value: "4"
+        latest_start:
+          name: Start at the latest after
+          description: >
+            For wet laundry. The program starts within this time, whatever the
+            prices. Automatic: 3 hours for a dryer, no limit otherwise.
+          default: auto
+          selector:
+            select:
+              options:
+                - label: Automatic
+                  value: auto
+                - label: No limit
+                  value: "0"
+                - label: 1 hour
+                  value: "1"
+                - label: 2 hours
+                  value: "2"
+                - label: 3 hours
+                  value: "3"
+                - label: 4 hours
+                  value: "4"
+                - label: 6 hours
+                  value: "6"
         fallback_minutes:
           name: Fallback duration
           description: Used if the appliance reports no program time.
@@ -451,6 +507,9 @@ variables:
   must_finish_by: !input must_finish_by
   must_finish_by_override: !input must_finish_by_override
   min_savings: !input min_savings
+  night_start: !input night_start
+  finish_before: !input finish_before
+  latest_start: !input latest_start
   fallback_minutes: !input fallback_minutes
   duration_override: !input duration_override
   start_grace_seconds: !input start_grace_seconds
@@ -489,6 +548,7 @@ variables:
       best_now: "Jetzt ist das günstigste Fenster (Ø {price} {unit})."
       too_early: Früher fertig geht nicht.
       not_worth: "Ø {now_price} {unit} beim Sofortstart. Warten bis {start} Uhr würde nur {saving} {unit} sparen."
+      fresh: "So liegt nach dem Ende nichts lange herum."
       actual: "Laut Gerät dauert das Programm {duration} h."
       late: "Das ist nach deiner Frist um {deadline} Uhr."
       no_window: "Vor der Frist um {deadline} Uhr passt kein Fenster mehr."
@@ -538,6 +598,7 @@ variables:
       best_now: "Now is the cheapest window (average {price} {unit})."
       too_early: It cannot finish earlier.
       not_worth: "Average {now_price} {unit} when starting now. Waiting until {start} would save only {saving} {unit}."
+      fresh: "This way nothing sits finished for long."
       actual: "The appliance says the program takes {duration} h."
       late: "That is after your deadline at {deadline}."
       no_window: "No window fits before the deadline at {deadline} anymore."
@@ -587,6 +648,7 @@ variables:
       best_now: "Nu is het goedkoopste tijdvak (Ø {price} {unit})."
       too_early: Eerder klaar lukt niet.
       not_worth: "Ø {now_price} {unit} bij direct starten. Wachten tot {start} uur bespaart maar {saving} {unit}."
+      fresh: "Zo blijft er na afloop niets lang liggen."
       actual: "Volgens het apparaat duurt het programma {duration} uur."
       late: "Dat is na je deadline van {deadline}."
       no_window: "Voor de deadline van {deadline} uur past er geen tijdvak meer."
@@ -636,6 +698,7 @@ variables:
       best_now: "Nå er det billigste tidsrommet (Ø {price} {unit})."
       too_early: Det kan ikke bli ferdig tidligere.
       not_worth: "Ø {now_price} {unit} ved start med en gang. Å vente til kl. {start} sparer bare {saving} {unit}."
+      fresh: "Da blir ingenting liggende lenge etterpå."
       actual: "Ifølge apparatet tar programmet {duration} t."
       late: "Det er etter fristen din kl. {deadline}."
       no_window: "Det finnes ikke lenger noe tidsrom før fristen kl. {deadline}."
@@ -685,6 +748,7 @@ variables:
       best_now: "Nu är det billigaste fönstret (Ø {price} {unit})."
       too_early: Den kan inte bli klar tidigare.
       not_worth: "Ø {now_price} {unit} vid start direkt. Att vänta till kl. {start} sparar bara {saving} {unit}."
+      fresh: "Då blir inget liggande länge efteråt."
       actual: "Enligt apparaten tar programmet {duration} h."
       late: "Det är efter din deadline kl. {deadline}."
       no_window: "Inget fönster ryms längre före tidsgränsen kl. {deadline}."
@@ -1041,7 +1105,23 @@ actions:
                      if must_finish_by_override and has_value(must_finish_by_override)
                      else must_finish_by) %}
                 {{ (at if at > now() else at + timedelta(days=1)).isoformat() }}
+              from_ts: "{{ as_timestamp(now()) }}"
+              asleep: >-
+                {% set wake = as_local(as_datetime(deadline)) %}
+                {% set night = night_start.split(':') %}
+                {% set length = (wake.hour * 3600 + wake.minute * 60
+                                 - night[0] | int * 3600 - night[1] | int * 60) % 86400 %}
+                {{ as_timestamp(wake) - length <= from_ts + duration_seconds < as_timestamp(wake) }}
+              wait_hours: >-
+                {{ {'washing_machine': 2, 'dryer': 1}.get(appliance_type, 0)
+                   if finish_before == 'auto' else finish_before | int }}
+              # The last moment to start, 0 for no limit.
+              latest_ts: >-
+                {% set hours = {'dryer': 3}.get(appliance_type, 0)
+                     if latest_start == 'auto' else latest_start | int %}
+                {{ from_ts + hours * 3600 if hours > 0 else 0 }}
               prices:
+              late:
           - variables:
               query: >-
                 {% set data = {
@@ -1054,7 +1134,11 @@ actions:
                           search_start=(from | as_datetime | as_local).isoformat(),
                           search_end=((from + block_seconds) | as_datetime | as_local).isoformat()) }}
                 {% else %}
-                  {{ dict(data, must_finish_by=deadline) }}
+                  {% set finish_by = deadline %}
+                  {% if latest_ts > 0 and latest_ts + block_seconds < as_timestamp(deadline) %}
+                    {% set finish_by = ((latest_ts + block_seconds) | as_datetime | as_local).isoformat() %}
+                  {% endif %}
+                  {{ dict(data, must_finish_by=finish_by) }}
                 {% endif %}
           - action: tibber_prices.find_cheapest_block
             data: "{{ query }}"
@@ -1068,18 +1152,42 @@ actions:
                 {% elif found %}
                   {% set now_start = prices.price_comparison.start_now %}
                   {% set wait = as_timestamp(prices.window.start) - as_timestamp(now()) %}
-                  {% set worth = min_savings | float <= 0 or not now_start or wait <= min_delay_seconds
+                  {% set worth = asleep or min_savings | float <= 0 or not now_start or wait <= min_delay_seconds
                        or now_start.price_mean - prices.window.price_mean
                           >= min_savings | float / (1 if prices.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 100) %}
                   {{ 'cheapest' if worth else 'not_worth' }}
                 {% elif prices is mapping and prices.success %}no_window
                 {% else %}no_data
                 {% endif %}
+          - if:
+              - condition: template
+                value_template: "{{ asleep and wait_hours > 0 and reason == 'cheapest' }}"
+            then:
+              - action: tibber_prices.find_cheapest_block
+                data: >-
+                  {% set from = as_timestamp(deadline) - wait_hours * 3600 - block_seconds %}
+                  {% if latest_ts > 0 %}
+                    {% set from = [from, latest_ts] | min %}
+                  {% endif %}
+                  {{ dict(query, search_start=([from, from_ts] | max | as_datetime | as_local).isoformat()) }}
+                response_variable: late
+                continue_on_error: true
+              - if:
+                  - condition: template
+                    value_template: >-
+                      {{ late is mapping and late.get('window_found', false)
+                         and late.window.start != prices.window.start
+                         and late.window.price_mean - prices.window.price_mean
+                             <= min_savings | float / (1 if prices.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 100) }}
+                then:
+                  - variables:
+                      prices: "{{ late }}"
+                      reason: late
           - variables:
               # 0 means: start right away.
               start_in: >-
                 {% set start = pinned_end - duration_seconds if reason == 'pinned'
-                     else as_timestamp(prices.window.start) if reason == 'cheapest'
+                     else as_timestamp(prices.window.start) if reason in ['cheapest', 'late']
                      else 0 %}
                 {% set wait = start - as_timestamp(now()) %}
                 {{ (((wait / 60) | round(0, 'ceil')) | int) * 60 if wait > min_delay_seconds else 0 }}
@@ -1125,6 +1233,9 @@ actions:
                     {% set tail = tail ~ ' (' ~ t.cheaper.format(percent=percent | round(0) | int) ~ ')' %}
                   {% endif %}
                   {% set tail = tail ~ '.' %}
+                {% endif %}
+                {% if reason == 'late' %}
+                  {% set tail = tail ~ ' ' ~ t.fresh %}
                 {% endif %}
                 {{ [head, tail] | select | join(' ') }}
           - choose:

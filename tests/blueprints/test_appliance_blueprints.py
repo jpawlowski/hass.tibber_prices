@@ -51,6 +51,7 @@ class Home:
         self.starts: list[dict[str, Any]] = []
         self.messages: list[ServiceCall] = []
         self.window_in: timedelta | None = timedelta(hours=4, minutes=30)
+        self.late_price: float | None = None
         self.device_id = ""
 
     async def set(self, entity_id: str, state: str, attributes: dict[str, Any] | None = None) -> None:
@@ -110,12 +111,14 @@ async def _setup(
         home.searches.append(dict(call.data))
         if home.window_in is None:
             return {"success": True, "window_found": False, "window": None}
-        start = dt_util.now() + home.window_in
+        start, price = dt_util.now() + home.window_in, 14.25
+        if home.late_price is not None and "search_start" in call.data:
+            start, price = dt_util.parse_datetime(call.data["search_start"]), home.late_price
         return {
             "success": True,
             "window_found": True,
             "price_unit": "ct/kWh",
-            "window": {"start": start.isoformat(), "price_mean": 14.25},
+            "window": {"start": start.isoformat(), "price_mean": price},
             "price_comparison": {"start_now": {"price_mean": 24.25, "savings_percent": 41.2}},
         }
 
@@ -138,6 +141,10 @@ async def _setup(
                     "path": f"tibber_prices/appliance_{blueprint}.yaml",
                     "input": {
                         "notify_devices": [phone_id],
+                        # The night rules are off unless a test sets them.
+                        "night_start": inputs.get("must_finish_by", "07:00:00"),
+                        "finish_before": "0",
+                        "latest_start": "0",
                         **{key: home.device_id if value == "DEVICE" else value for key, value in inputs.items()},
                     },
                 },
@@ -203,6 +210,75 @@ async def test_waiting_has_to_save_at_least_the_minimum(
 
     assert expected in home.message
     assert ("would save only 10.0 ct/kWh" in home.message) == (min_savings == 12)
+
+
+async def _night(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, **inputs: object) -> Home:
+    """Enable remote start at 22:00 with the night rules on, and return what was planned."""
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "on")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, f"{ALT}Ready")
+    hass.states.async_set(RUNTIME, "2:25")
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    defaults = {"night_start": "22:00:00", "finish_before": "auto", "latest_start": "auto"}
+    return await _setup(hass, tmp_path, freezer, "home_connect_alt", {**ALT_INPUTS, **defaults, **inputs})
+
+
+@pytest.mark.parametrize(
+    ("late_price", "expected", "fresh"),
+    [
+        pytest.param(16.0, "starts about 02:30", True, id="costs-little-more"),
+        pytest.param(17.0, "starts about 02:30", False, id="costs-too-much"),
+    ],
+)
+async def test_laundry_is_finished_close_to_the_morning(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    late_price: float,
+    expected: str,
+    fresh: bool,
+) -> None:
+    """A washer ends at most two hours before the deadline if that costs at most the minimum more."""
+    home = await _night(hass, tmp_path, freezer, appliance_type="washing_machine")
+    home.window_in = timedelta(hours=1)
+    home.late_price = late_price
+
+    await home.set(REMOTE, "on")
+
+    assert home.searches[-1]["search_start"].startswith("2026-12-15T02:30:00")
+    assert ("starts about 02:30" in home.message) == fresh
+    assert ("starts about 23:00" in home.message) != fresh
+    assert ("nothing sits finished" in home.message) == fresh
+
+
+async def test_at_night_the_dishwasher_waits_however_little_it_saves(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Nobody is there to unload it, so starting right away gains nothing."""
+    home = await _night(hass, tmp_path, freezer, min_savings=12)
+    home.late_price = 14.25
+
+    await home.set(REMOTE, "on")
+
+    assert len(home.searches) == 1
+    assert "starts about 02:30" in home.message
+
+
+async def test_wet_laundry_does_not_wait_longer_than_three_hours(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The dryer only searches windows that start in time, also for the one close to the morning."""
+    home = await _night(hass, tmp_path, freezer, appliance_type="dryer")
+    home.window_in = timedelta(hours=1)
+    home.late_price = 14.25
+
+    await home.set(REMOTE, "on")
+
+    first, late = home.searches
+    assert first["must_finish_by"].startswith("2026-12-15T03:30:00")
+    assert late["must_finish_by"] == first["must_finish_by"]
+    assert late["search_start"].startswith("2026-12-15T01:00:00")
 
 
 async def test_home_connect_alt_reads_a_finish_time_as_the_duration(
@@ -475,6 +551,18 @@ async def test_smart_plug_skips_the_wait_only_once_it_may_switch_on(
     await home.wait(1)
 
     assert len(switched) == switched_on
+
+
+async def test_smart_plug_counts_the_latest_start_from_the_earliest_start(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A limit counted from now would end before the plug may be switched on."""
+    home, _ = await _setup_plug(hass, tmp_path, freezer, earliest_start="23:00:00", latest_start="3")
+
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+
+    assert home.searches[-1]["search_start"].startswith("2026-12-14T23:00:00")
+    assert home.searches[-1]["must_finish_by"].startswith("2026-12-15T04:00:00")
 
 
 async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None:

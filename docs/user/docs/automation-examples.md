@@ -107,6 +107,9 @@ The older blueprints with one file per appliance type are deprecated. They still
 - A notification shows start, finish and the price compared with starting now. Select the phones under **Phones** and German, English, Dutch, Norwegian or Swedish under **Language of the notifications**.
 - The buttons **Finish earlier**, **Finish later** and **No delay** change the plan.
 - Waiting has to pay off: if the cheapest window saves less than **Minimum savings for waiting** (2 per kWh, counted in ct, øre or pence whichever unit your prices are shown in; for kroner, set about 20) compared with starting right away, the program starts right away and the notification says why. 0 always waits for the cheapest window. The smart plug blueprint does this only once **Earliest start** has passed.
+- At night, from **Night starts** until **Must finish by**, a program that would end while you sleep waits for the cheapest window, however little that saves.
+- **Finished at most this long before you get up** moves a washer (2 hours) or dryer (1 hour) close to the morning, if that costs at most the minimum savings more than the cheapest window. A dishwasher has no such limit.
+- **Start at the latest after** keeps wet laundry from waiting: a dryer starts within 3 hours, whatever the prices.
 - When the program ends, a last notification replaces the previous one. **Conditions for finished and reminder notifications** can limit it, for example to the times you are at home.
 - With an **Energy meter** and the **Current price** sensor, that notification also shows consumption, cost and the difference to starting right away.
 - For a washer or dryer, **Unload reminders** come until you unload it, each with buttons to snooze. A washer reminds after 30 minutes and then more often, a dryer after 60 minutes.

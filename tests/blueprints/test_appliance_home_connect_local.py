@@ -183,6 +183,10 @@ async def _setup(
                         "operation_state_sensor": OPERATION,
                         "runtime_sensor": RUNTIME,
                         "notify_devices": [phone_id],
+                        # The night rules are off unless a test sets them.
+                        "night_start": inputs.get("must_finish_by", "07:00:00"),
+                        "finish_before": "0",
+                        "latest_start": "0",
                         **inputs,
                     },
                 },
