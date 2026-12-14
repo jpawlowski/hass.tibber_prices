@@ -248,6 +248,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Price",
+      previous: "The day before",
       forecast: "Forecast",
       actual: "Production",
       charge: "Battery charge",
@@ -285,6 +286,10 @@ export const STRINGS = {
       views: "Views",
       label: "Price curve: drag across it or use the arrow keys to read the prices",
       back_to_now: "Back to now",
+      // The comparison chip's half against the day before ("+12 % yesterday")
+      previous_word: { yesterday: "yesterday", today: "today" },
+      // Against the day before at the same clock time
+      vs_previous: { yesterday: "{percent} vs. yesterday", today: "{percent} vs. today" },
       axis_time: "Time",
       axis_price: "Price",
       styles: "Style",
@@ -546,6 +551,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Preis",
+      previous: "Vortag",
       forecast: "Prognose",
       actual: "Produktion",
       charge: "Batterie laden",
@@ -583,6 +589,8 @@ export const STRINGS = {
       views: "Ansichten",
       label: "Preisverlauf: darüber ziehen oder die Pfeiltasten nutzen, um die Preise abzulesen",
       back_to_now: "Zurück zu jetzt",
+      previous_word: { yesterday: "gestern", today: "heute" },
+      vs_previous: { yesterday: "{percent} ggü. gestern", today: "{percent} ggü. heute" },
       axis_time: "Uhrzeit",
       axis_price: "Preis",
       styles: "Darstellung",
@@ -841,6 +849,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Pris",
+      previous: "Dagen før",
       forecast: "Prognose",
       actual: "Produksjon",
       charge: "Batteri lading",
@@ -878,6 +887,8 @@ export const STRINGS = {
       views: "Visninger",
       label: "Priskurve: dra over den eller bruk piltastene for å lese av prisene",
       back_to_now: "Tilbake til nå",
+      previous_word: { yesterday: "i går", today: "i dag" },
+      vs_previous: { yesterday: "{percent} mot i går", today: "{percent} mot i dag" },
       axis_time: "Tid",
       axis_price: "Pris",
       styles: "Stil",
@@ -1137,6 +1148,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Prijs",
+      previous: "Dag ervoor",
       forecast: "Voorspelling",
       actual: "Productie",
       charge: "Batterij laden",
@@ -1174,6 +1186,8 @@ export const STRINGS = {
       views: "Weergaven",
       label: "Prijsverloop: sleep eroverheen of gebruik de pijltjestoetsen om de prijzen af te lezen",
       back_to_now: "Terug naar nu",
+      previous_word: { yesterday: "gisteren", today: "vandaag" },
+      vs_previous: { yesterday: "{percent} t.o.v. gisteren", today: "{percent} t.o.v. vandaag" },
       axis_time: "Tijd",
       axis_price: "Prijs",
       styles: "Stijl",
@@ -1432,6 +1446,7 @@ export const STRINGS = {
     // The solar card: its curves and the switch between power and energy
     energy: {
       price: "Pris",
+      previous: "Dagen före",
       forecast: "Prognos",
       actual: "Produktion",
       charge: "Batteri laddning",
@@ -1469,6 +1484,8 @@ export const STRINGS = {
       views: "Vyer",
       label: "Priskurva: dra över den eller använd piltangenterna för att läsa av priserna",
       back_to_now: "Tillbaka till nu",
+      previous_word: { yesterday: "i går", today: "i dag" },
+      vs_previous: { yesterday: "{percent} mot i går", today: "{percent} mot i dag" },
       axis_time: "Tid",
       axis_price: "Pris",
       styles: "Stil",
@@ -1511,7 +1528,7 @@ export const EDITOR_STRINGS = {
     grid_line_strength: "Price lines: strength",
     grid_line_strength_help:
       "Share of the text color, so it suits light and dark themes alike. Empty: the theme's divider color",
-    header_details: "Level and gap in the top line",
+    header_details: "Chips in the top line",
     header_level: "Price level",
     header_delta: "Gap from the average",
     chip_show_always: "Always",
@@ -1522,6 +1539,14 @@ export const EDITOR_STRINGS = {
     header_delta_from: "Only from a gap of",
     header_delta_from_help:
       "0: at any gap; else only where the price lies at least this far above or below the average",
+    compare: "Comparison curve",
+    compare_none: "None",
+    compare_previous_day: "The day before, faded",
+    compare_help: "Today against yesterday, tomorrow against today, at the same clock time",
+    header_rank: "Rank in the day",
+    header_compare: "Change from the day before",
+    cursor_group: "Cursor group",
+    cursor_group_help: "Chart and energy cards with the same name move their cursors together",
     axis_decimals: "Decimals of the price axis",
     axis_decimals_auto: "By the unit (€, kr: one; ct, øre: none)",
     price_decimals: "Decimals of the prices",
@@ -1745,7 +1770,7 @@ export const EDITOR_STRINGS = {
     grid_line_strength: "Preislinien: Deutlichkeit",
     grid_line_strength_help:
       "Anteil der Textfarbe, passt so zu hellen und dunklen Themes. Leer: Trennlinienfarbe des Themes",
-    header_details: "Niveau und Abweichung in der Kopfzeile",
+    header_details: "Chips in der Kopfzeile",
     header_level: "Preisniveau",
     header_delta: "Abweichung vom Durchschnitt",
     chip_show_always: "Immer",
@@ -1756,6 +1781,14 @@ export const EDITOR_STRINGS = {
     header_delta_from: "Erst ab einer Abweichung von",
     header_delta_from_help:
       "0: bei jeder Abweichung; sonst nur, wenn der Preis mindestens so weit über oder unter dem Durchschnitt liegt",
+    compare: "Vergleichskurve",
+    compare_none: "Keine",
+    compare_previous_day: "Der Vortag, blass",
+    compare_help: "Heute gegen gestern, morgen gegen heute, zur selben Uhrzeit",
+    header_rank: "Rang im Tag",
+    header_compare: "Änderung zum Vortag",
+    cursor_group: "Cursor-Gruppe",
+    cursor_group_help: "Diagramm- und Energiekarten mit demselben Namen bewegen ihren Cursor gemeinsam",
     axis_decimals: "Nachkommastellen der Preisachse",
     axis_decimals_auto: "Nach Einheit (€, kr: eine; ct, øre: keine)",
     price_decimals: "Nachkommastellen der Preise",
@@ -1982,7 +2015,7 @@ export const EDITOR_STRINGS = {
     grid_line_strength: "Prislinjer: tydelighet",
     grid_line_strength_help:
       "Andel av tekstfargen, passer slik til lyse og mørke temaer. Tomt: temaets skillelinjefarge",
-    header_details: "Nivå og avvik i topplinjen",
+    header_details: "Brikker i topplinjen",
     header_level: "Prisnivå",
     header_delta: "Avvik fra gjennomsnittet",
     chip_show_always: "Alltid",
@@ -1993,6 +2026,14 @@ export const EDITOR_STRINGS = {
     header_delta_from: "Først fra et avvik på",
     header_delta_from_help:
       "0: ved ethvert avvik; ellers bare når prisen ligger minst så langt over eller under gjennomsnittet",
+    compare: "Sammenligningskurve",
+    compare_none: "Ingen",
+    compare_previous_day: "Dagen før, blek",
+    compare_help: "I dag mot i går, i morgen mot i dag, på samme klokkeslett",
+    header_rank: "Rangering i døgnet",
+    header_compare: "Endring fra dagen før",
+    cursor_group: "Markørgruppe",
+    cursor_group_help: "Diagram- og energikort med samme navn flytter markøren sammen",
     axis_decimals: "Desimaler på prisaksen",
     axis_decimals_auto: "Etter enhet (kr: én; øre: ingen)",
     price_decimals: "Desimaler for prisene",
@@ -2217,7 +2258,7 @@ export const EDITOR_STRINGS = {
     grid_line_strength: "Prijslijnen: sterkte",
     grid_line_strength_help:
       "Aandeel van de tekstkleur, past zo bij lichte en donkere thema's. Leeg: de scheidingslijnkleur van het thema",
-    header_details: "Niveau en afwijking in de bovenste regel",
+    header_details: "Chips in de bovenste regel",
     header_level: "Prijsniveau",
     header_delta: "Afwijking van het gemiddelde",
     chip_show_always: "Altijd",
@@ -2228,6 +2269,14 @@ export const EDITOR_STRINGS = {
     header_delta_from: "Pas vanaf een afwijking van",
     header_delta_from_help:
       "0: bij elke afwijking; anders alleen als de prijs minstens zo ver boven of onder het gemiddelde ligt",
+    compare: "Vergelijkingscurve",
+    compare_none: "Geen",
+    compare_previous_day: "De dag ervoor, vervaagd",
+    compare_help: "Vandaag tegen gisteren, morgen tegen vandaag, op hetzelfde tijdstip",
+    header_rank: "Rang in de dag",
+    header_compare: "Verandering t.o.v. de dag ervoor",
+    cursor_group: "Cursorgroep",
+    cursor_group_help: "Grafiek- en energiekaarten met dezelfde naam bewegen hun cursor samen",
     axis_decimals: "Decimalen van de prijsas",
     axis_decimals_auto: "Naar eenheid (€: één; ct: geen)",
     price_decimals: "Decimalen van de prijzen",
@@ -2451,7 +2500,7 @@ export const EDITOR_STRINGS = {
     grid_line_width_help: "Standard 0,75 px; 0: inga",
     grid_line_strength: "Prislinjer: tydlighet",
     grid_line_strength_help: "Andel av textfärgen, passar så till ljusa och mörka teman. Tomt: temats avdelarfärg",
-    header_details: "Nivå och avvikelse i översta raden",
+    header_details: "Etiketter i översta raden",
     header_level: "Prisnivå",
     header_delta: "Avvikelse från genomsnittet",
     chip_show_always: "Alltid",
@@ -2462,6 +2511,14 @@ export const EDITOR_STRINGS = {
     header_delta_from: "Först från en avvikelse på",
     header_delta_from_help:
       "0: vid varje avvikelse; annars bara när priset ligger minst så långt över eller under genomsnittet",
+    compare: "Jämförelsekurva",
+    compare_none: "Ingen",
+    compare_previous_day: "Dagen före, blek",
+    compare_help: "I dag mot i går, i morgon mot i dag, vid samma klockslag",
+    header_rank: "Rangordning under dygnet",
+    header_compare: "Ändring från dagen före",
+    cursor_group: "Markörgrupp",
+    cursor_group_help: "Diagram- och energikort med samma namn flyttar markören tillsammans",
     axis_decimals: "Decimaler på prisaxeln",
     axis_decimals_auto: "Efter enhet (kr: en; öre: inga)",
     price_decimals: "Decimaler för priserna",

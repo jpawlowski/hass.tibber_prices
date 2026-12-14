@@ -28,6 +28,8 @@ import {
   homeEntities,
   levelColor,
   periodsTouching,
+  rankAmong,
+  rankText,
   shownChange,
   storeValue,
   storedValue,
@@ -60,6 +62,7 @@ import {
 } from "./config.js";
 import {
   averageKindOf,
+  dayQuarterPrices,
   dayReferences,
   decimalsSetting,
   entityPriceDecimals,
@@ -70,7 +73,7 @@ import {
   quarterSlots,
   scalePrices,
 } from "./data.js";
-import { dayBounds, homeCalendar, zoneOffset } from "./time.js";
+import { dayBounds, homeCalendar, sameClockDayBefore, zoneOffset } from "./time.js";
 import { ACTION_BUTTON_STYLE, BASE_STYLE, LIVE_DOT_STYLE, NO_CONTAINER_QUERIES } from "./styles.js";
 import { TibberPricesCardBase, loadEditors, validateWindowCards } from "./base.js";
 
@@ -135,8 +138,12 @@ const CHART_DEFAULT_STYLE = { line: "level", fill: "level", reference: true };
 // while prices are being read (the cursor moved off now at rest), or never; the level only at the
 // levels listed (none listed: at all), the gap only from so many percent on
 const CHART_CHIP_SHOWS = ["always", "reading", "never"];
+// A second, faded curve to compare with: none, or the day before at the same clock time (today's
+// part against yesterday, tomorrow's against today; nothing where that day's prices are gone)
+export const CHART_COMPARES = ["none", "previous_day"];
 export const CHART_VIEW_DEFAULTS = {
   resolution: "switch",
+  compare: "none",
   styles: [CHART_DEFAULT_STYLE],
   style_switch: false,
   hide: [],
@@ -144,17 +151,22 @@ export const CHART_VIEW_DEFAULTS = {
   header_level_at: [],
   header_delta: "always",
   header_delta_from: 0,
+  header_rank: "always",
+  header_compare: "always",
 };
 // A view's field set to this is as for all views (the editor's choice for "not set")
 export const CHART_INHERIT = "inherit";
 // A view's options in its editor panel (styles have their own block)
 export const CHART_VIEW_FIELDS = [
   "resolution",
+  "compare",
   "hide",
   "header_level",
   "header_level_at",
   "header_delta",
   "header_delta_from",
+  "header_rank",
+  "header_compare",
 ];
 // The views' panels in the editor, with the icons of the dashboard's chart tabs
 export const CHART_VIEW_ICONS = {
@@ -271,6 +283,9 @@ function validateChartConfig(config) {
       );
     }
   }
+  if (config.cursor_group !== undefined && typeof config.cursor_group !== "string") {
+    throw new Error("`cursor_group` is a name: chart and energy cards with the same one move their cursors together");
+  }
   if (config.header && !CHART_HEADERS.includes(config.header)) {
     throw new Error("`header` is `chips` (a line with chips), `dial` (a ring) or `none`");
   }
@@ -305,7 +320,10 @@ function validateChartView(view, options) {
       );
     }
   }
-  for (const key of ["header_level", "header_delta"]) {
+  if (options.compare !== undefined && !CHART_COMPARES.includes(options.compare)) {
+    throw new Error(`\`${view}.compare\` is \`none\` or \`previous_day\` (the day before as a faded curve)`);
+  }
+  for (const key of ["header_level", "header_delta", "header_rank", "header_compare"]) {
     if (options[key] !== undefined && !CHART_CHIP_SHOWS.includes(options[key])) {
       throw new Error(`\`${view}.${key}\` is \`always\`, \`reading\` (only while the cursor is moved) or \`never\``);
     }
@@ -357,6 +375,9 @@ const CHART_DRAG_PX = 6;
 // How near the mouse comes to the switches in the chart's corner before they take precedence over
 // the cursor's tag
 const CHART_SWITCH_ZONE_PX = 24;
+// The cards on the page by their cursor group (`cursor_group`): a cursor moved in one moves in the
+// others, the energy card's too (it is this card)
+const CURSOR_GROUPS = new Map();
 // mdi:restore, on the button back to now
 const RESTORE_PATH =
   "M13,3A9,9 0 0,0 4,12H1L4.89,15.89L4.96,16.03L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.07,19 9.32,18.21 8.06,16.94L6.64,18.36C8.27,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3Z";
@@ -597,6 +618,7 @@ const EXTREME_ROOM = 28;
 const NARROW_CHART_STYLE = `
     .price { font-size: 24px; }
     .chip { padding: 0 7px; font-size: 12px; }
+    .chip.compare .part { padding: 0 7px; }
     .segments button { font-size: 12px; padding: 0 10px; }
     .price-source { font-size: 12px; }
 `;
@@ -606,8 +628,11 @@ const CHART_STYLE = `
   :host { display: block; height: 100%; }
   ha-card { padding: 12px 12px 10px; height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
             container: chart / inline-size; transition: none; overflow: hidden; }
-  .card-title { margin: 0 4px 2px; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500);
-                line-height: 24px; color: var(--primary-text-color); }
+  /* The title like HA's heading card's, from its theme variables: a theme styles both alike */
+  .card-title { margin: 0 4px 2px; color: var(--ha-heading-card-title-color, var(--primary-text-color));
+                font-size: var(--ha-heading-card-title-font-size, var(--ha-font-size-l, 16px));
+                font-weight: var(--ha-heading-card-title-font-weight, var(--ha-font-weight-normal, 400));
+                line-height: var(--ha-heading-card-title-line-height, var(--ha-line-height-normal, 24px)); }
   /* What the cursor points at: always in the same place, out of the finger's way */
   .readout { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 0 4px; min-height: 52px; }
   .readout .main { flex: 1; min-width: 0; }
@@ -644,13 +669,24 @@ const CHART_STYLE = `
                         stroke-linejoin: round; }
   .chip.extreme-low .extreme-icon { stroke: var(--success-color, #43a047); }
   .chip.extreme-high .extreme-icon { stroke: var(--error-color, #db4437); }
-  .chip.delta { color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+  /* The comparisons: one pill of two halves, each tinted in its direction */
+  .chip.compare { gap: 0; padding: 0; overflow: hidden; background: none; }
+  .chip.compare .part { display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 9px;
+                        background: color-mix(in srgb, var(--chip) 16%, transparent); }
+  .chip.compare .part + .part { box-shadow: inset 1px 0 rgba(127, 127, 127, 0.25); }
+  /* The day before fainter, so the halves stay apart where both point the same way */
+  .chip.compare .part.previous { background: color-mix(in srgb, var(--chip) 7%, transparent); }
+  .chip.compare.is-compact .previous { display: none; }
+  /* The rank in the day: a mark on a bar from the cheapest price to the dearest, in the levels' colors */
+  .rank-meter { position: relative; flex: none; width: 28px; height: 6px; margin-left: 2px; border-radius: 3px;
+                background: linear-gradient(90deg, ${LEVEL_STEPS.map((step) => LEVEL_COLORS[step]).join(", ")}); }
+  .rank-meter i { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px;
+                  background: var(--primary-text-color); }
   /* Text that keeps the width of its widest usual value (the gap's "↑ 100 %") */
   .steady { display: inline-grid; justify-items: end; }
   .steady > * { grid-area: 1 / 1; }
   .steady > .room { visibility: hidden; }
   .steady.start { justify-items: start; }
-  .steady.center { justify-items: center; }
   .when-line .steady, .dial-day .steady { font-variant-numeric: tabular-nums; }
   /* Price and unit in the top line: laid out as they were on the line itself */
   .value-line .steady { align-self: stretch; }
@@ -678,6 +714,8 @@ const CHART_STYLE = `
     .dial-arc { transition: stroke-dasharray 0.18s ease-out, stroke 0.18s ease-out; }
     .readout .chip, .readout .day-pill { transition: background-color 0.18s ease-out, color 0.18s ease-out; }
     .readout .chip-dot, .readout .chip svg { transition: background-color 0.18s ease-out, fill 0.18s ease-out; }
+    .readout .chip .part { transition: background-color 0.18s ease-out; }
+    .rank-meter i { transition: left 0.18s ease-out; }
     .readout .chip, .readout .day-pill { animation: readout-in 0.18s ease-out; }
     @keyframes readout-in { from { opacity: 0; } }
   }
@@ -699,8 +737,9 @@ const CHART_STYLE = `
   .dial-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .dial-day { font-size: 14px; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dial-side .chips { margin-left: 0; }
-  .chip.level.compact { padding: 0 8px; }
-  .chip.level.compact .chip-text { display: none; }
+  .chip.level.is-compact { padding: 0 8px; }
+  .chip.level.is-compact .chip-text, .chip.period.is-compact .chip-text { display: none; }
+  .chip.period.is-compact { padding: 0 6px; }
   .to-now { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 30px; margin-top: 2px; padding: 0 12px 0 8px;
             border: 0; border-radius: 15px; font: inherit; font-size: 13px; cursor: pointer; color: var(--primary-text-color);
             background: color-mix(in srgb, var(--now-color, var(--primary-color, #03a9f4)) 16%, transparent); }
@@ -734,6 +773,10 @@ const CHART_STYLE = `
   .plot .zero { stroke: var(--secondary-text-color); stroke-width: 1; opacity: 0.5; }
   .plot .reference { stroke: var(--secondary-text-color); stroke-width: 1.25; stroke-dasharray: 4 4; opacity: 0.7; fill: none; }
   .plot .line { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+  /* The day before, to compare with: behind the curve, quiet */
+  .plot .previous { fill: none; stroke: var(--secondary-text-color); stroke-width: 1.5; stroke-linejoin: round; opacity: 0.5; }
+  .plot .cursor-previous { fill: var(--ha-card-background, var(--card-background-color, #fff));
+                           stroke: var(--secondary-text-color); stroke-width: 1.5; }
   .plot .past { opacity: 0.4; }
   .plot .period-track { fill: rgba(127, 127, 127, 0.2); }
   .plot .reference-label rect { fill: var(--ha-card-background, var(--card-background-color, #fff)); opacity: 0.85; }
@@ -927,14 +970,76 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._viewKey = `${key}:view`;
     this._styleKey = `${key}:style`;
     this._view = storedValue(this._viewKey);
+    // (Leaves the old group first, letting go of the cards that followed this one's cursor)
+    this._joinCursorGroup();
     this._cursor = undefined;
+    this._hover = undefined;
     // A new config sets the price shown again (the tick box's pick is kept with the card only)
     this._pickedSource = undefined;
     this._viewCache = new Map();
     this._configApplied();
   }
 
+  // In its cursor group while on the page (a new config may name another)
+  _joinCursorGroup() {
+    this._leaveCursorGroup();
+    const name = this._config && String(this._config.cursor_group || "").trim();
+    if (!name || !this.isConnected) return;
+    if (!CURSOR_GROUPS.has(name)) CURSOR_GROUPS.set(name, new Set());
+    CURSOR_GROUPS.get(name).add(this);
+    this._cursorGroup = name;
+  }
+
+  _leaveCursorGroup() {
+    const group = this._cursorGroup && CURSOR_GROUPS.get(this._cursorGroup);
+    if (group) {
+      // The others don't stay where this card's cursor held them
+      if (!this._following && (this._cursor !== undefined || this._hover !== undefined)) {
+        for (const card of group) if (card !== this) card._followCursor(undefined, undefined);
+      }
+      group.delete(this);
+      if (!group.size) CURSOR_GROUPS.delete(this._cursorGroup);
+    }
+    this._cursorGroup = undefined;
+  }
+
+  // The cursor where the user just put it (or let it go): drawn, and the same in the group's cards
+  _moveCursor(cursor, hover) {
+    this._following = false;
+    this._cursor = cursor;
+    this._hover = hover;
+    this._drawCursor();
+    this._shareCursor();
+  }
+
+  // The cursor as the user just moved it, to the other cards of the group
+  _shareCursor() {
+    const group = this._cursorGroup && CURSOR_GROUPS.get(this._cursorGroup);
+    if (!group) return;
+    for (const card of group) if (card !== this) card._followCursor(this._cursor, this._hover);
+  }
+
+  // Another card's cursor, where this view shows its time (else now), drawn at the next frame; it
+  // goes back with the card it came from, not by a timer of its own
+  _followCursor(cursor, hover) {
+    clearTimeout(this._returnTimer);
+    this._followed = { cursor, hover };
+    if (this._followFrame) return;
+    this._followFrame = requestAnimationFrame(() => {
+      this._followFrame = 0;
+      const g = this._geo;
+      const inView = (time) => (g && time !== undefined && g.from <= time && time < g.to ? time : undefined);
+      const { cursor: at, hover: over } = this._followed;
+      if (this._cursor === inView(at) && this._hover === inView(over)) return;
+      this._cursor = inView(at);
+      this._hover = inView(over);
+      this._following = this._cursor !== undefined || this._hover !== undefined;
+      this._drawCursor();
+    });
+  }
+
   connectedCallback() {
+    this._joinCursorGroup();
     // The line of now moves on, and the outlook with it, also while the prices stay the same
     clearInterval(this._ticker);
     this._ticker = setInterval(() => this._data && this._draw(), 60000);
@@ -942,8 +1047,11 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
   }
 
   disconnectedCallback() {
+    this._leaveCursorGroup();
     clearInterval(this._ticker);
     clearTimeout(this._returnTimer);
+    cancelAnimationFrame(this._followFrame);
+    this._followFrame = 0;
     if (this._resizeObserver) this._resizeObserver.disconnect();
     this._observed = false;
   }
@@ -1196,6 +1304,8 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         this._view = button.dataset.view;
         storeValue(this._viewKey, this._view);
         this._cursor = undefined;
+        this._hover = undefined;
+        this._shareCursor();
         this._render();
       } else if (button.dataset.styleMenu !== undefined) {
         this._openStyleMenu(button);
@@ -1457,6 +1567,40 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     return quarterSlots(d, start, localFloor(to - 1, HOUR_MS, d.zone) + HOUR_MS, HOUR_MS, d.averageKind);
   }
 
+  // The day before's price at each slot's clock time (null: not known) where the view compares;
+  // without a clock change in between simply 24 hours earlier, not asking the zone per slot
+  _previousOf(slots) {
+    if (this._viewOptions().compare !== "previous_day" || !slots.length) return undefined;
+    const d = this._data;
+    const first = slots[0].start;
+    const last = slots[slots.length - 1].end;
+    const steady = zoneOffset(first - 24 * HOUR_MS, d.zone) === zoneOffset(last, d.zone);
+    const before = (time) => (steady ? time - 24 * HOUR_MS : sameClockDayBefore(time, d.zone));
+    return slots.map((slot) => {
+      const from = before(slot.start);
+      const to = before(slot.end);
+      return to > from ? quarterSlots(d, from, to, to - from, d.averageKind)[0].price : null;
+    });
+  }
+
+  // Where a slot's price ranks in its day, among the quarter hours or the hours as shown (each
+  // day's prices gathered once per draw, not on every move of the cursor)
+  _rankInDay(slot, date) {
+    const d = this._data;
+    const g = this._geo;
+    if (!g.dayPrices) g.dayPrices = new Map();
+    if (!g.dayPrices.has(date)) {
+      const bounds = dayBounds(date, d.zone);
+      g.dayPrices.set(
+        date,
+        g.averaged
+          ? quarterSlots(d, ...bounds, HOUR_MS, d.averageKind).map((hour) => hour.price)
+          : dayQuarterPrices(d, bounds)
+      );
+    }
+    return rankAmong(g.dayPrices.get(date), slot.price);
+  }
+
   _dayWord(date, time) {
     const d = this._data;
     const t = this._t;
@@ -1549,10 +1693,18 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     // switching between them leaves the axis where it is. A view without prices (only added
     // curves) takes the scale of all prices known
     const scaleFrom = Math.min(this._span(view, "quarter_hour", now)[0], this._span(view, "hour", now)[0]);
-    let scaleValues = this._slots(scaleFrom, to, "quarter_hour")
-      .filter((slot) => slot.price !== null)
-      .map((slot) => slot.price);
+    const scaleSlots = this._slots(scaleFrom, to, "quarter_hour");
+    let scaleValues = scaleSlots.filter((slot) => slot.price !== null).map((slot) => slot.price);
     if (!scaleValues.length) scaleValues = d.prices.filter((price) => typeof price === "number");
+    // The ring measures against the view's own prices; the day before only widens the axis
+    const ownMin = Math.min(...scaleValues);
+    const ownMax = Math.max(...scaleValues);
+    const previous = this._previousOf(slots);
+    if (previous) {
+      for (const price of this._previousOf(scaleSlots)) {
+        if (price !== null) scaleValues.push(price);
+      }
+    }
     const min = Math.min(...scaleValues);
     const max = Math.max(...scaleValues);
     // The top row holds the day names, and the switches at its right end (taller then)
@@ -1850,6 +2002,21 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       area += `V${base}H${x(first.start)}Z`;
       parts.push(`<path${pastClass(r)} d="${area}" style="fill:${r.paint}"></path>`);
     }
+    // The day before as a faded step line behind the curve, broken where its prices are unknown
+    if (previous) {
+      let path = "";
+      let drawing = false;
+      slots.forEach((slot, i) => {
+        const price = previous[i];
+        if (price === null) {
+          drawing = false;
+          return;
+        }
+        path += drawing ? `V${y(price)}H${x(slot.end)}` : `M${x(slot.start)},${y(price)}H${x(slot.end)}`;
+        drawing = true;
+      });
+      if (path) parts.push(`<path class="previous" d="${path}"></path>`);
+    }
     // The step between two runs goes with the higher price: where the price falls, the run that
     // ends draws it down in its color; where it rises, the next run draws it up in its own
     const lineRuns = runsOf(strokeOf);
@@ -2003,11 +2170,12 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       x,
       y,
       nowIndex,
+      previous,
       format,
       colorAt,
       fillColorAt,
-      valueMin: min,
-      valueMax: max,
+      valueMin: ownMin,
+      valueMax: ownMax,
       // An hour's price is its quarter hours' average: marked so wherever it's shown
       averaged: resolution === "hour",
       labels,
@@ -2031,7 +2199,11 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     plot.setAttribute("aria-valuemin", "0");
     plot.setAttribute("aria-valuemax", String(slots.length - 1));
     // A cursor outside the view (another day) is let go
-    if (this._cursor !== undefined && !(from <= this._cursor && this._cursor < to)) this._cursor = undefined;
+    // (Only the card the cursor came from lets the others go)
+    if (this._cursor !== undefined && !(from <= this._cursor && this._cursor < to)) {
+      this._cursor = undefined;
+      if (!this._following) this._shareCursor();
+    }
     this._drawCursor();
   }
 
@@ -2108,6 +2280,10 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       // breathes softly: the card shows the price live. Still while prices are read
       const live = !pinned && index === g.nowIndex && !g.averaged;
       marks += `<circle class="cursor-halo${live ? " live" : ""}" cx="${cx}" cy="${cy}" r="11" style="fill:${color}"></circle><circle class="cursor-dot" cx="${cx}" cy="${cy}" r="5" style="fill:${color}"></circle>`;
+    }
+    const previousPrice = g.previous ? g.previous[index] : null;
+    if (previousPrice !== null) {
+      marks += `<circle class="cursor-previous" cx="${cx}" cy="${g.y(previousPrice)}" r="3"></circle>`;
     }
     marks += this._extraCursor(slot, cx);
     layer.innerHTML = marks;
@@ -2329,54 +2505,85 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
       !view.hide.includes("header_average") &&
       this._chip(`${d.averageLabel} ${g.format(reference)}`, {
         title: viewWide ? delta : t.day_reference[d.averageKind],
-        cls: "plain",
+        cls: "average plain",
       });
+    // Its rank in the day: a mark on a bar from the cheapest to the dearest price, at the end of
+    // the level's chip (on its own without it); the sentence as its tooltip. Not beside the ring,
+    // which shows where the price lies already
+    const dial = this._config.header === "dial";
+    const rank = shows(view.header_rank) ? this._rankInDay(slot, date) : undefined;
+    const rankSentence = rank && rankText(t.detail.pick.rank, this._hass.language, rank);
+    // The mark amid the prices as high as this one (several quarter hours often share a price)
+    const meter =
+      rank && !dial
+        ? `<span class="rank-meter"><i style="left:${(((rank.cheaper + 1 - rank.dearer) / 2) * 100).toFixed(1)}%"></i></span>`
+        : "";
     const levelChip =
-      level &&
-      levelShown &&
-      this._chip(`<span class="chip-text">${level}</span>`, {
-        color: levelColor(slot.level),
-        dot: true,
-        title: level,
-        cls: "level",
-      });
+      level && levelShown
+        ? this._chip(`<span class="chip-text">${level}</span>${meter}`, {
+            color: levelColor(slot.level),
+            dot: true,
+            title: [level, rankSentence].filter(Boolean).join(" · "),
+            cls: "level",
+          })
+        : meter && this._chip(meter, { title: rankSentence, cls: "rank" });
     const periodChip =
       period &&
-      this._chip(period.partial ? timeRange(d.clockLong, period.start, period.end) : t[period.k], {
+      this._chip(`<span class="chip-text">${period.partial ? timeRange(d.clockLong, period.start, period.end) : t[period.k]}</span>`, {
         color: MARK_COLORS[period.k],
         icon: PERIOD_PATHS[period.k],
         title: periodName,
         cls: `period ${period.k}`,
       });
-    const gapChip =
-      delta &&
-      deltaShown &&
-      this._chip(
-        // As wide as for three digits whatever it holds, the arrow in front and the percent
-        // sign at fixed places, so moving the cursor doesn't shake the line (wider only from
-        // 1000 % on)
-        `${steadyText("↑", change > 0 ? "↑" : change < 0 ? "↓" : "=", "center")} ${steadyText(
-          formatPercent(this._hass.language, 1),
-          `<span data-tween="percent" data-value="${Math.abs(change)}">${formatPercent(this._hass.language, Math.abs(change))}</span>`
-        )} ${d.averageLabel}`,
-        { color: change > 0 ? colors.line.above : colors.line.below, title: delta, cls: "delta" }
+    // A change with its sign, as wide as for three digits whatever it holds, so moving the cursor
+    // doesn't shake the line (wider only from 1000 %); the number counts over, the sign doesn't
+    const lang = this._hass.language;
+    const changeHtml = (value) => {
+      const plain = formatPercent(lang, Math.abs(value));
+      const sign = formatPercent(lang, value, "always").replace(plain, "");
+      return steadyText(
+        formatPercent(lang, 1, "always"),
+        `<span>${sign}<span data-tween="percent" data-value="${Math.abs(value)}">${plain}</span></span>`
       );
-    // The gap first, at a steady width, then the average; the level and the period last: the
-    // level's names differ in length and the period comes and goes, so what followed them would
-    // jump from slot to slot (the line and the ring alike)
-    const chips = [gapChip, averageChip, levelChip, periodChip, ...this._extraChips(slot)];
+    };
+    const changeColor = (value) => (value > 0 ? colors.line.above : colors.line.below);
+    // Against the day before at the same time, where the view draws it
+    const previous = g.previous ? g.previous[index] : null;
+    // (The same clock time a day earlier lies on the day before this slot's)
+    const previousKind =
+      previous === null ? undefined : date === d.today ? "yesterday" : date === d.tomorrow ? "today" : undefined;
+    const previousChange =
+      previousKind && shows(view.header_compare) ? shownChange(slot.price, previous, g.format) : undefined;
+    const previousText =
+      previousChange !== undefined &&
+      fill(t.chart.vs_previous[previousKind], {
+        percent: formatPercent(lang, previousChange, "always"),
+      });
+    // Both comparisons in one chip, each half tinted in its direction: against the average, then
+    // against the day before (the half that gives way first where the line is short)
+    const parts = [
+      delta &&
+        deltaShown &&
+        `<span class="part gap" style="--chip:${changeColor(change)}" title="${delta}">${changeHtml(change)} ${d.averageLabel}</span>`,
+      previousText &&
+        `<span class="part previous" style="--chip:${changeColor(previousChange)}" title="${previousText} (${t[previousKind]} ${g.format(previous)} ${d.unit})">${changeHtml(previousChange)} ${t.chart.previous_word[previousKind]}</span>`,
+    ].filter(Boolean);
+    const compareChip = parts.length > 0 && this._chip(parts.join(""), { cls: "compare" });
+    // Steady widths first, the level's names and the period that comes and goes last, so nothing
+    // jumps from slot to slot; what gives way where it's short is _fitChips' order
+    const chips = [compareChip, averageChip, levelChip, periodChip, ...this._extraChips(slot)];
     // The ring: the price where it lies between the view's lowest and highest, in the area's
     // color; below it the day (or now), the average it's measured against, how far off, a period
     const span = g.valueMax - g.valueMin;
-    const dial = {
+    const ring = {
       day: pill,
       range,
       steadyRange,
       share: span > 0 ? (slot.price - g.valueMin) / span : 0.5,
       color: g.fillColorAt(slot),
-      title: [level, periodName].filter(Boolean).join(", "),
+      title: [level, rankSentence, periodName].filter(Boolean).join(", "),
     };
-    this._setReadout(whenHtml, slot.price, chips, g.averaged ? d.averageLabel : "", dial);
+    this._setReadout(whenHtml, slot.price, chips, g.averaged ? d.averageLabel : "", ring);
     plot.setAttribute("aria-valuenow", String(index));
     plot.setAttribute(
       "aria-valuetext",
@@ -2387,6 +2594,8 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         level,
         periodName,
         delta,
+        previousText,
+        rankSentence,
       ]
         .filter(Boolean)
         .join(", ")
@@ -2556,20 +2765,32 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     this._fitChips();
   }
 
-  // Chips that don't fit aren't cut in half: the level's goes down to its dot first, then the
-  // last ones give way, whole
+  // Chips that don't fit give way step by step, never cut in half: the average, the level's and
+  // the period's text, the day before's half, the comparisons, then the last chips whole
   _fitChips() {
     const row = this.shadowRoot.querySelector(".readout .chips");
     if (!row || !row.clientWidth) return;
     const chips = [...row.children];
-    // Measured once each way (a chip hidden never moves those before it), not in a loop
     const right = row.getBoundingClientRect().right + 1;
-    const ends = () => chips.map((chip) => chip.getBoundingClientRect().right);
-    if (ends().every((end) => end <= right)) return;
-    const level = row.querySelector(".chip.level");
-    if (level) level.classList.add("compact");
-    ends().forEach((end, i) => {
-      if (i > 0 && end > right) chips[i].hidden = true;
+    const fits = () => row.scrollWidth <= row.clientWidth + 1;
+    const compare = row.querySelector(".chip.compare");
+    const steps = [
+      () => row.querySelectorAll(".chip.average").forEach((chip) => (chip.hidden = true)),
+      () => row.querySelectorAll(".chip.level").forEach((chip) => chip.classList.add("is-compact")),
+      () => row.querySelectorAll(".chip.period").forEach((chip) => chip.classList.add("is-compact")),
+      () => compare && compare.children.length > 1 && compare.classList.add("is-compact"),
+      () => compare && (compare.hidden = true),
+    ];
+    for (const step of steps) {
+      if (fits()) return;
+      step();
+    }
+    if (fits()) return;
+    // Measured once (a chip hidden never moves those before it), not in a loop
+    const first = chips.find((chip) => !chip.hidden);
+    const ends = chips.map((chip) => chip.getBoundingClientRect().right);
+    ends.forEach((end, i) => {
+      if (chips[i] !== first && end > right) chips[i].hidden = true;
     });
   }
 
@@ -2621,26 +2842,21 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     const changed = this._cursor !== slot.start;
     // (A drag within the same slot changes nothing)
     if (!changed && this._hover === undefined) return;
-    this._cursor = slot.start;
-    this._hover = undefined;
     if (haptic && changed) this._haptic("selection");
-    this._drawCursor();
+    this._moveCursor(slot.start, undefined);
   }
 
   // The pointer over a slot, as a mouse hovering (ticking at each new slot where asked)
   _hoverAt(clientX, haptic) {
     const slot = this._geo && this._geo.slots[this._indexAt(clientX)];
     if (!slot || slot.start === this._hover) return;
-    this._hover = slot.start;
     if (haptic) this._haptic("selection");
-    this._drawCursor();
+    this._moveCursor(this._cursor, slot.start);
   }
 
   _backToNow() {
     clearTimeout(this._returnTimer);
-    this._cursor = undefined;
-    this._hover = undefined;
-    this._drawCursor();
+    this._moveCursor(undefined, undefined);
   }
 
   _scheduleReturn() {
@@ -2683,9 +2899,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         plot.classList.remove("is-dragging");
         if (held) {
           // Let go: the cursor stays where the finger left it, like after a tap
-          if (this._hover !== undefined) this._cursor = this._hover;
-          this._hover = undefined;
-          this._drawCursor();
+          this._moveCursor(this._hover !== undefined ? this._hover : this._cursor, undefined);
         } else if (!cancelled) {
           // A tap sets the cursor until the timer runs out
           this._setCursor(this._indexAt(ev.clientX));
@@ -2710,10 +2924,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         ev.clientY >= box.top - near &&
         ev.clientY <= box.bottom + near
       ) {
-        if (this._hover !== undefined) {
-          this._hover = undefined;
-          this._drawCursor();
-        }
+        if (this._hover !== undefined) this._moveCursor(this._cursor, undefined);
         return;
       }
       this._hoverAt(ev.clientX, false);
@@ -2725,8 +2936,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     plot.addEventListener("pointercancel", release);
     plot.addEventListener("pointerleave", (ev) => {
       if (ev.pointerType !== "mouse" || pressed !== undefined) return;
-      this._hover = undefined;
-      this._drawCursor();
+      this._moveCursor(this._cursor, undefined);
       this._scheduleReturn();
     });
     plot.addEventListener("keydown", (ev) => {
@@ -2916,6 +3126,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
               },
             },
             ...EDITOR_FIELDS.gestures("chart_tap_action_help"),
+            { name: "cursor_group", selector: { text: {} } },
           ],
         },
       ],
@@ -2930,19 +3141,25 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
   static viewSchema(target, inherited = CHART_VIEW_DEFAULTS, defaults = CHART_VIEW_DEFAULTS) {
     const e = languageStrings(EDITOR_STRINGS);
     const own = target !== "all_views";
-    const label = (value) => e[`resolution_${value}`];
     // A view: "as for all views" first (what that is, in brackets); all views: the default marked
-    const resolutions = own
-      ? [
-          { value: CHART_INHERIT, label: fill(e.view_inherit_option, { value: label(inherited.resolution) }) },
-          ...CHART_RESOLUTIONS.map((value) => ({ value, label: label(value) })),
-        ]
-      : marked(e, CHART_RESOLUTIONS, label, defaults.resolution);
+    const choices = (name, values, label) =>
+      own
+        ? [
+            { value: CHART_INHERIT, label: fill(e.view_inherit_option, { value: label(inherited[name]) }) },
+            ...values.map((value) => ({ value, label: label(value) })),
+          ]
+        : marked(e, values, label, defaults[name]);
     const schema = [
       {
         name: "resolution",
         required: true,
-        selector: dropdown(resolutions),
+        selector: dropdown(choices("resolution", CHART_RESOLUTIONS, (value) => e[`resolution_${value}`])),
+      },
+      {
+        name: "compare",
+        required: true,
+        helper: "compare_help",
+        selector: dropdown(choices("compare", CHART_COMPARES, (value) => e[`compare_${value}`])),
       },
       {
         name: "hide",
@@ -2956,17 +3173,8 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         },
       },
     ];
-    // When the top line shows the level and the gap: in a view "as for all views" first
-    const shows = (name) =>
-      own
-        ? [
-            {
-              value: CHART_INHERIT,
-              label: fill(e.view_inherit_option, { value: e[`chip_show_${inherited[name]}`] }),
-            },
-            ...CHART_CHIP_SHOWS.map((value) => ({ value, label: e[`chip_show_${value}`] })),
-          ]
-        : marked(e, CHART_CHIP_SHOWS, (value) => e[`chip_show_${value}`], defaults[name]);
+    // When the top line shows its chips
+    const shows = (name) => choices(name, CHART_CHIP_SHOWS, (value) => e[`chip_show_${value}`]);
     schema.push({
       name: "header_details",
       type: "expandable",
@@ -2991,6 +3199,8 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
           helper: own ? "view_inherit_help" : "header_delta_from_help",
           selector: { number: { min: 0, max: 200, step: 1, mode: "box", unit_of_measurement: "%" } },
         },
+        { name: "header_rank", required: true, selector: dropdown(shows("header_rank")) },
+        { name: "header_compare", required: true, selector: dropdown(shows("header_compare")) },
       ],
     });
     return schema;
