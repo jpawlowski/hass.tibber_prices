@@ -50,8 +50,8 @@ Each of these call sites says so in a comment.
 
 `get_intervals_for_day_offsets()` (`coordinator/helpers.py`) is called from the sensors, binary sensors, icons,
 service actions and the price and average utilities. Instead of threading a time service through all of them, the
-transformer writes `referenceTime` into the coordinator data, and the helper resolves offsets against it, falling back
-to real time when it is absent. A caller that builds a minimal `{"priceInfo": ...}` dict itself, as
+transformer writes `referenceTime` into the coordinator data, and the helper resolves offsets against it, raising
+`ValueError` when it is absent or naive. A caller that builds a minimal `{"priceInfo": ...}` dict itself, as
 `coordinator/periods.py` does, adds `referenceTime` from its own clock.
 
 ## Cache lifecycle

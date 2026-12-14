@@ -302,18 +302,23 @@ def test_explicit_reference_time_wins() -> None:
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    "reference_time",
-    [None, datetime(2026, 7, 31, 12, 0)],
-    ids=["missing", "naive"],
+    ("carried", "reference_time"),
+    [
+        pytest.param({}, None, id="missing"),
+        pytest.param({}, datetime(2026, 7, 31, 12, 0), id="naive-argument"),
+        pytest.param({"referenceTime": datetime(2026, 7, 31, 12, 0)}, None, id="naive-in-data"),
+    ],
 )
-def test_day_offsets_refuse_a_reference_without_the_home_clock(reference_time: datetime | None) -> None:
+def test_day_offsets_refuse_a_reference_without_the_home_clock(
+    carried: dict[str, Any], reference_time: datetime | None
+) -> None:
     """
     Test a reference that is missing or naive raises instead of falling back to real time.
 
-    Scenario: Data without `referenceTime`, called without or with a naive reference.
+    Scenario: No reference at all, a naive argument, or a naive `referenceTime` in the data.
     Expected: ValueError - Home Assistant's clock and zone would cut the wrong day.
     """
-    data = {"priceInfo": [_interval(datetime(2026, 7, 31, 8, 0, tzinfo=TZ))]}
+    data = {"priceInfo": [_interval(datetime(2026, 7, 31, 8, 0, tzinfo=TZ))], **carried}
 
     with pytest.raises(ValueError, match="aware reference time"):
         get_intervals_for_day_offsets(data, [0], reference_time=reference_time)
