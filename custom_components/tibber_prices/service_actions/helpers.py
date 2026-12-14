@@ -31,6 +31,7 @@ from custom_components.tibber_prices.api.exceptions import (
 )
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.period_handlers.outlier_filtering import filter_price_outliers
+from custom_components.tibber_prices.coordinator.time_service import shift_real_time
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, service
@@ -562,11 +563,6 @@ def calculate_end_of_tomorrow(home_tz: ZoneInfo, now: datetime | None = None) ->
 def interval_end(start: datetime) -> datetime:
     """Return the end of the interval starting at `start`, stepped in UTC through the repeated hour."""
     return shift_real_time(start, timedelta(minutes=INTERVAL_MINUTES))
-
-
-def shift_real_time(moment: datetime, delta: timedelta) -> datetime:
-    """Return `moment` moved by `delta` of real time, stepped in UTC, in the timezone of `moment`."""
-    return (dt_util.as_utc(moment) + delta).astimezone(moment.tzinfo)
 
 
 def floor_to_quarter_hour(dt_value: datetime) -> datetime:

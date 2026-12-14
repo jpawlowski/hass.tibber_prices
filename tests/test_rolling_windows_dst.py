@@ -1,7 +1,7 @@
 """Rolling windows and horizons across 25 October 2026 in Europe/Berlin, when 02:00-03:00 repeats."""
 
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
@@ -26,7 +26,10 @@ from custom_components.tibber_prices.utils.average import (
     calculate_trailing_24h_mean,
     calculate_trailing_24h_min,
 )
-from custom_components.tibber_prices.utils.price import calculate_trailing_average_for_interval
+from custom_components.tibber_prices.utils.price import (
+    calculate_trailing_average_for_interval,
+    enrich_price_info_with_differences,
+)
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
@@ -51,11 +54,11 @@ MIDNIGHT_26TH = _utc(25, 23)
 
 
 @pytest.fixture(autouse=True, params=[UTC, BERLIN], ids=["ha_utc", "ha_berlin"])
-def home_assistant_zone(request: pytest.FixtureRequest) -> Iterator[tzinfo]:
+def home_assistant_zone(request: pytest.FixtureRequest) -> Iterator[None]:
     """Run Home Assistant in UTC (Docker's default) and in the home's own zone."""
     previous = dt_util.get_default_time_zone()
     dt_util.set_default_time_zone(request.param)
-    yield request.param
+    yield
     dt_util.set_default_time_zone(previous)
 
 
@@ -99,45 +102,44 @@ def test_enrichment_trailing_average_spans_24_real_hours(anchor: datetime) -> No
 
     average = calculate_trailing_average_for_interval(_home(anchor), _intervals())
 
-    assert average == sum(expected) / len(expected)
+    assert average == _mean(expected)
+
+
+@pytest.mark.unit
+def test_enrichment_rates_every_interval_with_24_real_hours_behind_it() -> None:
+    """Starting at midnight before the 25-hour day, 23:00 CET already has a full lookback and gets rated."""
+    intervals = [interval for interval in _intervals() if dt_util.as_utc(interval["startsAt"]) >= MIDNIGHT_25TH]
+
+    enrich_price_info_with_differences(intervals)
+
+    rated = [dt_util.as_utc(i["startsAt"]) for i in intervals if i.get("difference") is not None]
+    assert rated[0] == MIDNIGHT_25TH + timedelta(hours=24)
+
+
+def _mean(prices: list[float]) -> float:
+    return sum(prices) / len(prices)
 
 
 @pytest.mark.unit
 @ANCHORS
 @pytest.mark.parametrize(
-    ("calculate", "aggregate"),
+    ("calculate", "aggregate", "leading"),
     [
-        (lambda *a, **k: calculate_trailing_24h_mean(*a, **k)[0], lambda p: sum(p) / len(p)),
-        (calculate_trailing_24h_min, min),
-        (calculate_trailing_24h_max, max),
+        (lambda *a, **k: calculate_trailing_24h_mean(*a, **k)[0], _mean, False),
+        (calculate_trailing_24h_min, min, False),
+        (calculate_trailing_24h_max, max, False),
+        (lambda *a, **k: calculate_leading_24h_mean(*a, **k)[0], _mean, True),
+        (calculate_leading_24h_min, min, True),
+        (calculate_leading_24h_max, max, True),
     ],
-    ids=["mean", "min", "max"],
+    ids=["trailing_mean", "trailing_min", "trailing_max", "leading_mean", "leading_min", "leading_max"],
 )
-def test_trailing_24h_spans_24_real_hours(
-    anchor: datetime, calculate: Callable, aggregate: Callable[[list[float]], float]
+def test_24h_windows_span_24_real_hours(
+    anchor: datetime, calculate: Callable, aggregate: Callable[[list[float]], float], *, leading: bool
 ) -> None:
-    """Trailing mean, minimum and maximum look back 24 real hours, the repeated hour included."""
-    expected = _expected(anchor - timedelta(hours=24), anchor)
-
-    assert calculate(_intervals(), _home(anchor), time=_time(anchor)) == aggregate(expected)
-
-
-@pytest.mark.unit
-@ANCHORS
-@pytest.mark.parametrize(
-    ("calculate", "aggregate"),
-    [
-        (lambda *a, **k: calculate_leading_24h_mean(*a, **k)[0], lambda p: sum(p) / len(p)),
-        (calculate_leading_24h_min, min),
-        (calculate_leading_24h_max, max),
-    ],
-    ids=["mean", "min", "max"],
-)
-def test_leading_24h_spans_24_real_hours(
-    anchor: datetime, calculate: Callable, aggregate: Callable[[list[float]], float]
-) -> None:
-    """Leading mean, minimum and maximum look ahead 24 real hours, the repeated hour included."""
-    expected = _expected(anchor, anchor + timedelta(hours=24))
+    """Trailing and leading mean, minimum and maximum cover 24 real hours, the repeated hour included."""
+    start = anchor if leading else anchor - timedelta(hours=24)
+    expected = _expected(start, start + timedelta(hours=24))
 
     assert calculate(_intervals(), _home(anchor), time=_time(anchor)) == aggregate(expected)
 
@@ -275,7 +277,7 @@ def test_quarter_hour_ceil_steps_into_the_repeated_hour(
         ({"search_scope": "next_48h"}, (MIDNIGHT_25TH, MIDNIGHT_25TH + timedelta(hours=48))),
         (
             {"search_start_offset_minutes": 150, "search_end_offset_minutes": 210},
-            (_utc(24, 22) + timedelta(minutes=150), _utc(24, 22) + timedelta(minutes=210)),
+            (MIDNIGHT_25TH + timedelta(minutes=150), MIDNIGHT_25TH + timedelta(minutes=210)),
         ),
     ],
     ids=["next_24h", "next_48h", "offsets"],

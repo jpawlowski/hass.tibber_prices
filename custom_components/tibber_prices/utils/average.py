@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets
+from custom_components.tibber_prices.coordinator.time_service import shift_real_time
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
@@ -83,9 +84,8 @@ def clock_hour_bounds(moment: datetime, hour_offset: int = 0) -> tuple[datetime,
     Steps in UTC, so across a DST change the result is the next real hour (the repeated
     02:00 at the fall-back is its own hour), and returns times in the timezone of `moment`.
     """
-    tz = moment.tzinfo
-    start = dt_util.as_utc(clock_hour_start(moment)) + timedelta(hours=hour_offset)
-    return start.astimezone(tz), (start + timedelta(hours=1)).astimezone(tz)
+    start = shift_real_time(clock_hour_start(moment), timedelta(hours=hour_offset))
+    return start, shift_real_time(start, timedelta(hours=1))
 
 
 def _prices_in_24h_window(
@@ -98,19 +98,16 @@ def _prices_in_24h_window(
     """
     Return the totals of the intervals starting in the 24 real hours before or after `interval_start`.
 
-    Bounds and starts are compared in UTC: within one zone the repeated hour when clocks go back
-    compares equal to the first, and a wall-clock day is 23 or 25 hours long on a clock-change day.
+    A wall-clock day is 23 or 25 hours long on a clock-change day, so the bounds step in real time.
     """
-    anchor = dt_util.as_utc(interval_start)
-    other = anchor + timedelta(hours=24 if leading else -24)
-    window_start, window_end = (anchor, other) if leading else (other, anchor)
-
-    prices: list[float] = []
-    for price_data in all_prices:
-        starts_at = time.get_interval_time(price_data)
-        if starts_at is not None and window_start <= dt_util.as_utc(starts_at) < window_end:
-            prices.append(float(price_data["total"]))
-    return prices
+    window_start = interval_start if leading else shift_real_time(interval_start, timedelta(hours=-24))
+    window_end = shift_real_time(window_start, timedelta(hours=24))
+    return [
+        float(price_data["total"])
+        for price_data in all_prices
+        if (starts_at := time.get_interval_time(price_data)) is not None
+        and time.is_time_in_period(window_start, window_end, starts_at)
+    ]
 
 
 def calculate_trailing_24h_mean(

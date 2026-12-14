@@ -61,6 +61,17 @@ if TYPE_CHECKING:
 # All business logic MUST use TimeService instead.
 # =============================================================================
 
+
+def shift_real_time(moment: datetime, delta: timedelta) -> datetime:
+    """
+    Return `moment` moved by `delta` of real time, in the timezone of `moment`.
+
+    Stepped in UTC: within one zone Python adds by wall clock, so a quarter hour after the
+    first 02:45 on the night the clocks go back would be 03:00, an hour too late.
+    """
+    return (moment.astimezone(UTC) + delta).astimezone(moment.tzinfo)
+
+
 # Constants (private - use TimeService methods instead)
 _DEFAULT_INTERVAL_MINUTES = 15  # Tibber uses 15-minute intervals
 _INTERVALS_PER_HOUR = 60 // _DEFAULT_INTERVAL_MINUTES  # 4
@@ -516,7 +527,7 @@ class TibberPricesTimeService:
         Stepped in UTC: the interval from the repeated 02:45 when clocks go back ends at the
         second 03:00, a quarter hour later, not 75 minutes.
         """
-        return (start.astimezone(UTC) + self.get_interval_duration()).astimezone(start.tzinfo)
+        return shift_real_time(start, self.get_interval_duration())
 
     def minutes_to_intervals(self, minutes: int) -> int:
         """
@@ -563,7 +574,6 @@ class TibberPricesTimeService:
 
         interval_seconds = _DEFAULT_INTERVAL_MINUTES * 60
         interval_start_seconds = int(total_seconds // interval_seconds) * interval_seconds
-        distance_to_current = total_seconds - interval_start_seconds
         distance_to_next = interval_start_seconds + interval_seconds - total_seconds
 
         hours = int(interval_start_seconds // 3600)
@@ -572,7 +582,7 @@ class TibberPricesTimeService:
 
         # Within 2 seconds of the next boundary: its interval. Stepped in UTC, so past midnight the next
         # day, and in the hour that repeats when clocks go back the boundary that really follows.
-        if distance_to_current > _BOUNDARY_TOLERANCE_SECONDS and distance_to_next <= _BOUNDARY_TOLERANCE_SECONDS:
+        if distance_to_next <= _BOUNDARY_TOLERANCE_SECONDS:
             return self.get_interval_end(floored)
         return floored
 
@@ -619,10 +629,7 @@ class TibberPricesTimeService:
             offset=-1 → previous interval (14:15:00)
 
         """
-        current_start = self.get_current_interval_start()
-        delta = timedelta(minutes=_DEFAULT_INTERVAL_MINUTES * offset)
-        # Stepped in UTC: a quarter hour after the repeated 02:15 is the second 02:30, not the first
-        return (current_start.astimezone(UTC) + delta).astimezone(current_start.tzinfo)
+        return shift_real_time(self.get_current_interval_start(), self.get_interval_duration() * offset)
 
     # -------------------------------------------------------------------------
     # Day Boundaries (midnight-to-midnight windows)
@@ -775,7 +782,7 @@ class TibberPricesTimeService:
 
         """
         end = self.get_current_interval_start()
-        return self._shift_hours(end, -hours), end
+        return shift_real_time(end, timedelta(hours=-hours)), end
 
     def get_leading_window(self, hours: int = 24) -> tuple[datetime, datetime]:
         """
@@ -795,7 +802,7 @@ class TibberPricesTimeService:
 
         """
         start = self.get_current_interval_start()
-        return start, self._shift_hours(start, hours)
+        return start, shift_real_time(start, timedelta(hours=hours))
 
     def get_next_n_hours_window(self, hours: int) -> tuple[datetime, datetime]:
         """
@@ -815,12 +822,7 @@ class TibberPricesTimeService:
 
         """
         start = self.get_interval_offset_time(1)  # Next interval
-        return start, self._shift_hours(start, hours)
-
-    @staticmethod
-    def _shift_hours(moment: datetime, hours: int) -> datetime:
-        """Return `moment` moved by real hours, stepped in UTC, in the timezone of `moment`."""
-        return (moment.astimezone(UTC) + timedelta(hours=hours)).astimezone(moment.tzinfo)
+        return start, shift_real_time(start, timedelta(hours=hours))
 
     # -------------------------------------------------------------------------
     # Time-Travel Support
