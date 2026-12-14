@@ -364,15 +364,14 @@ def build_periods(
                 abs(flex) * 100,
                 day_criteria.avg_price,
             )
+    utc_range = (dt_util.as_utc(time_range[0]), dt_util.as_utc(time_range[1])) if time_range is not None else None
     for price_data in all_prices:
         starts_at = time.get_interval_time(price_data)
         if starts_at is None:
             continue
 
         # Filter by time range if specified (Phase 4 segment forcing)
-        if time_range is not None and not (
-            dt_util.as_utc(time_range[0]) <= dt_util.as_utc(starts_at) < dt_util.as_utc(time_range[1])
-        ):
+        if utc_range is not None and not (utc_range[0] <= dt_util.as_utc(starts_at) < utc_range[1]):
             continue
 
         date_key = starts_at.date()

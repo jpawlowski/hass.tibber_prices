@@ -13,10 +13,8 @@ from custom_components.tibber_prices.coordinator.period_handlers import (
 )
 from custom_components.tibber_prices.coordinator.period_handlers.period_overlap import touches_any_period
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
-from custom_components.tibber_prices.service_actions.find_cheapest_schedule import (
-    _find_cheapest_window_in_pool,
-    _interval_end,
-)
+from custom_components.tibber_prices.service_actions.find_cheapest_schedule import _find_cheapest_window_in_pool
+from custom_components.tibber_prices.service_actions.helpers import build_response_interval
 from homeassistant.util import dt as dt_util
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -125,11 +123,10 @@ def test_schedule_window_runs_through_the_repeated_hour() -> None:
 
 
 @pytest.mark.unit
-def test_schedule_window_ends_a_quarter_hour_after_its_last_start() -> None:
-    """The window whose last interval starts at 02:15 CET ends at 02:30 CET, not 02:30 CEST."""
-    last_start = datetime(2026, 10, 25, 1, 15, tzinfo=UTC).astimezone(BERLIN)
+def test_response_interval_ends_a_quarter_hour_after_its_start() -> None:
+    """The interval from 02:45 CEST ends at 02:00 CET, not 03:00 CET."""
+    start = datetime(2026, 10, 25, 0, 45, tzinfo=UTC).astimezone(BERLIN)
 
-    end = _interval_end(last_start)
+    response = build_response_interval({"startsAt": start, "total": 0.1}, 1, {})
 
-    # A fold=1 time never equals a time in another zone (PEP 495), so compare in UTC
-    assert dt_util.as_utc(end) == datetime(2026, 10, 25, 1, 30, tzinfo=UTC)
+    assert response["ends_at"] == "2026-10-25T02:00:00+01:00"

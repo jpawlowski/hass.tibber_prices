@@ -38,6 +38,7 @@ from .helpers import (
     build_rating_lookup,
     build_response_interval,
     filter_intervals_by_price_level,
+    interval_end,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
@@ -173,14 +174,9 @@ def _compute_task_price_comparison(
         last_start = comparison_result["intervals"][-1]["startsAt"]
         if not isinstance(last_start, str):
             last_start = last_start.isoformat()
-        result["comparison_window_end"] = _interval_end(datetime.fromisoformat(last_start)).isoformat()
+        result["comparison_window_end"] = interval_end(datetime.fromisoformat(last_start)).isoformat()
 
     return result
-
-
-def _interval_end(start: datetime) -> datetime:
-    """Return the end of the interval starting at `start`, stepped in UTC through the repeated hour."""
-    return (dt_util.as_utc(start) + timedelta(minutes=INTERVAL_MINUTES)).astimezone(start.tzinfo)
 
 
 def _determine_schedule_reason(
@@ -654,7 +650,7 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
         last_start = task_intervals[-1]["startsAt"]
         first_dt = datetime.fromisoformat(first_start) if isinstance(first_start, str) else first_start
         last_dt = datetime.fromisoformat(last_start) if isinstance(last_start, str) else last_start
-        end_dt = _interval_end(last_dt)
+        end_dt = interval_end(last_dt)
 
         task_response_intervals = [build_response_interval(iv, unit_factor, rating_lookup) for iv in task_intervals]
 

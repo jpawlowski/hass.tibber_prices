@@ -518,11 +518,14 @@ def _extend_toward_candidate(
         return period
     mean = sum(float(price_data["total"]) for price_data in period_price_data) / len(period_price_data)
     duration = merge_context["interval_duration"]
-    utc = dt_util.as_utc
-    lower = utc(relaxed["start"]) if left_limit is None else max(utc(relaxed["start"]), utc(left_limit) + duration)
-    upper = utc(relaxed["end"]) if right_limit is None else min(utc(relaxed["end"]), utc(right_limit) - duration)
+    lower = dt_util.as_utc(relaxed["start"])
+    if left_limit is not None:
+        lower = max(lower, dt_util.as_utc(left_limit) + duration)
+    upper = dt_util.as_utc(relaxed["end"])
+    if right_limit is not None:
+        upper = min(upper, dt_util.as_utc(right_limit) - duration)
 
-    period_start, period_end = utc(period["start"]), utc(period["end"])
+    period_start, period_end = dt_util.as_utc(period["start"]), dt_util.as_utc(period["end"])
     start, end = period_start, period_end
     while start - duration >= lower and _is_close_to_mean(start - duration, mean, merge_context):
         start -= duration
@@ -548,33 +551,29 @@ def _extend_toward_candidate(
 
 
 def _find_adjacent_or_overlapping(relaxed: dict, existing_periods: list[dict]) -> list[tuple[int, dict]]:
-    """Find all periods that are adjacent to or overlapping with the relaxed period."""
-    relaxed_start = relaxed["start"]
-    relaxed_end = relaxed["end"]
-    relaxed_start_utc = dt_util.as_utc(relaxed_start)
-    relaxed_end_utc = dt_util.as_utc(relaxed_end)
+    """Find all periods that are adjacent to or overlapping with the relaxed period, comparing in UTC."""
+    relaxed_start = dt_util.as_utc(relaxed["start"])
+    relaxed_end = dt_util.as_utc(relaxed["end"])
     periods_to_merge = []
 
     for idx, existing in enumerate(existing_periods):
-        existing_start = existing["start"]
-        existing_end = existing["end"]
-        existing_start_utc = dt_util.as_utc(existing_start)
-        existing_end_utc = dt_util.as_utc(existing_end)
+        existing_start = dt_util.as_utc(existing["start"])
+        existing_end = dt_util.as_utc(existing["end"])
 
         # Check if adjacent (no gap) or overlapping
-        is_adjacent = relaxed_end_utc == existing_start_utc or relaxed_start_utc == existing_end_utc
-        is_overlapping = relaxed_start_utc < existing_end_utc and relaxed_end_utc > existing_start_utc
+        is_adjacent = relaxed_end == existing_start or relaxed_start == existing_end
+        is_overlapping = relaxed_start < existing_end and relaxed_end > existing_start
 
         if is_adjacent or is_overlapping:
             periods_to_merge.append((idx, existing))
             _LOGGER_DETAILS.debug(
                 "%sPeriod %s-%s %s with existing period %s-%s",
                 INDENT_L1,
-                relaxed_start.strftime("%H:%M"),
-                relaxed_end.strftime("%H:%M"),
+                relaxed["start"].strftime("%H:%M"),
+                relaxed["end"].strftime("%H:%M"),
                 "overlaps" if is_overlapping else "is adjacent to",
-                existing_start.strftime("%H:%M"),
-                existing_end.strftime("%H:%M"),
+                existing["start"].strftime("%H:%M"),
+                existing["end"].strftime("%H:%M"),
             )
 
     return periods_to_merge
