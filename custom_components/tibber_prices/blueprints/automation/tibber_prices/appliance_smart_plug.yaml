@@ -432,6 +432,7 @@ trigger_variables:
   memory_helper: !input memory_helper
   power_sensor: !input power_sensor
   appliance_type: !input appliance_type
+  door_hint_minutes: !input door_hint_minutes
   loads_helper: !input loads_helper
   night_default: !input night_start
   night_override: !input night_start_override
@@ -481,12 +482,21 @@ triggers:
     id: idle
     entity_id: !input power_sensor
     # In watts, whatever the sensor reports in.
-    value_template: >-
+    value_template: &in_watts >-
       {{ state.state | float * 1000
          if state.attributes.unit_of_measurement == 'kW' and is_number(state.state) else state.state }}
     below: !input idle_watts
     for:
       minutes: !input idle_minutes
+  # A program started by hand: the drum is no longer the one that was washed.
+  - trigger: numeric_state
+    id: busy
+    enabled: "{{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0 }}"
+    entity_id: !input power_sensor
+    value_template: *in_watts
+    above: !input idle_watts
+    for:
+      minutes: 1
   - trigger: state
     id: unload
     entity_id: !input door_sensor
@@ -494,6 +504,7 @@ triggers:
     to: "on"
   - trigger: state
     id: door_closed
+    enabled: "{{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0 }}"
     entity_id: !input door_sensor
     from: "on"
     to: "off"
@@ -586,7 +597,6 @@ variables:
   loads_helper: !input loads_helper
   memory_helper: !input memory_helper
   power_sensor: !input power_sensor
-  idle_watts: !input idle_watts
   door_sensor: !input door_sensor
   price_sensor: !input price_sensor
   unload_reminders: !input unload_reminders
@@ -910,6 +920,7 @@ actions:
       tag: "tibber_prices_{{ appliance_switch }}"
       appliance_name: "{{ appliance_label or texts[language][appliance_type] }}"
       has_door: "{{ door_sensor | length > 0 }}"
+      idle_minutes: !input idle_minutes
       duration_seconds: >-
         {% set minutes = states(duration_override) | float(0)
              if duration_override and has_value(duration_override) else 0 %}
@@ -929,6 +940,12 @@ actions:
       m_finished: "{{ memory[5] }}"
       m_due: "{{ memory[6] }}"
       m_wet: "{{ memory[7] }}"
+      # A washer's drum dries for about half a day after its program.
+      # Half a second on m_wet marks that the door hint is shown.
+      # While a program runs, a negative m_wet is when its door was last opened.
+      drum_wet: >-
+        {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
+           and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
 
   - choose:
       - alias: Count consumption and cost
@@ -1038,6 +1055,29 @@ actions:
                  and (as_timestamp(now()) >= m_end - duration_seconds / 2 if trigger.id == 'idle'
                       else as_timestamp(now()) >= m_end + (10800 if power_sensor else 0)) }}
         sequence:
+          # A hint still on the phone goes before its mark is overwritten.
+          - &drop_hint
+            if:
+              - condition: template
+                value_template: "{{ m_wet > 0 and m_wet % 1 == 0.5 }}"
+            then:
+              - repeat:
+                  for_each: "{{ notify_devices }}"
+                  sequence:
+                    - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                      continue_on_error: true
+                      data:
+                        message: clear_notification
+                        data:
+                          tag: "{{ tag ~ '_door' }}"
+          # The end is only known after "Idle for"; the door may have been open since.
+          - variables:
+              ended: >-
+                {{ as_timestamp(now())
+                   - (idle_minutes | int * 60 if trigger.id == 'idle' else 0) }}
+          - variables:
+              emptied_already: >-
+                {{ trigger.id == 'idle' and m_wet < 0 and 0 - m_wet > ended }}
           - variables:
               cost_text: >-
                 {% set t = texts[language] %}
@@ -1064,7 +1104,8 @@ actions:
                   {% endif %}
                   {{ text }}
                 {% endif %}
-              waiting: "{{ unload_reminders and appliance_type != 'dishwasher' }}"
+              waiting: >-
+                {{ unload_reminders and appliance_type != 'dishwasher' and not emptied_already }}
           # -1 without a series.
           - variables:
               loads_after: >-
@@ -1116,9 +1157,41 @@ actions:
               m_cost: 0
               m_base: 0
               m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
-              m_wet: "{{ as_timestamp(now()) if appliance_type == 'washing_machine' else 0 }}"
+              m_wet: "{{ ended | int if appliance_type == 'washing_machine' else 0 }}"
               m_due: >-
                 {{ as_timestamp(now()) + (3600 if appliance_type == 'dryer' else 1800) if waiting else 0 }}
+          - *remember
+          # Closed again long enough ago that "door_closed" has already passed.
+          - if:
+              - condition: template
+                value_template: >-
+                  {{ emptied_already and appliance_type == 'washing_machine' and door_hint_minutes | int > 0
+                     and is_state(door_sensor, 'off')
+                     and as_timestamp(now()) - as_timestamp(states[door_sensor].last_changed)
+                         >= door_hint_minutes | int * 60 }}
+              - condition: !input notify_conditions
+            then:
+              - variables:
+                  tag: "{{ tag ~ '_door' }}"
+                  title: "{{ texts[language].door_title.format(name=appliance_name) }}"
+                  message: "{{ texts[language].door_open }}"
+                  actions: []
+                  level: active
+                  m_wet: "{{ (m_wet | int) + 0.5 }}"
+              - *send
+              - *remember
+
+      # A negative m_wet: the door was opened at that time while the program ran.
+      - alias: Door opened during a program
+        conditions:
+          - condition: trigger
+            id: unload
+          - condition: template
+            value_template: "{{ m_start == 0 and m_end > 0 and m_finished == 0 }}"
+        sequence:
+          - *drop_hint
+          - variables:
+              m_wet: "{{ 0 - as_timestamp(now()) | int }}"
           - *remember
 
       - alias: Reminder due
@@ -1202,16 +1275,14 @@ actions:
             id: door_closed
           - condition: template
             value_template: >-
-              {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
-                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200
-                 and as_timestamp(trigger.to_state.last_changed) > m_wet }}
+              {{ drum_wet and as_timestamp(trigger.to_state.last_changed) > m_wet }}
           # Without a power sensor a program started by hand would go unnoticed.
           - condition: template
-            value_template: >-
-              {% set power = states(power_sensor) if power_sensor else '' %}
-              {% set kilo = state_attr(power_sensor, 'unit_of_measurement') == 'kW' if power_sensor else false %}
-              {{ m_start == 0 and m_end == 0 and is_number(power)
-                 and power | float * (1000 if kilo else 1) < idle_watts | float }}
+            value_template: "{{ m_start == 0 and m_end == 0 and power_sensor | length > 0 }}"
+          - condition: numeric_state
+            entity_id: !input power_sensor
+            value_template: *in_watts
+            below: !input idle_watts
           - condition: !input notify_conditions
         sequence:
           - variables:
@@ -1220,16 +1291,28 @@ actions:
               message: "{{ texts[language].door_open }}"
               actions: []
               level: active
+              m_wet: "{{ (m_wet | int) + 0.5 }}"
           - *send
+          - *remember
+
+      - alias: Washing again by hand
+        conditions:
+          - condition: trigger
+            id: busy
+          - condition: template
+            value_template: "{{ drum_wet }}"
+        sequence:
+          - *drop_hint
+          - variables:
+              m_wet: 0
+          - *remember
 
       - alias: Door open again
         conditions:
           - condition: trigger
             id: unload
           - condition: template
-            value_template: >-
-              {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
-                 and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
+            value_template: "{{ drum_wet and m_wet % 1 == 0.5 }}"
         sequence:
           - variables:
               tag: "{{ tag ~ '_door' }}"
@@ -1237,7 +1320,9 @@ actions:
               message: clear_notification
               actions: []
               level: passive
+              m_wet: "{{ m_wet | int }}"
           - *send
+          - *remember
 
       - alias: Laundry taken out
         conditions:

@@ -543,6 +543,24 @@ async def test_draining_or_spinning_does_not_count_as_a_load(
     assert "Loads still to wash" not in home.message
 
 
+async def test_a_dropout_near_the_end_still_counts_the_load(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A lost connection resets when the state changed, not when the wash started."""
+    values = async_mock_service(hass, "input_number", "set_value")
+    home = await _series(hass, tmp_path, freezer, 2, memory_helper="input_text.memory")
+
+    await home.set(OPERATION, f"{ALT}Ready")
+    await home.set(OPERATION, f"{ALT}Run")
+    await home.wait(45 * 60)
+    await home.set(OPERATION, "unavailable")
+    await home.set(OPERATION, f"{ALT}Run")
+    await home.wait(2 * 60)
+    await home.set(OPERATION, f"{ALT}Finished")
+
+    assert [call.data["value"] for call in values] == [1]
+
+
 @pytest.mark.parametrize("connected", ["on", "off"])
 async def test_the_night_ends_a_series(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, connected: str
@@ -968,6 +986,72 @@ async def test_smart_plug_asks_for_an_open_washer_door(
 
     titles = [call.data.get("title") for call in home.messages]
     assert ("Washing machine: leave the door open" in titles) is asked
+
+
+async def _washing_on_the_plug(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory) -> Home:
+    """A washer on a plug that has washed for an hour and draws 2 W again."""
+    hass.states.async_set(POWER, "0", {"unit_of_measurement": "W"})
+    hass.states.async_set(DOOR, "off")
+    home, _ = await _setup_plug(hass, tmp_path, freezer, power_sensor=POWER, door_sensor=DOOR)
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    await home.wait(16201)
+    await home.set(POWER, "2000", {"unit_of_measurement": "W"})
+    await home.wait(3600)
+    await home.set(POWER, "2", {"unit_of_measurement": "W"})
+    return home
+
+
+@pytest.mark.parametrize("closed_after", [60, 12 * 60], ids=["long before the end is seen", "just before"])
+async def test_smart_plug_notices_a_drum_emptied_before_the_end_is_seen(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, closed_after: int
+) -> None:
+    """No reminders for an empty drum, and the door still has to stay open."""
+    home = await _washing_on_the_plug(hass, tmp_path, freezer)
+    await home.wait(closed_after)
+    await home.set(DOOR, "on")
+    await home.set(DOOR, "off")
+
+    for _ in range(45):
+        await home.wait(60)
+
+    titles = [call.data.get("title") for call in home.messages]
+    assert titles.count("Washing machine: leave the door open") == 1
+    assert "Laundry is waiting" not in titles
+
+
+async def test_smart_plug_keeps_reminding_after_a_dropout_of_the_door_contact(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A contact that comes back is not a door that was opened."""
+    home = await _washing_on_the_plug(hass, tmp_path, freezer)
+    await home.wait(60)
+    await home.set(DOOR, "unavailable")
+    await home.set(DOOR, "off")
+
+    for _ in range(50):
+        await home.wait(60)
+
+    titles = [call.data.get("title") for call in home.messages]
+    assert "Laundry is waiting" in titles
+    assert "Washing machine: leave the door open" not in titles
+
+
+async def test_smart_plug_forgets_the_wet_drum_once_it_washes_again(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A soak of a program started by hand draws as little as an idle washer."""
+    home = await _washing_on_the_plug(hass, tmp_path, freezer)
+    for _ in range(32):
+        await home.wait(60)
+    await home.set(DOOR, "on")
+    await home.set(DOOR, "off")
+    await home.set(POWER, "2000", {"unit_of_measurement": "W"})
+    await home.wait(120)
+    await home.set(POWER, "2", {"unit_of_measurement": "W"})
+
+    await home.wait(11 * 60)
+
+    assert "Washing machine: leave the door open" not in [call.data.get("title") for call in home.messages]
 
 
 async def test_smart_plug_counts_the_latest_start_from_the_earliest_start(

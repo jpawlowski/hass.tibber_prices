@@ -627,15 +627,23 @@ async def test_reminders_until_the_washer_is_emptied(
     assert _memory(hass)[5:8] == [0, 0, 0]
 
 
-async def test_reminders_end_when_the_appliance_stays_away(
-    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
-) -> None:
-    """A switched-off appliance ends them; its door may be opened and closed unseen."""
-    appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
+async def _washed(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str = "washing_machine"
+) -> Appliance:
+    """Run a program to its end with the door closed."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type=appliance_type, memory_helper=MEMORY)
     await appliance.set(DOOR, "off")
     await appliance.set(OPERATION, "run")
     await appliance.wait(45 * 60)
     await appliance.set(OPERATION, "finished")
+    return appliance
+
+
+async def test_reminders_end_when_the_appliance_stays_away(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A switched-off appliance ends them; its door may be opened and closed unseen."""
+    appliance = await _washed(hass, tmp_path, freezer)
 
     await appliance.set(CONNECTION, "off")
     await appliance.wait(3 * 60)
@@ -656,10 +664,7 @@ async def test_no_reminder_for_an_appliance_that_is_off(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, entity_id: str, state: str, said: list[str]
 ) -> None:
     """A reminder that falls due right after switching off is not sent."""
-    appliance = await _setup(hass, tmp_path, freezer, appliance_type="washing_machine", memory_helper=MEMORY)
-    await appliance.set(DOOR, "off")
-    await appliance.set(OPERATION, "run")
-    await appliance.set(OPERATION, "finished")
+    appliance = await _washed(hass, tmp_path, freezer)
     await appliance.wait(29 * 60 + 30)
     count = len(appliance.messages)
 
@@ -669,14 +674,26 @@ async def test_no_reminder_for_an_appliance_that_is_off(
     assert [call.data["message"] for call in appliance.messages[count:]] == said
 
 
+async def test_reminders_end_without_the_gone_trigger(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """An appliance already away as Home Assistant starts never fires "gone"."""
+    appliance = await _washed(hass, tmp_path, freezer)
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+    await appliance.set(CONNECTION, "off")
+    await appliance.wait(45 * 60)
+    await hass.services.async_call("automation", "turn_on", {"entity_id": "all"}, blocking=True)
+
+    await _minutes(appliance, 8)
+
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    assert _memory(hass)[5:7] == [0, 0]
+
+
 async def _washed_and_emptied(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str
 ) -> Appliance:
-    appliance = await _setup(hass, tmp_path, freezer, appliance_type=appliance_type, memory_helper=MEMORY)
-    await appliance.set(DOOR, "off")
-    await appliance.set(OPERATION, "run")
-    await appliance.wait(45 * 60)
-    await appliance.set(OPERATION, "finished")
+    appliance = await _washed(hass, tmp_path, freezer, appliance_type)
     await appliance.wait(60)
     await appliance.set(DOOR, "on")
     await appliance.set(OPERATION, "ready")
@@ -701,6 +718,30 @@ async def test_a_washer_closed_while_wet_asks_for_an_open_door(
     await appliance.set(DOOR, "on")
     assert appliance.messages[-1].data["message"] == "clear_notification"
     assert appliance.messages[-1].data["data"]["tag"] == hint["data"]["tag"]
+    # Without a hint on the phone, the door says nothing.
+    count = len(appliance.messages)
+    await appliance.set(DOOR, "off")
+    await appliance.set(DOOR, "on")
+    assert len(appliance.messages) == count
+
+
+async def test_a_door_hint_goes_when_the_next_program_ends(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A program run with the door never seen opening would leave the hint on the phone."""
+    appliance = await _washed_and_emptied(hass, tmp_path, freezer, "washing_machine")
+    await appliance.wait(11 * 60)
+    (hint,) = [call.data for call in appliance.messages if "leave the door open" in call.data.get("title", "")]
+
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(20 * 60)
+    await appliance.set(OPERATION, "finished")
+
+    assert [
+        call
+        for call in appliance.messages
+        if call.data["message"] == "clear_notification" and call.data["data"]["tag"] == hint["data"]["tag"]
+    ]
 
 
 @pytest.mark.parametrize(
