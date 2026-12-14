@@ -93,8 +93,7 @@ class TibberPricesApiClient:
         self,
         access_token: str,
         session: aiohttp.ClientSession,
-        version: str,
-        ha_version: str,
+        user_agent: str,
         now: Callable[[], datetime],
     ) -> None:
         """
@@ -104,8 +103,7 @@ class TibberPricesApiClient:
         """
         self._access_token = access_token
         self._session = session
-        self._version = version
-        self._ha_version = ha_version
+        self._user_agent = user_agent
         self._now = now
         self._request_semaphore = asyncio.Semaphore(2)  # Max 2 concurrent requests
 
@@ -113,6 +111,10 @@ class TibberPricesApiClient:
         self._connect_timeout = 10  # Connection timeout in seconds
         self._request_timeout = 25  # Total request timeout in seconds
         self._socket_connect_timeout = 5  # Socket connection timeout
+
+    def day_before_yesterday_midnight(self, home_timezone: str | None) -> datetime:
+        """Return where the recent-price window starts for a home, by the client's clock."""
+        return calculate_day_before_yesterday_midnight(home_timezone, self._now())
 
     async def async_get_viewer_details(self) -> Any:
         """Get comprehensive viewer and home details from Tibber API."""
@@ -225,7 +227,7 @@ class TibberPricesApiClient:
         home_tz = home_timezones.get(home_id)
 
         # Calculate cursor: day before yesterday midnight in home's timezone
-        cursor = self._encode_cursor(calculate_day_before_yesterday_midnight(home_tz, self._now()))
+        cursor = self._encode_cursor(self.day_before_yesterday_midnight(home_tz))
 
         # Simple single-home query (no alias needed)
         query = f"""
@@ -692,6 +694,6 @@ class TibberPricesApiClient:
         exception hierarchy in ``exceptions.py``, and the coordinator tries again
         on its next update.
         """
-        headers = headers or prepare_headers(self._access_token, self._version, self._ha_version)
+        headers = headers or prepare_headers(self._access_token, self._user_agent)
         async with self._request_semaphore:
             return await self._make_request(headers, data or {}, query_type)

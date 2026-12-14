@@ -46,7 +46,7 @@ def _client(*responses: Any) -> tuple[TibberPricesApiClient, AsyncMock]:
     session = Mock()
     session.request = AsyncMock(side_effect=list(responses))
     return TibberPricesApiClient(
-        access_token="token", session=session, version="1.0.0", ha_version="2026.12.0", now=dt_util.now
+        access_token="token", session=session, user_agent="test", now=dt_util.now
     ), session.request
 
 

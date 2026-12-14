@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.util import dt as dt_util
 
-from .api.redaction import REDACT_KEYS
+from .api.redaction import REDACT_KEYS, REDACTED
 from .time_travel import tomorrow_arrival_hour, uses_realistic_tomorrow
 
 if TYPE_CHECKING:
@@ -85,7 +85,7 @@ def _scrub_strings(value: Any, secrets: set[str]) -> Any:
     """Replace every occurrence of a secret inside the strings of a nested structure."""
     if isinstance(value, str):
         for secret in secrets:
-            value = value.replace(secret, "**REDACTED**")
+            value = value.replace(secret, REDACTED)
         return value
     if isinstance(value, dict):
         return {key: _scrub_strings(item, secrets) for key, item in value.items()}

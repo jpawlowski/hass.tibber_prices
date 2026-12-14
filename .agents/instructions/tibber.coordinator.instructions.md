@@ -21,9 +21,10 @@ components and the data flow: [`ARCHITECTURE.md`](../../docs/development/ARCHITE
 
 ## Traps
 
-- **Read the time from `coordinator.time`, never `dt_util.now()` — except in the API client (`api/client.py`), query
-  routing (`coordinator/interval_pool/routing.py`) and the subscription phase, each with a comment.** A time-travel
-  view runs the same code on a moved clock; the three exceptions talk to Tibber, whose API lives in real time.
+- **Read the time from `coordinator.time`, never `dt_util.now()` — except for the API client's clock and the
+  subscription phase.** A time-travel view runs the same code on a moved clock; both exceptions talk about Tibber, whose
+  API lives in real time. `api/client.py` takes that clock as `now=dt_util.now` from whoever creates it, and query
+  routing asks the client for its boundary.
   Source: docs/development/decisions/20261123-time-travel-moved-clock.md
 - **A time-travel date that does not exist raises `UpdateFailed` (`_check_time_travel_coverage()`); never substitute
   a nearby date.** A comparison against the wrong day is worse than none.

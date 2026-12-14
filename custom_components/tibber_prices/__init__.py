@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 import probatio
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import CONF_ACCESS_TOKEN, Platform, __version__ as HA_VERSION
+from homeassistant.const import CONF_ACCESS_TOKEN, Platform
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -52,6 +52,7 @@ from .service_actions import async_setup_services
 from .time_travel import build_log_prefix, entry_log, iter_time_travel_subentries, subentry_storage_id
 from .utils.log_adapter import TibberPricesLogAdapter
 from .utils.translations import async_load_translations
+from .utils.user_agent import build_user_agent
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigSubentry
@@ -289,8 +290,7 @@ async def async_setup_entry(
     api_client = TibberPricesApiClient(
         access_token=access_token,
         session=async_get_clientsession(hass),
-        version=str(integration.version) if integration.version else "unknown",
-        ha_version=HA_VERSION,
+        user_agent=build_user_agent(integration),
         now=dt_util.now,
     )
 

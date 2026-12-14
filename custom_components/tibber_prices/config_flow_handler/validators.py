@@ -38,7 +38,7 @@ from custom_components.tibber_prices.const import (
     MIN_VOLATILITY_THRESHOLD_MODERATE,
     MIN_VOLATILITY_THRESHOLD_VERY_HIGH,
 )
-from homeassistant.const import __version__ as HA_VERSION
+from custom_components.tibber_prices.utils.user_agent import build_user_agent
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.loader import async_get_integration
@@ -87,8 +87,7 @@ async def validate_api_token(hass: HomeAssistant, token: str) -> dict:
         client = TibberPricesApiClient(
             access_token=token,
             session=async_create_clientsession(hass),
-            version=str(integration.version) if integration.version else "unknown",
-            ha_version=HA_VERSION,
+            user_agent=build_user_agent(integration),
             now=dt_util.now,
         )
         result = await client.async_get_viewer_details()

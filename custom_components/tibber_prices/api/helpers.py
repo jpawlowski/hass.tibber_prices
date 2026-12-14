@@ -284,12 +284,12 @@ def is_data_empty(data: dict, query_type: str) -> bool:
         return False
 
 
-def prepare_headers(access_token: str, version: str, ha_version: str) -> dict[str, str]:
+def prepare_headers(access_token: str, user_agent: str) -> dict[str, str]:
     """Prepare headers for API request."""
     return {
         "Authorization": f"Bearer {access_token}",
         "Accept": "application/json",
-        "User-Agent": f"HomeAssistant/{ha_version} tibber_prices/{version}",
+        "User-Agent": user_agent,
     }
 
 
