@@ -1,7 +1,7 @@
 """The Home Connect, Home Connect Alt and smart plug appliance blueprints in a real Home Assistant."""
 
-from collections.abc import AsyncGenerator
-from datetime import timedelta
+from collections.abc import AsyncGenerator, Callable
+from datetime import datetime, timedelta
 from pathlib import Path
 import shutil
 from typing import Any
@@ -52,6 +52,8 @@ class Home:
         self.messages: list[ServiceCall] = []
         self.window_in: timedelta | None = timedelta(hours=4, minutes=30)
         self.late_price: float | None = None
+        # The price of a quarter hour, for tests that need a shape.
+        self.price_at: Callable[[datetime], float] | None = None
         self.device_id = ""
 
     async def set(self, entity_id: str, state: str, attributes: dict[str, Any] | None = None) -> None:
@@ -114,6 +116,14 @@ async def _setup(
         start, price = dt_util.now() + home.window_in, 14.25
         if home.late_price is not None and "search_start" in call.data:
             start, price = dt_util.parse_datetime(call.data["search_start"]), home.late_price
+        if home.price_at and "search_start" in call.data:
+            start = dt_util.parse_datetime(call.data["search_start"])
+        hours, minutes, _ = str(call.data["duration"]).split(":")
+        count = len(call.data.get("power_profile", [])) or int(hours) * 4 + int(minutes) // 15
+        quarters = [start + timedelta(minutes=15 * index) for index in range(count)]
+        costs = [home.price_at(quarter) if home.price_at else price for quarter in quarters]
+        if home.price_at:
+            price = sum(costs) / count
         return {
             "success": True,
             "window_found": True,
@@ -121,7 +131,10 @@ async def _setup(
             "window": {
                 "start": start.isoformat(),
                 "price_mean": price,
-                "intervals": [{"price": price}] * len(call.data.get("power_profile", [1])),
+                "intervals": [
+                    {"starts_at": quarter.isoformat(), "price": cost}
+                    for quarter, cost in zip(quarters, costs, strict=True)
+                ],
             },
             "price_comparison": {
                 "start_now": {"price_mean": 24.25, "price_difference": 24.25 - price, "savings_percent": 41.2}
@@ -149,7 +162,7 @@ async def _setup(
                         "notify_devices": [phone_id],
                         # The night rules are off unless a test sets them.
                         "night_start": inputs.get("must_finish_by", "07:00:00"),
-                        "finish_before": "0",
+                        "finish_late": "no",
                         "latest_start": "0",
                         **{key: home.device_id if value == "DEVICE" else value for key, value in inputs.items()},
                     },
@@ -226,35 +239,51 @@ async def _night(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFac
     hass.states.async_set(OPERATION, f"{ALT}Ready")
     hass.states.async_set(RUNTIME, "2:25")
     hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
-    defaults = {"night_start": "22:00:00", "finish_before": "auto", "latest_start": "auto"}
+    defaults = {"night_start": "22:00:00", "finish_late": "auto", "latest_start": "auto"}
     return await _setup(hass, tmp_path, freezer, "home_connect_alt", {**ALT_INPUTS, **defaults, **inputs})
 
 
+def _morning_rise(quarter: datetime) -> float:
+    """Cheap until 05:00, a little more until 06:00, expensive after that."""
+    local = dt_util.as_local(quarter)
+    if 6 <= local.hour < 12:
+        return 40.0
+    return 16.0 if local.hour == 5 else 14.25
+
+
 @pytest.mark.parametrize(
-    ("late_price", "expected", "fresh"),
+    ("inputs", "expected", "fresh"),
     [
-        pytest.param(16.0, "starts about 02:30", True, id="costs-little-more"),
-        pytest.param(17.0, "starts about 02:30", False, id="costs-too-much"),
+        pytest.param({"appliance_type": "washing_machine"}, "starts about 03:30", True, id="washer"),
+        pytest.param(
+            {"appliance_type": "washing_machine", "must_finish_by": "09:00:00"},
+            "starts about 03:30",
+            True,
+            id="late-riser",
+        ),
+        pytest.param(
+            {"appliance_type": "washing_machine", "min_savings": 0}, "starts about 02:30", True, id="no-extra"
+        ),
+        pytest.param({"appliance_type": "dryer"}, "starts about 01:00", True, id="dryer-within-three-hours"),
+        pytest.param({"appliance_type": "dishwasher"}, "starts about 23:00", False, id="dishwasher"),
     ],
 )
-async def test_laundry_is_finished_close_to_the_morning(
+async def test_laundry_ends_as_late_as_hardly_costs_more(
     hass: HomeAssistant,
     tmp_path: Path,
     freezer: FrozenDateTimeFactory,
-    late_price: float,
+    inputs: dict[str, object],
     expected: str,
     fresh: bool,
 ) -> None:
-    """A washer ends at most two hours before the deadline if that costs at most the minimum more."""
-    home = await _night(hass, tmp_path, freezer, appliance_type="washing_machine")
+    """The morning rise, not a fixed number of hours, decides how late a wash ends."""
+    home = await _night(hass, tmp_path, freezer, **inputs)
     home.window_in = timedelta(hours=1)
-    home.late_price = late_price
+    home.price_at = _morning_rise
 
     await home.set(REMOTE, "on")
 
-    assert home.searches[-1]["search_start"].startswith("2026-12-15T02:30:00")
-    assert ("starts about 02:30" in home.message) == fresh
-    assert ("starts about 23:00" in home.message) != fresh
+    assert expected in home.message
     assert ("nothing sits finished" in home.message) == fresh
 
 
@@ -274,17 +303,15 @@ async def test_at_night_the_dishwasher_waits_however_little_it_saves(
 async def test_wet_laundry_does_not_wait_longer_than_three_hours(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
-    """The dryer only searches windows that start in time, also for the one close to the morning."""
+    """The dryer only searches windows that start in time, and picks none after that."""
     home = await _night(hass, tmp_path, freezer, appliance_type="dryer")
     home.window_in = timedelta(hours=1)
-    home.late_price = 14.25
+    home.price_at = _morning_rise
 
     await home.set(REMOTE, "on")
 
-    first, late = home.searches
-    assert first["must_finish_by"].startswith("2026-12-15T03:30:00")
-    assert late["must_finish_by"] == first["must_finish_by"]
-    assert late["search_start"].startswith("2026-12-15T01:00:00")
+    assert home.searches[0]["must_finish_by"].startswith("2026-12-15T03:30:00")
+    assert home.searches[-1]["search_start"].startswith("2026-12-15T01:00:00")
 
 
 async def test_washer_overnight_is_planned_with_the_dryer_after_getting_up(
@@ -292,20 +319,18 @@ async def test_washer_overnight_is_planned_with_the_dryer_after_getting_up(
 ) -> None:
     """At 22:00 only the washing that ends near the morning leaves someone to move the laundry."""
     home = await _night(hass, tmp_path, freezer, appliance_type="washing_machine", followup_minutes=150)
-    home.late_price = 14.25
+    home.price_at = _morning_rise
 
     await home.set(REMOTE, "on")
 
-    washing, dryer = [search for search in home.searches if "search_start" in search][-2:]
-    assert washing["search_start"].startswith("2026-12-15T02:30:00")
-    assert washing["must_finish_by"].startswith("2026-12-15T07:00:00")
+    dryer = next(search for search in home.searches if search.get("search_start", "").startswith("2026-12-15T07"))
     # The dryer may start up to three hours after getting up.
     assert dryer["duration"] == "02:30:00"
     assert dryer["search_start"].startswith("2026-12-15T07:00:00")
     assert dryer["must_finish_by"].startswith("2026-12-15T12:30:00")
     # No time is left today to move the laundry over before the night.
     assert not any("power_profile" in search for search in home.searches)
-    assert "starts about 02:30" in home.message
+    assert "starts about 03:30" in home.message
     assert "Drying afterwards is part of the plan." in home.message
 
 

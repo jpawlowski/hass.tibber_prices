@@ -229,13 +229,13 @@ blueprint:
                 domain:
                   - input_datetime
                   - time
-        finish_before:
-          name: Finished at most this long before you get up
+        finish_late:
+          name: Finish close to getting up
           description: >
-            For laundry that should not sit around. A program planned for the
-            night ends at most this long before **Must finish by**, if that costs
-            at most **Minimum savings for waiting** more than the cheapest window.
-            Automatic: 2 hours for a washer, 1 hour for a dryer, no limit for a
+            For laundry that should not sit around. A program that ends during
+            the night then ends as late as it can before **Must finish by**,
+            while costing at most **Minimum savings for waiting** more than the
+            cheapest window. Automatic: on for a washer and a dryer, off for a
             dishwasher.
           default: auto
           selector:
@@ -243,16 +243,10 @@ blueprint:
               options:
                 - label: Automatic
                   value: auto
-                - label: No limit
-                  value: "0"
-                - label: 1 hour
-                  value: "1"
-                - label: 2 hours
-                  value: "2"
-                - label: 3 hours
-                  value: "3"
-                - label: 4 hours
-                  value: "4"
+                - label: "Yes"
+                  value: "yes"
+                - label: "No"
+                  value: "no"
         latest_start:
           name: Start at the latest after
           description: >
@@ -563,7 +557,7 @@ variables:
   night_start: >-
     {{ states(night_start_override)[-8:]
        if night_start_override and has_value(night_start_override) else night_start_default }}
-  finish_before: !input finish_before
+  finish_late: !input finish_late
   latest_start: !input latest_start
   followup_minutes: !input followup_minutes
   loads_helper: !input loads_helper
@@ -1193,9 +1187,9 @@ actions:
                 {% set length = (wake.hour * 3600 + wake.minute * 60
                                  - night[0] | int * 3600 - night[1] | int * 60) % 86400 %}
                 {{ as_timestamp(wake) - length <= from_ts + duration_seconds < as_timestamp(wake) }}
-              wait_hours: >-
-                {{ {'washing_machine': 2, 'dryer': 1}.get(appliance_type, 0)
-                   if finish_before == 'auto' else finish_before | int }}
+              late_wanted: >-
+                {{ appliance_type in ['washing_machine', 'dryer']
+                   if finish_late == 'auto' else finish_late in ['yes', true] }}
               # The last moment to start, 0 for no limit.
               latest_ts: >-
                 {% set hours = {'dryer': 3}.get(appliance_type, 0)
@@ -1210,7 +1204,8 @@ actions:
                 {{ states(loads_helper) | int(0)
                    if loads_helper and appliance_type == 'washing_machine' else 0 }}
               prices:
-              late:
+              span: {}
+              night_plan: {}
               follow_saving: 0
               follow_used: false
           # More loads follow today: leave each of them a wash, or a dryer cycle
@@ -1265,30 +1260,77 @@ actions:
                 {% elif prices is mapping and prices.success %}no_window
                 {% else %}no_data
                 {% endif %}
+          # What the night offers for this program: the latest window that costs
+          # hardly more than the cheapest one, or the cheapest one itself.
           - if:
               - condition: template
-                value_template: "{{ asleep and wait_hours > 0 and reason == 'cheapest' }}"
+                value_template: >-
+                  {{ pinned_end == 0 and not series and reason in ['cheapest', 'not_worth']
+                     and (late_wanted or (appliance_type == 'washing_machine' and followup_minutes | int > 0)) }}
             then:
-              - action: tibber_prices.find_cheapest_block
-                data: >-
-                  {% set from = as_timestamp(deadline) - wait_hours * 3600 - block_seconds %}
-                  {% if latest_ts > 0 %}
-                    {% set from = [from, latest_ts] | min %}
-                  {% endif %}
-                  {{ dict(query, search_start=([from, from_ts] | max | as_datetime | as_local).isoformat()) }}
-                response_variable: late
-                continue_on_error: true
+              - variables:
+                  span_from: >-
+                    {% set from = [from_ts, night_ts - block_seconds, as_timestamp(deadline) - 43200] | max %}
+                    {{ (from / 900) | round(0, 'ceil') | int * 900 }}
+                  span_count: "{{ ((as_timestamp(deadline) - span_from) // 900) | int }}"
               - if:
                   - condition: template
-                    value_template: >-
-                      {{ late is mapping and late.get('window_found', false)
-                         and late.window.start != prices.window.start
-                         and late.window.price_mean - prices.window.price_mean
-                             <= min_savings | float / (1 if prices.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 100) }}
+                    value_template: "{{ span_count >= block_seconds // 900 }}"
                 then:
-                  - variables:
-                      prices: "{{ late }}"
-                      reason: late
+                  # One window as long as the night returns the price of every quarter hour.
+                  - action: tibber_prices.find_cheapest_block
+                    data: >-
+                      {{ {'duration': '%02d:%02d:00' | format(span_count // 4, (span_count % 4) * 15),
+                           'entry_id': query.entry_id, 'allow_relaxation': false,
+                           'search_start': (span_from | as_datetime | as_local).isoformat(),
+                           'search_end': ((span_from + span_count * 900) | as_datetime | as_local).isoformat()} }}
+                    response_variable: span
+                    continue_on_error: true
+              - variables:
+                  pick: >-
+                    {% set ns = namespace(means=[], start='') %}
+                    {% if span is mapping and span.get('window_found', false) %}
+                      {% set quarters = span.window.intervals %}
+                      {% set size = block_seconds // 900 %}
+                      {% for i in range(quarters | count - size + 1) %}
+                        {% set ns.means = ns.means
+                             + [quarters[i:i + size] | map(attribute='price') | sum / size] %}
+                      {% endfor %}
+                      {% set extra = min_savings | float
+                           / (1 if span.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 100) if late_wanted else 0 %}
+                      {% set limit = (ns.means | min) + extra + 0.0001 %}
+                      {% for mean in ns.means %}
+                        {% if mean <= limit and (latest_ts == 0
+                              or as_timestamp(quarters[loop.index0].starts_at) <= latest_ts) %}
+                          {% set ns.start = quarters[loop.index0].starts_at %}
+                        {% endif %}
+                      {% endfor %}
+                    {% endif %}
+                    {{ ns.start }}
+              - if:
+                  - condition: template
+                    value_template: "{{ pick != '' }}"
+                then:
+                  - action: tibber_prices.find_cheapest_block
+                    data: >-
+                      {{ {'duration': query.duration, 'entry_id': query.entry_id, 'allow_relaxation': false,
+                           'search_start': pick,
+                           'search_end': ((as_timestamp(pick) + block_seconds) | as_datetime | as_local).isoformat()} }}
+                    response_variable: night_plan
+                    continue_on_error: true
+          # A program that would end while you sleep moves towards the morning.
+          - if:
+              - condition: template
+                value_template: >-
+                  {% set ends = as_timestamp(prices.window.start) + duration_seconds
+                       if reason == 'cheapest' else 0 %}
+                  {{ late_wanted and night_ts < ends <= as_timestamp(deadline)
+                     and night_plan is mapping and night_plan.get('window_found', false)
+                     and as_timestamp(night_plan.window.start) > as_timestamp(prices.window.start) }}
+            then:
+              - variables:
+                  prices: "{{ night_plan }}"
+                  reason: late
           # A washer with a dryer behind it: the dryer counts twice as hungry, and
           # only the washer is started.
           - if:
@@ -1328,15 +1370,8 @@ actions:
                   - condition: template
                     value_template: "{{ not series }}"
                 then:
-                  - action: tibber_prices.find_cheapest_block
-                    data: >-
-                      {% set from = as_timestamp(deadline) - (wait_hours if wait_hours > 0 else 2) * 3600
-                           - block_seconds %}
-                      {{ dict(query,
-                              search_start=([from, from_ts] | max | as_datetime | as_local).isoformat(),
-                              must_finish_by=deadline) }}
-                    response_variable: night
-                    continue_on_error: true
+                  - variables:
+                      night: "{{ night_plan }}"
                   - action: tibber_prices.find_cheapest_block
                     data: >-
                       {% set length = tail_seconds - 900 %}
