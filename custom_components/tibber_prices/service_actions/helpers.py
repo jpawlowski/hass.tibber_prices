@@ -559,6 +559,11 @@ def calculate_end_of_tomorrow(home_tz: ZoneInfo, now: datetime | None = None) ->
     ) + timedelta(days=1)
 
 
+def interval_end(start: datetime) -> datetime:
+    """Return the end of the interval starting at `start`, stepped in UTC through the repeated hour."""
+    return (dt_util.as_utc(start) + timedelta(minutes=INTERVAL_MINUTES)).astimezone(start.tzinfo)
+
+
 def floor_to_quarter_hour(dt_value: datetime) -> datetime:
     """Floor a datetime to the current quarter-hour boundary."""
     return dt_value.replace(minute=(dt_value.minute // INTERVAL_MINUTES) * INTERVAL_MINUTES, second=0, microsecond=0)
@@ -746,10 +751,7 @@ def build_response_interval(
 
     """
     starts_at = iv["startsAt"]
-    if isinstance(starts_at, str):
-        ends_at = (datetime.fromisoformat(starts_at) + timedelta(minutes=INTERVAL_MINUTES)).isoformat()
-    else:
-        ends_at = (starts_at + timedelta(minutes=INTERVAL_MINUTES)).isoformat()
+    ends_at = interval_end(datetime.fromisoformat(starts_at) if isinstance(starts_at, str) else starts_at).isoformat()
 
     return {
         "starts_at": starts_at,

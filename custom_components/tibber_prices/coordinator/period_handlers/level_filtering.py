@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from .types import TibberPricesIntervalCriteria
 
 from custom_components.tibber_prices.const import PRICE_LEVEL_MAPPING
+from homeassistant.util import dt as dt_util
 
 # Module-local log indentation (each module starts at level 0)
 INDENT_L0 = ""  # Entry point / main function
@@ -204,6 +205,6 @@ def compute_geometric_flex_bonus(
     if zone_start is None or zone_end is None:
         return 0.0
 
-    if zone_start <= interval_time <= zone_end:
+    if dt_util.as_utc(zone_start) <= dt_util.as_utc(interval_time) <= dt_util.as_utc(zone_end):
         return extra_flex
     return 0.0

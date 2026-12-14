@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.service_actions.helpers import localize_to_home_tz
 from custom_components.tibber_prices.utils.price_window import group_intervals_into_segments
+from homeassistant.util import dt as dt_util
 
 from .power_scheduler import build_power_schedule
 
@@ -129,5 +130,6 @@ def build_deadline_schedule(
 
 
 def _interval_start(interval: dict[str, Any]) -> datetime:
+    """Return the interval's start in UTC, so order and quarter-hour steps hold in the repeated hour."""
     starts_at = interval["startsAt"]
-    return datetime.fromisoformat(starts_at) if isinstance(starts_at, str) else starts_at
+    return dt_util.as_utc(datetime.fromisoformat(starts_at) if isinstance(starts_at, str) else starts_at)

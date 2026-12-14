@@ -30,6 +30,7 @@ from custom_components.tibber_prices.const import (
     PRICE_LEVEL_VERY_EXPENSIVE,
 )
 from custom_components.tibber_prices.utils.price import aggregate_period_levels, aggregate_period_ratings
+from homeassistant.util import dt as dt_util
 
 from .period_overlap import check_merge_quality_gate, merge_adjacent_periods
 from .period_statistics import (
@@ -103,14 +104,14 @@ def extend_periods_for_shape(
         primary_level = PRICE_LEVEL_VERY_CHEAP
         fallback_level = PRICE_LEVEL_CHEAP
 
-    # Build a lookup dict: local datetime → full interval dict
+    # Keyed by UTC start, so the repeated hour when the clocks go back keeps its own intervals
     interval_index: dict[datetime, dict[str, Any]] = {}
     for iv in all_prices:
         t = time.get_interval_time(iv)
         if t is not None:
-            interval_index[t] = iv
+            interval_index[dt_util.as_utc(t)] = iv
 
-    ordered = sorted(periods, key=lambda period: period["start"])
+    ordered = sorted(periods, key=lambda period: dt_util.as_utc(period["start"]))
     extended: list[dict[str, Any]] = []
     for idx, period in enumerate(ordered):
         extended.append(
@@ -130,14 +131,17 @@ def extend_periods_for_shape(
     merge_context = {
         "interval_duration": _INTERVAL_DURATION,
         "interval_lookup": interval_index,
+        "time": time,
         "price_context": price_context,
         "thresholds": thresholds,
     }
     merged: list[dict[str, Any]] = [extended[0]]
     for idx in range(1, len(extended)):
         period = extended[idx]
-        made_touch = period["start"] == extended[idx - 1]["end"] and (
-            period["start"] != ordered[idx]["start"] or extended[idx - 1]["end"] != ordered[idx - 1]["end"]
+        start = dt_util.as_utc(period["start"])
+        previous_end = dt_util.as_utc(extended[idx - 1]["end"])
+        made_touch = start == previous_end and (
+            start != dt_util.as_utc(ordered[idx]["start"]) or previous_end != dt_util.as_utc(ordered[idx - 1]["end"])
         )
         if made_touch and check_merge_quality_gate([merged[-1]], period):
             merged[-1] = merge_adjacent_periods(merged[-1], period, merge_context=merge_context)
@@ -163,7 +167,7 @@ def _walk_contiguous(
     *target_level*, or the *max_intervals* cap is reached.
 
     Args:
-        interval_index: Lookup map of ``{starts_at_datetime: interval_dict}``.
+        interval_index: Lookup map of ``{utc_start: interval_dict}``.
         start_cursor: First position to check (already offset from the period edge).
         step: ``+_INTERVAL_DURATION`` for rightward, ``-_INTERVAL_DURATION`` for leftward.
         target_level: Required ``level`` value (e.g. ``"VERY_CHEAP"``).
@@ -275,7 +279,7 @@ def _extend_period_edges(
 
     Args:
         period: Period summary dict with ``start`` and ``end`` datetime keys.
-        interval_index: Lookup map of ``{starts_at_datetime: interval_dict}``.
+        interval_index: Lookup map of ``{utc_start: interval_dict}``.
         primary_level: Preferred level (``"VERY_CHEAP"`` or ``"VERY_EXPENSIVE"``).
         fallback_level: Fallback level (``"CHEAP"`` or ``"EXPENSIVE"``).
         max_intervals: Maximum intervals that may be added on each side.
@@ -288,10 +292,16 @@ def _extend_period_edges(
         Extended (or original) period summary dict.
 
     """
-    start: datetime = period["start"]
-    end: datetime = period["end"]
+    # Walked in UTC, where every step is a quarter hour also in the repeated hour.
     # ``end`` is the exclusive boundary: the last included interval starts at
     # ``end - _INTERVAL_DURATION``.
+    tz = period["start"].tzinfo
+    start = dt_util.as_utc(period["start"])
+    end = dt_util.as_utc(period["end"])
+    if left_limit is not None:
+        left_limit = dt_util.as_utc(left_limit)
+    if right_limit is not None:
+        right_limit = dt_util.as_utc(right_limit)
 
     reverse_sort = primary_level == PRICE_LEVEL_VERY_EXPENSIVE
     backward_step = -_INTERVAL_DURATION
@@ -354,9 +364,11 @@ def _extend_period_edges(
     all_period_intervals = left_additions + original_intervals + right_additions
 
     # ── recalculate boundaries ────────────────────────────────────────────────
-    new_start = start - _INTERVAL_DURATION * len(left_additions)
-    new_end = end + _INTERVAL_DURATION * len(right_additions)
-    new_duration_minutes = int((new_end - new_start).total_seconds() // 60)
+    new_start_utc = start - _INTERVAL_DURATION * len(left_additions)
+    new_end_utc = end + _INTERVAL_DURATION * len(right_additions)
+    new_duration_minutes = int((new_end_utc - new_start_utc).total_seconds() // 60)
+    new_start = new_start_utc.astimezone(tz)
+    new_end = new_end_utc.astimezone(tz)
     new_interval_count = len(all_period_intervals)
 
     # ── recalculate price statistics ──────────────────────────────────────────

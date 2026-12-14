@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 
 from custom_components.tibber_prices.utils.price import calculate_coefficient_of_variation, calculate_iqr_stats
+from homeassistant.util import dt as dt_util
 
 from .core import calculate_periods
 from .period_building import filter_superseded_periods
@@ -78,19 +79,20 @@ def _check_period_quality(
         return True, None  # Can't check, assume OK
 
     # Build lookup for prices
-    price_lookup: dict[str, float] = {}
+    price_lookup: dict[datetime, float] = {}
     for price_data in all_prices:
         interval_time = time.get_interval_time(price_data)
         if interval_time:
-            price_lookup[interval_time.isoformat()] = float(price_data["total"])
+            price_lookup[dt_util.as_utc(interval_time)] = float(price_data["total"])
 
-    # Collect prices within the period
+    # Collect prices within the period, stepping in UTC through the repeated hour
     period_prices: list[float] = []
     interval_duration = time.get_interval_duration()
 
-    current = start_time
-    while current < end_time:
-        price = price_lookup.get(current.isoformat())
+    current = dt_util.as_utc(start_time)
+    end_utc = dt_util.as_utc(end_time)
+    while current < end_utc:
+        price = price_lookup.get(current)
         if price is not None:
             period_prices.append(price)
         current = current + interval_duration
@@ -844,7 +846,7 @@ def calculate_periods_with_relaxation(
         )
 
     # Sort periods by start time
-    all_periods.sort(key=lambda p: p["start"])
+    all_periods.sort(key=lambda p: dt_util.as_utc(p["start"]))
 
     # Recalculate metadata for combined periods
     recalculate_period_metadata(all_periods, time=time)

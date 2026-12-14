@@ -1,7 +1,7 @@
 """Service handler for the plan_charging service."""
 
 from dataclasses import dataclass
-from datetime import datetime, time as dt_time, timedelta
+from datetime import datetime, time as dt_time
 import logging
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
@@ -18,6 +18,7 @@ from custom_components.tibber_prices.utils.price_window import (
 )
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.util import dt as dt_util
 
 from .charging import (
     apply_segment_constraints,
@@ -44,6 +45,7 @@ from .helpers import (
     calculate_search_range_avg,
     check_min_distance_from_avg,
     filter_intervals_by_price_level,
+    interval_end,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
@@ -366,7 +368,7 @@ def _build_response_segments(
             round_decimals=4,
             power_profile=[int(interval["power_w"]) for interval in segment["intervals"]],
         )
-        segment_end = _interval_start(segment["intervals"][-1]) + timedelta(minutes=INTERVAL_MINUTES)
+        segment_end = interval_end(_interval_start(segment["intervals"][-1]))
         response_segments.append(
             {
                 "start": segment["start"],
@@ -531,7 +533,7 @@ def _build_deadline_info(
     pre_stored_kwh = sum(
         float(interval.get("stored_energy_kwh", 0.0))
         for interval in scheduled_intervals
-        if _interval_start(interval) < ctx.deadline
+        if dt_util.as_utc(_interval_start(interval)) < dt_util.as_utc(ctx.deadline)
     )
     achieved_by_deadline = ctx.current_soc_kwh + pre_stored_kwh
     return {
