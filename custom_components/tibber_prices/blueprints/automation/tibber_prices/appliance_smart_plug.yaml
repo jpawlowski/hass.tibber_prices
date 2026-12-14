@@ -149,6 +149,22 @@ blueprint:
               step: 0.1
               unit_of_measurement: ct or øre/kWh
               mode: box
+        followup_minutes:
+          name: Drying afterwards
+          description: >
+            For a washer whose laundry goes into the dryer: how long the dryer
+            usually takes. The washer then starts where washing **and** drying
+            are cheap, and you are awake to move the laundry, or it ends shortly
+            before **Must finish by** and the dryer runs in the hours after. 0 if you hang the laundry. Only the washer
+            is started.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 360
+              step: 15
+              unit_of_measurement: min
+              mode: box
         night_start:
           name: Night starts
           description: >
@@ -471,6 +487,7 @@ variables:
   night_start: !input night_start
   finish_before: !input finish_before
   latest_start: !input latest_start
+  followup_minutes: !input followup_minutes
   memory_helper: !input memory_helper
   power_sensor: !input power_sensor
   door_sensor: !input door_sensor
@@ -510,6 +527,7 @@ variables:
       too_early: Früher fertig geht nicht.
       not_worth: "Ø {now_price} {unit} beim Sofortstart. Warten bis {start} Uhr würde nur {saving} {unit} sparen."
       fresh: "So liegt nach dem Ende nichts lange herum."
+      then_dry: "Das Trocknen danach ist mit eingeplant."
       no_window: "Vor der Frist um {deadline} Uhr passt kein Fenster mehr."
       no_data: Keine Preisdaten oder keine Frist verfügbar.
       dishwasher_done: "{name}: Fertig"
@@ -560,6 +578,7 @@ variables:
       too_early: It cannot finish earlier.
       not_worth: "Average {now_price} {unit} when starting now. Waiting until {start} would save only {saving} {unit}."
       fresh: "This way nothing sits finished for long."
+      then_dry: "Drying afterwards is part of the plan."
       no_window: "No window fits before the deadline at {deadline} anymore."
       no_data: No price data or deadline available.
       dishwasher_done: "{name}: Finished"
@@ -610,6 +629,7 @@ variables:
       too_early: Eerder klaar lukt niet.
       not_worth: "Ø {now_price} {unit} bij direct starten. Wachten tot {start} uur bespaart maar {saving} {unit}."
       fresh: "Zo blijft er na afloop niets lang liggen."
+      then_dry: "Het drogen erna is meegepland."
       no_window: "Voor de deadline van {deadline} uur past er geen tijdvak meer."
       no_data: Geen prijsgegevens of deadline beschikbaar.
       dishwasher_done: "{name}: Klaar"
@@ -660,6 +680,7 @@ variables:
       too_early: Det kan ikke bli ferdig tidligere.
       not_worth: "Ø {now_price} {unit} ved start med en gang. Å vente til kl. {start} sparer bare {saving} {unit}."
       fresh: "Da blir ingenting liggende lenge etterpå."
+      then_dry: "Tørkingen etterpå er tatt med i planen."
       no_window: "Det finnes ikke lenger noe tidsrom før fristen kl. {deadline}."
       no_data: Ingen prisdata eller frist tilgjengelig.
       dishwasher_done: "{name}: Ferdig"
@@ -710,6 +731,7 @@ variables:
       too_early: Den kan inte bli klar tidigare.
       not_worth: "Ø {now_price} {unit} vid start direkt. Att vänta till kl. {start} sparar bara {saving} {unit}."
       fresh: "Då blir inget liggande länge efteråt."
+      then_dry: "Torkningen efteråt är med i planen."
       no_window: "Inget fönster ryms längre före tidsgränsen kl. {deadline}."
       no_data: Inga prisdata eller ingen tidsgräns tillgänglig.
       dishwasher_done: "{name}: Klar"
@@ -1079,6 +1101,8 @@ actions:
                 {{ from_ts + hours * 3600 if hours > 0 else 0 }}
               prices:
               late:
+              follow_saving: 0
+              follow_used: false
           - variables:
               query: >-
                 {% set data = {
@@ -1146,6 +1170,125 @@ actions:
                   - variables:
                       prices: "{{ late }}"
                       reason: late
+          # A washer with a dryer behind it: the dryer counts twice as hungry, and
+          # only the washer is started.
+          - if:
+              - condition: template
+                value_template: >-
+                  {{ appliance_type == 'washing_machine' and followup_minutes | int > 0
+                     and latest_ts == 0 and reason in ['cheapest', 'late', 'not_worth']
+                     and block_seconds // 900 + 1 + (followup_minutes | int / 15) | round(0, 'ceil') <= 48 }}
+            then:
+              - variables:
+                  joint: >-
+                    {% set washing = block_seconds // 900 %}
+                    {% set drying = (followup_minutes | int / 15) | round(0, 'ceil') | int %}
+                    {% set count = washing + 1 + drying %}
+                    {{ dict(query,
+                            duration='%02d:%02d:00' | format(count // 4, (count % 4) * 15),
+                            power_profile=[(1000 / washing) | round | int] * washing + [1]
+                              + [(2000 / drying) | round | int] * drying) }}
+                  tail_seconds: "{{ (1 + (followup_minutes | int / 15) | round(0, 'ceil') | int) * 900 }}"
+                  night_ts: >-
+                    {% set wake = as_local(as_datetime(deadline)) %}
+                    {% set night = night_start.split(':') %}
+                    {{ as_timestamp(wake) - (wake.hour * 3600 + wake.minute * 60
+                          - night[0] | int * 3600 - night[1] | int * 60) % 86400 }}
+                  day: {}
+                  night: {}
+                  drying: {}
+              # Washed and moved over before you go to sleep.
+              - if:
+                  - condition: template
+                    value_template: "{{ night_ts - from_ts >= block_seconds }}"
+                then:
+                  - action: tibber_prices.find_cheapest_block
+                    data: >-
+                      {% set end = min(night_ts, as_timestamp(deadline)) + tail_seconds %}
+                      {{ dict(joint, must_finish_by=(end | as_datetime | as_local).isoformat()) }}
+                    response_variable: day
+                    continue_on_error: true
+              # Washed towards the morning, dried in the three hours after getting up,
+              # where the dryer picks its own cheapest window.
+              - action: tibber_prices.find_cheapest_block
+                data: >-
+                  {% set from = as_timestamp(deadline) - (wait_hours if wait_hours > 0 else 2) * 3600
+                       - block_seconds %}
+                  {{ dict(query,
+                          search_start=([from, from_ts] | max | as_datetime | as_local).isoformat(),
+                          must_finish_by=deadline) }}
+                response_variable: night
+                continue_on_error: true
+              - action: tibber_prices.find_cheapest_block
+                data: >-
+                  {% set length = tail_seconds - 900 %}
+                  {{ {'duration': '%02d:%02d:00' | format(length // 3600, (length % 3600) // 60),
+                      'entry_id': query.entry_id, 'allow_relaxation': false,
+                      'search_start': deadline,
+                      'must_finish_by': ((as_timestamp(deadline) + 10800 + length) | as_datetime
+                                         | as_local).isoformat()} }}
+                response_variable: drying
+                continue_on_error: true
+              - variables:
+                  # Price per unit of washing and drying together, lower is better.
+                  day_price: >-
+                    {% set sum = namespace(cost=0, weight=0) %}
+                    {% if day is mapping and day.get('window_found', false) %}
+                      {% for iv, weight in zip(day.window.intervals, joint.power_profile) %}
+                        {% set sum.cost = sum.cost + iv.price * weight %}
+                        {% set sum.weight = sum.weight + weight %}
+                      {% endfor %}
+                    {% endif %}
+                    {{ sum.cost / sum.weight if sum.weight else 'none' }}
+                  night_price: >-
+                    {{ (night.window.price_mean + 2 * drying.window.price_mean) / 3
+                       if night is mapping and night.get('window_found', false)
+                          and drying is mapping and drying.get('window_found', false)
+                       else 'none' }}
+              - variables:
+                  use_day: >-
+                    {{ day_price != 'none' and (night_price == 'none' or day_price | float <= night_price | float) }}
+                  washing: {}
+              # A plan for the day was found for both: the message and the
+              # comparison speak about the washer alone.
+              - if:
+                  - condition: template
+                    value_template: "{{ use_day }}"
+                then:
+                  - action: tibber_prices.find_cheapest_block
+                    data: >-
+                      {% set start = as_timestamp(day.window.start) %}
+                      {{ {'duration': query.duration, 'entry_id': query.entry_id, 'allow_relaxation': false,
+                          'search_start': day.window.start,
+                          'search_end': ((start + block_seconds) | as_datetime | as_local).isoformat()} }}
+                    response_variable: washing
+                    continue_on_error: true
+                else:
+                  - variables:
+                      washing: "{{ night if night_price != 'none' else {} }}"
+              - if:
+                  - condition: template
+                    value_template: "{{ washing is mapping and washing.get('window_found', false) }}"
+                then:
+                  - variables:
+                      prices: "{{ washing }}"
+                      follow_used: true
+                      # Against washing now and drying right after; without that
+                      # figure waiting is taken as worth it.
+                      follow_saving: >-
+                        {% set start_now = day.price_comparison.start_now
+                             if day is mapping and day.get('window_found', false) else none %}
+                        {{ (day_price | float + start_now.price_difference
+                            - (day_price if use_day else night_price) | float) if start_now else 'none' }}
+                  - variables:
+                      reason: >-
+                        {% set start = as_timestamp(prices.window.start) %}
+                        {% set worth = asleep or min_savings | float <= 0 or follow_saving == 'none'
+                             or from_ts - as_timestamp(now()) > min_delay_seconds
+                             or start - as_timestamp(now()) <= min_delay_seconds
+                             or follow_saving | float >= min_savings | float
+                                / (1 if prices.price_unit.split('/')[0] in ['ct', 'øre', 'öre', '¢', 'p'] else 100) %}
+                        {{ 'cheapest' if worth else 'not_worth' }}
           - variables:
               # 0 means: start right away.
               start_in: >-
@@ -1177,7 +1320,7 @@ actions:
                 {% elif not found %}
                   {% set tail = t.no_prices %}
                 {% elif reason == 'not_worth' %}
-                  {% set saving = now_price - prices.window.price_mean %}
+                  {% set saving = follow_saving | float if follow_used else now_price - prices.window.price_mean %}
                   {% set tail = t.not_worth.format(unit=prices.price_unit,
                        start=as_timestamp(prices.window.start) | timestamp_custom('%H:%M'),
                        now_price=now_price | round(digits) | string | replace('.', t.decimal),
@@ -1195,6 +1338,9 @@ actions:
                 {% endif %}
                 {% if reason == 'late' %}
                   {% set tail = tail ~ ' ' ~ t.fresh %}
+                {% endif %}
+                {% if follow_used %}
+                  {% set tail = tail ~ ' ' ~ t.then_dry %}
                 {% endif %}
                 {{ [head, tail] | select | join(' ') }}
           - variables:

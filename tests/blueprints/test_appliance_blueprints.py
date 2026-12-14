@@ -118,8 +118,14 @@ async def _setup(
             "success": True,
             "window_found": True,
             "price_unit": "ct/kWh",
-            "window": {"start": start.isoformat(), "price_mean": price},
-            "price_comparison": {"start_now": {"price_mean": 24.25, "savings_percent": 41.2}},
+            "window": {
+                "start": start.isoformat(),
+                "price_mean": price,
+                "intervals": [{"price": price}] * len(call.data.get("power_profile", [1])),
+            },
+            "price_comparison": {
+                "start_now": {"price_mean": 24.25, "price_difference": 24.25 - price, "savings_percent": 41.2}
+            },
         }
 
     hass.services.async_register(
@@ -279,6 +285,59 @@ async def test_wet_laundry_does_not_wait_longer_than_three_hours(
     assert first["must_finish_by"].startswith("2026-12-15T03:30:00")
     assert late["must_finish_by"] == first["must_finish_by"]
     assert late["search_start"].startswith("2026-12-15T01:00:00")
+
+
+async def test_washer_overnight_is_planned_with_the_dryer_after_getting_up(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """At 22:00 only the washing that ends near the morning leaves someone to move the laundry."""
+    home = await _night(hass, tmp_path, freezer, appliance_type="washing_machine", followup_minutes=150)
+    home.late_price = 14.25
+
+    await home.set(REMOTE, "on")
+
+    washing, dryer = [search for search in home.searches if "search_start" in search][-2:]
+    assert washing["search_start"].startswith("2026-12-15T02:30:00")
+    assert washing["must_finish_by"].startswith("2026-12-15T07:00:00")
+    # The dryer may start up to three hours after getting up.
+    assert dryer["duration"] == "02:30:00"
+    assert dryer["search_start"].startswith("2026-12-15T07:00:00")
+    assert dryer["must_finish_by"].startswith("2026-12-15T12:30:00")
+    # No time is left today to move the laundry over before the night.
+    assert not any("power_profile" in search for search in home.searches)
+    assert "starts about 02:30" in home.message
+    assert "Drying afterwards is part of the plan." in home.message
+
+
+async def test_the_cheaper_of_both_drying_plans_wins(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """With time left before the night, washing and drying today competes with the morning."""
+    home = await _night(
+        hass, tmp_path, freezer, appliance_type="washing_machine", followup_minutes=150, night_start="02:00:00"
+    )
+    home.window_in = timedelta(minutes=30)
+    home.late_price = 16.0
+
+    await home.set(REMOTE, "on")
+
+    day = next(search for search in home.searches if "power_profile" in search)
+    # 2:25 of washing is ten quarter hours, one to move over, ten of drying.
+    assert day["power_profile"] == [100] * 10 + [1] + [200] * 10
+    assert day["must_finish_by"].startswith("2026-12-15T04:45:00")
+    assert home.searches[-1]["search_start"].startswith("2026-12-14T22:30:00")
+    assert "Drying afterwards is part of the plan." in home.message
+
+
+async def test_a_dryer_ignores_drying_afterwards(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Only a washer has a dryer behind it."""
+    home = await _night(hass, tmp_path, freezer, appliance_type="dryer", followup_minutes=150)
+
+    await home.set(REMOTE, "on")
+
+    assert not any("power_profile" in search for search in home.searches)
 
 
 async def test_home_connect_alt_reads_a_finish_time_as_the_duration(
