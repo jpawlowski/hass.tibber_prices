@@ -193,6 +193,19 @@ blueprint:
               step: 15
               unit_of_measurement: min
               mode: box
+        loads_helper:
+          name: Loads still to wash
+          description: >
+            For a laundry day with several loads: a number helper (**Settings >
+            Devices & services > Helpers**, 0 to 10) that you set to the number
+            of loads, the current one included, before you enable Remote Start.
+            Every load is planned when you load it and leaves time for the rest
+            before the night. The helper counts down after each wash.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain: input_number
         night_start:
           name: Night starts
           description: >
@@ -541,6 +554,7 @@ variables:
   finish_before: !input finish_before
   latest_start: !input latest_start
   followup_minutes: !input followup_minutes
+  loads_helper: !input loads_helper
   fallback_minutes: !input fallback_minutes
   duration_override: !input duration_override
   start_grace_seconds: !input start_grace_seconds
@@ -583,6 +597,9 @@ variables:
       not_worth: "Ø {now_price} {unit} beim Sofortstart. Warten bis {start} Uhr würde nur {saving} {unit} sparen."
       fresh: "So liegt nach dem Ende nichts lange herum."
       then_dry: "Das Trocknen danach ist mit eingeplant."
+      series: "Für die weiteren Ladungen ({count}) bleibt bis {time} Platz."
+      series_tight: "Bis {time} wird es für die weiteren Ladungen ({count}) knapp, darum wartet diese nicht."
+      series_next: "Noch zu waschen: {count}. Nächste Ladung einlegen."
       actual: "Laut Gerät dauert das Programm {duration} h."
       late: "Das ist nach deiner Frist um {deadline} Uhr."
       no_window: "Vor der Frist um {deadline} Uhr passt kein Fenster mehr."
@@ -635,6 +652,9 @@ variables:
       not_worth: "Average {now_price} {unit} when starting now. Waiting until {start} would save only {saving} {unit}."
       fresh: "This way nothing sits finished for long."
       then_dry: "Drying afterwards is part of the plan."
+      series: "Time is kept free until {time} for the loads after this one ({count})."
+      series_tight: "Time until {time} is short for the loads after this one ({count}), so this one does not wait."
+      series_next: "Loads still to wash: {count}. Put the next one in."
       actual: "The appliance says the program takes {duration} h."
       late: "That is after your deadline at {deadline}."
       no_window: "No window fits before the deadline at {deadline} anymore."
@@ -687,6 +707,9 @@ variables:
       not_worth: "Ø {now_price} {unit} bij direct starten. Wachten tot {start} uur bespaart maar {saving} {unit}."
       fresh: "Zo blijft er na afloop niets lang liggen."
       then_dry: "Het drogen erna is meegepland."
+      series: "Tot {time} blijft er tijd voor de volgende ladingen ({count})."
+      series_tight: "Tot {time} wordt het krap voor de volgende ladingen ({count}), daarom wacht deze niet."
+      series_next: "Nog te wassen: {count}. Doe de volgende lading erin."
       actual: "Volgens het apparaat duurt het programma {duration} uur."
       late: "Dat is na je deadline van {deadline}."
       no_window: "Voor de deadline van {deadline} uur past er geen tijdvak meer."
@@ -739,6 +762,9 @@ variables:
       not_worth: "Ø {now_price} {unit} ved start med en gang. Å vente til kl. {start} sparer bare {saving} {unit}."
       fresh: "Da blir ingenting liggende lenge etterpå."
       then_dry: "Tørkingen etterpå er tatt med i planen."
+      series: "Det er satt av tid frem til {time} til vaskene etterpå ({count})."
+      series_tight: "Det blir knapt frem til {time} for vaskene etterpå ({count}), så denne venter ikke."
+      series_next: "Igjen å vaske: {count}. Legg i neste."
       actual: "Ifølge apparatet tar programmet {duration} t."
       late: "Det er etter fristen din kl. {deadline}."
       no_window: "Det finnes ikke lenger noe tidsrom før fristen kl. {deadline}."
@@ -791,6 +817,9 @@ variables:
       not_worth: "Ø {now_price} {unit} vid start direkt. Att vänta till kl. {start} sparar bara {saving} {unit}."
       fresh: "Då blir inget liggande länge efteråt."
       then_dry: "Torkningen efteråt är med i planen."
+      series: "Det finns tid kvar till {time} för tvättarna efter den här ({count})."
+      series_tight: "Det blir ont om tid till {time} för tvättarna efter den här ({count}), så den här väntar inte."
+      series_next: "Kvar att tvätta: {count}. Lägg i nästa."
       actual: "Enligt apparaten tar programmet {duration} h."
       late: "Det är efter din deadline kl. {deadline}."
       no_window: "Inget fönster ryms längre före tidsgränsen kl. {deadline}."
@@ -926,6 +955,21 @@ actions:
                    if appliance_type == 'dryer' and anticrease_entity else 0 }}
           - variables:
               waiting: "{{ has_memory and unload_reminders and appliance_type != 'dishwasher' }}"
+          # -1 without a series.
+          - variables:
+              loads_after: >-
+                {{ states(loads_helper) | int(0) - 1
+                   if loads_helper and appliance_type == 'washing_machine' else -1 }}
+          - if:
+              - condition: template
+                value_template: "{{ loads_after >= 0 }}"
+            then:
+              - action: input_number.set_value
+                continue_on_error: true
+                target:
+                  entity_id: "{{ loads_helper }}"
+                data:
+                  value: "{{ loads_after }}"
           - variables:
               event_type: finished
               title: >-
@@ -938,7 +982,8 @@ actions:
                   {{ [t.ended, cost_text | trim, t.steam] | select | join(' ') }}
                 {% else %}
                   {{ (t.crease.format(minutes=crease_minutes) if crease_minutes > 0
-                      else t['ready_' ~ appliance_type]) ~ ('\n' ~ cost_text | trim if cost_text | trim else '') }}
+                      else t['ready_' ~ appliance_type]) ~ ('\n' ~ cost_text | trim if cost_text | trim else '')
+                     ~ ('\n' ~ t.series_next.format(count=loads_after) if loads_after > 0 else '') }}
                 {% endif %}
               level: "{{ 'time-sensitive' if appliance_type == 'washing_machine' else 'active' }}"
               actions: &snooze_actions >-
@@ -1166,10 +1211,30 @@ actions:
                 {% set hours = {'dryer': 3}.get(appliance_type, 0)
                      if latest_start == 'auto' else latest_start | int %}
                 {{ from_ts + hours * 3600 if hours > 0 else 0 }}
+              night_ts: >-
+                {% set wake = as_local(as_datetime(deadline)) %}
+                {% set night = night_start.split(':') %}
+                {{ as_timestamp(wake) - (wake.hour * 3600 + wake.minute * 60
+                      - night[0] | int * 3600 - night[1] | int * 60) % 86400 }}
+              loads_left: >-
+                {{ states(loads_helper) | int(0)
+                   if loads_helper and appliance_type == 'washing_machine' else 0 }}
               prices:
               late:
               follow_saving: 0
               follow_used: false
+          # More loads follow today: leave each of them a wash, or a dryer cycle
+          # where that takes longer, and a quarter hour to swap the laundry.
+          - variables:
+              series: "{{ loads_left > 1 and pinned_end == 0 and night_ts - from_ts >= block_seconds }}"
+              series_limit: >-
+                {% set cycle = [block_seconds, (followup_minutes | int / 15) | round(0, 'ceil') * 900] | max + 900 %}
+                {{ night_ts - (loads_left - 1) * cycle }}
+          - variables:
+              series_tight: "{{ series and series_limit < from_ts + block_seconds }}"
+              # The last moment this load may end, 0 without a series.
+              series_end: >-
+                {{ [series_limit, (from_ts // 900 + 1) * 900 + block_seconds] | max if series else 0 }}
           - variables:
               query: >-
                 {% set data = {
@@ -1185,6 +1250,9 @@ actions:
                   {% set finish_by = deadline %}
                   {% if latest_ts > 0 and latest_ts + block_seconds < as_timestamp(deadline) %}
                     {% set finish_by = ((latest_ts + block_seconds) | as_datetime | as_local).isoformat() %}
+                  {% endif %}
+                  {% if series_end > 0 and series_end < as_timestamp(finish_by) %}
+                    {% set finish_by = (series_end | as_datetime | as_local).isoformat() %}
                   {% endif %}
                   {{ dict(data, must_finish_by=finish_by) }}
                 {% endif %}
@@ -1250,11 +1318,6 @@ actions:
                             power_profile=[(1000 / washing) | round | int] * washing + [1]
                               + [(2000 / drying) | round | int] * drying) }}
                   tail_seconds: "{{ (1 + (followup_minutes | int / 15) | round(0, 'ceil') | int) * 900 }}"
-                  night_ts: >-
-                    {% set wake = as_local(as_datetime(deadline)) %}
-                    {% set night = night_start.split(':') %}
-                    {{ as_timestamp(wake) - (wake.hour * 3600 + wake.minute * 60
-                          - night[0] | int * 3600 - night[1] | int * 60) % 86400 }}
                   day: {}
                   night: {}
                   drying: {}
@@ -1265,31 +1328,35 @@ actions:
                 then:
                   - action: tibber_prices.find_cheapest_block
                     data: >-
-                      {% set end = min(night_ts, as_timestamp(deadline)) + tail_seconds %}
+                      {% set end = (series_end if series_end > 0 else min(night_ts, as_timestamp(deadline))) + tail_seconds %}
                       {{ dict(joint, must_finish_by=(end | as_datetime | as_local).isoformat()) }}
                     response_variable: day
                     continue_on_error: true
               # Washed towards the morning, dried in the three hours after getting up,
               # where the dryer picks its own cheapest window.
-              - action: tibber_prices.find_cheapest_block
-                data: >-
-                  {% set from = as_timestamp(deadline) - (wait_hours if wait_hours > 0 else 2) * 3600
-                       - block_seconds %}
-                  {{ dict(query,
-                          search_start=([from, from_ts] | max | as_datetime | as_local).isoformat(),
-                          must_finish_by=deadline) }}
-                response_variable: night
-                continue_on_error: true
-              - action: tibber_prices.find_cheapest_block
-                data: >-
-                  {% set length = tail_seconds - 900 %}
-                  {{ {'duration': '%02d:%02d:00' | format(length // 3600, (length % 3600) // 60),
-                      'entry_id': query.entry_id, 'allow_relaxation': false,
-                      'search_start': deadline,
-                      'must_finish_by': ((as_timestamp(deadline) + 10800 + length) | as_datetime
-                                         | as_local).isoformat()} }}
-                response_variable: drying
-                continue_on_error: true
+              - if:
+                  - condition: template
+                    value_template: "{{ not series }}"
+                then:
+                  - action: tibber_prices.find_cheapest_block
+                    data: >-
+                      {% set from = as_timestamp(deadline) - (wait_hours if wait_hours > 0 else 2) * 3600
+                           - block_seconds %}
+                      {{ dict(query,
+                              search_start=([from, from_ts] | max | as_datetime | as_local).isoformat(),
+                              must_finish_by=deadline) }}
+                    response_variable: night
+                    continue_on_error: true
+                  - action: tibber_prices.find_cheapest_block
+                    data: >-
+                      {% set length = tail_seconds - 900 %}
+                      {{ {'duration': '%02d:%02d:00' | format(length // 3600, (length % 3600) // 60),
+                          'entry_id': query.entry_id, 'allow_relaxation': false,
+                          'search_start': deadline,
+                          'must_finish_by': ((as_timestamp(deadline) + 10800 + length) | as_datetime
+                                             | as_local).isoformat()} }}
+                    response_variable: drying
+                    continue_on_error: true
               - variables:
                   # Price per unit of washing and drying together, lower is better.
                   day_price: >-
@@ -1406,6 +1473,11 @@ actions:
                 {% endif %}
                 {% if follow_used %}
                   {% set tail = tail ~ ' ' ~ t.then_dry %}
+                {% endif %}
+                {% if series and found and reason in ['cheapest', 'late', 'not_worth'] %}
+                  {% set line = t.series_tight if series_tight else t.series %}
+                  {% set tail = tail ~ ' ' ~ line.format(
+                       count=loads_left - 1, time=night_ts | timestamp_custom('%H:%M')) %}
                 {% endif %}
                 {{ [head, tail] | select | join(' ') }}
           - choose:

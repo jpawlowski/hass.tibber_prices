@@ -340,6 +340,77 @@ async def test_a_dryer_ignores_drying_afterwards(
     assert not any("power_profile" in search for search in home.searches)
 
 
+LOADS = "input_number.loads"
+
+
+async def _series(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, loads: int, **inputs: object
+) -> Home:
+    """A washer at 22:00 with loads left to do before a night that starts at 04:00."""
+    hass.states.async_set(LOADS, f"{loads}.0")
+    home = await _night(
+        hass,
+        tmp_path,
+        freezer,
+        appliance_type="washing_machine",
+        night_start="04:00:00",
+        loads_helper=LOADS,
+        **inputs,
+    )
+    home.window_in = timedelta(minutes=30)
+    await home.set(REMOTE, "on")
+    return home
+
+
+async def test_a_series_without_room_to_wait_starts_as_soon_as_it_can(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Two more loads of 2:45 each leave this one only the next quarter hour."""
+    home = await _series(hass, tmp_path, freezer, 3)
+
+    assert home.searches[0]["must_finish_by"].startswith("2026-12-15T00:45:00")
+    assert "Time until 04:00 is short for the loads after this one (2), so this one does not wait." in home.message
+
+
+async def test_a_series_waits_within_the_room_it_has(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """One more load: this one has to end by 01:15."""
+    home = await _series(hass, tmp_path, freezer, 2)
+
+    assert home.searches[0]["must_finish_by"].startswith("2026-12-15T01:15:00")
+    assert "Time is kept free until 04:00 for the loads after this one (1)." in home.message
+
+
+async def test_the_last_load_is_planned_as_usual(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Nothing is kept free behind the last load."""
+    home = await _series(hass, tmp_path, freezer, 1)
+
+    assert home.searches[0]["must_finish_by"].startswith("2026-12-15T07:00:00")
+    assert "loads after this one" not in home.message
+
+
+async def test_a_finished_wash_counts_the_series_down(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The helper is set to what is left, and the notification asks for the next load."""
+    values: list[dict[str, Any]] = []
+
+    async def set_value(call: ServiceCall) -> None:
+        values.append(dict(call.data))
+
+    hass.services.async_register("input_number", "set_value", set_value)
+    home = await _series(hass, tmp_path, freezer, 2)
+
+    await home.set(OPERATION, f"{ALT}Run")
+    await home.set(OPERATION, f"{ALT}Finished")
+
+    assert values == [{"entity_id": [LOADS], "value": 1}]
+    assert "Loads still to wash: 1. Put the next one in." in home.message
+
+
 async def test_home_connect_alt_reads_a_finish_time_as_the_duration(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
