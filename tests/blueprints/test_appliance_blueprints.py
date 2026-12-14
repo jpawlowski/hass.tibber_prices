@@ -448,6 +448,61 @@ async def test_a_finished_wash_counts_the_series_down(
     assert "Loads still to wash: 1. Put the next one in." in home.message
 
 
+@pytest.mark.parametrize("connected", ["on", "off"])
+async def test_the_night_ends_a_series(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, connected: str
+) -> None:
+    """Loads nobody got to are forgotten, also while the washer is switched off."""
+    values: list[dict[str, Any]] = []
+
+    async def set_value(call: ServiceCall) -> None:
+        values.append(dict(call.data))
+
+    hass.services.async_register("input_number", "set_value", set_value)
+    home = await _series(hass, tmp_path, freezer, 2)
+    await home.set(CONNECTION, connected)
+
+    await home.wait(6 * 3600 - 60)
+    assert values == []
+    await home.wait(60)
+
+    assert values == [{"entity_id": [LOADS], "value": 0}]
+
+
+@pytest.mark.parametrize(
+    ("entity", "home_state", "away_state"),
+    [("zone.home", "1", "0"), ("person.jo", "home", "Work"), ("binary_sensor.presence", "on", "off")],
+)
+async def test_a_series_ends_when_nobody_stays_home(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    entity: str,
+    home_state: str,
+    away_state: str,
+) -> None:
+    """A trip to the shop keeps the loads, two hours without anyone ends them."""
+    values: list[dict[str, Any]] = []
+
+    async def set_value(call: ServiceCall) -> None:
+        values.append(dict(call.data))
+
+    hass.services.async_register("input_number", "set_value", set_value)
+    hass.states.async_set(entity, home_state)
+    home = await _series(hass, tmp_path, freezer, 2, away_entity=entity)
+
+    await home.set(entity, away_state)
+    await home.wait(1800)
+    await home.set(entity, home_state)
+    await home.wait(7200)
+    assert values == []
+
+    await home.set(entity, away_state)
+    await home.wait(7200)
+
+    assert values == [{"entity_id": [LOADS], "value": 0}]
+
+
 async def test_home_connect_alt_reads_a_finish_time_as_the_duration(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:

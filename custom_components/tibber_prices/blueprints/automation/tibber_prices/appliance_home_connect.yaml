@@ -201,12 +201,38 @@ blueprint:
             Devices & services > Helpers**, 0 to 10) that you set to the number
             of loads, the current one included, before you enable Remote Start.
             Every load is planned when you load it and leaves time for the rest
-            before the night. The helper counts down after each wash.
+            before the night. The helper counts down after each wash, and is set to 0
+            when the night starts.
           default: ""
           selector:
             entity:
               filter:
                 domain: input_number
+        away_entity:
+          name: Series ends when nobody is home
+          description: >
+            With **Loads still to wash**: the home zone, a person, a group of
+            persons or a presence sensor. When nobody has been home for
+            **Away for**, the helper is set to 0. Leave empty to switch this off.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain:
+                  - zone
+                  - person
+                  - group
+                  - binary_sensor
+        away_minutes:
+          name: Away for
+          description: How long nobody has to be home before the series ends.
+          default: 120
+          selector:
+            number:
+              min: 1
+              max: 1440
+              unit_of_measurement: min
+              mode: box
         night_start:
           name: Night starts
           description: >
@@ -431,8 +457,29 @@ max: 50
 trigger_variables:
   appliance_device: !input appliance_device
   memory_helper: !input memory_helper
+  appliance_type: !input appliance_type
+  loads_helper: !input loads_helper
+  night_default: !input night_start
+  night_override: !input night_start_override
+  away_entity: !input away_entity
 
 triggers:
+  # A series of loads belongs to one day: the night ends it.
+  - trigger: template
+    id: night
+    value_template: >-
+      {{ appliance_type == 'washing_machine' and loads_helper != ''
+         and now().strftime('%H:%M')
+             == (states(night_override)[-8:]
+                 if night_override and has_value(night_override) else night_default)[:5] }}
+  - trigger: template
+    id: away
+    value_template: >-
+      {{ appliance_type == 'washing_machine' and loads_helper != '' and away_entity != ''
+         and (states(away_entity) == '0' if away_entity.startswith('zone.')
+              else states(away_entity) not in ['home', 'on', 'unknown', 'unavailable']) }}
+    for:
+      minutes: !input away_minutes
   - trigger: state
     id: preview
     entity_id: !input remote_start_sensor
@@ -539,7 +586,8 @@ conditions:
   # A switched-off appliance must not stop the reminders.
   - condition: template
     value_template: >-
-      {{ trigger.id in ['due', 'energy', 'snooze15', 'snooze30', 'snooze60']
+      {{ trigger.id in ['due', 'energy', 'night', 'away', 'snooze15', 'snooze30',
+                        'snooze60']
          or is_state(connection_sensor, 'on') }}
 
 variables:
@@ -859,6 +907,22 @@ variables:
       minutes: min
 
 actions:
+  - if:
+      - condition: trigger
+        id:
+          - night
+          - away
+    then:
+      - if:
+          - condition: template
+            value_template: "{{ states(loads_helper) | int(0) > 0 }}"
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: "{{ loads_helper }}"
+            data:
+              value: 0
+      - stop: The series of loads has ended.
   - variables:
       has_memory: "{{ memory_helper | length > 0 }}"
       tag: "tibber_prices_{{ appliance_device }}"
