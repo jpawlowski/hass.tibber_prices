@@ -55,8 +55,8 @@ Rules:
 
 - Hooks are **sourced**, not executed — `exit` would terminate the calling script. Use `return`.
 - Do not `set -e` inside a hook; you inherit the caller's settings.
-- Hooks in `script/hooks/` are covered by `script/shell-check`. Hooks in `.devcontainer/hooks/` are **not** validated —
-  write them carefully.
+- `script/shell-check` skips `script/hooks/` and `.devcontainer/hooks/`; only the commit hook runs shellcheck and shfmt
+  on a shell hook. `script/python-check` covers `.py` helpers in `script/hooks/` that a hook calls.
 - Keep hooks fast. `pre` hooks run on every invocation of the script they attach to.
 
 ## Available hooks
@@ -93,6 +93,7 @@ Rules:
 | `script/setup/reset`              | `script/hooks/setup/reset.pre.sh`            | `script/hooks/setup/reset.post.sh`            |
 | `script/setup/seed-auth`          | `script/hooks/setup/seed-auth.pre.sh`        | `script/hooks/setup/seed-auth.post.sh`        |
 | `script/setup/seed-http-config`   | `script/hooks/setup/seed-http-config.pre.sh` | `script/hooks/setup/seed-http-config.post.sh` |
+| `script/setup/seed-repairs`       | `script/hooks/setup/seed-repairs.pre.sh`     | `script/hooks/setup/seed-repairs.post.sh`     |
 | `script/setup/setup`              | — (calls bootstrap)                          | `script/hooks/setup/setup.post.sh`            |
 | `script/setup/sync-hacs`          | `script/hooks/setup/sync-hacs.pre.sh`        | `script/hooks/setup/sync-hacs.post.sh`        |
 | `.devcontainer/on-create.sh`      | `.devcontainer/hooks/on-create.pre.sh`       | `.devcontainer/hooks/on-create.post.sh`       |

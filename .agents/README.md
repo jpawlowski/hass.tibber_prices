@@ -84,9 +84,9 @@ knowledge:
 | A correction or contradiction of a blueprint file | Take ownership of that file via `.templatesyncignore`    |
 | A lesson from a bug or a repeated correction      | [`blueprint-lessons`](skills/blueprint-lessons/SKILL.md) |
 
-**Add your own skills — nothing to configure.** Template sync is a merge, not a mirror: it only touches files that
-changed _upstream_. A directory the blueprint does not have is never overwritten and never deleted. Create
-`.agents/skills/<your-prefix>-<topic>/SKILL.md` and it is yours.
+**Add your own skills — nothing to configure.** A directory the blueprint does not have is never overwritten and never
+deleted by the template sync, unless it takes a name the blueprint retired (`RETIRED_PATHS` in `script/prune-blueprint`).
+Create `.agents/skills/<your-prefix>-<topic>/SKILL.md` and it is yours.
 
 A companion skill is usually better than a fork. Skills do not exclude each other, so yours can extend a blueprint
 skill instead of replacing it — say so in its description:
@@ -102,9 +102,10 @@ description: >-
 > to them, and `SKILL.md` is owned by the blueprint — so the link would be overwritten at the next sync. If you need
 > the blueprint skill itself to change, take ownership of it or contribute the change upstream.
 
-**Change a blueprint file — add it to `.templatesyncignore`.** Without an entry, the next sync that touches it
-replaces your version, because the workflow resolves conflicts in the template's favour. With one, the file is yours —
-including the job of keeping it current:
+**Change a blueprint file — add it to `.templatesyncignore`.** Without an entry, the next sync replaces your version,
+whether or not the blueprint changed the file. With one, the file is yours —
+including the job of keeping it current. A sync pull request that is already open still carries the old version, so
+restore your file on its branch before merging:
 
 ```text
 # I maintain my own version of these
@@ -112,16 +113,13 @@ including the job of keeping it current:
 .agents/instructions/blueprint.python.instructions.md
 ```
 
-**Switch a skill off — delete it _and_ ignore it.** A deleted directory comes back the next time the blueprint changes
-that skill, so both steps are needed:
+**Switch a skill off — delete it _and_ ignore it.** A deleted directory comes back with the next sync, so both steps are
+needed. Where an open sync pull request already brings it back, delete it on that branch too:
 
 ```bash
 rm -r .agents/skills/blueprint-release
 printf '.agents/skills/blueprint-release/\n' >> .templatesyncignore
 ```
-
-If you find yourself re-applying the same edit after every sync PR, that is the signal to take ownership of the file
-rather than fixing it again each week.
 
 ## Validation
 

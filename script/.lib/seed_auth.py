@@ -32,9 +32,8 @@ project's logging helpers.
 
 import argparse
 import asyncio
-from contextlib import contextmanager, suppress
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
-import fcntl
 from importlib.resources import files
 import json
 import os
@@ -44,7 +43,7 @@ import sys
 import tempfile
 from typing import TYPE_CHECKING
 
-from ha_cli.instance import CONFIG_DIR, LOCK_FILE
+from ha_cli.instance import CONFIG_DIR, run_lock
 
 from homeassistant.auth import auth_manager_from_config
 from homeassistant.auth.const import GROUP_ID_ADMIN
@@ -61,8 +60,6 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
-
     from homeassistant.auth.models import User
 
 # Exit codes — the contract with script/setup/seed-auth.
@@ -121,23 +118,6 @@ def token_is_usable() -> bool:
         return False
     remaining = float(meta.get("expires_at", 0)) - datetime.now(UTC).timestamp()
     return remaining > ROTATE_BEFORE_DAYS * 86400
-
-
-@contextmanager
-def run_lock() -> Generator[bool]:
-    """Hold Home Assistant's single-instance lock, yielding whether we got it.
-
-    `homeassistant.runner.ensure_single_execution` takes the same `flock` on the
-    same file, so holding it means Home Assistant cannot start underneath us,
-    and failing to take it means Home Assistant is already running.
-    """
-    with LOCK_FILE.open("a+", encoding="utf-8") as handle:
-        try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            yield False
-        else:
-            yield True
 
 
 async def load_hass() -> HomeAssistant:

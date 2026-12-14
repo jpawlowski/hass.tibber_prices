@@ -11,13 +11,17 @@ proves nothing, and only the lock does. The contents are what the last run wrote
 at startup, and are current only while that lock is held.
 """
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import fcntl
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 # script/ha exports the config directory of the active Home Assistant environment.
 CONFIG_DIR = Path(os.environ.get("HA_CONFIG_DIR", "config"))
@@ -44,6 +48,23 @@ class RunState:
         if seconds < 3600:
             return f"{seconds // 60}m {seconds % 60}s"
         return f"{seconds // 3600}h {(seconds % 3600) // 60}m"
+
+
+@contextmanager
+def run_lock() -> Generator[bool]:
+    """Hold Home Assistant's single-instance lock, yielding whether we got it.
+
+    `homeassistant.runner.ensure_single_execution` takes the same `flock` on the
+    same file, so holding it means Home Assistant cannot start underneath us,
+    and failing to take it means Home Assistant is already running.
+    """
+    with LOCK_FILE.open("a+", encoding="utf-8") as handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
 
 
 def run_state(lock_file: Path | None = None) -> RunState:
