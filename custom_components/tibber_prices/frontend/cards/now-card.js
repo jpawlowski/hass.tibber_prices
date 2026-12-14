@@ -24,6 +24,7 @@ const NOW_CARD_DEFAULTS = {
   style: "tile",
   price_unit: "auto",
   price_source: "total",
+  time_zone: DEFAULTS.time_zone,
   average: "mean",
   appearance: "auto",
   tap_opens: "details",
@@ -139,6 +140,7 @@ export class TibberPricesNowCard extends TibberPricesForecastCard {
           schema: [
             EDITOR_FIELDS.priceUnit(e),
             EDITOR_FIELDS.priceSource(e),
+            EDITOR_FIELDS.timeZone(e),
             EDITOR_FIELDS.average(e),
             EDITOR_FIELDS.nowDecimals(e),
             EDITOR_FIELDS.appearance(e),

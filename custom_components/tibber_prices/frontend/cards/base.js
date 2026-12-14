@@ -83,6 +83,11 @@ export class TibberPricesCardBase extends HTMLElement {
     return this._config.price_source;
   }
 
+  // The clock the card shows its times on (see CLOCK_ZONES)
+  _timeZone() {
+    return this._config.time_zone;
+  }
+
   // The cards this one holds the options of, edited a level down
   static nestedCards(config) {
     return this.windowCards.filter((card) => card.when(config)).map(({ key }) => ({ key, ...WINDOW_CARDS[key] }));
@@ -256,6 +261,7 @@ export class TibberPricesCardBase extends HTMLElement {
       // The price shown outside, unless the card's own options set one
       config: {
         price_source: this._priceSource(),
+        time_zone: this._timeZone(),
         ...options,
         device_id: this._config.device_id,
         show_title: false,

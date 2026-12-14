@@ -5,6 +5,7 @@
  */
 
 import { PRICE_SOURCES } from "./data.js";
+import { CLOCK_ZONES } from "./time.js";
 
 // Which scroll buttons the strips show: both sides, only forward (into the future), only back,
 // or none (swiping and scrolling work anyway)
@@ -73,6 +74,7 @@ export const ACTION_BUTTON_POSITIONS = ["bottom", "top"];
 export const DEFAULTS = {
   price_unit: "auto",
   price_source: "total",
+  time_zone: "home",
   average: "mean",
   layout: "detailed",
   appearance: "auto",
@@ -150,10 +152,13 @@ export const SECTION_ICONS = {
   days: "mdi:calendar-range",
 };
 
-// The price shown, checked alike by the cards and the tile feature
-export function validatePriceSource(config) {
+// The price shown and the clock its times are on, checked alike by the cards and the tile feature
+export function validateSharedOptions(config) {
   if (config.price_source && !PRICE_SOURCES.includes(config.price_source)) {
     throw new Error("`price_source` is `total` (taxes and fees included) or `energy` (the energy price alone)");
+  }
+  if (config.time_zone && !CLOCK_ZONES.includes(config.time_zone)) {
+    throw new Error("`time_zone` is `home` (the home's, default), `server` (Home Assistant's) or `browser`");
   }
 }
 
@@ -162,7 +167,7 @@ export function validateConfig(config) {
   if (config.price_unit && !PRICE_UNITS.includes(config.price_unit)) {
     throw new Error("`price_unit` is `auto`, `base` or `subunit`");
   }
-  validatePriceSource(config);
+  validateSharedOptions(config);
   if (config.average && !AVERAGES.includes(config.average)) {
     throw new Error("`average` is `auto` (as set in the integration), `median` or `mean`");
   }
@@ -242,6 +247,10 @@ export const EDITOR_FIELDS = {
   priceSource: (e) => ({
     name: "price_source",
     selector: dropdown(marked(e, PRICE_SOURCES, (value) => e[`price_source_${value}`], DEFAULTS.price_source)),
+  }),
+  timeZone: (e) => ({
+    name: "time_zone",
+    selector: dropdown(marked(e, CLOCK_ZONES, (value) => e[`time_zone_${value}`], DEFAULTS.time_zone)),
   }),
   average: (e) => ({
     name: "average",

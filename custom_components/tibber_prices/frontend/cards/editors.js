@@ -103,7 +103,7 @@ const NESTED_EDITOR_STYLE = `
 
 // Options a card in another card's window takes from the outer card (see _openInWindow), so its
 // editor a level down leaves them out
-const NESTED_FROM_OUTER = ["device_id", "price_source"];
+const NESTED_FROM_OUTER = ["device_id", "price_source", "time_zone"];
 
 class TibberPricesFormEditor extends HTMLElement {
   // The card this edits (getConfigForm, configDefaults); set by each editor

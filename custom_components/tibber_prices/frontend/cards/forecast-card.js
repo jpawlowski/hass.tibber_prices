@@ -81,7 +81,7 @@ import {
   quarterSlots,
   scalePrices,
 } from "./data.js";
-import { REPEAT_MARKS, clockChange, dayBounds, homeCalendar, repeatMark, zoneOffset } from "./time.js";
+import { REPEAT_MARKS, dayBounds, homeCalendar } from "./time.js";
 import { STYLE } from "./styles.js";
 import { TibberPricesCardBase, inCardWindow, loadEditors, validateWindowCards } from "./base.js";
 
@@ -435,6 +435,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
             },
             EDITOR_FIELDS.priceUnit(e),
             EDITOR_FIELDS.priceSource(e),
+            EDITOR_FIELDS.timeZone(e),
             EDITOR_FIELDS.average(e),
             EDITOR_FIELDS.appearance(e),
             {
@@ -585,7 +586,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     );
     const t = stringsFor(this._hass);
     const entities = this._entities || homeEntities(this._hass, this._config);
-    const stateObj = priceState(this._hass, entities.price && this._hass.states[entities.price], this._priceSource());
+    const stateObj = priceState(entities.price && this._hass.states[entities.price], this._priceSource());
     if (!stateObj) {
       this._setHidden(false);
       card.innerHTML = `<div class="empty">${t.no_data}</div>`;
@@ -603,7 +604,8 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
 
     const periods = homePeriods(this._hass, entities, stateObj);
     const now = Date.now();
-    const { zone, dateOf, weekday, clock, clockLong, hourName: hourNumber, hourTag } = homeCalendar(this._hass);
+    const calendar = homeCalendar(this._hass, stateObj, this._timeZone());
+    const { zone, dateOf, weekday, clock, clockLong, hourTag } = calendar;
     const today = dateOf(now);
     const yesterday = dateOf(dayBounds(today, zone)[0] - 1);
     // The parts of the day reach back as far as the hours (scroll back to see them); four show at
@@ -716,8 +718,8 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     this._renderInfo = {
       t,
       unit,
+      calendar,
       clock: clockLong,
-      zone,
       averageKind,
       average,
       now,
@@ -725,13 +727,10 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       periods,
       hours,
       parts,
-      dateOf,
       days,
       today,
       extremes,
       quarters,
-      hourName: hourNumber,
-      hourTag,
       weekdayOf: (time) => weekday.format(new Date(time)),
       // A time, with its weekday when it isn't today ("Sunday 02:00")
       at: (time) => (dateOf(time) === today ? "" : `${weekday.format(new Date(time))} `) + clock.format(new Date(time)),
@@ -1495,7 +1494,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     // A part's usual hours on hovering its name (e.g. "Morning 06–09")
     const hoursOf = (b) => {
       const hours = ranged && this._dayPartHours[b.part];
-      return hours ? `${t[b.part]} ${hours.map((h) => String(h).padStart(2, "0")).join("–")}` : "";
+      return hours ? `${t[b.part]} ${hours.map(this._renderInfo.calendar.homeHourName).join("–")}` : "";
     };
     const isCurrent = (b) => Date.parse(b.start) <= now && now < Date.parse(b.end);
     const current = blocks.find(isCurrent);
@@ -1860,9 +1859,9 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     });
     if (pending) {
       // Opens like a day: tomorrow without prices yet, filled in once they arrive
-      const { zone, dateOf } = this._renderInfo;
+      const { calendar } = this._renderInfo;
       const detail = this._dayDetails.length;
-      this._dayDetails.push({ day: { date: dateOf(dayBounds(today, zone)[1]) }, name: t.tomorrow, pending: true });
+      this._dayDetails.push({ day: { date: calendar.dateOf(dayBounds(today, calendar.zone)[1]) }, name: t.tomorrow, pending: true });
       rows.push(`<div class="day-row pending"${
         tappable
           ? ` role="button" tabindex="0" aria-haspopup="dialog" aria-label="${t.tomorrow}, ${t.tomorrow_pending}" data-day="${detail}"`
@@ -2088,14 +2087,14 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     };
     const partHours = Object.entries(this._dayPartHours || {});
     if (partHours.length) {
-      const pad = (hour) => String(hour).padStart(2, "0");
+      const { homeHourName } = this._renderInfo.calendar;
       entries.times = [
         `<span class="timeline">${partHours
           .map(([, [from, to]]) => `<span style="flex:${(to - from + 24) % 24}"></span>`)
           .join("")}</span>`,
         l.times,
         partHours
-          .map(([part, [from, to]]) => `<span class="nowrap">${t[part]} ${pad(from)}–${pad(to)}</span>`)
+          .map(([part, [from, to]]) => `<span class="nowrap">${t[part]} ${homeHourName(from)}–${homeHourName(to)}</span>`)
           .join(" · "),
       ];
     }
@@ -2524,12 +2523,12 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
    * each quarter of the dial stands for
    */
   _clockSvg(state) {
-    const { now, zone, quarters, periods } = this._renderInfo;
+    const { now, calendar, quarters, periods } = this._renderInfo;
     const C = 60;
     const R = 45;
     const W = 10;
     const HALF_DAY = 12 * HOUR_MS;
-    const offset = zoneOffset(now, zone);
+    const offset = calendar.clockOffset(now);
     const angleOf = (time) => (((((time + offset) % HALF_DAY) + HALF_DAY) % HALF_DAY) / HALF_DAY) * 360;
     const parts = [];
     if (quarters) {
@@ -2951,9 +2950,9 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
 
   // The parts of the day under a day's chart, as wide as their hours
   _partBands(slots) {
-    const { t, hourName } = this._renderInfo;
+    const { t, calendar } = this._renderInfo;
     const partOf = (time) => {
-      const hour = Number(hourName(time));
+      const hour = calendar.homeHour(time);
       const found = Object.entries(this._dayPartHours || {}).find(([, [from, to]]) =>
         from < to ? from <= hour && hour < to : hour >= from || hour < to
       );
@@ -3001,9 +3000,9 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
 
   // "Saturday from 03:00", "this evening": when a later hour or part of the day begins
   _whenText(block, ranged) {
-    const { t, clock, dateOf, today, weekdayOf } = this._renderInfo;
+    const { t, clock, calendar, today, weekdayOf } = this._renderInfo;
     const start = Date.parse(block.start);
-    const isToday = dateOf(start) === today;
+    const isToday = calendar.dateOf(start) === today;
     if (ranged) {
       return isToday ? t.part_today[block.part] : this._partName(block, true);
     }
@@ -3034,7 +3033,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
   _openDayDetails(index, opener) {
     const info = this._dayDetails && this._dayDetails[index];
     if (!info) return;
-    const { t, unit, clock, now, nowPrice, periods, hours, parts, dateOf, days, average, currentQuarter } =
+    const { t, unit, clock, now, nowPrice, periods, hours, parts, calendar, days, average, currentQuarter } =
       this._renderInfo;
     if (info.pending) {
       this._openPendingDay(index, opener, info);
@@ -3089,7 +3088,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     }
     // Cheapest hour and part of the day of this day; for today only what's still to come. By
     // the mean, like the chips: what using power across an hour or part of the day costs
-    const onDay = (b) => isAhead(b, now, "price_mean") && dayOfBlock(dateOf, b) === day.date;
+    const onDay = (b) => isAhead(b, now, "price_mean") && dayOfBlock(calendar.dateOf, b) === day.date;
     const hour = cheapestOf(hours.filter(onDay), "price_mean");
     const part = cheapestOf(parts.filter(onDay), "price_mean");
     // (Leading with now, a tile says it)
@@ -3152,7 +3151,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       ]);
     }
     for (const k of ["best", "peak"]) {
-      for (const [a, b] of periods[k].filter((period) => dateOf(period[0]) === day.date)) {
+      for (const [a, b] of periods[k].filter((period) => calendar.dateOf(period[0]) === day.date)) {
         facts.periods.push([t.details.period[k], timeRange(clock, a, b)]);
       }
     }
@@ -3233,10 +3232,10 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
    * line next to "Today" and ‹ ›), its bounds, and the hour labels of its chart (every third)
    */
   _dayHead(date) {
-    const { zone, hourName, hourTag } = this._renderInfo;
-    const calendar = homeCalendar(this._hass);
+    const { calendar } = this._renderInfo;
+    const { hourTag } = calendar;
     const noon = new Date(`${date}T12:00:00Z`);
-    const [start, end] = dayBounds(date, zone);
+    const [start, end] = dayBounds(date, calendar.zone);
     return {
       title: capitalize(calendar.dayMonth.format(noon)),
       weekday: capitalize(calendar.weekday.format(noon)),
@@ -3245,7 +3244,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       label: (slot) => {
         const tag = hourTag(slot.start);
         // Every third hour, and both passes of a repeated one
-        return Number(hourName(slot.start)) % 3 === 0 || tag !== hourName(slot.start) ? tag : "";
+        return calendar.clockHour(slot.start) % 3 === 0 || calendar.repeatMark(slot.start) ? tag : "";
       },
     };
   }
@@ -3307,18 +3306,16 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       t,
       unit,
       clock,
-      zone,
       averageKind,
       average,
       now,
       hours,
       parts,
       days,
-      hourName,
-      hourTag,
       nowPrice,
       currentQuarter,
       formatNowFor,
+      calendar,
     } = this._renderInfo;
     const { key } = average;
     const { block, strip } = info;
@@ -3341,7 +3338,6 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     const p = x.prose;
     const start = Date.parse(block.start);
     const end = Date.parse(block.end);
-    const calendar = homeCalendar(this._hass);
     const dayName = calendar.weekday.format(new Date(start));
     const when = ranged ? this._partName(block) : dayName;
     // A short title that fits one line next to ‹ ›: an hour's time, a part's name. The rest
@@ -3368,7 +3364,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       format: slotFormat,
       reference: info.reference,
       label: (slot, i, isNow) =>
-        ranged ? hourTag(slot.start) : isNow ? t.now : shortClock.format(new Date(slot.start)),
+        ranged ? calendar.hourTag(slot.start) : isNow ? t.now : shortClock.format(new Date(slot.start)),
       drill: ranged ? (slot) => this._hourDetail(slot.start) : undefined,
       // A quarter hour of an hour can be picked: what it costs against the hour, the day and now
       pick: ranged ? undefined : { selected: picked },
@@ -3391,11 +3387,11 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     const ahead = known.filter((s) => s.end > now);
     if (isPast) prose.push(ranged ? p.past_part : p.past_hour);
     // The clocks change in it: an hour that occurs twice or is skipped
-    const change = clockChange(start, end, calendar.zone, !ranged);
+    const change = calendar.clockChange(start, end, !ranged);
     if (change) {
       // Summer time first, then standard time, each with its abbreviation: "summer time (CEST)".
       // A repeated hour is one of the two passes, the other is an hour away
-      const second = !ranged && repeatMark(start, calendar.zone) === REPEAT_MARKS.second;
+      const second = !ranged && calendar.repeatMark(start) === REPEAT_MARKS.second;
       const before = ranged ? start : second ? start - HOUR_MS : start;
       const after = ranged ? end - 1 : second ? start : start + HOUR_MS;
       const names = {
@@ -3574,7 +3570,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
    * or a period it falls in
    */
   _quarterLine(slot, { format, baseFormat, block, reference, current }) {
-    const { t, unit, clock, now, average, averageKind, periods, extremes, quarters, dateOf, zone, nowPrice } =
+    const { t, unit, clock, now, average, averageKind, periods, extremes, quarters, calendar, nowPrice } =
       this._renderInfo;
     const language = this._hass.language;
     const pk = t.detail.pick;
@@ -3583,7 +3579,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       return percent ? fill(template, { percent }) : "";
     };
     // Its rank among the day's quarter hours, whichever way says more
-    const ranked = quarters && rankAmong(dayQuarterPrices(quarters, dayBounds(dateOf(slot.start), zone)), slot.price);
+    const ranked = quarters && rankAmong(dayQuarterPrices(quarters, dayBounds(calendar.dateOf(slot.start), calendar.zone)), slot.price);
     const rank = ranked ? rankText(pk.rank, language, ranked) : "";
     const isNow = slot.start <= now && now < slot.end;
     const notes = [

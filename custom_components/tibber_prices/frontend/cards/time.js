@@ -3,7 +3,7 @@
  * the home (its zone and today's and tomorrow's dates).
  */
 
-import { HOUR_MS, timeZone } from "./util.js";
+import { HOUR_MS, homeTimeZone } from "./util.js";
 
 // How far a time zone is ahead of UTC at a moment (ms); undefined: the browser's
 // Kept per zone: building an Intl format is the costly part
@@ -84,45 +84,79 @@ export function dayBounds(date, zone) {
   return [midnight(day), midnight(day + 1)];
 }
 
-// A home's calendar: its time zone, the date of a moment there and the formats of its days and
-// times in the HA language. Kept per language and zone: building an Intl format is the costly part
+// The start of the hour (or quarter hour) a moment falls in, on a zone's clock
+export function localFloor(time, size, zone) {
+  const local = time + zoneOffset(time, zone);
+  return time - (((local % size) + size) % size);
+}
+
+// The hour (0–23) a moment falls in, on a zone's clock
+export function hourOf(time, zone) {
+  return Math.floor((time - localFloor(time, 24 * HOUR_MS, zone)) / HOUR_MS);
+}
+
+// The clocks a card can show its times on: the home's (default), Home Assistant's or the
+// browser's. The days stay the home's whichever it is: Tibber's days, as the sensors cut them
+export const CLOCK_ZONES = ["home", "server", "browser"];
+
+// A home's calendar from the price sensor `stateObj` (see homeTimeZone), its times on the clock
+// `shown` (see CLOCK_ZONES): `zone` cuts the days and names them, the clock zone (undefined: the
+// browser's) shows the times; the cards ask it rather than pick a zone. Kept per language and
+// zones: building an Intl format is the costly part
 const CALENDARS = new Map();
-export function homeCalendar(hass) {
-  const zone = timeZone(hass);
-  const key = `${hass.language}|${zone}`;
+export function homeCalendar(hass, stateObj, shown) {
+  const { language } = hass;
+  const zone = homeTimeZone(hass, stateObj);
+  const clockZone = shown === "browser" ? undefined : shown === "server" ? hass.config.time_zone : zone;
+  const key = `${language}|${zone}|${clockZone}`;
   if (!CALENDARS.has(key)) {
     const day = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: zone });
-    const clockFormat = new Intl.DateTimeFormat(hass.language, {
+    const clockFormat = new Intl.DateTimeFormat(language, {
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
-      timeZone: zone,
+      timeZone: clockZone,
     });
-    const hourFormat = new Intl.DateTimeFormat(hass.language, { hour: "2-digit", hourCycle: "h23", timeZone: zone });
-    const hourName = (time) => hourFormat.format(new Date(time)).replace(/\D+$/, "");
+    const hourFormat = new Intl.DateTimeFormat(language, { hour: "2-digit", hourCycle: "h23", timeZone: clockZone });
+    // A home hour that doesn't start on the hour of the clock shown (a half-hour offset) keeps its
+    // minutes: "05:30", not "05"
+    const hourName = (time) =>
+      localFloor(time, HOUR_MS, clockZone) === time
+        ? hourFormat.format(new Date(time)).replace(/\D+$/, "")
+        : clockFormat.format(new Date(time));
+    const mark = (time) => repeatMark(time, clockZone);
     CALENDARS.set(key, {
       zone,
       // Calendar date (YYYY-MM-DD) of a moment, in the home's time zone
       dateOf: (time) => day.format(new Date(time)),
-      weekday: new Intl.DateTimeFormat(hass.language, { weekday: "long", timeZone: zone }),
-      dayMonth: new Intl.DateTimeFormat(hass.language, { day: "numeric", month: "long", timeZone: zone }),
-      weekdayShort: new Intl.DateTimeFormat(hass.language, { weekday: "short", timeZone: zone }),
+      // The hour of the home's day a moment falls in (0–23), for its parts of the day
+      homeHour: (time) => hourOf(time, zone),
+      weekday: new Intl.DateTimeFormat(language, { weekday: "long", timeZone: zone }),
+      dayMonth: new Intl.DateTimeFormat(language, { day: "numeric", month: "long", timeZone: zone }),
+      weekdayShort: new Intl.DateTimeFormat(language, { weekday: "short", timeZone: zone }),
+      // On the clock shown: the hour of a moment (0–23), the start of its hour or quarter hour,
+      // whether the clocks change in a block and the mark of a repeated hour
+      clockHour: (time) => hourOf(time, clockZone),
+      clockFloor: (time, size) => localFloor(time, size, clockZone),
+      clockOffset: (time) => zoneOffset(time, clockZone),
+      clockChange: (start, end, isHour) => clockChange(start, end, clockZone, isHour),
+      repeatMark: mark,
       // A time of day, marked where the clocks go back and it occurs twice (see repeatMark)
       clock: {
-        format: (date) => clockFormat.format(date) + repeatMark(date.getTime(), zone),
+        format: (date) => clockFormat.format(date) + mark(date.getTime()),
       },
       // The same with the zone's own abbreviation, for tooltips, the chart's cursor tag and dialogs:
       // "02:15 (CEST)", "02:15 (CET)"
       clockLong: {
-        format: (date) => {
-          const mark = repeatMark(date.getTime(), zone);
-          return clockFormat.format(date) + (mark ? ` (${zoneAbbreviation(date, hass.language, zone)})` : "");
-        },
+        format: (date) =>
+          clockFormat.format(date) + (mark(date.getTime()) ? ` (${zoneAbbreviation(date, language, clockZone)})` : ""),
       },
-      // The number of an hour ("02"), and its label, marked like the clock
-      zoneName: (time) => zoneAbbreviation(new Date(time), hass.language, zone),
+      // The number of an hour on the clock shown ("02"), and its label, marked like the clock
+      zoneName: (time) => zoneAbbreviation(new Date(time), language, clockZone),
       hourName,
-      hourTag: (time) => hourName(time) + repeatMark(time, zone),
+      hourTag: (time) => hourName(time) + mark(time),
+      // An hour of the home's day (a part of the day's bound, 0–24) as the clock shown reads it today
+      homeHourName: (hour) => hourName(dayBounds(day.format(new Date()), zone)[0] + hour * HOUR_MS),
     });
   }
   return CALENDARS.get(key);
