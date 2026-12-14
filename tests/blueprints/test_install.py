@@ -1,7 +1,6 @@
 """The appliance blueprints are installed only on request; the others are imported by hand."""
 
 from pathlib import Path
-from unittest.mock import patch
 
 from pytest_homeassistant.common import async_mock_service
 
@@ -16,11 +15,11 @@ from custom_components.tibber_prices.utils.blueprints import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 
 SHIPPED = Path(__file__).parents[2] / "custom_components" / "tibber_prices" / "blueprints" / "automation"
 PLUG = "appliance_smart_plug"
 HC = "appliance_home_connect"
-USES = "custom_components.tibber_prices.utils.blueprints.automations_with_blueprint"
 
 
 def _folder(tmp_path: Path) -> Path:
@@ -101,9 +100,12 @@ async def test_a_deselected_blueprint_stays_while_an_automation_uses_it(hass: Ho
     await async_apply_selection(hass, [HC, PLUG])
     assert await async_load_selection(hass) == [HC, PLUG]
 
+    # Without its inputs it stays unavailable, and still names its blueprint.
+    assert await async_setup_component(
+        hass, "automation", {"automation": {"alias": "a", "use_blueprint": {"path": f"tibber_prices/{PLUG}.yaml"}}}
+    )
     reloads = async_mock_service(hass, "automation", "reload")
-    with patch(USES, side_effect=lambda _hass, path: ["automation.a"] if PLUG in path else []):
-        await async_apply_selection(hass, [])
+    await async_apply_selection(hass, [])
 
     assert _names(tmp_path) == [PLUG]
     assert len(reloads) == 1

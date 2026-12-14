@@ -9,6 +9,7 @@ uses is never removed. The files have no `source_url`, so nothing else offers
 to update them.
 """
 
+import asyncio
 from collections.abc import Collection
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from homeassistant.components.automation import automations_with_blueprint
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
+from homeassistant.util.hass_dict import HassKey
 
 APPLIANCE_BLUEPRINTS = (
     "appliance_home_connect",
@@ -27,6 +29,7 @@ APPLIANCE_BLUEPRINTS = (
 
 _MARKER = b"# Managed by the tibber_prices integration.\n"
 _SOURCE = Path(__file__).parent.parent / "blueprints" / "automation" / DOMAIN
+_LOCK: HassKey[asyncio.Lock] = HassKey(f"{DOMAIN}_blueprints")
 
 
 def _target(config_dir: str) -> Path:
@@ -105,10 +108,12 @@ async def async_install_selected(hass: HomeAssistant) -> bool:
 
 async def async_apply_selection(hass: HomeAssistant, selected: list[str]) -> None:
     """Save the selection, install what is new and remove what nothing uses anymore."""
-    await _store(hass).async_save({"selected": selected})
-    written = await hass.async_add_executor_job(install_blueprints, hass.config.config_dir, selected)
-    keep = {*selected, *_in_use(hass)}
-    removed = await hass.async_add_executor_job(remove_blueprints, hass.config.config_dir, keep)
+    # Two homes' options flows share the folder: one selection at a time.
+    async with hass.data.setdefault(_LOCK, asyncio.Lock()):
+        await _store(hass).async_save({"selected": selected})
+        written = await hass.async_add_executor_job(install_blueprints, hass.config.config_dir, selected)
+        keep = {*selected, *_in_use(hass)}
+        removed = await hass.async_add_executor_job(remove_blueprints, hass.config.config_dir, keep)
     # Also after a removal: Home Assistant keeps a loaded blueprint until then.
     if written or removed:
         await async_reload_automations(hass)
