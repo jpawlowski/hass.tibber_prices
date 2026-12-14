@@ -102,9 +102,7 @@ An update overwrites changes you made to these files. To adapt one, use **Take c
 A delayed start has been tried with Home Connect Alt and Home Connect Direct on Bosch appliances. The Home Connect and smart plug blueprints have only run against simulated appliances. Watch the first runs.
 :::
 
-The older blueprints with one file per appliance type are deprecated. They still work, but get no new functions.
-
-Their companion script blueprint **Notify Residents** is experimental and imported by hand: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fscript%2Ftibber_prices%2Fnotify_residents.yaml)
+The older blueprints with one file per appliance type, and the **Notify Residents** script that went with them, have been removed. A copy you imported keeps working, but gets no updates.
 
 **What all of them do:**
 
