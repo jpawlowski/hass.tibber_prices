@@ -27,6 +27,7 @@ from custom_components.tibber_prices.utils.price_window import (
 )
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.util import dt as dt_util
 
 from .helpers import (
     INTERVAL_MINUTES,
@@ -172,11 +173,14 @@ def _compute_task_price_comparison(
         last_start = comparison_result["intervals"][-1]["startsAt"]
         if not isinstance(last_start, str):
             last_start = last_start.isoformat()
-        result["comparison_window_end"] = (
-            datetime.fromisoformat(last_start) + timedelta(minutes=INTERVAL_MINUTES)
-        ).isoformat()
+        result["comparison_window_end"] = _interval_end(datetime.fromisoformat(last_start)).isoformat()
 
     return result
+
+
+def _interval_end(start: datetime) -> datetime:
+    """Return the end of the interval starting at `start`, stepped in UTC through the repeated hour."""
+    return (dt_util.as_utc(start) + timedelta(minutes=INTERVAL_MINUTES)).astimezone(start.tzinfo)
 
 
 def _determine_schedule_reason(
@@ -241,7 +245,7 @@ def _find_cheapest_window_in_pool(
                 curr_start = pool[j]["startsAt"]
                 prev_dt = datetime.fromisoformat(prev_start) if isinstance(prev_start, str) else prev_start
                 curr_dt = datetime.fromisoformat(curr_start) if isinstance(curr_start, str) else curr_start
-                if curr_dt - prev_dt != timedelta(minutes=INTERVAL_MINUTES):
+                if dt_util.as_utc(curr_dt) - dt_util.as_utc(prev_dt) != timedelta(minutes=INTERVAL_MINUTES):
                     # Gap in time — can't extend this block, but slot j itself
                     # (already confirmed available above) is a fresh, untried
                     # candidate window start and must not be skipped.
@@ -650,7 +654,7 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
         last_start = task_intervals[-1]["startsAt"]
         first_dt = datetime.fromisoformat(first_start) if isinstance(first_start, str) else first_start
         last_dt = datetime.fromisoformat(last_start) if isinstance(last_start, str) else last_start
-        end_dt = last_dt + timedelta(minutes=INTERVAL_MINUTES)
+        end_dt = _interval_end(last_dt)
 
         task_response_intervals = [build_response_interval(iv, unit_factor, rating_lookup) for iv in task_intervals]
 
@@ -674,7 +678,7 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
         )
 
     # Sort final assignments by start time
-    assignments.sort(key=lambda a: a["start"])
+    assignments.sort(key=lambda a: dt_util.as_utc(datetime.fromisoformat(a["start"])))
 
     # Sum estimated costs
     total_cost_values: list[float] = [

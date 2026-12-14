@@ -3,6 +3,8 @@
 import logging
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.util import dt as dt_util
+
 if TYPE_CHECKING:
     from datetime import date, datetime
 
@@ -41,10 +43,16 @@ MAX_SAFE_FLEX = 0.50  # 50% - hard cap: above this, period detection becomes unr
 MIN_SEGMENT_FORCING_INTERVALS = 8  # Minimum intervals per day half to attempt segment forcing (< 2 hours is too few)
 
 
+def _utc_start(interval: dict, time: TibberPricesTimeService) -> datetime | None:
+    """Return the interval's start in UTC, where the repeated hour keeps its order and identity."""
+    start = time.get_interval_time(interval)
+    return dt_util.as_utc(start) if start is not None else None
+
+
 def _sorted_by_time(intervals: list[dict], time: TibberPricesTimeService, day: date | None = None) -> list[dict]:
     """Return the intervals that have a start time, on ``day`` when given, ordered by it."""
     dated = [
-        (start, iv)
+        (dt_util.as_utc(start), iv)
         for iv in intervals
         if (start := time.get_interval_time(iv)) is not None and (day is None or start.date() == day)
     ]
@@ -132,7 +140,7 @@ def calculate_periods(
         }
 
     # Ensure prices are sorted chronologically
-    all_prices_sorted = sorted(all_prices, key=lambda p: p["startsAt"])
+    all_prices_sorted = sorted(all_prices, key=lambda p: _utc_start(p, time) or dt_util.utc_from_timestamp(0))
 
     # Step 1: Split by day and calculate averages
     intervals_by_day, avg_price_by_day = split_intervals_by_day(all_prices_sorted, time=time)
@@ -313,7 +321,7 @@ def _period_belongs_to_side(
     """Return True if the majority of a period's intervals are in side_times."""
     if not period:
         return False
-    in_side = sum(1 for iv in period if time.get_interval_time(iv) in side_times)
+    in_side = sum(1 for iv in period if _utc_start(iv, time) in side_times)
     return in_side * 2 >= len(period)
 
 
@@ -377,9 +385,10 @@ def _apply_segment_forcing(
         split_time = time.get_interval_time(split_iv)
         if split_time is None:
             continue
+        split_utc = dt_util.as_utc(split_time)
 
-        side_a = [iv for iv in day_intervals if (t := time.get_interval_time(iv)) is not None and t <= split_time]
-        side_b = [iv for iv in day_intervals if (t := time.get_interval_time(iv)) is not None and t > split_time]
+        side_a = [iv for iv in day_intervals if (t := _utc_start(iv, time)) is not None and t <= split_utc]
+        side_b = [iv for iv in day_intervals if (t := _utc_start(iv, time)) is not None and t > split_utc]
 
         _LOGGER.debug(
             "%sSegment forcing %s (%s): split at %s (%d+%d intervals)",
@@ -392,7 +401,7 @@ def _apply_segment_forcing(
         )
 
         for side_name, side_intervals in (("A", side_a), ("B", side_b)):
-            side_times = {time.get_interval_time(iv) for iv in side_intervals}
+            side_times = {_utc_start(iv, time) for iv in side_intervals}
             count_in_side = sum(1 for p in merged_periods if _period_belongs_to_side(p, side_times, time))
 
             _LOGGER.debug(
@@ -416,7 +425,7 @@ def _apply_segment_forcing(
             side_end = time.get_interval_time(sorted_side[-1])
             if side_start is None or side_end is None:
                 continue
-            side_end = side_end + time.get_interval_duration()
+            side_end = time.get_interval_end(side_end)
             new_raw = build_periods(
                 all_prices_smoothed,
                 price_context,
@@ -430,12 +439,9 @@ def _apply_segment_forcing(
             # Add non-duplicate periods; flag them with segment_forced=True
             added = 0
             for new_period in new_raw:
-                new_times = {time.get_interval_time(iv) for iv in new_period if time.get_interval_time(iv) is not None}
+                new_times = {t for iv in new_period if (t := _utc_start(iv, time)) is not None}
                 is_dup = any(
-                    bool(
-                        new_times
-                        & {time.get_interval_time(iv) for iv in existing if time.get_interval_time(iv) is not None}
-                    )
+                    bool(new_times & {t for iv in existing if (t := _utc_start(iv, time)) is not None})
                     for existing in merged_periods
                 )
                 if not is_dup:

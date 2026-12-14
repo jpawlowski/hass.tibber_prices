@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.const import PRICE_LEVEL_CHEAP, PRICE_LEVEL_MAPPING, PRICE_LEVEL_VERY_CHEAP
 from custom_components.tibber_prices.utils.price import calculate_coefficient_of_variation
+from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
@@ -132,7 +133,11 @@ def _collect_contiguous_best_price_side(
     max_intervals: int,
     time: TibberPricesTimeService,
 ) -> list[dict]:
-    """Collect directly adjacent favourable intervals on one side of a negative core."""
+    """Collect directly adjacent favourable intervals on one side of a negative core.
+
+    `interval_index` is keyed by UTC start and `start_cursor` is in UTC, so the steps
+    stay a quarter hour apart in the repeated hour when the clocks go back.
+    """
     for target_level in (PRICE_LEVEL_VERY_CHEAP, PRICE_LEVEL_CHEAP):
         additions: list[dict] = []
         cursor = start_cursor
@@ -215,7 +220,7 @@ def extend_negative_core_periods_for_min_length(
     for price_data in all_prices:
         starts_at = time.get_interval_time(price_data)
         if starts_at is not None:
-            interval_index[starts_at] = price_data
+            interval_index[dt_util.as_utc(starts_at)] = price_data
 
     interval_duration = time.get_interval_duration()
     extended_periods: list[list[dict]] = []
@@ -239,14 +244,14 @@ def extend_negative_core_periods_for_min_length(
         needed_intervals = min_intervals - len(period)
         left_candidates = _collect_contiguous_best_price_side(
             interval_index,
-            period_start - interval_duration,
+            dt_util.as_utc(period_start) - interval_duration,
             -interval_duration,
             max_intervals=needed_intervals,
             time=time,
         )
         right_candidates = _collect_contiguous_best_price_side(
             interval_index,
-            period_end + interval_duration,
+            dt_util.as_utc(period_end) + interval_duration,
             interval_duration,
             max_intervals=needed_intervals,
             time=time,
@@ -365,7 +370,9 @@ def build_periods(
             continue
 
         # Filter by time range if specified (Phase 4 segment forcing)
-        if time_range is not None and not (time_range[0] <= starts_at < time_range[1]):
+        if time_range is not None and not (
+            dt_util.as_utc(time_range[0]) <= dt_util.as_utc(starts_at) < dt_util.as_utc(time_range[1])
+        ):
             continue
 
         date_key = starts_at.date()
@@ -550,12 +557,11 @@ def filter_periods_by_min_length(
 
 def add_interval_ends(periods: list[list[dict]], *, time: TibberPricesTimeService) -> None:
     """Add interval_end to each interval in-place."""
-    interval_duration = time.get_interval_duration()
     for period in periods:
         for interval in period:
             start = interval.get("interval_start")
             if start:
-                interval["interval_end"] = start + interval_duration
+                interval["interval_end"] = time.get_interval_end(start)
 
 
 def filter_periods_by_end_date(periods: list[list[dict]], *, time: TibberPricesTimeService) -> list[list[dict]]:
@@ -589,7 +595,7 @@ def filter_periods_by_end_date(periods: list[list[dict]], *, time: TibberPricesT
             continue
 
         # Keep if period ends yesterday or later
-        if period_end >= yesterday_start:
+        if dt_util.as_utc(period_end) >= dt_util.as_utc(yesterday_start):
             filtered.append(period)
 
     return filtered
@@ -821,7 +827,7 @@ def filter_superseded_periods(
             SUPERSESSION_PRICE_IMPROVEMENT_PCT,
         )
 
-    result.sort(key=lambda p: p.get("start") or time.now())
+    result.sort(key=lambda p: dt_util.as_utc(p.get("start") or time.now()))
     return result
 
 
@@ -956,14 +962,15 @@ def _gap_spans_midnight(a_end: datetime, b_start: datetime) -> bool:
 def _collect_period_prices(
     period_start: datetime,
     period_end: datetime,
-    price_lookup: dict[str, dict],
+    price_lookup: dict[datetime, dict],
     interval_duration: timedelta,
 ) -> list[float]:
-    """Collect prices within a time range from the price lookup."""
+    """Collect prices within a time range from the price lookup, keyed and stepped in UTC."""
     prices: list[float] = []
-    current = period_start
-    while current < period_end:
-        price_data = price_lookup.get(current.isoformat())
+    current = dt_util.as_utc(period_start)
+    end = dt_util.as_utc(period_end)
+    while current < end:
+        price_data = price_lookup.get(current)
         if price_data:
             prices.append(float(price_data["total"]))
         current = current + interval_duration
@@ -980,7 +987,9 @@ def _build_bridged_period(
     """Create a merged period dict from two bridged periods with updated statistics."""
     bridged = period_a.copy()
     bridged["end"] = period_b["end"]
-    bridged["duration_minutes"] = int((period_b["end"] - period_a["start"]).total_seconds() / 60)
+    bridged["duration_minutes"] = int(
+        (dt_util.as_utc(period_b["end"]) - dt_util.as_utc(period_a["start"])).total_seconds() / 60
+    )
     bridged["period_interval_count"] = len(combined_prices)
     bridged["cross_day_bridged"] = True
     bridged["cross_day_bridge_gap_intervals"] = gap_intervals
@@ -1038,17 +1047,17 @@ def extend_periods_across_midnight(
         return period_summaries
 
     # Build price lookup by timestamp
-    price_lookup: dict[str, dict] = {}
+    price_lookup: dict[datetime, dict] = {}
     for price_data in all_prices:
         interval_time = time.get_interval_time(price_data)
         if interval_time:
-            price_lookup[interval_time.isoformat()] = price_data
+            price_lookup[dt_util.as_utc(interval_time)] = price_data
 
     now = time.now()
     interval_duration = time.get_interval_duration()
 
     # Sort periods by start time for pairwise comparison
-    sorted_periods = sorted(period_summaries, key=lambda p: p.get("start") or now)
+    sorted_periods = sorted(period_summaries, key=lambda p: dt_util.as_utc(p.get("start") or now))
 
     result: list[dict] = []
     skip_indices: set[int] = set()
@@ -1064,9 +1073,12 @@ def extend_periods_across_midnight(
             b_start = period_b.get("start")
 
             if (
-                a_end and b_start and _gap_spans_midnight(a_end, b_start) and b_start >= a_end  # No overlap
+                a_end
+                and b_start
+                and _gap_spans_midnight(a_end, b_start)
+                and dt_util.as_utc(b_start) >= dt_util.as_utc(a_end)  # No overlap
             ):
-                gap = b_start - a_end
+                gap = dt_util.as_utc(b_start) - dt_util.as_utc(a_end)
                 gap_intervals = int(gap.total_seconds() / interval_duration.total_seconds())
 
                 if gap_intervals <= CROSS_DAY_MAX_BRIDGE_GAP_INTERVALS:
