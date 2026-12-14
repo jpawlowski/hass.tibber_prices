@@ -13,8 +13,8 @@ Flow handlers:
 - options_flow.py: 6-step configuration wizard
 
 Supporting modules:
-- schemas.py: Form schema definitions (probatio.Schema)
-- validators.py: Input validation and API testing
+- schemas/: Form schema definitions (probatio.Schema), grouped by flow step
+- validators/: Input validation and API testing
 """
 
 from custom_components.tibber_prices.config_flow_handler.options_flow import TibberPricesOptionsFlowHandler

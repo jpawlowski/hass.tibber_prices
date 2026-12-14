@@ -38,7 +38,7 @@ custom_components/tibber_prices/
 │   ├── cache.py             # Persistent user data and timestamps
 │   ├── repairs.py           # Runtime repair issues
 │   ├── helpers.py, constants.py
-├── config_flow_handler/     # user_flow.py, options_flow.py, subentry_flow.py, schemas.py, validators.py
+├── config_flow_handler/     # user_flow.py, options_flow.py, subentry_flow.py, schemas/, validators/
 ├── sensor/                  # core.py, definitions.py, value_getters.py, calculators/, attributes/
 ├── binary_sensor/           # core.py, definitions.py, attributes.py
 ├── number/, switch/         # Runtime overrides of period settings
