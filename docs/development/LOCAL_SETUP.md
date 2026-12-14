@@ -3,13 +3,35 @@
 The dev container is the quickest way in, not a requirement. The same scripts run on your own machine and in the
 cloud sessions of coding agents, with the same tool versions, because `mise.toml` pins them for every environment.
 
+## Windows
+
+Work inside WSL2 or the dev container. The scripts and Home Assistant need Linux or macOS, so a native Windows checkout
+is not supported: the scripts under `script/` stop there, and an agent session reports it where Git Bash is installed.
+Clone inside the WSL2 distribution rather than opening a folder on the Windows drive.
+
+In Claude Desktop, choose the distribution under **WSL** in the environment selector of the Code tab; it does not install
+WSL or switch to it on its own. It needs WSL 2 with `git` in the distribution. Anthropic lists
+[plugins as unavailable in WSL sessions](https://code.claude.com/docs/en/desktop-wsl), which can leave the `haci-*`
+skills out; VS Code with the dev container and the Claude Code CLI in WSL2 do not have that limit.
+
+The repository contains symlinks. A checkout made by Git for Windows with `core.symlinks=false` holds small text files
+instead, while `git status` stays clean. Developer Mode only permits links; Git needs `core.symlinks` as well, which its
+installer leaves off unless it could create links at install time. Turn on Windows Developer Mode, then:
+
+```bash
+git config core.symlinks true
+```
+
+Look at `.claude/skills`, `.claude/rules/instructions` and `.github/instructions`. A placeholder holds one path and
+nothing else. Delete each placeholder and restore it with `git checkout -- <path>`; leave a file that holds your own
+content.
+
 ## On your own machine
 
-**You need** git, bash 4.4 or newer, Node.js (any current LTS) and [mise](https://mise.jdx.dev/getting-started.html). The
-scripts are written for Linux and macOS; on Windows, work inside WSL2. macOS ships bash 3.2, so install a newer one with
-`brew install bash`. Without mise the scripts use the tools on your `PATH`: install
-[uv](https://docs.astral.sh/uv/) (`bootstrap` stops without it) and the other tools in `mise.toml` yourself. They work as
-long as their versions happen to fit.
+**You need** git, bash 4.4 or newer, Node.js (any current LTS) and [mise](https://mise.jdx.dev/getting-started.html). macOS
+ships bash 3.2, so install a newer one with `brew install bash`. Without mise the scripts use the tools on your `PATH`:
+install [uv](https://docs.astral.sh/uv/) (`bootstrap` stops without it) and the other tools in `mise.toml` yourself.
+They work as long as their versions happen to fit.
 
 ```bash
 script/setup/bootstrap   # mise's tools, a venv with Home Assistant and the test dependencies, the git hooks
