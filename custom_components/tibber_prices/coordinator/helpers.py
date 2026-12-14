@@ -31,9 +31,9 @@ def get_intervals_for_day_offsets(
 
     Time-travel: "today" is not necessarily the real today. The reference date is
     taken from `reference_time`, falling back to the `referenceTime` key that the
-    data transformer writes into coordinator data, and only then to real time. A
-    time-travel subentry therefore resolves offsets against its shifted clock
-    without every caller having to thread a TimeService through.
+    data transformer writes into coordinator data. A time-travel subentry
+    therefore resolves offsets against its shifted clock without every caller
+    having to thread a TimeService through.
 
     Args:
         coordinator_data: Coordinator data dict (typically coordinator.data).
@@ -45,6 +45,9 @@ def get_intervals_for_day_offsets(
 
     Returns:
         List of intervals matching the requested day offsets, in chronological order.
+
+    Raises:
+        ValueError: Neither `reference_time` nor the data carry an aware reference time.
 
     Example:
         # Get only today's intervals
@@ -73,11 +76,10 @@ def get_intervals_for_day_offsets(
     if not all_intervals:
         return []
 
-    # Resolve the reference date: explicit argument > value carried in the data
-    # (set by the transformer, shifted for time-travel subentries) > real time.
-    reference = reference_time or coordinator_data.get("referenceTime") or dt_util.now()
-    if reference.tzinfo is None:
-        reference = dt_util.as_local(reference)
+    reference = reference_time or coordinator_data.get("referenceTime")
+    if reference is None or reference.tzinfo is None:
+        msg = "Day offsets need an aware reference time from the coordinator's clock"
+        raise ValueError(msg)
     # Days in the clock's timezone: the home's, when the data came from a clock that knows it
     day_tz = reference.tzinfo
     today_date = reference.date()

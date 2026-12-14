@@ -537,16 +537,15 @@ def localize_to_home_tz(dt_value: datetime, home_tz: ZoneInfo) -> datetime:
     return dt_value.astimezone(home_tz)
 
 
-def calculate_end_of_tomorrow(home_tz: ZoneInfo, now: datetime | None = None) -> datetime:
+def calculate_end_of_tomorrow(home_tz: ZoneInfo, now: datetime) -> datetime:
     """Calculate end of tomorrow in home timezone.
 
     Args:
         home_tz: Home timezone.
-        now: The moment to count "tomorrow" from. Pass a time-travel view's clock to
-            get the view's tomorrow; defaults to real time for entry-level callers.
+        now: The moment to count "tomorrow" from: the clock of the home or view the call targets.
 
     """
-    now_home = (now or dt_util.now()).astimezone(home_tz)
+    now_home = now.astimezone(home_tz)
     tomorrow = (now_home + timedelta(days=1)).date()
     # End of tomorrow = midnight at start of day after tomorrow
     return now_home.replace(
