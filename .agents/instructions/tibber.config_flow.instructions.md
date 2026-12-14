@@ -15,7 +15,7 @@ paths:
   `price_classification.py`, `price_trend.py`), not into `schemas/options.py`, which holds only the general, display,
   chart data export and reset steps.
 - **The best price and peak price steps share one builder** in `schemas/periods.py`: a new period option is a field of
-  `_PeriodStep`, set in both `_BEST_PRICE` and `_PEAK_PRICE`.
+  `_TibberPricesPeriodStep`, set in both `_BEST_PRICE` and `_PEAK_PRICE`.
 - **A slider comes from `slider()`** in `schemas/selectors.py`.
 - **Range checks** go into `validators/periods.py` (period options) or `validators/thresholds.py` (rating, volatility
   and trend thresholds); `validators/credentials.py` only talks to Tibber.

@@ -91,7 +91,7 @@ from homeassistant.helpers.selector import (
 
 
 @dataclass(frozen=True, kw_only=True)
-class _PeriodStep:
+class _TibberPricesPeriodStep:
     """What differs between the best price and the peak price step."""
 
     step_id: str
@@ -126,7 +126,7 @@ class _PeriodStep:
     segment_min_periods_default: int
 
 
-_BEST_PRICE = _PeriodStep(
+_BEST_PRICE = _TibberPricesPeriodStep(
     step_id="best_price",
     min_period_length_key=CONF_BEST_PRICE_MIN_PERIOD_LENGTH,
     min_period_length_default=DEFAULT_BEST_PRICE_MIN_PERIOD_LENGTH,
@@ -159,7 +159,7 @@ _BEST_PRICE = _PeriodStep(
     segment_min_periods_default=DEFAULT_BEST_PRICE_SEGMENT_MIN_PERIODS,
 )
 
-_PEAK_PRICE = _PeriodStep(
+_PEAK_PRICE = _TibberPricesPeriodStep(
     step_id="peak_price",
     min_period_length_key=CONF_PEAK_PRICE_MIN_PERIOD_LENGTH,
     min_period_length_default=DEFAULT_PEAK_PRICE_MIN_PERIOD_LENGTH,
@@ -194,7 +194,7 @@ _PEAK_PRICE = _PeriodStep(
 
 
 def _period_schema(
-    spec: _PeriodStep,
+    spec: _TibberPricesPeriodStep,
     options: Mapping[str, Any],
     overrides: ConfigOverrides | None,
     translations: OverrideTranslations | None,
