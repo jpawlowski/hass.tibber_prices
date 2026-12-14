@@ -4,6 +4,18 @@ What an integration repository has to do by hand because template sync cannot do
 for the `skipped` list in `.agents/blueprint-update.json`, the date it entered the blueprint, and a check that passes
 once it is done. Run the check from the repository root.
 
+## `native-windows-unsupported` — 2026-12-14
+
+**Check:** `grep -qs 'No native Windows' AGENTS.md`
+
+Every script under `script/` now stops on native Windows, and the session hook and bootstrap report a checkout that
+holds plain files where the repository has symlinks. `AGENTS.md` and `docs/` are not synced:
+
+1. In _Outside the dev container_ in `AGENTS.md`, add the blueprint's **No native Windows** line. Keep the file
+   within 32 KiB (`agents-md-codex-limit`).
+2. Where `docs/development/LOCAL_SETUP.md` exists, take over its _Windows_ section from the blueprint and drop the
+   older sentence about WSL2 under _On your own machine_.
+
 ## `logic-and-sources-layout` — 2026-12-13
 
 **Check:** `grep -qs '^- .logic/. ' AGENTS.md && grep -qs 'coordinator/sources/' AGENTS.md && script/architecture-check >/dev/null`

@@ -47,6 +47,7 @@ def repository(tmp_path: Path) -> Path:
     (repo / "script" / ".lib").mkdir(parents=True)
     (repo / "script" / "setup").mkdir()
     shutil.copy(ROOT / "script" / ".lib" / "output.sh", repo / "script" / ".lib" / "output.sh")
+    shutil.copy(ROOT / "script" / ".lib" / "symlinks.sh", repo / "script" / ".lib" / "symlinks.sh")
     _stub(repo, "bootstrap", "mkdir -p .local/ha-venv/bin && touch .local/ha-venv/bin/activate")
     _stub(repo, "toolchain", "true")
     subprocess.run(["git", "init", "--quiet"], cwd=repo, check=True)
@@ -111,13 +112,18 @@ def _run_searching(
     )
 
 
+def _with_stub(home: Path, path: str, name: str, body: str = "") -> str:
+    """PATH with a stub command of this name in front."""
+    folder = home / f"{name}-bin"
+    folder.mkdir(exist_ok=True)
+    (folder / name).write_text(f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8")
+    (folder / name).chmod(0o755)
+    return f"{folder}:{path}"
+
+
 def _with_uv(home: Path, path: str) -> str:
     """PATH with a uv stub, the least bootstrap needs on a developer's machine."""
-    folder = home / "uv-bin"
-    folder.mkdir(exist_ok=True)
-    (folder / "uv").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
-    (folder / "uv").chmod(0o755)
-    return f"{folder}:{path}"
+    return _with_stub(home, path, "uv")
 
 
 def _make_venv(repo: Path) -> None:
@@ -494,6 +500,36 @@ def test_a_failed_setup_the_snapshot_carried_is_retried(repository: Path, tmp_pa
 
     assert "background run of script/setup/bootstrap failed" not in result.stdout
     assert "brought up to date in the background" in result.stdout
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("system", ["MINGW64_NT-10.0-26100", "MSYS_NT-10.0-26100", "CYGWIN_NT-10.0-26100"])
+def test_native_windows_is_reported_and_nothing_is_set_up(
+    repository: Path, tmp_path: Path, system_path: str, system: str
+) -> None:
+    """A bootstrap there cannot succeed, so the session is told to move to WSL2 instead."""
+    result = _run(
+        repository, tmp_path, _with_stub(tmp_path, _with_uv(tmp_path, system_path), "uname", f"echo {system}")
+    )
+
+    assert result.returncode == 0
+    assert "natively on Windows" in result.stdout
+    assert not (repository / ".local").exists()
+
+
+@pytest.mark.unit
+def test_a_checkout_without_symlinks_names_the_files_and_the_repair(
+    repository: Path, tmp_path: Path, system_path: str, record_as_link: Callable[[Path, str], None]
+) -> None:
+    """Git writes the link target into a plain file there, and git status stays clean."""
+    _make_venv(repository)
+    (repository / ".claude").mkdir()
+    (repository / ".claude" / "skills").write_text("../.agents/skills", encoding="utf-8")
+    record_as_link(repository, ".claude/skills")
+
+    result = _run(repository, tmp_path, system_path)
+
+    assert "rm .claude/skills && git --literal-pathspecs checkout -- .claude/skills" in result.stdout
 
 
 @pytest.mark.unit

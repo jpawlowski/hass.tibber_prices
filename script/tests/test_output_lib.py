@@ -210,3 +210,17 @@ def test_captured_output_holds_no_password(tmp_path: Path, system_path: str) -> 
     result = _bash(tmp_path, system_path, script, AI_AGENT="", CLAUDECODE="")
 
     assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("system", ["MINGW64_NT-10.0-26100", "MSYS_NT-10.0-26100", "CYGWIN_NT-10.0-26100"])
+def test_native_windows_stops_every_script(tmp_path: Path, system_path: str, system: str) -> None:
+    """Every script sources the library, so the refusal is the same wherever someone starts."""
+    (tmp_path / "uname").write_text(f"#!/usr/bin/env bash\necho {system}\n", encoding="utf-8")
+    (tmp_path / "uname").chmod(0o755)
+
+    result = _bash(tmp_path, system_path, "echo ran", PATH=f"{tmp_path}:{system_path}")
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "natively on Windows" in result.stderr
