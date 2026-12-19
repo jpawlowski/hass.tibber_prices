@@ -1024,16 +1024,34 @@ async def test_the_first_to_change_the_preview_gets_the_next_ones_and_everybody_
     await hass.async_block_till_done()
 
     assert len(appliance.others["Kid"]) == 2
-    assert len(appliance.messages) == 1
+    assert len(appliance.messages) == 2
+    assert appliance.messages[-1].data["message"] == "clear_notification"
     assert _memory(hass)[10] == 2
 
     await appliance.set(DOOR, "off")
     await appliance.wait(4)
 
     assert appliance.starts
-    assert len(appliance.messages) == 2
+    assert len(appliance.messages) == 3
     assert len(appliance.others["Kid"]) == 3
     assert _memory(hass)[10] == 0
+
+
+async def test_withdrawing_remote_start_removes_the_preview_everywhere(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Whoever leaves Remote Start behind does not leave a plan on anybody's phone."""
+    appliance = await _setup(
+        hass, tmp_path, freezer, memory_helper=MEMORY, extra_phones={"Away": "not_home", "Kid": None}
+    )
+    await appliance.set(REMOTE, "on")
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_LATER_{appliance.device_id}_3"})
+    await hass.async_block_till_done()
+
+    await appliance.set(REMOTE, "off")
+
+    for calls in (appliance.messages, appliance.others["Away"], appliance.others["Kid"]):
+        assert calls[-1].data["message"] == "clear_notification"
 
 
 async def _washed(
