@@ -647,7 +647,7 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ m | length == 10 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 12 and 0 < m[6] | float(0) <= now().timestamp() }}
   - trigger: homeassistant
     id: due
     event: start
@@ -657,13 +657,13 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length == 10
+      {{ now().minute % 5 == 0 and m | length == 12
          and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: missed
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length == 10 and m[7] | float(0) == 1 }}
+      {{ now().minute % 5 == 0 and m | length == 12 and m[7] | float(0) == 1 }}
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
@@ -700,6 +700,36 @@ triggers:
     event_data:
       action: "TP_SNOOZE60_{{ appliance_device }}"
   - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_1"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_2"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_3"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_4"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_5"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_6"
+  - trigger: event
     id: emptied
     event_type: mobile_app_notification_action
     event_data:
@@ -710,7 +740,7 @@ conditions:
   - condition: template
     value_template: >-
       {{ trigger.id in ['due', 'energy', 'night', 'away', 'gone', 'snooze15',
-                        'snooze30', 'snooze60', 'emptied']
+                        'snooze30', 'snooze60', 'emptied', 'take']
          or is_state(connection_sensor, 'on') }}
 
 variables:
@@ -858,6 +888,9 @@ variables:
       opened: "Tür nach {duration} geöffnet."
       emptied_dishwasher: "Geschirr nach {duration} ausgeräumt."
       emptied_button: Ausgeräumt
+      take_button: Ich kümmere mich
+      taken_title: "{name}: jemand kümmert sich"
+      taken: "{who} kümmert sich darum."
       by_hand_title: Am Gerät gestartet
       by_hand: "Das Programm wurde am Gerät gestartet und läuft schon. Der Preisplan gilt dafür nicht mehr."
       by_hand_cancelled: "Das Programm wurde am Gerät gestartet und abgebrochen. Schalte Remote Start erneut ein, damit es zum günstigsten Zeitpunkt läuft."
@@ -924,6 +957,9 @@ variables:
       opened: "Door opened after {duration}."
       emptied_dishwasher: "Dishes unloaded after {duration}."
       emptied_button: Emptied
+      take_button: I'll take care of it
+      taken_title: "{name}: someone is on it"
+      taken: "{who} is taking care of it."
       by_hand_title: Started at the appliance
       by_hand: "The program was started at the appliance and is already running. The price plan no longer applies."
       by_hand_cancelled: "The program was started at the appliance and has been cancelled. Enable Remote Start again to run it at the cheapest time."
@@ -990,6 +1026,9 @@ variables:
       opened: "Deur na {duration} geopend."
       emptied_dishwasher: "Vaat na {duration} uitgehaald."
       emptied_button: Leeggehaald
+      take_button: Ik regel het
+      taken_title: "{name}: iemand regelt het"
+      taken: "{who} regelt het."
       by_hand_title: Op het apparaat gestart
       by_hand: "Het programma is op het apparaat gestart en loopt al. Het prijsplan geldt er niet meer voor."
       by_hand_cancelled: "Het programma is op het apparaat gestart en afgebroken. Zet Remote Start opnieuw aan om het op het goedkoopste moment te laten lopen."
@@ -1056,6 +1095,9 @@ variables:
       opened: "Døren ble åpnet etter {duration}."
       emptied_dishwasher: "Oppvasken ble tatt ut etter {duration}."
       emptied_button: Tømt
+      take_button: Jeg ordner det
+      taken_title: "{name}: noen tar seg av det"
+      taken: "{who} tar seg av det."
       by_hand_title: Startet på apparatet
       by_hand: "Programmet ble startet på apparatet og går allerede. Prisplanen gjelder ikke lenger."
       by_hand_cancelled: "Programmet ble startet på apparatet og er avbrutt. Slå på Remote Start igjen for å kjøre det til billigste tid."
@@ -1122,6 +1164,9 @@ variables:
       opened: "Luckan öppnades efter {duration}."
       emptied_dishwasher: "Disken togs ut efter {duration}."
       emptied_button: Tömd
+      take_button: Jag fixar det
+      taken_title: "{name}: någon tar hand om det"
+      taken: "{who} tar hand om det."
       by_hand_title: Startad på apparaten
       by_hand: "Programmet startades på apparaten och körs redan. Prisplanen gäller inte längre."
       by_hand_cancelled: "Programmet startades på apparaten och avbröts. Slå på Remote Start igen för att köra det när det är billigast."
@@ -1159,7 +1204,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ m | map('float', 0) | list if m | length == 10 else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 12 else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"
@@ -1171,6 +1216,13 @@ actions:
       m_sent: "{{ memory[7] }}"
       m_wet: "{{ memory[8] }}"
       m_told: "{{ memory[9] }}"
+      m_owner: "{{ memory[10] }}"
+      m_claimed: "{{ memory[11] }}"
+      # Whoever took the load over gets the reminders, for three hours while at home.
+      reminder_phones: >-
+        {% set owner = phones_later[m_owner | int - 1]
+             if 0 < m_owner <= phones_later | length and as_timestamp(now()) - m_claimed < 10800 else none %}
+        {{ [owner] if owner and owner in home_later else home_later }}
       # m_wet: end of the last wash, or while one runs its start, negated.
       # A washer's drum dries for about half a day after its program.
       # Half a second on m_wet marks that the door hint is shown.
@@ -1215,7 +1267,7 @@ actions:
                   entity_id: !input memory_helper
                 data:
                   value: >-
-                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_wet, m_told]
+                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_wet, m_told, m_owner, m_claimed]
                        | map('float') | map('round', 4) | join(';') }}
 
       - alias: Program began
@@ -1326,9 +1378,10 @@ actions:
                 {% set last = {'action': 'TP_EMPTIED_' ~ appliance_device, 'title': t.emptied_button}
                      if door_meaning == 'ignore'
                      else {'action': 'TP_SNOOZE60_' ~ appliance_device, 'title': t.snooze60} %}
-                {{ [{'action': 'TP_SNOOZE15_' ~ appliance_device, 'title': t.snooze15},
-                    {'action': 'TP_SNOOZE30_' ~ appliance_device, 'title': t.snooze30},
-                    last]
+                {% set take = [{'action': 'TP_TAKE_' ~ appliance_device, 'title': t.take_button}] if reminder_phones | length > 1 else [] %}
+                {{ [{'action': 'TP_SNOOZE15_' ~ appliance_device, 'title': t.snooze15}]
+                   + (take or [{'action': 'TP_SNOOZE30_' ~ appliance_device, 'title': t.snooze30}])
+                   + [last]
                    if waiting else [] }}
           - if: !input notify_conditions
             then:
@@ -1336,7 +1389,7 @@ actions:
                 repeat:
                   for_each: >-
                     {{ (notify_devices if message == 'clear_notification' else home_plan) if trigger.id in plan_ids
-                       else (phones_later if message == 'clear_notification' else home_later) }}
+                       else (phones_later if message == 'clear_notification' else reminder_phones) }}
                   sequence:
                     - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                       continue_on_error: true
@@ -1344,7 +1397,14 @@ actions:
                         title: "{{ title }}"
                         message: "{{ message }}"
                         data: >-
-                          {% set data = {'tag': tag, 'actions': actions, 'push': {'interruption-level': level}} %}
+                          {% set index = phones_later.index(repeat.item) + 1 if repeat.item in phones_later else 0 %}
+                          {% set shown = namespace(list=[]) %}
+                          {% for button in actions %}
+                            {% if button.action == 'TP_TAKE_' ~ appliance_device %}
+                              {% if 0 < index <= 6 %}{% set shown.list = shown.list + [dict(button, action=button.action ~ '_' ~ index)] %}{% endif %}
+                            {% else %}{% set shown.list = shown.list + [button] %}{% endif %}
+                          {% endfor %}
+                          {% set data = {'tag': tag, 'actions': shown.list, 'push': {'interruption-level': level}} %}
                           {# Android ignores that level and takes the volume from the channel. #}
                           {{ dict(data, channel=texts[language].quiet_channel, importance='low')
                              if level == 'passive' else data }}
@@ -1361,6 +1421,8 @@ actions:
               m_sent: 0
               m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
               m_told: 0
+              m_owner: 0
+              m_claimed: 0
               m_wet: "{{ as_timestamp(now()) | int if appliance_type == 'washing_machine' else 0 }}"
               m_due: >-
                 {{ as_timestamp(now())
@@ -1400,6 +1462,8 @@ actions:
                       level: passive
                       m_finished: 0
                       m_told: 0
+                      m_owner: 0
+                      m_claimed: 0
                       m_due: 0
                   - *send
               - alias: Give up after half a day
@@ -1556,8 +1620,39 @@ actions:
               level: passive
               m_finished: 0
               m_told: 0
+              m_owner: 0
+              m_claimed: 0
               m_due: "{{ as_timestamp(now()) + 300 }}"
           - *send
+          - *remember
+
+      - alias: Somebody takes the load over
+        conditions:
+          - condition: trigger
+            id: take
+          - condition: template
+            value_template: >-
+              {{ m_finished > 0 and 0 < trigger.event.data.action.split('_')[-1] | int <= phones_later | length }}
+        sequence:
+          - variables:
+              m_owner: "{{ trigger.event.data.action.split('_')[-1] | int }}"
+              m_claimed: "{{ as_timestamp(now()) }}"
+              owner_device: "{{ phones_later[m_owner - 1] }}"
+              owner_name: "{{ device_attr(owner_device, 'name_by_user') or device_attr(owner_device, 'name') }}"
+          - repeat:
+              for_each: "{{ phones_later | reject('eq', owner_device) | list }}"
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
+                  data:
+                    title: "{{ texts[language].taken_title.format(name=appliance_name) }}"
+                    message: "{{ texts[language].taken.format(who=owner_name) }}"
+                    data:
+                      tag: "{{ tag }}"
+                      push:
+                        interruption-level: passive
+                      channel: "{{ texts[language].quiet_channel }}"
+                      importance: low
           - *remember
 
       - alias: Snooze
@@ -2022,6 +2117,8 @@ actions:
                       m_base: "{{ now_price }}"
                       m_finished: 0
                       m_told: 0
+                      m_owner: 0
+                      m_claimed: 0
                       m_due: 0
                       m_sent: 1
                   - *remember

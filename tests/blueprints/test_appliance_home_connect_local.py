@@ -945,6 +945,70 @@ async def test_nobody_home_for_a_week_ends_the_reminders_unsent(
     assert all(message.data["message"] == "clear_notification" for message in appliance.messages)
 
 
+async def test_somebody_takes_the_load_over(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The others are told who takes care of it, and only that phone gets the reminders, for three hours."""
+    appliance = await _setup(
+        hass, tmp_path, freezer, appliance_type="dishwasher", memory_helper=MEMORY, extra_phones={"Kid": None}
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.wait(61 * 60)
+    kid_buttons = [button["title"] for button in appliance.others["Kid"][-1].data["data"]["actions"]]
+    assert kid_buttons == ["Snooze 15 min", "I'll take care of it", "Snooze 1 h"]
+
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_TAKE_{appliance.device_id}_2"})
+    await hass.async_block_till_done()
+
+    assert appliance.messages[-1].data["message"] == "Kid is taking care of it."
+    assert _memory(hass)[10] == 2
+    kid_count, phone_count = len(appliance.others["Kid"]), len(appliance.messages)
+    await appliance.wait(61 * 60)
+    assert len(appliance.others["Kid"]) > kid_count
+    assert len(appliance.messages) == phone_count
+
+    await appliance.wait(2 * 3600)
+    assert len(appliance.messages) > phone_count
+
+
+async def test_a_single_phone_keeps_the_snooze_buttons(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """With one phone nobody can take the load over."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type="dishwasher", memory_helper=MEMORY)
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.wait(61 * 60)
+
+    titles = [button["title"] for button in appliance.messages[-1].data["data"]["actions"]]
+    assert titles == ["Snooze 15 min", "Snooze 30 min", "Snooze 1 h"]
+
+
+async def test_nobody_else_to_take_over_when_the_others_are_away(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The button only makes sense when somebody else gets the reminder."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        appliance_type="dishwasher",
+        memory_helper=MEMORY,
+        extra_phones={"Kid": "not_home"},
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.wait(61 * 60)
+
+    titles = [button["title"] for button in appliance.messages[-1].data["data"]["actions"]]
+    assert titles == ["Snooze 15 min", "Snooze 30 min", "Snooze 1 h"]
+    assert appliance.others["Kid"] == []
+
+
 async def _washed(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str = "washing_machine"
 ) -> Appliance:
