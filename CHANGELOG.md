@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1-beta.1](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.1.0-beta.1...v1.1.1-beta.1) (2026-12-19)
+
+
+### 🐛 Fixed
+
+* **frontend:** keep the hour arrows pointing the way the price went ([#420](https://github.com/jpawlowski/hass.tibber_prices/issues/420)) ([d523899](https://github.com/jpawlowski/hass.tibber_prices/commit/d523899244187185bfe6f306d78e42fd2afdd8ab))
+
 ## [1.1.0-beta.1](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.0.0...v1.1.0-beta.1) (2026-12-19)
 
 
