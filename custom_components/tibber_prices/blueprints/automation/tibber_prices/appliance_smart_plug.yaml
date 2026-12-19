@@ -435,13 +435,34 @@ blueprint:
         notify_devices:
           name: Phones
           description: >
-            Phones with the Home Assistant app that get the notifications.
+            Phones with the Home Assistant app that get the plan, and also the
+            finished message and the reminders unless you pick other phones below.
           default: []
           selector:
             device:
               multiple: true
               filter:
                 integration: mobile_app
+        notify_devices_finished:
+          name: Phones for finished and reminders (optional)
+          description: >
+            Whoever unloads is often not whoever loaded. Leave empty to use the
+            phones above.
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                integration: mobile_app
+        only_home:
+          name: Only phones whose owner is home
+          description: >
+            A phone is skipped while its device tracker in the Home Assistant
+            app says its owner is away. A phone without a tracker always gets
+            the notifications. Removing a notification still reaches every phone.
+          default: true
+          selector:
+            boolean:
         preview_buttons:
           name: Buttons under the plan
           description: >
@@ -650,6 +671,11 @@ variables:
   door_hint_minutes: !input door_hint_minutes
   entry_id: !input entry_id
   notify_devices: !input notify_devices
+  notify_devices_finished: !input notify_devices_finished
+  only_home: !input only_home
+  # The notifications of the plan go to the first phones, the later ones to the second.
+  plan_ids: ['plan', 'busy', 'start', 'earlier', 'later', 'now']
+  phones_later: "{{ notify_devices_finished or notify_devices }}"
   preview_buttons: !input preview_buttons
   language: !input language
   min_delay_seconds: 60
@@ -1104,7 +1130,20 @@ actions:
                   level: time-sensitive
               - &send
                 repeat:
-                  for_each: "{{ notify_devices }}"
+                  for_each: >-
+                    {%- set pool = notify_devices if trigger.id in plan_ids else phones_later -%}
+                    {%- set ns = namespace(out=[]) -%}
+                    {%- for phone in pool -%}
+                    {%- set seen = namespace(states=[]) -%}
+                    {%- for entity in device_entities(phone) if entity.startswith('device_tracker.') -%}
+                    {%- set seen.states = seen.states + [states(entity)] -%}
+                    {%- endfor -%}
+                    {%- if not only_home or message == 'clear_notification' or 'home' in seen.states
+                          or not (seen.states | reject('in', ['unknown', 'unavailable']) | list) -%}
+                    {%- set ns.out = ns.out + [phone] -%}
+                    {%- endif -%}
+                    {%- endfor -%}
+                    {{ ns.out }}
                   sequence:
                     - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                       continue_on_error: true
@@ -1138,7 +1177,7 @@ actions:
                 value_template: "{{ m_wet > 0 and m_wet % 1 == 0.5 }}"
             then:
               - repeat:
-                  for_each: "{{ notify_devices }}"
+                  for_each: "{{ phones_later }}"
                   sequence:
                     - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                       continue_on_error: true
