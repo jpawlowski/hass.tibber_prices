@@ -24,12 +24,15 @@ from .types import (
     CROSS_DAY_OVERNIGHT_VALIDATION_HOUR,
     CROSS_DAY_SUPERSESSION_START_HOUR,
     FLEX_GAP_MIN_QUALIFYING_RUN,
+    OVERNIGHT_EXTREME_REACH,
     PEAK_MIN_PREMIUM_ABOVE_AVG_PCT,
     PERIOD_MAX_CV,
     RELAXATION_FLEX_INCREMENT,
     SUPERSESSION_PRICE_IMPROVEMENT_PCT,
     TibberPricesIntervalCriteria,
 )
+
+SUMMARY_PRICE_TOLERANCE = 0.0001  # Summary prices are rounded to four decimals
 
 _LOGGER = get_logger(__name__)
 _LOGGER_DETAILS = get_logger(__name__, details=True)
@@ -271,6 +274,41 @@ def extend_negative_core_periods_for_min_length(
     return extended_periods
 
 
+def _days_with_overnight_extreme(
+    all_prices: list[dict],
+    price_context: dict[str, Any],
+    *,
+    reverse_sort: bool,
+    time: TimeSource,
+) -> set[date]:
+    """
+    Return the days whose night comes close to the day's reference price (daily minimum or maximum).
+
+    "Close" is within `OVERNIGHT_EXTREME_REACH` of the day's span. The night of such a day is its
+    own valley (best price) or peak (peak price), not a level shift against the previous day, so
+    the overnight cross-day check must not apply to it.
+    """
+    ref_prices = price_context["ref_prices"]
+    avg_prices = price_context["avg_prices"]
+    best_night_price: dict[date, float] = {}
+    for price_data in all_prices:
+        starts_at = time.get_interval_time(price_data)
+        if starts_at is None or starts_at.hour >= CROSS_DAY_OVERNIGHT_VALIDATION_HOUR:
+            continue
+        day = starts_at.date()
+        if day not in ref_prices or day not in avg_prices:
+            continue
+        price = float(price_data.get("_original_price", price_data["total"]))
+        previous = best_night_price.get(day)
+        if previous is None or (price > previous if reverse_sort else price < previous):
+            best_night_price[day] = price
+    return {
+        day
+        for day, price in best_night_price.items()
+        if abs(price - ref_prices[day]) <= OVERNIGHT_EXTREME_REACH * abs(avg_prices[day] - ref_prices[day])
+    }
+
+
 def build_periods(
     all_prices: list[dict],
     price_context: dict[str, Any],
@@ -351,6 +389,9 @@ def build_periods(
         )
         for day in ref_prices
     }
+    overnight_extreme_days = _days_with_overnight_extreme(
+        all_prices, price_context, reverse_sort=reverse_sort, time=time
+    )
     # Log scaled min_distance once per day (outside geometric zones), not per interval
     for day, day_criteria in criteria_by_day.items():
         day_min_distance = calculate_effective_min_distance(day_criteria, calculate_flex_threshold(day_criteria))
@@ -416,7 +457,8 @@ def build_periods(
 
         # Cross-day boundary validation (symmetric for best AND peak periods):
         # Overnight intervals (00:00-05:59) must ALSO qualify against the previous
-        # day's reference price. This prevents day-boundary artifacts in BOTH directions:
+        # day's reference price, unless the night holds their own day's extreme.
+        # This prevents day-boundary artifacts in BOTH directions:
         #
         # PEAK example: A 30ct interval becomes "peak" against tomorrow's lower max (35ct)
         #   but wasn't peak against today's higher max (39ct).
@@ -427,7 +469,7 @@ def build_periods(
         # In both cases the apparent "extreme" is just a relative shift between adjacent
         # days, not a genuine outlier worth reporting.
         is_boundary_artifact = False
-        if in_flex and starts_at.hour < CROSS_DAY_OVERNIGHT_VALIDATION_HOUR:
+        if in_flex and starts_at.hour < CROSS_DAY_OVERNIGHT_VALIDATION_HOUR and date_key not in overnight_extreme_days:
             prev_day = date_key - timedelta(days=1)
             prev_criteria = criteria_by_day.get(prev_day)
             if prev_criteria is not None:
@@ -706,6 +748,12 @@ def _filter_best_superseded_periods(
     return other + kept_today + tomorrow_early
 
 
+def _holds_day_max(period: dict) -> bool:
+    """Return True when the period contains its own day's highest price."""
+    price, day_price = period.get("price_max"), period.get("day_price_max")
+    return price is not None and day_price is not None and abs(price - day_price) <= SUMMARY_PRICE_TOLERANCE
+
+
 def _filter_peak_superseded_periods(
     today_late: list[dict],
     tomorrow_early: list[dict],
@@ -718,7 +766,8 @@ def _filter_peak_superseded_periods(
     If today has a genuine late-night peak and tomorrow's early-morning "peak" is
     significantly LOWER in price, the tomorrow period is a cross-day artifact:
     the same overnight prices are classified differently because they sit near
-    a different day's maximum.
+    a different day's maximum. A period holding tomorrow's own highest price is
+    no artifact and stays.
 
     """
     if not today_late or not tomorrow_early:
@@ -735,7 +784,7 @@ def _filter_peak_superseded_periods(
     for tomorrow_period in tomorrow_early:
         tomorrow_price = tomorrow_period.get("price_mean")
 
-        if tomorrow_price is None:
+        if tomorrow_price is None or _holds_day_max(tomorrow_period):
             kept_tomorrow.append(tomorrow_period)
             continue
 

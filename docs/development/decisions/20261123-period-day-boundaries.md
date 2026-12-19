@@ -1,7 +1,7 @@
 ---
 id: 20261123-period-day-boundaries
-status: accepted
-rule: .agents/instructions/tibber.periods.instructions.md
+status: superseded
+superseded-by: 20261219-period-overnight-extreme
 migrated-from: docs/developer/docs/period-calculation-theory.md
 ---
 
