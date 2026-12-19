@@ -170,6 +170,7 @@ const STRIP_RETURN_MS = 10000;
 const STEPS_DELAY_MS = 600;
 // Half the width of such a step's percentage, for keeping it in sight
 const STEPS_LABEL_HALF = 22;
+const STEPS_RISE_PX = 14;
 // A price as the data has it: two decimals, as many more as it carries up to four (unrounded for
 // all practical purposes). Used where small differences are the point and rounding would hide them
 const EXACT_DECIMALS = [2, 4];
@@ -1021,6 +1022,21 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
           const other = neighbour && Number(neighbour.dataset.value);
           if (!target || !Number.isFinite(other)) return "";
           const there = topOf(target);
+          // The change from the earlier price to the later one, in percent of the earlier (the
+          // arrow's tail): one number per arrow, whichever of its two hours is hovered
+          const [earlier, later] = forward ? [value, other] : [other, value];
+          const change = earlier > 0 ? later / earlier - 1 : undefined;
+          const kind = change === undefined || Math.abs(change) < 0.005 ? "same" : change > 0 ? "up" : "down";
+          // Where the bars' heights don't say which way the price went, the arrow follows the
+          // prices, anchored at the hovered bar: across midnight (each day has a scale of its
+          // own) and between bars cut off at the top of their scale
+          const crossesDay = (forward ? neighbour : column).classList.contains("new-day");
+          const rise = { up: -1, down: 1, same: 0 }[kind];
+          const sign = forward ? 1 : -1;
+          const pixels = Math.sign((there.y - from.y) * sign);
+          if (crossesDay || (rise !== 0 && pixels !== rise)) {
+            there.y = from.y + sign * rise * STEPS_RISE_PX;
+          }
           const [tail, tip] = forward ? [from, there] : [there, from];
           // Lifted a little above the tops, shortened at both ends, the tip on a bar's top
           const [x0, y0, x1, y1] = [tail.x, tail.y - 4, tip.x, tip.y - 4];
@@ -1034,11 +1050,6 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
           // No room for a readable arrow (the hovered hour itself at the edge): left out rather
           // than a stub lying on the other arrow
           if (end[0] - start[0] < 16) return "";
-          // The change from the earlier price to the later one, in percent of the earlier (the
-          // arrow's tail): one number per arrow, whichever of its two hours is hovered
-          const [earlier, later] = forward ? [value, other] : [other, value];
-          const change = earlier > 0 ? later / earlier - 1 : undefined;
-          const kind = change === undefined || Math.abs(change) < 0.005 ? "same" : change > 0 ? "up" : "down";
           const head = [
             [end[0] - ux * 6 - uy * 3.5, end[1] - uy * 6 + ux * 3.5],
             [end[0] - ux * 6 + uy * 3.5, end[1] - uy * 6 - ux * 3.5],
