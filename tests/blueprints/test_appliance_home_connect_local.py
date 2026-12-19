@@ -799,6 +799,24 @@ async def test_a_start_by_hand_can_be_cancelled(
     assert appliance.starts == []
 
 
+async def test_a_program_started_without_a_plan_is_left_alone(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Without Remote Start nothing waited, so a normal start is neither reported nor cancelled."""
+    stop = "button.dishwasher_stop"
+    presses = async_mock_service(hass, "button", "press")
+    hass.states.async_set(stop, "unknown")
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, cancel_button=stop)
+
+    await appliance.set(DOOR, "on")
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(4)
+
+    assert presses == []
+    assert appliance.messages == []
+
+
 async def test_the_program_of_the_automation_is_not_taken_for_a_start_by_hand(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:

@@ -409,7 +409,7 @@ blueprint:
         unload_hide_hours:
           name: Remove the reminders after
           description: >
-            Hours after the program ended. The notification on the phone is
+            Hours after the first reminder reached a phone. The notification is
             removed then, even if nobody opened the door.
           default: 12
           selector:
@@ -1846,6 +1846,7 @@ actions:
           - condition: template
             value_template: >-
               {{ has_memory and m_sent != 1
+                 and (trigger.id == 'reset' or is_state(remote_start_sensor, 'on'))
                  and (states(operation_state_sensor).split('.') | last | lower) in ['run', 'delayedstart']
                  and as_timestamp(now()) - as_timestamp(states[operation_state_sensor].last_changed) < 120 }}
         sequence:

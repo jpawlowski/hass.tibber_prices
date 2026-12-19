@@ -357,7 +357,7 @@ blueprint:
         unload_hide_hours:
           name: Remove the reminders after
           description: >
-            Hours after the program ended. The notification on the phone is
+            Hours after the first reminder reached a phone. The notification is
             removed then, even if nobody opened the door.
           default: 12
           selector:
@@ -1746,8 +1746,8 @@ actions:
                      if trigger.id in ['earlier', 'later', 'now'] else 0 %}
                 {{ k if 0 < k <= 6 else 0 }}
           - variables:
-              m_owner: "{{ tapped if tapped > 0 else (0 if trigger.id == 'preview' else m_owner) }}"
-              m_claimed: "{{ as_timestamp(now()) if tapped > 0 else (0 if trigger.id == 'preview' else m_claimed) }}"
+              m_owner: "{{ tapped if tapped > 0 else (0 if trigger.id == 'plan' else m_owner) }}"
+              m_claimed: "{{ as_timestamp(now()) if tapped > 0 else (0 if trigger.id == 'plan' else m_claimed) }}"
           - variables:
               plan_phones: >-
                 {% set owner = notify_devices[m_owner | int - 1]
