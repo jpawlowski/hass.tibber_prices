@@ -335,13 +335,57 @@ blueprint:
                 domain: sensor
                 device_class: monetary
         unload_reminders:
-          name: Unload reminders (washer and dryer)
+          name: Unload reminders
           description: >
-            Washer: after 30 minutes, then more often. Dryer: after 60 minutes,
-            less insistent. They end at the latest after 12 hours.
+            A notification when the load has been waiting, then more often.
+            Opening the door, as set below, or switching the appliance off
+            ends them. Without a door sensor, tap **Emptied** on a reminder.
           default: true
           selector:
             boolean:
+        unload_first_minutes:
+          name: First unload reminder after
+          description: >
+            Minutes after the program ended. 0 uses the usual time: 30 minutes
+            for the washing machine, 60 for the dryer and the dishwasher.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 240
+              unit_of_measurement: min
+        unload_hide_hours:
+          name: Remove the reminders after
+          description: >
+            Hours after the program ended. The notification on the phone is
+            removed then, even if nobody opened the door.
+          default: 12
+          selector:
+            number:
+              min: 1
+              max: 48
+              unit_of_measurement: h
+        door_means:
+          name: What an opened door means
+          description: >
+            How the notifications read the door being opened after a program.
+            **Automatic** takes it as emptied for a washing machine and a dryer,
+            and only as opened for a dishwasher, which is often opened to let
+            the steam out. **Ignored** keeps the reminders going until you tap
+            **Emptied** on one of them or switch the appliance off. Needs a
+            door sensor.
+          default: auto
+          selector:
+            select:
+              options:
+                - label: Automatic
+                  value: auto
+                - label: Emptied
+                  value: emptied
+                - label: Only opened
+                  value: opened
+                - label: Ignored, I tap Emptied
+                  value: ignore
         door_hint_minutes:
           name: Remind to leave the door open (washing machine)
           description: >
@@ -600,6 +644,9 @@ variables:
   door_sensor: !input door_sensor
   price_sensor: !input price_sensor
   unload_reminders: !input unload_reminders
+  unload_first_minutes: !input unload_first_minutes
+  unload_hide_hours: !input unload_hide_hours
+  door_means: !input door_means
   door_hint_minutes: !input door_hint_minutes
   entry_id: !input entry_id
   notify_devices: !input notify_devices
@@ -662,6 +709,11 @@ variables:
       snooze60: 1 Std schlummern
       empty_title: "{name} leer"
       emptied: "Wäsche nach {duration} rausgenommen."
+      waiting_title_dishwasher: Geschirr wartet
+      waiting_dishwasher: "Das Geschirr steht seit {duration} fertig in der Spülmaschine. Zeit, sie auszuräumen!"
+      opened_title: "{name} geöffnet"
+      opened: "Tür nach {duration} geöffnet."
+      emptied_dishwasher: "Geschirr nach {duration} ausgeräumt."
       usage: "Verbrauch {kwh} kWh, Kosten {cost} {currency} (Ø {average} {unit})."
       saved: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency} bzw. {percent} %."
       saved_plain: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency}."
@@ -719,6 +771,11 @@ variables:
       snooze60: Snooze 1 h
       empty_title: "{name} emptied"
       emptied: "Laundry taken out after {duration}."
+      waiting_title_dishwasher: Dishes are waiting
+      waiting_dishwasher: "The dishes have been in the dishwasher for {duration}. Time to unload it!"
+      opened_title: "{name} opened"
+      opened: "Door opened after {duration}."
+      emptied_dishwasher: "Dishes unloaded after {duration}."
       usage: "Used {kwh} kWh, cost {cost} {currency} (average {average} {unit})."
       saved: "Saved compared with starting when you set it up (average {base} {unit}): about {amount} {currency}, or {percent} %."
       saved_plain: "Saved compared with starting when you set it up (average {base} {unit}): about {amount} {currency}."
@@ -776,6 +833,11 @@ variables:
       snooze60: 1 uur snoozen
       empty_title: "{name} leeg"
       emptied: "Was er na {duration} uitgehaald."
+      waiting_title_dishwasher: De vaat wacht
+      waiting_dishwasher: "De vaat zit al {duration} in de vaatwasser. Tijd om hem uit te ruimen!"
+      opened_title: "{name} geopend"
+      opened: "Deur na {duration} geopend."
+      emptied_dishwasher: "Vaat na {duration} uitgehaald."
       usage: "Verbruik {kwh} kWh, kosten {cost} {currency} (Ø {average} {unit})."
       saved: "Bespaard ten opzichte van starten bij het instellen (Ø {base} {unit}): ongeveer {amount} {currency}, oftewel {percent} %."
       saved_plain: "Bespaard ten opzichte van starten bij het instellen (Ø {base} {unit}): ongeveer {amount} {currency}."
@@ -833,6 +895,11 @@ variables:
       snooze60: Utsett 1 t
       empty_title: "{name} er tømt"
       emptied: "Klesvasken ble tatt ut etter {duration}."
+      waiting_title_dishwasher: Oppvasken venter
+      waiting_dishwasher: "Oppvasken har stått i oppvaskmaskinen i {duration}. På tide å tømme den!"
+      opened_title: "{name} åpnet"
+      opened: "Døren ble åpnet etter {duration}."
+      emptied_dishwasher: "Oppvasken ble tatt ut etter {duration}."
       usage: "Forbruk {kwh} kWh, kostnad {cost} {currency} (Ø {average} {unit})."
       saved: "Spart mot start da du stilte inn (Ø {base} {unit}): ca. {amount} {currency}, altså {percent} %."
       saved_plain: "Spart mot start da du stilte inn (Ø {base} {unit}): ca. {amount} {currency}."
@@ -890,6 +957,11 @@ variables:
       snooze60: Snooza 1 tim
       empty_title: "{name} tömd"
       emptied: "Tvätten togs ut efter {duration}."
+      waiting_title_dishwasher: Disken väntar
+      waiting_dishwasher: "Disken har stått i diskmaskinen i {duration}. Dags att tömma den!"
+      opened_title: "{name} öppnad"
+      opened: "Luckan öppnades efter {duration}."
+      emptied_dishwasher: "Disken togs ut efter {duration}."
       usage: "Förbrukning {kwh} kWh, kostnad {cost} {currency} (Ø {average} {unit})."
       saved: "Sparat jämfört med start när du ställde in (Ø {base} {unit}): cirka {amount} {currency}, alltså {percent} %."
       saved_plain: "Sparat jämfört med start när du ställde in (Ø {base} {unit}): cirka {amount} {currency}."
@@ -897,7 +969,7 @@ variables:
       hours: tim
       minutes: min
       plug_check: Uttaget slogs inte på. Kontrollera det.
-      emptied_button: Urplockad
+      emptied_button: Tömd
 
 actions:
   - if:
@@ -920,6 +992,10 @@ actions:
       tag: "tibber_prices_{{ appliance_switch }}"
       appliance_name: "{{ appliance_label or texts[language][appliance_type] }}"
       has_door: "{{ door_sensor | length > 0 }}"
+      door_meaning: >-
+        {{ 'ignore' if not has_door
+           else ('opened' if appliance_type == 'dishwasher' else 'emptied') if door_means == 'auto'
+           else door_means }}
       idle_minutes: !input idle_minutes
       duration_seconds: >-
         {% set minutes = states(duration_override) | float(0)
@@ -1105,7 +1181,7 @@ actions:
                   {{ text }}
                 {% endif %}
               waiting: >-
-                {{ unload_reminders and appliance_type != 'dishwasher' and not emptied_already }}
+                {{ unload_reminders and not emptied_already }}
           # -1 without a series.
           - variables:
               loads_after: >-
@@ -1140,7 +1216,7 @@ actions:
                 {% set buttons = [{'action': 'TP_SNOOZE15_' ~ appliance_switch, 'title': t.snooze15},
                                   {'action': 'TP_SNOOZE30_' ~ appliance_switch, 'title': t.snooze30}] %}
                 {% set last = {'action': 'TP_SNOOZE60_' ~ appliance_switch, 'title': t.snooze60}
-                     if has_door else {'action': 'TP_EMPTIED_' ~ appliance_switch, 'title': t.emptied_button} %}
+                     if door_meaning != 'ignore' else {'action': 'TP_EMPTIED_' ~ appliance_switch, 'title': t.emptied_button} %}
                 {{ buttons + [last] if waiting else [] }}
           - if: !input notify_conditions
             then:
@@ -1159,7 +1235,9 @@ actions:
               m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
               m_wet: "{{ ended | int if appliance_type == 'washing_machine' else 0 }}"
               m_due: >-
-                {{ as_timestamp(now()) + (3600 if appliance_type == 'dryer' else 1800) if waiting else 0 }}
+                {{ as_timestamp(now())
+                   + (unload_first_minutes * 60 if unload_first_minutes > 0
+                      else 3600 if appliance_type in ['dryer', 'dishwasher'] else 1800) if waiting else 0 }}
           - *remember
           # Closed again long enough ago that "door_closed" has already passed.
           - if:
@@ -1219,7 +1297,7 @@ actions:
               - alias: Taken out without being noticed
                 conditions:
                   - condition: template
-                    value_template: "{{ door_sensor | length > 0 and is_state(door_sensor, 'on') }}"
+                    value_template: "{{ door_meaning != 'ignore' and is_state(door_sensor, 'on') }}"
                 sequence:
                   - variables:
                       title: ""
@@ -1232,11 +1310,16 @@ actions:
               - alias: Give up after half a day
                 conditions:
                   - condition: template
-                    value_template: "{{ as_timestamp(now()) - m_finished > 43200 }}"
+                    value_template: "{{ as_timestamp(now()) - m_finished > unload_hide_hours * 3600 }}"
                 sequence:
                   - variables:
+                      title: ""
+                      message: clear_notification
+                      actions: []
+                      level: passive
                       m_finished: 0
                       m_due: 0
+                  - *send
             default:
               - if: !input notify_conditions
                 then:
@@ -1253,14 +1336,17 @@ actions:
                   - variables:
                       waiting: true
                   - variables:
-                      title: "{{ texts[language].waiting_title }}"
+                      title: >-
+                        {{ texts[language].waiting_title_dishwasher if appliance_type == 'dishwasher'
+                           else texts[language].waiting_title }}
                       message: "{{ texts[language]['waiting_' ~ appliance_type].format(duration=duration_text) }}"
                       level: "{{ 'time-sensitive' if appliance_type == 'washing_machine' else 'active' }}"
                       actions: *reminder_actions
                       # The reminders come closer together the longer the laundry lies.
                       m_due: >-
-                        {% set steps = [(90, 60), (175, 30), (100000, 15)] if appliance_type == 'dryer'
-                             else [(45, 30), (85, 15), (100000, 5)] %}
+                        {% set steps = {'dryer': [(90, 60), (175, 30), (100000, 15)],
+                                         'dishwasher': [(120, 60), (100000, 30)]}
+                                .get(appliance_type, [(45, 30), (85, 15), (100000, 5)]) %}
                         {{ as_timestamp(now())
                            + (steps | selectattr('0', '>', elapsed_minutes) | first)[1] * 60 }}
                   - *send
@@ -1331,13 +1417,20 @@ actions:
               - unload
               - emptied
           - condition: template
-            value_template: "{{ m_finished > 0 }}"
+            value_template: "{{ m_finished > 0 and (trigger.id == 'emptied' or door_meaning != 'ignore') }}"
         sequence:
           - *elapsed
           - *elapsed_text
           - variables:
-              title: "{{ texts[language].empty_title.format(name=appliance_name) }}"
-              message: "{{ texts[language].emptied.format(duration=duration_text) }}"
+              title: >-
+                {% set t = texts[language] %}
+                {{ (t.empty_title if trigger.id == 'emptied' or door_meaning == 'emptied' else t.opened_title)
+                   .format(name=appliance_name) }}
+              message: >-
+                {% set t = texts[language] %}
+                {% set done = t.emptied_dishwasher if appliance_type == 'dishwasher' else t.emptied %}
+                {{ (done if trigger.id == 'emptied' or door_meaning == 'emptied' else t.opened)
+                   .format(duration=duration_text) }}
               actions: []
               level: passive
               m_finished: 0

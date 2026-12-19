@@ -1090,8 +1090,12 @@ async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None
             "home_connect_alt": {"actual", "late"},
         }.get(name, set())
         assert set(blueprint) == set(local), name
-        # Only Home Connect has a preview to confirm.
-        missing = {"confirm"} if name == "smart_plug" else set()
+        # Only Home Connect has a preview to confirm, and a start by hand to catch.
+        missing = (
+            {"confirm", "by_hand_title", "by_hand", "by_hand_cancelled", "by_hand_not_cancelled"}
+            if name == "smart_plug"
+            else set()
+        )
         for language, strings in blueprint.items():
             assert set(strings) == (set(local[language]) | extra) - missing, (name, language)
             shared = {key: value for key, value in local[language].items() if key not in missing}

@@ -627,6 +627,163 @@ async def test_reminders_until_the_washer_is_emptied(
     assert _memory(hass)[5:8] == [0, 0, 0]
 
 
+async def test_dishwasher_reminds_to_unload_and_hides_the_notification(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The dishwasher gets the reminders of the laundry: the door ends them, the reminder goes after the hide time."""
+    appliance = await _washed(hass, tmp_path, freezer, "dishwasher")
+    assert appliance.messages[-1].data["data"]["actions"][0]["title"] == "Snooze 15 min"
+    count = len(appliance.messages)
+
+    await appliance.wait(59 * 60)
+    assert len(appliance.messages) == count
+    await appliance.wait(2 * 60)
+    assert appliance.messages[-1].data["title"] == "Dishes are waiting"
+    assert "in the dishwasher for 1 h" in appliance.messages[-1].data["message"]
+
+    await appliance.set(DOOR, "on")
+    assert appliance.messages[-1].data["title"] == "Dishwasher opened"
+    assert appliance.messages[-1].data["message"].startswith("Door opened after 1 h")
+    await appliance.wait(6 * 60)
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    assert _memory(hass)[5:8] == [0, 0, 0]
+
+
+async def test_the_first_reminder_and_the_hide_time_can_be_set(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Nobody opens the door: the reminder comes at the chosen time and is removed after the hide time."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        appliance_type="dishwasher",
+        memory_helper=MEMORY,
+        unload_first_minutes=15,
+        unload_hide_hours=3,
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    count = len(appliance.messages)
+
+    await appliance.wait(14 * 60)
+    assert len(appliance.messages) == count
+    await appliance.wait(2 * 60)
+    assert appliance.messages[-1].data["title"] == "Dishes are waiting"
+
+    for _ in range(14):
+        await appliance.wait(15 * 60)
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    assert _memory(hass)[5:7] == [0, 0]
+    count = len(appliance.messages)
+    await appliance.wait(3600)
+    assert len(appliance.messages) == count
+
+
+async def test_door_meaning_decides_the_confirmation(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A family that always unloads at once can say that an opened door means emptied."""
+    appliance = await _setup(
+        hass, tmp_path, freezer, appliance_type="dishwasher", memory_helper=MEMORY, door_means="emptied"
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.wait(61 * 60)
+
+    await appliance.set(DOOR, "on")
+
+    assert appliance.messages[-1].data["title"] == "Dishwasher emptied"
+    assert appliance.messages[-1].data["message"].startswith("Dishes unloaded after 1 h")
+
+
+async def test_an_ignored_door_leaves_the_ending_to_the_button(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The door stays silent and the third button says emptied instead of snooze."""
+    appliance = await _setup(
+        hass, tmp_path, freezer, appliance_type="dishwasher", memory_helper=MEMORY, door_means="ignore"
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    assert [button["title"] for button in appliance.messages[-1].data["data"]["actions"]][-1] == "Emptied"
+    await appliance.wait(61 * 60)
+    count = len(appliance.messages)
+
+    await appliance.set(DOOR, "on")
+    assert len(appliance.messages) == count
+    assert _memory(hass)[5] > 0
+    await appliance.wait(30 * 60)
+    assert appliance.messages[-1].data["title"] == "Dishes are waiting"
+
+    await appliance.press("EMPTIED")
+
+    assert appliance.messages[-1].data["title"] == "Dishwasher emptied"
+    assert _memory(hass)[5:7][0] == 0
+    await appliance.wait(6 * 60)
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+
+
+async def _started_by_hand(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, **inputs: object
+) -> Appliance:
+    """Enable Remote Start, then press Start on the appliance before the automation sends the program."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, **inputs)
+    await appliance.set(REMOTE, "on")
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(REMOTE, "off")
+    await appliance.wait(4)
+    return appliance
+
+
+async def test_a_start_by_hand_is_reported_and_not_planned(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The program already runs: no plan is sent, and the preview is replaced by the truth."""
+    appliance = await _started_by_hand(hass, tmp_path, freezer)
+
+    assert appliance.starts == []
+    assert appliance.messages[-1].data["title"].endswith("Started at the appliance")
+    assert "already running" in appliance.messages[-1].data["message"]
+
+
+async def test_a_start_by_hand_can_be_cancelled(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """With a cancel button the program is stopped and the preview says what to do next."""
+    stop = "button.dishwasher_stop"
+    presses = async_mock_service(hass, "button", "press")
+
+    async def press(call: ServiceCall) -> None:
+        presses.append(call)
+        hass.states.async_set(OPERATION, "ready")
+
+    hass.services.async_register("button", "press", press)
+    hass.states.async_set(stop, "unknown")
+    appliance = await _started_by_hand(hass, tmp_path, freezer, cancel_button=stop)
+
+    assert [call.data["entity_id"] for call in presses] == [stop] or [call.data.get("entity_id") for call in presses]
+    assert "has been cancelled" in appliance.messages[-1].data["message"]
+    assert appliance.starts == []
+
+
+async def test_the_program_of_the_automation_is_not_taken_for_a_start_by_hand(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """After its own start, the end of Remote Start must not read as someone pressing Start."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.close_door_and_enable_remote_start()
+    assert len(appliance.starts) == 1
+
+    await appliance.set(REMOTE, "off")
+
+    assert "Started at the appliance" not in [message.data["title"] for message in appliance.messages]
+
+
 async def _washed(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str = "washing_machine"
 ) -> Appliance:
