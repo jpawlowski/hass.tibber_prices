@@ -322,6 +322,20 @@ blueprint:
                 domain:
                   - input_number
                   - number
+        cancel_button:
+          name: Button to cancel a program started by hand (optional)
+          description: >
+            Whoever presses Start on the appliance while the plan waits runs the
+            program at once and loses the plan. With a button here, usually
+            **Stop program**, that program is cancelled and you are asked to
+            enable Remote Start again. Without one you only get a notice. Needs
+            the **Memory** helper.
+          default: []
+          selector:
+            entity:
+              filter:
+                integration: home_connect
+                domain: button
         start_grace_seconds:
           name: Delay after enabling Remote Start
           description: >
@@ -374,13 +388,55 @@ blueprint:
                 domain: sensor
                 device_class: monetary
         unload_reminders:
-          name: Unload reminders (washing machine)
+          name: Unload reminders
           description: >
-            After 30 minutes, then more often. Opening the door or switching the
-            appliance off ends them, at the latest after 12 hours.
+            A notification when the load has been waiting, then more often.
+            Opening the door, as set below, or switching the appliance off ends the reminders.
           default: true
           selector:
             boolean:
+        unload_first_minutes:
+          name: First unload reminder after
+          description: >
+            Minutes after the program ended. 0 uses the usual time: 30 minutes
+            for the washing machine, 60 for the dryer and the dishwasher.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 240
+              unit_of_measurement: min
+        unload_hide_hours:
+          name: Remove the reminders after
+          description: >
+            Hours after the first reminder reached a phone. The notification is
+            removed then, even if nobody opened the door.
+          default: 12
+          selector:
+            number:
+              min: 1
+              max: 48
+              unit_of_measurement: h
+        door_means:
+          name: What an opened door means
+          description: >
+            How the notifications read the door being opened after a program.
+            **Automatic** takes it as emptied for a washing machine and a dryer,
+            and only as opened for a dishwasher, which is often opened to let
+            the steam out. **Ignored** keeps the reminders going until you tap
+            **Emptied** on one of them or switch the appliance off.
+          default: auto
+          selector:
+            select:
+              options:
+                - label: Automatic
+                  value: auto
+                - label: Emptied
+                  value: emptied
+                - label: Only opened
+                  value: opened
+                - label: Ignored, I tap Emptied
+                  value: ignore
         door_hint_minutes:
           name: Remind to leave the door open (washing machine)
           description: >
@@ -431,13 +487,34 @@ blueprint:
         notify_devices:
           name: Phones
           description: >
-            Phones with the Home Assistant app that get the notifications.
+            Phones with the Home Assistant app that get the plan, and also the
+            finished message and the reminders unless you pick other phones below.
           default: []
           selector:
             device:
               multiple: true
               filter:
                 integration: mobile_app
+        notify_devices_finished:
+          name: Phones for finished and reminders (optional)
+          description: >
+            Whoever unloads is often not whoever loaded. Leave empty to use the
+            phones above.
+          default: []
+          selector:
+            device:
+              multiple: true
+              filter:
+                integration: mobile_app
+        only_home:
+          name: Only phones whose owner is home
+          description: >
+            A phone is skipped while its device tracker in the Home Assistant
+            app says its owner is away. A phone without a tracker always gets
+            the notifications. Removing a notification still reaches every phone.
+          default: true
+          selector:
+            boolean:
         preview_buttons:
           name: Buttons under the plan
           description: >
@@ -577,7 +654,7 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ m | length == 10 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 13 and 0 < m[6] | float(0) <= now().timestamp() }}
   - trigger: homeassistant
     id: due
     event: start
@@ -587,33 +664,153 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length == 10
+      {{ now().minute % 5 == 0 and m | length == 13
          and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: missed
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length == 10 and m[7] | float(0) == 1 }}
+      {{ now().minute % 5 == 0 and m | length == 13 and m[7] | float(0) == 1 }}
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
     event_data:
       action: "TP_EARLIER_{{ appliance_device }}"
   - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_device }}_1"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_device }}_2"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_device }}_3"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_device }}_4"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_device }}_5"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_device }}_6"
+  - trigger: event
     id: later
     event_type: mobile_app_notification_action
     event_data:
       action: "TP_LATER_{{ appliance_device }}"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_device }}_1"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_device }}_2"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_device }}_3"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_device }}_4"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_device }}_5"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_device }}_6"
   - trigger: event
     id: now
     event_type: mobile_app_notification_action
     event_data:
       action: "TP_NOW_{{ appliance_device }}"
   - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_device }}_1"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_device }}_2"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_device }}_3"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_device }}_4"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_device }}_5"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_device }}_6"
+  - trigger: event
     id: send
     event_type: mobile_app_notification_action
     event_data:
       action: "TP_SEND_{{ appliance_device }}"
+  - trigger: event
+    id: send
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SEND_{{ appliance_device }}_1"
+  - trigger: event
+    id: send
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SEND_{{ appliance_device }}_2"
+  - trigger: event
+    id: send
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SEND_{{ appliance_device }}_3"
+  - trigger: event
+    id: send
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SEND_{{ appliance_device }}_4"
+  - trigger: event
+    id: send
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SEND_{{ appliance_device }}_5"
+  - trigger: event
+    id: send
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_SEND_{{ appliance_device }}_6"
   - trigger: event
     id: snooze15
     event_type: mobile_app_notification_action
@@ -629,13 +826,48 @@ triggers:
     event_type: mobile_app_notification_action
     event_data:
       action: "TP_SNOOZE60_{{ appliance_device }}"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_1"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_2"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_3"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_4"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_5"
+  - trigger: event
+    id: take
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_TAKE_{{ appliance_device }}_6"
+  - trigger: event
+    id: emptied
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EMPTIED_{{ appliance_device }}"
 
 conditions:
   # Reminders and night rules run without a connection, so that they can end.
   - condition: template
     value_template: >-
       {{ trigger.id in ['due', 'energy', 'night', 'away', 'gone', 'snooze15',
-                        'snooze30', 'snooze60']
+                        'snooze30', 'snooze60', 'emptied', 'take']
          or is_state(connection_sensor, 'on') }}
 
 variables:
@@ -668,9 +900,54 @@ variables:
   memory_helper: !input memory_helper
   price_sensor: !input price_sensor
   unload_reminders: !input unload_reminders
+  unload_first_minutes: !input unload_first_minutes
+  unload_hide_hours: !input unload_hide_hours
+  door_means: !input door_means
+  door_meaning: >-
+    {{ ('opened' if appliance_type == 'dishwasher' else 'emptied') if door_means == 'auto' else door_means }}
+  cancel_button: !input cancel_button
   door_hint_minutes: !input door_hint_minutes
   entry_id: !input entry_id
   notify_devices: !input notify_devices
+  notify_devices_finished: !input notify_devices_finished
+  only_home: !input only_home
+  # The notifications of the plan go to the first phones, the later ones to the second.
+  plan_ids: ['preview', 'start', 'send', 'earlier', 'later', 'now', 'reset']
+  phones_later: "{{ notify_devices_finished or notify_devices }}"
+  home_plan: >-
+    {%- if only_home -%}
+    {%- set ns = namespace(out=[]) -%}
+    {%- for phone in notify_devices -%}
+    {%- set seen = namespace(states=[]) -%}
+    {%- for entity in device_entities(phone) if entity.startswith('device_tracker.') -%}
+    {%- set seen.states = seen.states + [states(entity)] -%}
+    {%- endfor -%}
+    {%- if 'home' in seen.states
+          or not (seen.states | reject('in', ['unknown', 'unavailable']) | list) -%}
+    {%- set ns.out = ns.out + [phone] -%}
+    {%- endif -%}
+    {%- endfor -%}
+    {{ ns.out }}
+    {%- else -%}
+    {{ notify_devices }}
+    {%- endif -%}
+  home_later: >-
+    {%- if only_home -%}
+    {%- set ns = namespace(out=[]) -%}
+    {%- for phone in phones_later -%}
+    {%- set seen = namespace(states=[]) -%}
+    {%- for entity in device_entities(phone) if entity.startswith('device_tracker.') -%}
+    {%- set seen.states = seen.states + [states(entity)] -%}
+    {%- endfor -%}
+    {%- if 'home' in seen.states
+          or not (seen.states | reject('in', ['unknown', 'unavailable']) | list) -%}
+    {%- set ns.out = ns.out + [phone] -%}
+    {%- endif -%}
+    {%- endfor -%}
+    {{ ns.out }}
+    {%- else -%}
+    {{ phones_later }}
+    {%- endif -%}
   preview_buttons: !input preview_buttons
   language: !input language
   min_delay_seconds: 60
@@ -735,6 +1012,19 @@ variables:
       snooze60: 1 Std schlummern
       empty_title: "{name} leer"
       emptied: "Wäsche nach {duration} rausgenommen."
+      waiting_title_dishwasher: Geschirr wartet
+      waiting_dishwasher: "Das Geschirr steht seit {duration} fertig in der Spülmaschine. Zeit, sie auszuräumen!"
+      opened_title: "{name} geöffnet"
+      opened: "Tür nach {duration} geöffnet."
+      emptied_dishwasher: "Geschirr nach {duration} ausgeräumt."
+      emptied_button: Ausgeräumt
+      take_button: Ich kümmere mich
+      taken_title: "{name}: jemand kümmert sich"
+      taken: "{who} kümmert sich darum."
+      by_hand_title: Am Gerät gestartet
+      by_hand: "Das Programm wurde am Gerät gestartet und läuft schon. Der Preisplan gilt dafür nicht mehr."
+      by_hand_cancelled: "Das Programm wurde am Gerät gestartet und abgebrochen. Schalte Remote Start erneut ein, damit es zum günstigsten Zeitpunkt läuft."
+      by_hand_not_cancelled: "Das Programm wurde am Gerät gestartet. Der Abbruch ließ sich nicht bestätigen, bitte am Gerät prüfen."
       usage: "Verbrauch {kwh} kWh, Kosten {cost} {currency} (Ø {average} {unit})."
       saved: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency} bzw. {percent} %."
       saved_plain: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency}."
@@ -793,6 +1083,19 @@ variables:
       snooze60: Snooze 1 h
       empty_title: "{name} emptied"
       emptied: "Laundry taken out after {duration}."
+      waiting_title_dishwasher: Dishes are waiting
+      waiting_dishwasher: "The dishes have been in the dishwasher for {duration}. Time to unload it!"
+      opened_title: "{name} opened"
+      opened: "Door opened after {duration}."
+      emptied_dishwasher: "Dishes unloaded after {duration}."
+      emptied_button: Emptied
+      take_button: I'll take care of it
+      taken_title: "{name}: someone is on it"
+      taken: "{who} is taking care of it."
+      by_hand_title: Started at the appliance
+      by_hand: "The program was started at the appliance and is already running. The price plan no longer applies."
+      by_hand_cancelled: "The program was started at the appliance and has been cancelled. Enable Remote Start again to run it at the cheapest time."
+      by_hand_not_cancelled: "The program was started at the appliance. The cancellation could not be confirmed, please check the appliance."
       usage: "Used {kwh} kWh, cost {cost} {currency} (average {average} {unit})."
       saved: "Saved compared with starting when you set it up (average {base} {unit}): about {amount} {currency}, or {percent} %."
       saved_plain: "Saved compared with starting when you set it up (average {base} {unit}): about {amount} {currency}."
@@ -851,6 +1154,19 @@ variables:
       snooze60: 1 uur snoozen
       empty_title: "{name} leeg"
       emptied: "Was er na {duration} uitgehaald."
+      waiting_title_dishwasher: De vaat wacht
+      waiting_dishwasher: "De vaat zit al {duration} in de vaatwasser. Tijd om hem uit te ruimen!"
+      opened_title: "{name} geopend"
+      opened: "Deur na {duration} geopend."
+      emptied_dishwasher: "Vaat na {duration} uitgehaald."
+      emptied_button: Leeggehaald
+      take_button: Ik regel het
+      taken_title: "{name}: iemand regelt het"
+      taken: "{who} regelt het."
+      by_hand_title: Op het apparaat gestart
+      by_hand: "Het programma is op het apparaat gestart en loopt al. Het prijsplan geldt er niet meer voor."
+      by_hand_cancelled: "Het programma is op het apparaat gestart en afgebroken. Zet Remote Start opnieuw aan om het op het goedkoopste moment te laten lopen."
+      by_hand_not_cancelled: "Het programma is op het apparaat gestart. Het afbreken kon niet worden bevestigd, controleer het apparaat."
       usage: "Verbruik {kwh} kWh, kosten {cost} {currency} (Ø {average} {unit})."
       saved: "Bespaard ten opzichte van starten bij het instellen (Ø {base} {unit}): ongeveer {amount} {currency}, oftewel {percent} %."
       saved_plain: "Bespaard ten opzichte van starten bij het instellen (Ø {base} {unit}): ongeveer {amount} {currency}."
@@ -909,6 +1225,19 @@ variables:
       snooze60: Utsett 1 t
       empty_title: "{name} er tømt"
       emptied: "Klesvasken ble tatt ut etter {duration}."
+      waiting_title_dishwasher: Oppvasken venter
+      waiting_dishwasher: "Oppvasken har stått i oppvaskmaskinen i {duration}. På tide å tømme den!"
+      opened_title: "{name} åpnet"
+      opened: "Døren ble åpnet etter {duration}."
+      emptied_dishwasher: "Oppvasken ble tatt ut etter {duration}."
+      emptied_button: Tømt
+      take_button: Jeg ordner det
+      taken_title: "{name}: noen tar seg av det"
+      taken: "{who} tar seg av det."
+      by_hand_title: Startet på apparatet
+      by_hand: "Programmet ble startet på apparatet og går allerede. Prisplanen gjelder ikke lenger."
+      by_hand_cancelled: "Programmet ble startet på apparatet og er avbrutt. Slå på Remote Start igjen for å kjøre det til billigste tid."
+      by_hand_not_cancelled: "Programmet ble startet på apparatet. Avbruddet kunne ikke bekreftes, sjekk apparatet."
       usage: "Forbruk {kwh} kWh, kostnad {cost} {currency} (Ø {average} {unit})."
       saved: "Spart mot start da du stilte inn (Ø {base} {unit}): ca. {amount} {currency}, altså {percent} %."
       saved_plain: "Spart mot start da du stilte inn (Ø {base} {unit}): ca. {amount} {currency}."
@@ -967,6 +1296,19 @@ variables:
       snooze60: Snooza 1 tim
       empty_title: "{name} tömd"
       emptied: "Tvätten togs ut efter {duration}."
+      waiting_title_dishwasher: Disken väntar
+      waiting_dishwasher: "Disken har stått i diskmaskinen i {duration}. Dags att tömma den!"
+      opened_title: "{name} öppnad"
+      opened: "Luckan öppnades efter {duration}."
+      emptied_dishwasher: "Disken togs ut efter {duration}."
+      emptied_button: Tömd
+      take_button: Jag fixar det
+      taken_title: "{name}: någon tar hand om det"
+      taken: "{who} tar hand om det."
+      by_hand_title: Startad på apparaten
+      by_hand: "Programmet startades på apparaten och körs redan. Prisplanen gäller inte längre."
+      by_hand_cancelled: "Programmet startades på apparaten och avbröts. Slå på Remote Start igen för att köra det när det är billigast."
+      by_hand_not_cancelled: "Programmet startades på apparaten. Avbrottet kunde inte bekräftas, kontrollera apparaten."
       usage: "Förbrukning {kwh} kWh, kostnad {cost} {currency} (Ø {average} {unit})."
       saved: "Sparat jämfört med start när du ställde in (Ø {base} {unit}): cirka {amount} {currency}, alltså {percent} %."
       saved_plain: "Sparat jämfört med start när du ställde in (Ø {base} {unit}): cirka {amount} {currency}."
@@ -1001,7 +1343,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ m | map('float', 0) | list if m | length == 10 else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 13 else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"
@@ -1013,6 +1355,18 @@ actions:
       m_sent: "{{ memory[7] }}"
       m_duration: "{{ memory[8] }}"
       m_wet: "{{ memory[9] }}"
+      m_told: "{{ memory[10] }}"
+      m_owner: "{{ memory[11] }}"
+      m_claimed: "{{ memory[12] }}"
+      # Whoever took the load over gets the reminders, for three hours while at home.
+      reminder_phones: >-
+        {% set owner = phones_later[m_owner | int - 1]
+             if 0 < m_owner <= phones_later | length and as_timestamp(now()) - m_claimed < 10800 and m_finished > 0 else none %}
+        {{ [owner] if owner and owner in home_later else home_later }}
+      plan_phones: >-
+        {% set owner = notify_devices[m_owner | int - 1]
+             if 0 < m_owner <= notify_devices | length and as_timestamp(now()) - m_claimed < 10800 and m_finished == 0 else none %}
+        {{ [owner] if owner and owner in home_plan else home_plan }}
       # m_wet: end of the last wash, or while one runs its start, negated.
       # A washer's drum dries for about half a day after its program.
       # Half a second on m_wet marks that the door hint is shown.
@@ -1057,7 +1411,7 @@ actions:
                   entity_id: !input memory_helper
                 data:
                   value: >-
-                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_duration, m_wet]
+                    {{ [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_duration, m_wet, m_told, m_owner, m_claimed]
                        | map('float') | map('round', 4) | join(';') }}
 
       - alias: Program began
@@ -1072,7 +1426,7 @@ actions:
                 value_template: "{{ m_wet > 0 and m_wet % 1 == 0.5 }}"
             then:
               - repeat:
-                  for_each: "{{ notify_devices }}"
+                  for_each: "{{ phones_later }}"
                   sequence:
                     - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                       continue_on_error: true
@@ -1126,7 +1480,7 @@ actions:
                 {{ (states(anticrease_entity) | regex_findall('[0-9]+') or ['0']) | first | int
                    if appliance_type == 'dryer' and anticrease_entity else 0 }}
           - variables:
-              waiting: "{{ has_memory and unload_reminders and appliance_type != 'dishwasher' }}"
+              waiting: "{{ has_memory and unload_reminders }}"
           # -1 without a series.
           - variables:
               loads_after: >-
@@ -1165,15 +1519,21 @@ actions:
               level: "{{ 'time-sensitive' if appliance_type == 'washing_machine' else 'active' }}"
               actions: &snooze_actions >-
                 {% set t = texts[language] %}
-                {{ [{'action': 'TP_SNOOZE15_' ~ appliance_device, 'title': t.snooze15},
-                    {'action': 'TP_SNOOZE30_' ~ appliance_device, 'title': t.snooze30},
-                    {'action': 'TP_SNOOZE60_' ~ appliance_device, 'title': t.snooze60}]
+                {% set last = {'action': 'TP_EMPTIED_' ~ appliance_device, 'title': t.emptied_button}
+                     if door_meaning == 'ignore'
+                     else {'action': 'TP_SNOOZE60_' ~ appliance_device, 'title': t.snooze60} %}
+                {% set take = [{'action': 'TP_TAKE_' ~ appliance_device, 'title': t.take_button}] if reminder_phones | length > 1 else [] %}
+                {{ [{'action': 'TP_SNOOZE15_' ~ appliance_device, 'title': t.snooze15}]
+                   + (take or [{'action': 'TP_SNOOZE30_' ~ appliance_device, 'title': t.snooze30}])
+                   + [last]
                    if waiting else [] }}
           - if: !input notify_conditions
             then:
               - &send
                 repeat:
-                  for_each: "{{ notify_devices }}"
+                  for_each: >-
+                    {{ (notify_devices if message == 'clear_notification' else plan_phones) if trigger.id in plan_ids
+                       else (phones_later if message == 'clear_notification' else reminder_phones) }}
                   sequence:
                     - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                       continue_on_error: true
@@ -1181,7 +1541,16 @@ actions:
                         title: "{{ title }}"
                         message: "{{ message }}"
                         data: >-
-                          {% set data = {'tag': tag, 'actions': actions, 'push': {'interruption-level': level}} %}
+                          {% set pool = notify_devices if trigger.id in plan_ids else phones_later %}
+                          {% set index = pool.index(repeat.item) + 1 if repeat.item in pool else 0 %}
+                          {% set numbered = ['TP_TAKE_' ~ appliance_device, 'TP_EARLIER_' ~ appliance_device, 'TP_LATER_' ~ appliance_device, 'TP_NOW_' ~ appliance_device, 'TP_SEND_' ~ appliance_device] %}
+                          {% set shown = namespace(list=[]) %}
+                          {% for button in actions %}
+                            {% if button.action not in numbered %}{% set shown.list = shown.list + [button] %}
+                            {% elif 0 < index <= 6 %}{% set shown.list = shown.list + [dict(button, action=button.action ~ '_' ~ index)] %}
+                            {% elif button.action != 'TP_TAKE_' ~ appliance_device %}{% set shown.list = shown.list + [button] %}{% endif %}
+                          {% endfor %}
+                          {% set data = {'tag': tag, 'actions': shown.list, 'push': {'interruption-level': level}} %}
                           {# Android ignores that level and takes the volume from the channel. #}
                           {{ dict(data, channel=texts[language].quiet_channel, importance='low')
                              if level == 'passive' else data }}
@@ -1197,9 +1566,14 @@ actions:
               m_base: 0
               m_sent: 0
               m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
+              m_told: 0
+              m_owner: 0
+              m_claimed: 0
               m_wet: "{{ as_timestamp(now()) | int if appliance_type == 'washing_machine' else 0 }}"
               m_due: >-
-                {{ as_timestamp(now()) + (3600 if appliance_type == 'dryer' else 1800) if waiting else 0 }}
+                {{ as_timestamp(now())
+                   + (unload_first_minutes * 60 if unload_first_minutes > 0
+                      else 3600 if appliance_type in ['dryer', 'dishwasher'] else 1800) if waiting else 0 }}
           - *remember
 
       - alias: Reminder due
@@ -1225,7 +1599,7 @@ actions:
               - alias: Taken out without being noticed
                 conditions:
                   - condition: template
-                    value_template: "{{ states(door_sensor) == 'open' }}"
+                    value_template: "{{ door_meaning != 'ignore' and states(door_sensor) == 'open' }}"
                 sequence: &end_reminders
                   - variables:
                       title: ""
@@ -1233,16 +1607,18 @@ actions:
                       actions: []
                       level: passive
                       m_finished: 0
+                      m_told: 0
+                      m_owner: 0
+                      m_claimed: 0
                       m_due: 0
                   - *send
               - alias: Give up after half a day
                 conditions:
                   - condition: template
-                    value_template: "{{ as_timestamp(now()) - m_finished > 43200 }}"
-                sequence:
-                  - variables:
-                      m_finished: 0
-                      m_due: 0
+                    value_template: >-
+                      {{ (m_told > 0 and as_timestamp(now()) - m_told > unload_hide_hours * 3600)
+                         or as_timestamp(now()) - m_finished > 604800 }}
+                sequence: *end_reminders
               # "gone" does not fire for an appliance already away when Home Assistant starts.
               - alias: Away for too long
                 conditions:
@@ -1265,6 +1641,14 @@ actions:
                     value_template: >-
                       {{ (states(operation_state_sensor).split('.') | last | lower) == 'inactive' }}
                 sequence: *end_reminders
+              # Everybody is away: the reminder waits, and the hide time has not started.
+              - alias: Nobody to tell
+                conditions:
+                  - condition: template
+                    value_template: "{{ only_home and phones_later | length > 0 and home_later | length == 0 }}"
+                sequence:
+                  - variables:
+                      m_due: "{{ as_timestamp(now()) + 300 }}"
             default:
               - if: !input notify_conditions
                 then:
@@ -1284,17 +1668,21 @@ actions:
                         {{ ((states(anticrease_entity) | regex_findall('[0-9]+') or ['0']) | first | int)
                            - elapsed_minutes if appliance_type == 'dryer' and anticrease_entity else 0 }}
                   - variables:
-                      title: "{{ texts[language].waiting_title }}"
+                      title: >-
+                        {{ texts[language].waiting_title_dishwasher if appliance_type == 'dishwasher'
+                           else texts[language].waiting_title }}
                       message: >-
                         {% set t = texts[language] %}
                         {{ t.waiting_crease.format(duration=duration_text, minutes=crease_left) if crease_left > 0
                            else t['waiting_' ~ appliance_type].format(duration=duration_text) }}
                       level: "{{ 'time-sensitive' if appliance_type == 'washing_machine' else 'active' }}"
                       actions: *snooze_actions
+                      m_told: "{{ m_told if m_told > 0 else as_timestamp(now()) }}"
                       # The reminders come closer together the longer the laundry lies.
                       m_due: >-
-                        {% set steps = [(90, 60), (175, 30), (100000, 15)] if appliance_type == 'dryer'
-                             else [(45, 30), (85, 15), (100000, 5)] %}
+                        {% set steps = {'dryer': [(90, 60), (175, 30), (100000, 15)],
+                                         'dishwasher': [(120, 60), (100000, 30)]}
+                                .get(appliance_type, [(45, 30), (85, 15), (100000, 5)]) %}
                         {{ as_timestamp(now())
                            + (steps | selectattr('0', '>', elapsed_minutes) | first)[1] * 60 }}
                   - *send
@@ -1356,20 +1744,61 @@ actions:
       - alias: Laundry taken out
         conditions:
           - condition: trigger
-            id: unload
+            id:
+              - unload
+              - emptied
           - condition: template
-            value_template: "{{ m_finished > 0 }}"
+            value_template: "{{ m_finished > 0 and (trigger.id == 'emptied' or door_meaning != 'ignore') }}"
         sequence:
           - *elapsed
           - *elapsed_text
           - variables:
-              title: "{{ texts[language].empty_title.format(name=appliance_name) }}"
-              message: "{{ texts[language].emptied.format(duration=duration_text) }}"
+              title: >-
+                {% set t = texts[language] %}
+                {{ (t.empty_title if trigger.id == 'emptied' or door_meaning == 'emptied' else t.opened_title)
+                   .format(name=appliance_name) }}
+              message: >-
+                {% set t = texts[language] %}
+                {% set done = t.emptied_dishwasher if appliance_type == 'dishwasher' else t.emptied %}
+                {{ (done if trigger.id == 'emptied' or door_meaning == 'emptied' else t.opened)
+                   .format(duration=duration_text) }}
               actions: []
               level: passive
               m_finished: 0
+              m_told: 0
+              m_owner: 0
+              m_claimed: 0
               m_due: "{{ as_timestamp(now()) + 300 }}"
           - *send
+          - *remember
+
+      - alias: Somebody takes the load over
+        conditions:
+          - condition: trigger
+            id: take
+          - condition: template
+            value_template: >-
+              {{ m_finished > 0 and 0 < trigger.event.data.action.split('_')[-1] | int <= phones_later | length }}
+        sequence:
+          - variables:
+              m_owner: "{{ trigger.event.data.action.split('_')[-1] | int }}"
+              m_claimed: "{{ as_timestamp(now()) }}"
+              owner_device: "{{ phones_later[m_owner - 1] }}"
+              owner_name: "{{ device_attr(owner_device, 'name_by_user') or device_attr(owner_device, 'name') }}"
+          - repeat:
+              for_each: "{{ phones_later | reject('eq', owner_device) | list }}"
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
+                  data:
+                    title: "{{ texts[language].taken_title.format(name=appliance_name) }}"
+                    message: "{{ texts[language].taken.format(who=owner_name) }}"
+                    data:
+                      tag: "{{ tag }}"
+                      push:
+                        interruption-level: passive
+                      channel: "{{ texts[language].quiet_channel }}"
+                      importance: low
           - *remember
 
       - alias: Snooze
@@ -1398,12 +1827,53 @@ actions:
         sequence:
           - variables:
               m_pinned: 0
+              m_owner: 0
+              m_claimed: 0
               title: ""
               message: clear_notification
               actions: []
               level: passive
           - *remember
           - *send
+
+      # Pressing Start on the appliance runs the program at once, whatever the plan says.
+      - alias: Started at the appliance
+        conditions:
+          - condition: trigger
+            id:
+              - start
+              - reset
+          - condition: template
+            value_template: >-
+              {{ has_memory and m_sent != 1
+                 and (trigger.id == 'reset' or is_state(remote_start_sensor, 'on'))
+                 and (states(operation_state_sensor).split('.') | last | lower) in ['run', 'delayedstart']
+                 and as_timestamp(now()) - as_timestamp(states[operation_state_sensor].last_changed) < 120 }}
+        sequence:
+          - variables:
+              title: "{{ icons[appliance_type] }} {{ appliance_name }}: {{ texts[language].by_hand_title }}"
+              message: "{{ texts[language].by_hand }}"
+              actions: []
+              level: time-sensitive
+          - if:
+              - condition: template
+                value_template: "{{ cancel_button | length > 0 }}"
+            then:
+              - action: button.press
+                continue_on_error: true
+                target:
+                  entity_id: "{{ cancel_button }}"
+              - wait_template: >-
+                  {{ (states(operation_state_sensor).split('.') | last | lower) not in ['run', 'delayedstart'] }}
+                timeout:
+                  seconds: 30
+              - variables:
+                  message: >-
+                    {{ texts[language].by_hand_cancelled if wait.completed
+                       else texts[language].by_hand_not_cancelled }}
+              - *send
+            else:
+              - *send
 
       - alias: Plan
         conditions:
@@ -1427,6 +1897,33 @@ actions:
               {{ (trigger.id not in ['start', 'send'] or states(door_sensor) in ['closed', 'locked'])
                  and (trigger.id in ['preview', 'start', 'send'] or m_shown > 0) }}
         sequence:
+          - variables:
+              tapped: >-
+                {% set k = trigger.event.data.action.split('_')[-1] | int(0)
+                     if trigger.id in ['earlier', 'later', 'now'] else 0 %}
+                {{ k if 0 < k <= 6 else 0 }}
+          - variables:
+              m_owner: "{{ tapped if tapped > 0 else (0 if trigger.id == 'preview' else m_owner) }}"
+              m_claimed: "{{ as_timestamp(now()) if tapped > 0 else (0 if trigger.id == 'preview' else m_claimed) }}"
+          - variables:
+              plan_phones: >-
+                {% set owner = notify_devices[m_owner | int - 1]
+                     if 0 < m_owner <= notify_devices | length and as_timestamp(now()) - m_claimed < 10800 else none %}
+                {{ [owner] if owner and owner in home_plan else home_plan }}
+          # The first preview is no use to the others once somebody works on the plan.
+          - if:
+              - condition: template
+                value_template: "{{ tapped > 0 and notify_devices | length > 1 }}"
+            then:
+              - repeat:
+                  for_each: "{{ notify_devices | reject('in', plan_phones) | list }}"
+                  sequence:
+                    - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                      continue_on_error: true
+                      data:
+                        message: clear_notification
+                        data:
+                          tag: "{{ tag }}"
           - variables:
               duration_seconds: >-
                 {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
@@ -1796,8 +2293,12 @@ actions:
                       m_cost: 0
                       m_base: "{{ now_price }}"
                       m_finished: 0
+                      m_told: 0
+                      m_owner: 0
+                      m_claimed: 0
                       m_due: 0
                       m_sent: 1
+                      plan_phones: "{{ home_plan }}"
                       sent_at: "{{ as_timestamp(now()) }}"
                   - *remember
                   - parallel:
