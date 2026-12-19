@@ -175,6 +175,12 @@ async def _setup(
                 "device_tracker", "mobile_app", name, device_id=device.id, suggested_object_id=name.lower()
             )
             hass.states.async_set(entity.entity_id, tracker)
+    phone_tracker = inputs.pop("phone_tracker", None)
+    if phone_tracker is not None:
+        entity = er.async_get(hass).async_get_or_create(
+            "device_tracker", "mobile_app", "main", device_id=phone_id, suggested_object_id="main"
+        )
+        hass.states.async_set(entity.entity_id, phone_tracker)
     finished_phones = inputs.pop("finished_phones", [])
     inputs["notify_devices_finished"] = [names[name] for name in finished_phones]
     # A phone that only gets the later messages is not in the first list.
@@ -890,6 +896,53 @@ async def test_a_phone_that_comes_back_home_gets_the_next_reminder_but_every_pho
     await appliance.set(DOOR, "on")
     await appliance.wait(6 * 60)
     assert appliance.others["Kid"][-1].data["message"] == "clear_notification"
+
+
+async def test_reminders_wait_until_somebody_is_home_and_the_hide_time_starts_then(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Nobody to tell for longer than the hide time: the reminder comes on arrival and lasts its full time."""
+    appliance = await _setup(
+        hass, tmp_path, freezer, appliance_type="dishwasher", memory_helper=MEMORY, phone_tracker="not_home"
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    for _ in range(28):
+        await appliance.wait(30 * 60)
+    assert appliance.messages == []
+    assert _memory(hass)[5] > 0
+
+    hass.states.async_set("device_tracker.main", "home")
+    await appliance.wait(6 * 60)
+    assert appliance.messages[-1].data["title"] == "Dishes are waiting"
+    assert "in the dishwasher for 14 h" in appliance.messages[-1].data["message"]
+    count = len(appliance.messages)
+    await appliance.wait(31 * 60)
+    assert len(appliance.messages) > count
+
+    for _ in range(26):
+        await appliance.wait(30 * 60)
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+    assert _memory(hass)[5] == 0
+
+
+async def test_nobody_home_for_a_week_ends_the_reminders_unsent(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """After seven days without anyone to tell, nothing is left to remind."""
+    appliance = await _setup(
+        hass, tmp_path, freezer, appliance_type="dishwasher", memory_helper=MEMORY, phone_tracker="not_home"
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+
+    for _ in range(29):
+        await appliance.wait(6 * 3600)
+
+    assert _memory(hass)[5] == 0
+    assert all(message.data["message"] == "clear_notification" for message in appliance.messages)
 
 
 async def _washed(

@@ -535,13 +535,13 @@ triggers:
     id: start
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ m | length == 8 and 0 < m[0] | float(0) <= now().timestamp() }}
+      {{ m | length == 9 and 0 < m[0] | float(0) <= now().timestamp() }}
   # Three hours of grace if a power sensor is there but never reports the end.
   - trigger: template
     id: finished
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ m | length == 8 and m[0] | float(0) == 0 and m[1] | float(0) > 0
+      {{ m | length == 9 and m[0] | float(0) == 0 and m[1] | float(0) > 0
          and m[1] | float(0) + (10800 if power_sensor else 0) <= now().timestamp() }}
   - trigger: numeric_state
     id: idle
@@ -582,25 +582,25 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ m | length == 8 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 9 and 0 < m[6] | float(0) <= now().timestamp() }}
   # A template that is already true when the automation is switched on does not fire,
   # so whatever is overdue is looked for again.
   - trigger: template
     id: start
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and m | length == 8 and 0 < m[0] | float(0) <= now().timestamp() - 60 }}
+      {{ now().minute % 5 == 0 and m | length == 9 and 0 < m[0] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: finished
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and m | length == 8 and m[0] | float(0) == 0 and m[1] | float(0) > 0
+      {{ now().minute % 5 == 0 and m | length == 9 and m[0] | float(0) == 0 and m[1] | float(0) > 0
          and m[1] | float(0) + (10800 if power_sensor else 0) <= now().timestamp() - 60 }}
   - trigger: template
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and m | length == 8 and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
+      {{ now().minute % 5 == 0 and m | length == 9 and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   # A template trigger that is already true at startup does not fire.
   - trigger: homeassistant
     id: restart
@@ -676,6 +676,40 @@ variables:
   # The notifications of the plan go to the first phones, the later ones to the second.
   plan_ids: ['plan', 'busy', 'start', 'earlier', 'later', 'now']
   phones_later: "{{ notify_devices_finished or notify_devices }}"
+  home_plan: >-
+    {%- if only_home -%}
+    {%- set ns = namespace(out=[]) -%}
+    {%- for phone in notify_devices -%}
+    {%- set seen = namespace(states=[]) -%}
+    {%- for entity in device_entities(phone) if entity.startswith('device_tracker.') -%}
+    {%- set seen.states = seen.states + [states(entity)] -%}
+    {%- endfor -%}
+    {%- if 'home' in seen.states
+          or not (seen.states | reject('in', ['unknown', 'unavailable']) | list) -%}
+    {%- set ns.out = ns.out + [phone] -%}
+    {%- endif -%}
+    {%- endfor -%}
+    {{ ns.out }}
+    {%- else -%}
+    {{ notify_devices }}
+    {%- endif -%}
+  home_later: >-
+    {%- if only_home -%}
+    {%- set ns = namespace(out=[]) -%}
+    {%- for phone in phones_later -%}
+    {%- set seen = namespace(states=[]) -%}
+    {%- for entity in device_entities(phone) if entity.startswith('device_tracker.') -%}
+    {%- set seen.states = seen.states + [states(entity)] -%}
+    {%- endfor -%}
+    {%- if 'home' in seen.states
+          or not (seen.states | reject('in', ['unknown', 'unavailable']) | list) -%}
+    {%- set ns.out = ns.out + [phone] -%}
+    {%- endif -%}
+    {%- endfor -%}
+    {{ ns.out }}
+    {%- else -%}
+    {{ phones_later }}
+    {%- endif -%}
   preview_buttons: !input preview_buttons
   language: !input language
   min_delay_seconds: 60
@@ -1032,7 +1066,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') %}
-        {{ m | map('float', 0) | list if m | length == 8 else [0, 0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 9 else [0, 0, 0, 0, 0, 0, 0, 0, 0] }}
   - variables:
       m_start: "{{ memory[0] }}"
       m_end: "{{ memory[1] }}"
@@ -1042,6 +1076,7 @@ actions:
       m_finished: "{{ memory[5] }}"
       m_due: "{{ memory[6] }}"
       m_wet: "{{ memory[7] }}"
+      m_told: "{{ memory[8] }}"
       # A washer's drum dries for about half a day after its program.
       # Half a second on m_wet marks that the door hint is shown.
       # While a program runs, a negative m_wet is when its door was last opened.
@@ -1077,7 +1112,7 @@ actions:
               entity_id: !input memory_helper
             data:
               value: >-
-                {{ [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due, m_wet]
+                {{ [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due, m_wet, m_told]
                    | map('float') | map('round', 4) | join(';') }}
 
       - alias: Switch on
@@ -1108,6 +1143,7 @@ actions:
                   m_kwh: 0
                   m_cost: 0
                   m_finished: 0
+                  m_told: 0
                   m_due: 0
               - *remember
               - action: switch.turn_on
@@ -1131,19 +1167,8 @@ actions:
               - &send
                 repeat:
                   for_each: >-
-                    {%- set pool = notify_devices if trigger.id in plan_ids else phones_later -%}
-                    {%- set ns = namespace(out=[]) -%}
-                    {%- for phone in pool -%}
-                    {%- set seen = namespace(states=[]) -%}
-                    {%- for entity in device_entities(phone) if entity.startswith('device_tracker.') -%}
-                    {%- set seen.states = seen.states + [states(entity)] -%}
-                    {%- endfor -%}
-                    {%- if not only_home or message == 'clear_notification' or 'home' in seen.states
-                          or not (seen.states | reject('in', ['unknown', 'unavailable']) | list) -%}
-                    {%- set ns.out = ns.out + [phone] -%}
-                    {%- endif -%}
-                    {%- endfor -%}
-                    {{ ns.out }}
+                    {{ (notify_devices if message == 'clear_notification' else home_plan) if trigger.id in plan_ids
+                       else (phones_later if message == 'clear_notification' else home_later) }}
                   sequence:
                     - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                       continue_on_error: true
@@ -1272,6 +1297,7 @@ actions:
               m_cost: 0
               m_base: 0
               m_finished: "{{ as_timestamp(now()) if waiting else 0 }}"
+              m_told: 0
               m_wet: "{{ ended | int if appliance_type == 'washing_machine' else 0 }}"
               m_due: >-
                 {{ as_timestamp(now())
@@ -1344,12 +1370,15 @@ actions:
                       actions: []
                       level: passive
                       m_finished: 0
+                      m_told: 0
                       m_due: 0
                   - *send
               - alias: Give up after half a day
                 conditions:
                   - condition: template
-                    value_template: "{{ as_timestamp(now()) - m_finished > unload_hide_hours * 3600 }}"
+                    value_template: >-
+                      {{ (m_told > 0 and as_timestamp(now()) - m_told > unload_hide_hours * 3600)
+                         or as_timestamp(now()) - m_finished > 604800 }}
                 sequence:
                   - variables:
                       title: ""
@@ -1357,8 +1386,17 @@ actions:
                       actions: []
                       level: passive
                       m_finished: 0
+                      m_told: 0
                       m_due: 0
                   - *send
+              # Everybody is away: the reminder waits, and the hide time has not started.
+              - alias: Nobody to tell
+                conditions:
+                  - condition: template
+                    value_template: "{{ only_home and phones_later | length > 0 and home_later | length == 0 }}"
+                sequence:
+                  - variables:
+                      m_due: "{{ as_timestamp(now()) + 300 }}"
             default:
               - if: !input notify_conditions
                 then:
@@ -1381,6 +1419,7 @@ actions:
                       message: "{{ texts[language]['waiting_' ~ appliance_type].format(duration=duration_text) }}"
                       level: "{{ 'time-sensitive' if appliance_type == 'washing_machine' else 'active' }}"
                       actions: *reminder_actions
+                      m_told: "{{ m_told if m_told > 0 else as_timestamp(now()) }}"
                       # The reminders come closer together the longer the laundry lies.
                       m_due: >-
                         {% set steps = {'dryer': [(90, 60), (175, 30), (100000, 15)],
@@ -1473,6 +1512,7 @@ actions:
               actions: []
               level: passive
               m_finished: 0
+              m_told: 0
               m_due: "{{ as_timestamp(now()) + 300 }}"
           - *send
           - *remember
@@ -1860,6 +1900,7 @@ actions:
               m_end: "{{ as_timestamp(now()) + start_in + duration_seconds }}"
               m_base: "{{ now_price }}"
               m_finished: 0
+              m_told: 0
               m_due: 0
               title: >-
                 {{ icons[appliance_type] }} {{ appliance_name }}: {{ texts[language].scheduled }}
