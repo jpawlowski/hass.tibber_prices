@@ -611,15 +611,105 @@ triggers:
     event_data:
       action: "TP_EARLIER_{{ appliance_switch }}"
   - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_switch }}_1"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_switch }}_2"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_switch }}_3"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_switch }}_4"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_switch }}_5"
+  - trigger: event
+    id: earlier
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_EARLIER_{{ appliance_switch }}_6"
+  - trigger: event
     id: later
     event_type: mobile_app_notification_action
     event_data:
       action: "TP_LATER_{{ appliance_switch }}"
   - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_switch }}_1"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_switch }}_2"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_switch }}_3"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_switch }}_4"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_switch }}_5"
+  - trigger: event
+    id: later
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_LATER_{{ appliance_switch }}_6"
+  - trigger: event
     id: now
     event_type: mobile_app_notification_action
     event_data:
       action: "TP_NOW_{{ appliance_switch }}"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_switch }}_1"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_switch }}_2"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_switch }}_3"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_switch }}_4"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_switch }}_5"
+  - trigger: event
+    id: now
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NOW_{{ appliance_switch }}_6"
   - trigger: event
     id: emptied
     event_type: mobile_app_notification_action
@@ -1127,8 +1217,12 @@ actions:
       # Whoever took the load over gets the reminders, for three hours while at home.
       reminder_phones: >-
         {% set owner = phones_later[m_owner | int - 1]
-             if 0 < m_owner <= phones_later | length and as_timestamp(now()) - m_claimed < 10800 else none %}
+             if 0 < m_owner <= phones_later | length and as_timestamp(now()) - m_claimed < 10800 and m_finished > 0 else none %}
         {{ [owner] if owner and owner in home_later else home_later }}
+      plan_phones: >-
+        {% set owner = notify_devices[m_owner | int - 1]
+             if 0 < m_owner <= notify_devices | length and as_timestamp(now()) - m_claimed < 10800 and m_finished == 0 else none %}
+        {{ [owner] if owner and owner in home_plan else home_plan }}
       # A washer's drum dries for about half a day after its program.
       # Half a second on m_wet marks that the door hint is shown.
       # While a program runs, a negative m_wet is when its door was last opened.
@@ -1199,6 +1293,7 @@ actions:
                   m_owner: 0
                   m_claimed: 0
                   m_due: 0
+                  plan_phones: "{{ home_plan }}"
               - *remember
               - action: switch.turn_on
                 continue_on_error: true
@@ -1221,7 +1316,7 @@ actions:
               - &send
                 repeat:
                   for_each: >-
-                    {{ (notify_devices if message == 'clear_notification' else home_plan) if trigger.id in plan_ids
+                    {{ (notify_devices if message == 'clear_notification' else plan_phones) if trigger.id in plan_ids
                        else (phones_later if message == 'clear_notification' else reminder_phones) }}
                   sequence:
                     - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
@@ -1230,12 +1325,14 @@ actions:
                         title: "{{ title }}"
                         message: "{{ message }}"
                         data: >-
-                          {% set index = phones_later.index(repeat.item) + 1 if repeat.item in phones_later else 0 %}
+                          {% set pool = notify_devices if trigger.id in plan_ids else phones_later %}
+                          {% set index = pool.index(repeat.item) + 1 if repeat.item in pool else 0 %}
+                          {% set numbered = ['TP_TAKE_' ~ appliance_switch, 'TP_EARLIER_' ~ appliance_switch, 'TP_LATER_' ~ appliance_switch, 'TP_NOW_' ~ appliance_switch, 'TP_SEND_' ~ appliance_switch] %}
                           {% set shown = namespace(list=[]) %}
                           {% for button in actions %}
-                            {% if button.action == 'TP_TAKE_' ~ appliance_switch %}
-                              {% if 0 < index <= 6 %}{% set shown.list = shown.list + [dict(button, action=button.action ~ '_' ~ index)] %}{% endif %}
-                            {% else %}{% set shown.list = shown.list + [button] %}{% endif %}
+                            {% if button.action not in numbered %}{% set shown.list = shown.list + [button] %}
+                            {% elif 0 < index <= 6 %}{% set shown.list = shown.list + [dict(button, action=button.action ~ '_' ~ index)] %}
+                            {% elif button.action != 'TP_TAKE_' ~ appliance_switch %}{% set shown.list = shown.list + [button] %}{% endif %}
                           {% endfor %}
                           {% set data = {'tag': tag, 'actions': shown.list, 'push': {'interruption-level': level}} %}
                           {# Android ignores that level and takes the volume from the channel. #}
@@ -1644,6 +1741,19 @@ actions:
               {{ (m_start > 0 or m_end == 0) if trigger.id == 'plan' else m_start > 0 }}
         sequence:
           - variables:
+              tapped: >-
+                {% set k = trigger.event.data.action.split('_')[-1] | int(0)
+                     if trigger.id in ['earlier', 'later', 'now'] else 0 %}
+                {{ k if 0 < k <= 6 else 0 }}
+          - variables:
+              m_owner: "{{ tapped if tapped > 0 else (0 if trigger.id == 'preview' else m_owner) }}"
+              m_claimed: "{{ as_timestamp(now()) if tapped > 0 else (0 if trigger.id == 'preview' else m_claimed) }}"
+          - variables:
+              plan_phones: >-
+                {% set owner = notify_devices[m_owner | int - 1]
+                     if 0 < m_owner <= notify_devices | length and as_timestamp(now()) - m_claimed < 10800 else none %}
+                {{ [owner] if owner and owner in home_plan else home_plan }}
+          - variables:
               block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
               pinned_end: >-
                 {{ {'earlier': m_end - 3600, 'later': m_end + 3600,
@@ -2000,8 +2110,6 @@ actions:
               m_base: "{{ now_price }}"
               m_finished: 0
               m_told: 0
-              m_owner: 0
-              m_claimed: 0
               m_due: 0
               title: >-
                 {{ icons[appliance_type] }} {{ appliance_name }}: {{ texts[language].scheduled }}

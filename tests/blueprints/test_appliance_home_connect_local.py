@@ -1009,6 +1009,33 @@ async def test_nobody_else_to_take_over_when_the_others_are_away(
     assert appliance.others["Kid"] == []
 
 
+async def test_the_first_to_change_the_preview_gets_the_next_ones_and_everybody_the_start(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The first preview goes to all; after a tap only that phone gets new ones; the start goes to all again."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, extra_phones={"Kid": None})
+    await appliance.set(REMOTE, "on")
+    assert len(appliance.messages) == 1
+    assert len(appliance.others["Kid"]) == 1
+    buttons = [button["action"] for button in appliance.others["Kid"][-1].data["data"]["actions"]]
+    assert buttons[0] == f"TP_EARLIER_{appliance.device_id}_2"
+
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_LATER_{appliance.device_id}_2"})
+    await hass.async_block_till_done()
+
+    assert len(appliance.others["Kid"]) == 2
+    assert len(appliance.messages) == 1
+    assert _memory(hass)[10] == 2
+
+    await appliance.set(DOOR, "off")
+    await appliance.wait(4)
+
+    assert appliance.starts
+    assert len(appliance.messages) == 2
+    assert len(appliance.others["Kid"]) == 3
+    assert _memory(hass)[10] == 0
+
+
 async def _washed(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str = "washing_machine"
 ) -> Appliance:
