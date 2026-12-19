@@ -170,7 +170,7 @@ const STRIP_RETURN_MS = 10000;
 const STEPS_DELAY_MS = 600;
 // Half the width of such a step's percentage, for keeping it in sight
 const STEPS_LABEL_HALF = 22;
-const STEPS_DAY_RISE_PX = 14;
+const STEPS_RISE_PX = 14;
 // A price as the data has it: two decimals, as many more as it carries up to four (unrounded for
 // all practical purposes). Used where small differences are the point and rounding would hide them
 const EXACT_DECIMALS = [2, 4];
@@ -1027,11 +1027,15 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
           const [earlier, later] = forward ? [value, other] : [other, value];
           const change = earlier > 0 ? later / earlier - 1 : undefined;
           const kind = change === undefined || Math.abs(change) < 0.005 ? "same" : change > 0 ? "up" : "down";
-          // Each day has a scale of its own, so across midnight the bars' heights say nothing
-          // about the change: the arrow then follows the prices, anchored at the hovered bar
+          // Where the bars' heights don't say which way the price went, the arrow follows the
+          // prices, anchored at the hovered bar: across midnight (each day has a scale of its
+          // own) and between bars cut off at the top of their scale
           const crossesDay = (forward ? neighbour : column).classList.contains("new-day");
-          if (crossesDay) {
-            there.y = from.y + (forward ? 1 : -1) * { up: -1, down: 1, same: 0 }[kind] * STEPS_DAY_RISE_PX;
+          const rise = { up: -1, down: 1, same: 0 }[kind];
+          const sign = forward ? 1 : -1;
+          const pixels = Math.sign((there.y - from.y) * sign);
+          if (crossesDay || (rise !== 0 && pixels !== rise)) {
+            there.y = from.y + sign * rise * STEPS_RISE_PX;
           }
           const [tail, tip] = forward ? [from, there] : [there, from];
           // Lifted a little above the tops, shortened at both ends, the tip on a bar's top
