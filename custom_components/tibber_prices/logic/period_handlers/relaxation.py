@@ -1,6 +1,5 @@
 """Relaxation strategy for finding minimum periods per day."""
 
-from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -144,7 +143,7 @@ def _count_quality_periods(
         Tuple of (days_meeting_requirement, total_quality_periods)
 
     """
-    periods_by_day = group_periods_by_day(periods)
+    periods_by_day = group_periods_by_start_day(periods)
     days_meeting_requirement = 0
     total_quality_periods = 0
 
@@ -174,42 +173,30 @@ def _count_quality_periods(
     return days_meeting_requirement, total_quality_periods
 
 
-def group_periods_by_day(periods: list[dict]) -> dict[date, list[dict]]:
+def group_periods_by_start_day(periods: list[dict]) -> dict[date, list[dict]]:
     """
-    Group periods by ALL days they span (including midnight crossings).
+    Group periods by the day they start on.
 
-    Periods crossing midnight are assigned to ALL affected days.
-    Example: Period 23:00 yesterday - 02:00 today appears in BOTH days.
-
-    This ensures that:
-    1. For min_periods checking: A midnight-crossing period counts towards both days
-    2. For binary sensors: Each day shows all relevant periods (including those starting/ending in other days)
+    A period counts towards min_periods only on its start day. One that runs past midnight, or
+    ends exactly at 00:00, does not satisfy the next day: that day would stop its relaxation
+    short and never get a period of its own.
 
     Args:
         periods: List of period summary dicts with "start" and "end" datetime
 
     Returns:
-        Dict mapping date to list of periods spanning that date
+        Dict mapping date to the periods starting on that date
 
     """
     periods_by_day: dict[date, list[dict]] = {}
 
     for period in periods:
         start_time = period.get("start")
-        end_time = period.get("end")
 
-        if not start_time or not end_time:
+        if not start_time or not period.get("end"):
             continue
 
-        # Assign period to ALL days it spans
-        start_date = start_time.date()
-        end_date = end_time.date()
-
-        # Handle single-day and multi-day periods
-        current_date = start_date
-        while current_date <= end_date:
-            periods_by_day.setdefault(current_date, []).append(period)
-            current_date = current_date + timedelta(days=1)
+        periods_by_day.setdefault(start_time.date(), []).append(period)
 
     return periods_by_day
 
@@ -317,7 +304,7 @@ def _try_min_duration_fallback(
         return None, metadata
 
     # Check which days have ZERO periods (not just below target)
-    existing_by_day = group_periods_by_day(existing_periods)
+    existing_by_day = group_periods_by_start_day(existing_periods)
     days_with_zero_periods = [day for day in prices_by_day if not existing_by_day.get(day)]
 
     if not days_with_zero_periods:
@@ -427,7 +414,7 @@ def _try_min_duration_fallback(
         # If we found periods for all zero-period days, we can stop
         if fallback_periods:
             # Remove days that now have periods from the list
-            fallback_by_day = group_periods_by_day(fallback_periods)
+            fallback_by_day = group_periods_by_start_day(fallback_periods)
             days_with_zero_periods = [day for day in days_with_zero_periods if not fallback_by_day.get(day)]
 
             if not days_with_zero_periods:
@@ -734,7 +721,7 @@ def calculate_periods_with_relaxation(
     all_periods = baseline_result["periods"]
 
     # Count periods per day for min_periods check
-    periods_by_day = group_periods_by_day(all_periods)
+    periods_by_day = group_periods_by_start_day(all_periods)
     # Pre-compute per-day effective min_periods (adaptive for flat days)
     # On flat price days (low CV), 1 period is sufficient - enforcing min_periods > 1
     # would only produce artificial additional periods of no practical value.
@@ -794,7 +781,7 @@ def calculate_periods_with_relaxation(
             all_phases_used = relax_metadata["phases_used"]
 
         # Recount after relaxation
-        periods_by_day = group_periods_by_day(all_periods)
+        periods_by_day = group_periods_by_start_day(all_periods)
         days_meeting_requirement = 0
         for day in sorted(prices_by_day.keys()):
             day_periods = periods_by_day.get(day, [])
@@ -827,7 +814,7 @@ def calculate_periods_with_relaxation(
                 all_phases_used.extend(fallback_metadata.get("phases_used", []))
 
                 # Recount after fallback
-                periods_by_day = group_periods_by_day(all_periods)
+                periods_by_day = group_periods_by_start_day(all_periods)
                 days_meeting_requirement = 0
                 for day in sorted(prices_by_day.keys()):
                     day_periods = periods_by_day.get(day, [])

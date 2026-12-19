@@ -53,6 +53,9 @@ period calculation. The design and every filter in detail: [`PERIODS.md`](../../
 - **Judge each interval against its own day's reference (`ref_date = date_key`), not the period's start day.** A
   period across midnight would otherwise lend one day's threshold to the other.
   Source: docs/development/decisions/20261123-period-day-boundaries.md
+- **Count a period towards `min_periods` only on the day it starts (`group_periods_by_start_day()`).** Counted on every
+  day it touches, one period ending at 00:00 satisfies the next day, which then stops relaxing before it has a period of
+  its own.
 - **Read time and zone from the `time` service passed in, never `dt_util.now()`, `utcnow()`, `as_local()`,
   `start_of_local_day()` or `get_default_time_zone()`.** A time-travel view runs this code on a shifted clock, and
   Home Assistant's zone is UTC in Docker; either picks the wrong day. Pure conversions such as `dt_util.as_utc()` are
