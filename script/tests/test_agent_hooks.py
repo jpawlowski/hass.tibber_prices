@@ -148,7 +148,8 @@ def test_blocks_uninstalled_pre_push_hook(tmp_path: Path) -> None:
     _initialize_repository(repository, hook_installed=False)
 
     assert _explain("git push", repository) == (
-        "BLOCK git's pre-push hook is not installed; run prek install (script/setup/bootstrap does it)"
+        "BLOCK git's pre-push hook is not installed; run script/setup/bootstrap (a plain prek install can register "
+        "the hooks in git's config, which this guard does not count)"
     )
 
 

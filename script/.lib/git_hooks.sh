@@ -44,6 +44,24 @@ install_git_hooks() {
 
     local args=()
     $overwrite && args+=(--overwrite)
+
+    # A current prek registers hooks in git's config, which the agent push guard does not count and a git before
+    # 2.54 never runs. Ask for hook files, after dropping a registration that would refuse or double them.
+    if [[ $(prek install --help 2>/dev/null) == *--git-dir* ]]; then
+        if git config --get core.hooksPath >/dev/null; then
+            log_error "core.hooksPath is set, so git would ignore the hooks — hooks NOT installed"
+            return 1
+        fi
+        for type in "${GIT_HOOK_TYPES[@]}"; do
+            if git config --local --get "hook.prek-managed-$type.command" >/dev/null; then
+                git config --local --remove-section "hook.prek-managed-$type" || return 1
+            fi
+            # prek also lists what it registered here, and refuses hook files while a type is on the list.
+            git config --local --unset-all prek.managedHook "^$type\$" || true
+        done
+        args+=(--git-dir "$(git rev-parse --git-common-dir)")
+    fi
+
     if ! prek install "${args[@]}"; then
         log_error "prek install failed — hooks NOT installed"
         return 1

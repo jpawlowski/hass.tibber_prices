@@ -20,7 +20,12 @@ def repo(tmp_path: Path) -> Path:
     subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "x", "--no-verify"], cwd=checkout, check=True)
     stub = tmp_path / "bin" / "prek"
     stub.parent.mkdir()
-    stub.write_text(f'#!/usr/bin/env bash\necho "$*" >>"{tmp_path}/prek.calls"\n', encoding="utf-8")
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        '[[ $* == "install --help" ]] && { echo "${PREK_STUB_HELP:-}"; exit 0; }\n'
+        f'echo "$*" >>"{tmp_path}/prek.calls"\n',
+        encoding="utf-8",
+    )
     stub.chmod(0o755)
     return checkout
 
@@ -80,3 +85,28 @@ def test_a_failed_install_fails(repo: Path) -> None:
     """Bootstrap stops on a failed install instead of reporting hooks that are not there."""
     (repo.parent / "bin" / "prek").write_text("#!/usr/bin/env bash\nexit 3\n", encoding="utf-8")
     assert _install(repo).returncode == 1
+
+
+@pytest.mark.unit
+def test_a_prek_that_registers_in_config_is_asked_for_hook_files(repo: Path) -> None:
+    """The push guard and older gits only see hook files, so an earlier config registration gives way to them."""
+    for key, value in {"event": "pre-push", "command": "prek hook-impl --hook-type=pre-push --"}.items():
+        subprocess.run(["git", "config", f"hook.prek-managed-pre-push.{key}", value], cwd=repo, check=True)
+    subprocess.run(["git", "config", "hook.mine.command", "true"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "prek.managedHook", "pre-push"], cwd=repo, check=True)
+
+    assert _install(repo, PREK_STUB_HELP="--git-dir <GIT_DIR>").returncode == 0
+    assert _calls(repo) == ["install --git-dir .git"]
+    config = (repo / ".git" / "config").read_text(encoding="utf-8")
+    assert "prek-managed" not in config
+    assert "managedHook" not in config
+    assert '[hook "mine"]' in config
+
+
+@pytest.mark.unit
+def test_a_custom_hooks_path_fails_instead_of_installing_ignored_files(repo: Path) -> None:
+    """Git would not look into the git directory, so reporting installed hooks would be wrong."""
+    subprocess.run(["git", "config", "core.hooksPath", "elsewhere"], cwd=repo, check=True)
+
+    assert _install(repo, PREK_STUB_HELP="--git-dir <GIT_DIR>").returncode == 1
+    assert _calls(repo) == []

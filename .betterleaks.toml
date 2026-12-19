@@ -1,6 +1,9 @@
-# Translations, test fixtures and documentation name passwords without holding one.
+minVersion = "2.0.0"
+
+# Translations, test fixtures and documentation name passwords without holding one; test fixtures also hold dummy "key" fields.
 filter = '''
-finding["rule_id"] == "generic-password" && filter.matchesAny(attributes["path"], ["(^|/)translations/[^/]+\\.json$", "^tests/", "\\.md$"])
+finding["rule_id"] == "generic-password" && matchesAny(attributes["path"], ["(^|/)translations/[^/]+\\.json$", "^tests/", "\\.md$"])
+|| finding["rule_id"] == "generic-api-key" && matchesAny(attributes["path"], ["(^|/)tests/"])
 '''
 
 [extend]
