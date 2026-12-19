@@ -50,7 +50,7 @@ applies with any level filter, `any` included. Without it, an interval a fractio
 split a single peak in two, and relaxation counted the halves towards `min_periods`.
 
 Each interval is judged against **its own day's** reference prices (`ref_date = date_key` in `build_periods()`),
-also inside a period that started the day before. Why: [day boundaries](decisions/20261123-period-day-boundaries.md).
+also inside a period that started the day before. Why: [day boundaries](decisions/20261219-period-overnight-extreme.md).
 
 ## When flex and min_distance conflict
 
@@ -133,7 +133,10 @@ in the currency's major unit (0.10 = 10 ct / øre / öre). Why they are not opti
 
 - **Overnight validation**: an interval before `CROSS_DAY_OVERNIGHT_VALIDATION_HOUR` (06:00) must also pass the
   previous day's flex test. Otherwise it could qualify only because the neighbouring day has a more extreme reference.
-  Applies to best and peak.
+  Applies to best and peak, except on a day whose night comes within `OVERNIGHT_EXTREME_REACH` (10 % of the day's span) of the
+  reference price (minimum for best, maximum for peak): that night is the day's own valley or peak
+  (`_days_with_overnight_extreme()`). Likewise, supersession never drops a tomorrow-early peak period that holds
+  tomorrow's highest price.
 - **Bridging**: `extend_periods_across_midnight()` merges two periods split by midnight when both sides have a
   qualifying period, the gap is at most `CROSS_DAY_MAX_BRIDGE_GAP_INTERVALS` (one hour) and the merged CV stays within
   `PERIOD_MAX_CV`. A period that ended at 21:30 is never bridged; it ended because the price changed.
