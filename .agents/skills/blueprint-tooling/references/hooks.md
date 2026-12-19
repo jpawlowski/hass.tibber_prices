@@ -56,7 +56,8 @@ Rules:
 - Hooks are **sourced**, not executed — `exit` would terminate the calling script. Use `return`.
 - Do not `set -e` inside a hook; you inherit the caller's settings.
 - `script/shell-check` skips `script/hooks/` and `.devcontainer/hooks/`; only the commit hook runs shellcheck and shfmt
-  on a shell hook. `script/python-check` covers `.py` helpers in `script/hooks/` that a hook calls.
+  on a shell hook. `script/lint` and `script/type-check` cover `.py` helpers in `script/hooks/` that a hook
+  calls.
 - Keep hooks fast. `pre` hooks run on every invocation of the script they attach to.
 
 ## Available hooks

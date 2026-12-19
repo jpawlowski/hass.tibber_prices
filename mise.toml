@@ -17,7 +17,7 @@ jq = "1.8.2"
 yq = "4.54.3"
 ripgrep = "16.0.0"
 fd = "10.5.2"
-betterleaks = "1.10.1"
+betterleaks = "2.0.3"
 
 # script/setup/bootstrap creates the venv and links it here in every environment; mise puts it ahead of its own Python.
 [env]

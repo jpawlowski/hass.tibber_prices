@@ -11,7 +11,7 @@
 # to the standard location at $HOME/.local/ha-venv.
 # Node hooks use ./node_modules/.bin/ (installed via npm install).
 #
-# Install all three hook types with a plain `prek install` — without this,
+# script/setup/bootstrap installs all three hook types — without this list,
 # the commit-msg and pre-push hooks below would need an explicit --hook-type
 # flag and would silently never run for anyone who forgot it.
 default_install_hook_types: [pre-commit, commit-msg, pre-push]

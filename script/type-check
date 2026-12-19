@@ -2,8 +2,8 @@
 
 # script/type-check: Run type checking tools
 #
-# Runs Pyright against the integration and synchronized Python tooling. Uses
-# 'basic' type checking mode.
+# Runs Pyright against the integration, synchronized Python tooling, and project
+# hooks. Uses 'basic' type checking mode.
 #
 # Usage:
 #   ./script/type-check
@@ -37,9 +37,11 @@ fi
 
 PYRIGHT_PATHS=("$INTEGRATION_PATH")
 PYRIGHT_PATHS+=(script/.lib/)
-if [[ -d script/tests ]]; then
-    PYRIGHT_PATHS+=(script/tests/)
-fi
+for dir in script/tests script/hooks; do
+    if [[ -d $dir ]]; then
+        PYRIGHT_PATHS+=("$dir/")
+    fi
+done
 
 pyright "${PYRIGHT_PATHS[@]}"
 

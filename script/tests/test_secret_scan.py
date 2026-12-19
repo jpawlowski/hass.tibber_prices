@@ -42,3 +42,22 @@ def test_the_same_password_in_code_fails(tmp_path: Path) -> None:
     """The allowance is limited to documentation, tests and translations."""
     result = _scan(tmp_path, "custom_components/example/api.py")
     assert result.returncode != 0
+
+
+@pytest.mark.unit
+def test_staged_scan_reads_the_index_not_the_working_tree(tmp_path: Path) -> None:
+    """Betterleaks gets the staged changes as a patch: a staged secret fails, an unstaged one does not."""
+    (tmp_path / "script" / ".lib").mkdir(parents=True)
+    shutil.copy(REPO_ROOT / "script" / "secret-scan", tmp_path / "script")
+    shutil.copy(REPO_ROOT / "script" / ".lib" / "output.sh", tmp_path / "script" / ".lib")
+    shutil.copy(REPO_ROOT / ".betterleaks.toml", tmp_path)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    scan = [str(tmp_path / "script" / "secret-scan"), "--staged"]
+
+    (tmp_path / "api.py").write_text(EXAMPLE, encoding="utf-8")
+    unstaged = subprocess.run(scan, cwd=tmp_path, capture_output=True, text=True, check=False)
+    subprocess.run(["git", "add", "api.py"], cwd=tmp_path, check=True)
+    staged = subprocess.run(scan, cwd=tmp_path, capture_output=True, text=True, check=False)
+
+    assert unstaged.returncode == 0, unstaged.stdout + unstaged.stderr
+    assert staged.returncode != 0
