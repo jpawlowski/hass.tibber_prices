@@ -48,6 +48,8 @@ PRICE_PERIOD = (
     attribute("day_price_min"),
     attribute("day_price_max"),
     attribute("day_price_span"),
+    attribute("day_price_avg"),
+    attribute("cheaper_before_start"),
     attribute("icon_color"),
     attribute("period_interval_count", history=True),
     attribute("period_count_today", history=True),

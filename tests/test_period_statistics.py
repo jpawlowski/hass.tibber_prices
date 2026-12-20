@@ -1,11 +1,17 @@
 """Regression tests for period summary day statistics."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.tibber_prices.logic.period_handlers.period_statistics import build_period_summary_dict
+from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.logic.period_handlers.period_statistics import (
+    build_period_summary_dict,
+    find_extreme_before_start,
+)
 from custom_components.tibber_prices.logic.period_handlers.types import (
+    EXTREME_BEFORE_START_LOOKBACK_HOURS,
     TibberPricesPeriodData,
     TibberPricesPeriodStatistics,
 )
@@ -90,3 +96,69 @@ class TestPeriodSummaryDayVolatility:
         assert summary["day_price_min"] == -0.2
         assert summary["day_price_max"] == 0.2
         assert summary["day_price_span"] == 0.4
+
+
+def _prices_before_start(prices: list[float]) -> list[dict]:
+    """Quarter-hour prices ending at 01:00, so the last one starts at 00:45."""
+    first = _TZ_START - timedelta(minutes=15 * len(prices))
+    return [
+        {"startsAt": (first + timedelta(minutes=15 * i)).isoformat(), "total": price} for i, price in enumerate(prices)
+    ]
+
+
+_TZ_START = datetime(2026, 12, 20, 1, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+_TIME = TibberPricesTimeService(reference_time=_TZ_START)
+
+
+@pytest.mark.unit
+class TestExtremeBeforeStart:
+    """A cheaper (or pricier) interval just before a period is reported, never one inside it."""
+
+    def test_cheaper_interval_before_a_best_price_period(self) -> None:
+        """The cheapest earlier interval is named when it beats the period's lowest price."""
+        prices = _prices_before_start([0.30, 0.20, 0.25, 0.28])
+        found = find_extreme_before_start(prices, _TZ_START, 0.22, reverse_sort=False, time=_TIME)
+        assert found == {"start": _TZ_START - timedelta(minutes=45), "price": 0.20}
+
+    def test_nothing_when_the_period_holds_the_lowest_price(self) -> None:
+        """No hint is given when nothing before the start is cheaper than the period."""
+        prices = _prices_before_start([0.30, 0.25, 0.25, 0.28])
+        assert find_extreme_before_start(prices, _TZ_START, 0.22, reverse_sort=False, time=_TIME) is None
+
+    def test_equal_price_is_not_better(self) -> None:
+        """A tie is no reason to mention an interval."""
+        prices = _prices_before_start([0.22, 0.30])
+        assert find_extreme_before_start(prices, _TZ_START, 0.22, reverse_sort=False, time=_TIME) is None
+
+    def test_pricier_interval_before_a_peak_price_period(self) -> None:
+        """For peak price the pricier interval counts, against the period's highest price."""
+        prices = _prices_before_start([0.30, 0.45, 0.35])
+        found = find_extreme_before_start(prices, _TZ_START, 0.40, reverse_sort=True, time=_TIME)
+        assert found == {"start": _TZ_START - timedelta(minutes=30), "price": 0.45}
+
+    def test_window_is_limited_to_the_lookback_hours(self) -> None:
+        """An interval older than the lookback window is ignored."""
+        old = _TZ_START - timedelta(hours=EXTREME_BEFORE_START_LOOKBACK_HOURS, minutes=15)
+        prices = [{"startsAt": old.isoformat(), "total": 0.05}, *_prices_before_start([0.30])]
+        assert find_extreme_before_start(prices, _TZ_START, 0.22, reverse_sort=False, time=_TIME) is None
+
+    def test_intervals_from_the_period_start_on_are_ignored(self) -> None:
+        """Only intervals before the start count; those from the start on belong to the period or later."""
+        prices = [{"startsAt": _TZ_START.isoformat(), "total": 0.05}, *_prices_before_start([0.30])]
+        assert find_extreme_before_start(prices, _TZ_START, 0.22, reverse_sort=False, time=_TIME) is None
+
+
+@pytest.mark.unit
+def test_day_price_avg_is_part_of_the_summary() -> None:
+    """The day's mean price sits next to its minimum and maximum."""
+    day = datetime(2025, 11, 22)
+    summary = build_period_summary_dict(
+        _build_period_data(day),
+        _build_stats(),
+        reverse_sort=False,
+        price_context={
+            "intervals_by_day": {day.date(): [{"total": 0.10}, {"total": 0.30}]},
+            "avg_prices": {day.date(): 0.2},
+        },
+    )
+    assert summary["day_price_avg"] == 0.2

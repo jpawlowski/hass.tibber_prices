@@ -4909,6 +4909,12 @@
           "day_price_span": {
             "name": "Preisspanne des Tages"
           },
+          "day_price_avg": {
+            "name": "Durchschnittspreis des Tages"
+          },
+          "cheaper_before_start": {
+            "name": "Besserer Preis vor dem Start"
+          },
           "icon_color": {
             "name": "Symbolfarbe"
           },
@@ -5036,6 +5042,12 @@
           },
           "day_price_span": {
             "name": "Preisspanne des Tages"
+          },
+          "day_price_avg": {
+            "name": "Durchschnittspreis des Tages"
+          },
+          "cheaper_before_start": {
+            "name": "Besserer Preis vor dem Start"
           },
           "icon_color": {
             "name": "Symbolfarbe"

@@ -4909,6 +4909,12 @@
           "day_price_span": {
             "name": "Prisspann för dagen"
           },
+          "day_price_avg": {
+            "name": "Genomsnittspris för dagen"
+          },
+          "cheaper_before_start": {
+            "name": "Bättre pris före start"
+          },
           "icon_color": {
             "name": "Ikonfärg"
           },
@@ -5036,6 +5042,12 @@
           },
           "day_price_span": {
             "name": "Prisspann för dagen"
+          },
+          "day_price_avg": {
+            "name": "Genomsnittspris för dagen"
+          },
+          "cheaper_before_start": {
+            "name": "Bättre pris före start"
           },
           "icon_color": {
             "name": "Ikonfärg"

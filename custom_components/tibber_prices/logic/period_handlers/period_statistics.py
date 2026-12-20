@@ -1,5 +1,6 @@
 """Period statistics calculation and summary building."""
 
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -17,6 +18,7 @@ from custom_components.tibber_prices.logic.price.volatility import (
 from custom_components.tibber_prices.logic.stats import calculate_median
 
 from .types import (
+    EXTREME_BEFORE_START_LOOKBACK_HOURS,
     LOW_PRICE_QUALITY_BYPASS_THRESHOLD,
     PERIOD_MAX_CV,
     TibberPricesPeriodData,
@@ -134,6 +136,48 @@ def calculate_period_price_statistics(
     }
 
 
+def find_extreme_before_start(
+    all_prices: list[dict],
+    start_time: datetime,
+    period_price: float,
+    *,
+    reverse_sort: bool,
+    time: TimeSource,
+) -> dict[str, Any] | None:
+    """
+    Find a more favourable interval shortly before a period that the period does not cover.
+
+    Periods are calculated per calendar day, so a period can begin right after midnight while the
+    best prices lay just before it. For best price this is the cheapest interval in the lookback
+    window, for peak price the most expensive one; it is returned only when it beats the period's
+    own lowest (best) or highest (peak) price.
+
+    Args:
+        all_prices: Price data with `total`, sorted or not.
+        start_time: Start of the period.
+        period_price: The period's lowest price for best price, its highest for peak price.
+        reverse_sort: True for peak price.
+        time: TimeSource instance.
+
+    Returns:
+        `{"start": datetime, "price": float}` in base currency, or None.
+
+    """
+    window_start = start_time - timedelta(hours=EXTREME_BEFORE_START_LOOKBACK_HOURS)
+    best: tuple[datetime, float] | None = None
+    for price_data in all_prices:
+        starts_at = time.get_interval_time(price_data)
+        if starts_at is None or "total" not in price_data or not window_start <= starts_at < start_time:
+            continue
+        price = round(float(price_data["total"]), 4)
+        if best is None or (price > best[1] if reverse_sort else price < best[1]):
+            best = (starts_at, price)
+    if best is None:
+        return None
+    beats_period = best[1] > period_price if reverse_sort else best[1] < period_price
+    return {"start": best[0], "price": best[1]} if beats_period else None
+
+
 def build_period_summary_dict(
     period_data: TibberPricesPeriodData,
     stats: TibberPricesPeriodStatistics,
@@ -218,6 +262,7 @@ def build_period_summary_dict(
             summary["day_price_min"] = round(day_min, 4)
             summary["day_price_max"] = round(day_max, 4)
             summary["day_price_span"] = round(day_span, 4)
+            summary["day_price_avg"] = round(day_avg, 4)
 
     return summary
 
@@ -440,6 +485,16 @@ def extract_period_summaries(
         summary = build_period_summary_dict(
             period_data, stats, reverse_sort=thresholds.reverse_sort, price_context=price_context
         )
+
+        before_start = find_extreme_before_start(
+            all_prices,
+            start_time,
+            price_stats["price_max"] if thresholds.reverse_sort else price_stats["price_min"],
+            reverse_sort=thresholds.reverse_sort,
+            time=time,
+        )
+        if before_start:
+            summary["cheaper_before_start"] = before_start
 
         # Add optional interval flag counts (smoothing, level gaps, geometric extension)
         _add_interval_flag_counts(summary, period, geo_extension_status=geo_extension_status)

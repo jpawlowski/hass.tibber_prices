@@ -74,3 +74,25 @@ def test_build_final_attributes_exposes_day_statistics_on_current_period() -> No
     attributes = build_final_attributes_simple(current_period, [current_period], time=time, config_entry=config_entry)
     assert (attributes["price_min"], attributes["day_price_min"], attributes["day_price_span"]) == (-30.0, -30.0, 40.0)
     assert attributes["periods"][0]["day_price_max"] == 10.0
+
+
+@pytest.mark.unit
+def test_cheaper_before_start_is_converted_and_serialisable() -> None:
+    """The hint carries an ISO start and a price in the display unit, on the period and in the list."""
+    period = {
+        "start": _dt("2025-11-22T00:00:00+01:00"),
+        "end": _dt("2025-11-22T01:00:00+01:00"),
+        "price_mean": 0.2,
+        "day_price_avg": 0.3,
+        "cheaper_before_start": {"start": _dt("2025-11-21T23:30:00+01:00"), "price": 0.15},
+    }
+    time = TibberPricesTimeService(reference_time=_dt("2025-11-21T12:00:00+01:00"))
+    config_entry = Mock(options={CONF_CURRENCY_DISPLAY_MODE: DISPLAY_MODE_SUBUNIT})
+
+    attributes = build_final_attributes_simple(period, [period], time=time, config_entry=config_entry)
+
+    expected = {"start": "2025-11-21T23:30:00+01:00", "price": 15.0}
+    assert attributes["cheaper_before_start"] == expected
+    assert attributes["periods"][0]["cheaper_before_start"] == expected
+    assert attributes["day_price_avg"] == 30.0
+    assert attributes["periods"][0]["day_price_avg"] == 30.0
