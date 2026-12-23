@@ -28,11 +28,10 @@ from .types import (
     PEAK_MIN_PREMIUM_ABOVE_AVG_PCT,
     PERIOD_MAX_CV,
     RELAXATION_FLEX_INCREMENT,
+    SUMMARY_PRICE_TOLERANCE,
     SUPERSESSION_PRICE_IMPROVEMENT_PCT,
     TibberPricesIntervalCriteria,
 )
-
-SUMMARY_PRICE_TOLERANCE = 0.0001  # Summary prices are rounded to four decimals
 
 _LOGGER = get_logger(__name__)
 _LOGGER_DETAILS = get_logger(__name__, details=True)
@@ -99,7 +98,7 @@ def _build_period_interval(price_data: dict, *, time: TimeSource) -> dict | None
     if starts_at is None:
         return None
 
-    price_original = float(price_data.get("_original_price", price_data["total"]))
+    price_original = _interval_price(price_data)
     return {
         "interval_hour": starts_at.hour,
         "interval_minute": starts_at.minute,
@@ -274,9 +273,15 @@ def extend_negative_core_periods_for_min_length(
     return extended_periods
 
 
+def _interval_price(price_data: dict) -> float:
+    """Return an interval's real price, never the smoothed one."""
+    return float(price_data.get("_original_price", price_data["total"]))
+
+
 def _days_with_overnight_extreme(
     all_prices: list[dict],
-    price_context: dict[str, Any],
+    ref_prices: dict[date, float],
+    avg_prices: dict[date, float],
     *,
     reverse_sort: bool,
     time: TimeSource,
@@ -288,24 +293,18 @@ def _days_with_overnight_extreme(
     own valley (best price) or peak (peak price), not a level shift against the previous day, so
     the overnight cross-day check must not apply to it.
     """
-    ref_prices = price_context["ref_prices"]
-    avg_prices = price_context["avg_prices"]
-    best_night_price: dict[date, float] = {}
+    night_prices: dict[date, list[float]] = {}
     for price_data in all_prices:
         starts_at = time.get_interval_time(price_data)
         if starts_at is None or starts_at.hour >= CROSS_DAY_OVERNIGHT_VALIDATION_HOUR:
             continue
-        day = starts_at.date()
-        if day not in ref_prices or day not in avg_prices:
-            continue
-        price = float(price_data.get("_original_price", price_data["total"]))
-        previous = best_night_price.get(day)
-        if previous is None or (price > previous if reverse_sort else price < previous):
-            best_night_price[day] = price
+        night_prices.setdefault(starts_at.date(), []).append(_interval_price(price_data))
+    best = max if reverse_sort else min
     return {
         day
-        for day, price in best_night_price.items()
-        if abs(price - ref_prices[day]) <= OVERNIGHT_EXTREME_REACH * abs(avg_prices[day] - ref_prices[day])
+        for day, prices in night_prices.items()
+        if day in ref_prices
+        and abs(best(prices) - ref_prices[day]) <= OVERNIGHT_EXTREME_REACH * abs(avg_prices[day] - ref_prices[day])
     }
 
 
@@ -390,7 +389,7 @@ def build_periods(
         for day in ref_prices
     }
     overnight_extreme_days = _days_with_overnight_extreme(
-        all_prices, price_context, reverse_sort=reverse_sort, time=time
+        all_prices, ref_prices, avg_prices, reverse_sort=reverse_sort, time=time
     )
     # Log scaled min_distance once per day (outside geometric zones), not per interval
     for day, day_criteria in criteria_by_day.items():
@@ -420,7 +419,7 @@ def build_periods(
         # Use smoothed price for criteria checks (flex/distance)
         # but preserve original price for period data
         price_for_criteria = float(price_data["total"])  # Smoothed if this interval was an outlier
-        price_original = float(price_data.get("_original_price", price_data["total"]))
+        price_original = _interval_price(price_data)
 
         intervals_checked += 1
 

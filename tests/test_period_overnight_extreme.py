@@ -71,22 +71,41 @@ def test_cheapest_night_of_a_dearer_day_is_the_best_price_period(prices_2026_12_
     assert "20 05:00" < end <= "20 06:45"
 
 
-def _night_day(*, day2_night_price: float, day2_evening_price: float) -> tuple[list[dict], dict]:
-    """Two days of 12 quarter hours around midnight: day 1 cheap at 5 ct, day 2's night and evening as given."""
+# Index of the 06:00 interval on 2026-12-20 in the fixture (it starts at 2026-12-19 00:00, 96 quarter hours a day).
+DEC_20_0600_INDEX = 96 + 24
+
+
+def _night_day(*, night_price: float, evening_price: float, reverse_sort: bool = False) -> tuple[list[dict], dict]:
+    """Two days of 10 quarter hours around midnight: day 1 at its extreme, day 2's night and evening as given."""
     day1, day2 = date(2025, 4, 25), date(2025, 4, 26)
     intervals = [
-        {"startsAt": datetime(2025, 4, 26, 0, tzinfo=TZ) + timedelta(minutes=15 * i), "total": day2_night_price}
+        {"startsAt": datetime(2025, 4, 26, 0, tzinfo=TZ) + timedelta(minutes=15 * i), "total": night_price}
         for i in range(8)
     ]
-    intervals.append({"startsAt": datetime(2025, 4, 26, 18, tzinfo=TZ), "total": day2_evening_price})
-    intervals.append({"startsAt": datetime(2025, 4, 26, 18, 15, tzinfo=TZ), "total": 20.0})
+    intervals.append({"startsAt": datetime(2025, 4, 26, 18, tzinfo=TZ), "total": evening_price})
+    intervals.append({"startsAt": datetime(2025, 4, 26, 18, 15, tzinfo=TZ), "total": 4.0 if reverse_sort else 20.0})
+    extreme = max if reverse_sort else min
     price_context = {
-        "ref_prices": {day1: 5.0, day2: min(day2_night_price, day2_evening_price)},
-        "avg_prices": {day1: 6.0, day2: 12.0},
+        "ref_prices": {day1: 20.0 if reverse_sort else 5.0, day2: extreme(night_price, evening_price)},
+        "avg_prices": {day1: 15.0 if reverse_sort else 6.0, day2: 10.0 if reverse_sort else 12.0},
         "flex": 0.20,
         "min_distance_from_avg": 5.0,
     }
     return intervals, price_context
+
+
+def _periods_before_six(night_price: float, evening_price: float, *, reverse_sort: bool) -> int:
+    """Count the periods starting before 06:00 on day 2."""
+    intervals, price_context = _night_day(
+        night_price=night_price, evening_price=evening_price, reverse_sort=reverse_sort
+    )
+    periods = build_periods(
+        intervals,
+        price_context,
+        reverse_sort=reverse_sort,
+        time=TibberPricesTimeService(datetime(2025, 4, 25, 12, tzinfo=TZ)),
+    )
+    return len([period for period in periods if period[0]["interval_hour"] < 6])
 
 
 @pytest.mark.unit
@@ -101,22 +120,13 @@ def test_previous_day_check_is_skipped_only_for_the_day_minimum_in_the_night(
     night_price: float, evening_price: float, expected: int
 ) -> None:
     """Night prices that fail the previous day's flex form a period only when the night holds their own day's minimum."""
-    intervals, price_context = _night_day(day2_night_price=night_price, day2_evening_price=evening_price)
-
-    periods = build_periods(
-        intervals,
-        price_context,
-        reverse_sort=False,
-        time=TibberPricesTimeService(datetime(2025, 4, 25, 12, tzinfo=TZ)),
-    )
-
-    assert len([period for period in periods if period[0]["interval_hour"] < 6]) == expected
+    assert _periods_before_six(night_price, evening_price, reverse_sort=False) == expected
 
 
 @pytest.mark.unit
 def test_night_just_above_a_minimum_after_six_still_counts_as_the_days_valley(prices_2026_12_19_20: list[dict]) -> None:
     """Moving the day's minimum from 01:45 to 06:00, three hundredths of a cent lower, must not bring the bug back."""
-    prices_2026_12_19_20[96 + 24]["total"] = 0.3660
+    prices_2026_12_19_20[DEC_20_0600_INDEX]["total"] = 0.3660
 
     periods = _best_price_periods(prices_2026_12_19_20)
 
@@ -136,28 +146,7 @@ def test_previous_day_check_is_skipped_for_the_day_maximum_in_the_night(
     night_price: float, evening_price: float, expected: int
 ) -> None:
     """The same rule holds for peak price: a night that holds the day's maximum is its own peak."""
-    day1, day2 = date(2025, 4, 25), date(2025, 4, 26)
-    intervals = [
-        {"startsAt": datetime(2025, 4, 26, 0, tzinfo=TZ) + timedelta(minutes=15 * i), "total": night_price}
-        for i in range(8)
-    ]
-    intervals.append({"startsAt": datetime(2025, 4, 26, 18, tzinfo=TZ), "total": evening_price})
-    intervals.append({"startsAt": datetime(2025, 4, 26, 18, 15, tzinfo=TZ), "total": 4.0})
-    price_context = {
-        "ref_prices": {day1: 20.0, day2: max(night_price, evening_price)},
-        "avg_prices": {day1: 15.0, day2: 10.0},
-        "flex": 0.20,
-        "min_distance_from_avg": 5.0,
-    }
-
-    periods = build_periods(
-        intervals,
-        price_context,
-        reverse_sort=True,
-        time=TibberPricesTimeService(datetime(2025, 4, 25, 12, tzinfo=TZ)),
-    )
-
-    assert len([period for period in periods if period[0]["interval_hour"] < 6]) == expected
+    assert _periods_before_six(night_price, evening_price, reverse_sort=True) == expected
 
 
 @pytest.mark.unit
