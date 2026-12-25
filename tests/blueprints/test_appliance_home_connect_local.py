@@ -995,9 +995,10 @@ async def test_a_start_by_hand_takes_the_confirmation_off_the_other_phones(
     await appliance.set(DOOR, "off")
     await appliance.set(OPERATION, "run")
     await appliance.set(OPERATION, "finished")
+    # Already on, so that no preview runs and clears the phone first.
+    await appliance.set(REMOTE, "on")
     await appliance.set(DOOR, "on")
     await appliance.set(OPERATION, "ready")
-    await appliance.set(REMOTE, "on")
     await appliance.set(OPERATION, "run")
     await appliance.set(REMOTE, "off")
 
