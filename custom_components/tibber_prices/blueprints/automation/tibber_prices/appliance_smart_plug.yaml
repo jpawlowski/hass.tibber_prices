@@ -459,6 +459,8 @@ blueprint:
             A phone is skipped while its device tracker in the Home Assistant
             app says its owner is away. A phone without a tracker always gets
             the notifications. Removing a notification still reaches every phone.
+            If all planning phones are away when the plug switches on, all of
+            them are told.
           default: true
           selector:
             boolean:

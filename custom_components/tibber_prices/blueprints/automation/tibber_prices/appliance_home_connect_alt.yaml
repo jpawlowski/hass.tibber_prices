@@ -1931,6 +1931,12 @@ actions:
                  and (states(operation_state_sensor).split('.') | last | lower) in ['run', 'delayedstart']
                  and as_timestamp(now()) - as_timestamp(states[operation_state_sensor].last_changed) < 120 }}
         sequence:
+          # The plan is gone with it.
+          - variables:
+              m_pinned: 0
+              m_owner: 0
+              m_claimed: 0
+          - *remember
           - variables:
               title: "{{ icons[appliance_type] }} {{ appliance_name }}: {{ texts[language].by_hand_title }}"
               message: "{{ texts[language].by_hand }}"
