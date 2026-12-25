@@ -979,6 +979,32 @@ async def test_removing_a_confirmation_does_not_take_the_next_preview_with_it(
     assert appliance.messages[-1].data["message"] != "clear_notification"
 
 
+async def test_a_start_by_hand_takes_the_confirmation_off_the_other_phones(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Its removal is no longer due, and the notice about the start does not reach them."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        appliance_type="dishwasher",
+        memory_helper=MEMORY,
+        extra_phones={"Kid": None},
+        finished_phones=["Kid"],
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.set(DOOR, "on")
+    await appliance.set(OPERATION, "ready")
+    await appliance.set(REMOTE, "on")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(REMOTE, "off")
+
+    assert appliance.messages[-1].data["title"].endswith("Started at the appliance")
+    assert appliance.others["Kid"][-1].data["message"] == "clear_notification"
+
+
 async def test_phones_whose_owner_is_away_get_nothing(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:

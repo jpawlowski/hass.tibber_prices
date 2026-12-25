@@ -1953,6 +1953,16 @@ actions:
                  and (states(operation_state_sensor).split('.') | last | lower) in ['run', 'delayedstart']
                  and as_timestamp(now()) - as_timestamp(states[operation_state_sensor].last_changed) < 120 }}
         sequence:
+          # Its removal is dropped below, and the notice that follows reaches only the phones of a plan.
+          - repeat:
+              for_each: "{{ phones_later | reject('in', plan_phones) | list if m_finished == 0 and m_due > 0 else [] }}"
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
+                  data:
+                    message: clear_notification
+                    data:
+                      tag: "{{ tag }}"
           # The plan is gone with it.
           - variables:
               m_pinned: 0
