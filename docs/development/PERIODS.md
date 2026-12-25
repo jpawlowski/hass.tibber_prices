@@ -94,6 +94,10 @@ only**:
 3. At each flex level the original level filter is tried first, then `level_filter="any"`.
 4. The day stops as soon as it reaches its target.
 
+A period counts towards a day's target on the day it **starts** (`group_periods_by_start_day()`). One that runs past
+midnight, or ends exactly at 00:00, does not satisfy the next day; otherwise that day stops its relaxation at one period
+and never gets one of its own.
+
 `resolve_period_overlaps()` (`period_overlap.py`) adds a relaxed candidate that neither overlaps nor touches an
 existing period as a period of its own. One that does only extends that period: outward from its edges, by intervals
 within `RELAXED_EXTENSION_REACH` (two relaxation steps of flex, on the interval's own day) of the period's mean, and one
