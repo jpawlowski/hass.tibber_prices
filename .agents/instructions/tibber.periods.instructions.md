@@ -52,7 +52,12 @@ period calculation. The design and every filter in detail: [`PERIODS.md`](../../
   period grows into the next, and overlapping periods count twice towards `min_periods`.
 - **Judge each interval against its own day's reference (`ref_date = date_key`), not the period's start day.** A
   period across midnight would otherwise lend one day's threshold to the other.
-  Source: docs/development/decisions/20261123-period-day-boundaries.md
+  Source: docs/development/decisions/20261219-period-overnight-extreme.md
+- **The overnight check against the previous day (before 06:00) does not apply on a day whose night comes within
+  `OVERNIGHT_EXTREME_REACH` of the day's reference price, and a tomorrow-early peak holding tomorrow's maximum is never
+  dropped as superseded.** Applied there, they remove the day's own cheapest or most expensive hours whenever the day
+  is dearer or cheaper than the one before.
+  Source: docs/development/decisions/20261219-period-overnight-extreme.md
 - **Read time and zone from the `time` service passed in, never `dt_util.now()`, `utcnow()`, `as_local()`,
   `start_of_local_day()` or `get_default_time_zone()`.** A time-travel view runs this code on a shifted clock, and
   Home Assistant's zone is UTC in Docker; either picks the wrong day. Pure conversions such as `dt_util.as_utc()` are
