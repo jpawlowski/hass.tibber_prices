@@ -935,6 +935,70 @@ async def test_an_appliance_that_drops_the_delay_is_reported(
     assert home.message.endswith(f"is already running. Finished around {finish}.")
 
 
+@pytest.mark.parametrize(
+    ("blueprint", "action", "ready", "waiting"),
+    [
+        ("home_connect_alt", ("home_connect_alt", "start_program"), f"{ALT}Ready", f"{ALT}DelayedStart"),
+        ("home_connect", ("home_connect", "start_selected_program"), "ready", "delayedstart"),
+    ],
+)
+async def test_a_cancelled_program_is_forgotten(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    blueprint: str,
+    action: tuple[str, str],
+    ready: str,
+    waiting: str,
+) -> None:
+    """It never reports its end, so a later start by hand would stay unnoticed."""
+    door = DOOR if blueprint == "home_connect_alt" else CORE_DOOR
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(door, "on" if door == DOOR else "open")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, ready)
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {**ALT_INPUTS, "door_sensor": door, "memory_helper": MEMORY}
+    del inputs["runtime_sensor"]
+    if blueprint == "home_connect":
+        del inputs["program_entity"]
+    home = await _setup(hass, tmp_path, freezer, blueprint, inputs)
+
+    async def start(call: ServiceCall) -> None:
+        hass.states.async_set(OPERATION, waiting)
+
+    hass.services.async_register(*action, start)
+
+    await home.set(REMOTE, "on")
+    await home.set(door, "off" if door == DOOR else "closed")
+    await home.wait(4)
+    assert float(hass.states.get(MEMORY).state.split(";")[7]) == 1
+
+    await home.set(OPERATION, ready)
+
+    assert float(hass.states.get(MEMORY).state.split(";")[7]) == 0
+
+
+async def test_smart_plug_takes_old_reminders_off_the_phones_that_get_no_plan(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A new plan ends the reminders, so none may stay on a phone that only gets the later messages."""
+    other_id = _device(hass, "mobile_app", "Kid")
+    other = async_mock_service(hass, "notify", "mobile_app_kid")
+    home, _ = await _setup_plug(hass, tmp_path, freezer, notify_devices_finished=[other_id])
+    home.window_in = None
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    await home.wait(1)
+    await home.wait(7200)
+    assert other[-1].data["title"] == "Washing machine finished"
+
+    home.window_in = timedelta(hours=4, minutes=30)
+    await home.set(PLUG, "off")
+    await home.set("input_button.plan", "2026-12-14T23:30:00+00:00")
+
+    assert other[-1].data["message"] == "clear_notification"
+
+
 async def _setup_plug(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, **inputs: object
 ) -> tuple[Home, list[ServiceCall]]:

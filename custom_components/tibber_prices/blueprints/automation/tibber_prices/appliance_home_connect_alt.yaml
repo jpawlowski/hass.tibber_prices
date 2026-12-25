@@ -658,6 +658,10 @@ triggers:
     entity_id: !input operation_state_sensor
     to: ~
   - trigger: state
+    id: ended
+    entity_id: !input operation_state_sensor
+    to: ~
+  - trigger: state
     id: unload
     entity_id: !input door_sensor
     from: "off"
@@ -1913,14 +1917,31 @@ actions:
               m_due: "{{ as_timestamp(now()) + (trigger.id[6:] | int) * 60 }}"
           - *remember
 
+      # A sent program that was cancelled never reports its end.
+      - alias: Sent program given up
+        conditions:
+          - condition: trigger
+            id: ended
+          - condition: template
+            value_template: >-
+              {{ m_sent == 1
+                 and (trigger.from_state.state.split('.') | last | lower)
+                     in ['delayedstart', 'run', 'pause', 'aborting', 'actionrequired', 'error']
+                 and (trigger.to_state.state.split('.') | last | lower) in ['ready', 'inactive'] }}
+        sequence:
+          - variables:
+              m_sent: 0
+          - *remember
+
       - alias: Remote Start withdrawn before the program was sent
         conditions:
           - condition: trigger
             id: reset
           - condition: template
             value_template: "{{ (states(operation_state_sensor).split('.') | last | lower) == 'ready' }}"
+          # A negative shown end marks the notice about a start by hand, which stays like the one about a sent program.
           - condition: template
-            value_template: "{{ m_finished == 0 and m_due == 0 }}"
+            value_template: "{{ m_finished == 0 and m_due == 0 and m_sent != 1 and m_shown >= 0 }}"
         sequence:
           - variables:
               m_pinned: 0
@@ -1950,6 +1971,8 @@ actions:
           # The plan is gone with it.
           - variables:
               m_pinned: 0
+              m_shown: -1
+              m_due: "{{ 0 if m_finished == 0 else m_due }}"
               m_owner: 0
               m_claimed: 0
           - *remember
@@ -2013,19 +2036,19 @@ actions:
                      if 0 < m_owner <= notify_devices | length and as_timestamp(now()) - m_claimed < 10800 else none %}
                 {{ [owner] if owner and owner in home_plan else home_plan }}
           # The first preview is no use to the others once somebody works on the plan.
-          - if:
-              - condition: template
-                value_template: "{{ tapped > 0 and notify_devices | length > 1 }}"
-            then:
-              - repeat:
-                  for_each: "{{ notify_devices | reject('in', plan_phones) | list }}"
-                  sequence:
-                    - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
-                      continue_on_error: true
-                      data:
-                        message: clear_notification
-                        data:
-                          tag: "{{ tag }}"
+          # A phone outside this plan would keep what an earlier load left on it.
+          - repeat:
+              for_each: >-
+                {% set others = notify_devices if tapped > 0 else [] %}
+                {% if (m_finished == 0 and m_due > 0) or (m_finished > 0 and trigger.id in ['start', 'send']) %}{% set others = others + phones_later %}{% endif %}
+                {{ others | unique | reject('in', plan_phones) | list }}
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
+                  data:
+                    message: clear_notification
+                    data:
+                      tag: "{{ tag }}"
           - variables:
               known_seconds: >-
                 {% set raw = states(runtime_sensor) if runtime_sensor else '' %}
@@ -2500,6 +2523,10 @@ actions:
                           - *send
             default:
               - variables:
+                  # Ready with Remote Start on, so nothing sent is still out there.
+                  m_sent: 0
+                  # A pending removal of a confirmation would take this preview with it.
+                  m_due: "{{ 0 if m_finished == 0 else m_due }}"
                   m_pinned: "{{ pinned_end }}"
                   m_shown: "{{ as_timestamp(now()) + start_in + duration_seconds }}"
                   title: "{{ icons[appliance_type] }} {{ appliance_name }}: {{ texts[language].preview }}"
