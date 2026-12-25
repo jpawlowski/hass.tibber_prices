@@ -981,7 +981,7 @@ async def test_somebody_takes_the_load_over(
     kid_buttons = [button["title"] for button in appliance.others["Kid"][-1].data["data"]["actions"]]
     assert kid_buttons == ["Snooze 15 min", "I'll take care of it", "Snooze 1 h"]
 
-    hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_TAKE_{appliance.device_id}_2"})
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_TAKE_{appliance.device_id}:2"})
     await hass.async_block_till_done()
 
     assert appliance.messages[-1].data["message"] == "Kid is taking care of it."
@@ -1040,9 +1040,9 @@ async def test_the_first_to_change_the_preview_gets_the_next_ones_and_everybody_
     assert len(appliance.messages) == 1
     assert len(appliance.others["Kid"]) == 1
     buttons = [button["action"] for button in appliance.others["Kid"][-1].data["data"]["actions"]]
-    assert buttons[0] == f"TP_EARLIER_{appliance.device_id}_2"
+    assert buttons[0] == f"TP_EARLIER_{appliance.device_id}:2"
 
-    hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_LATER_{appliance.device_id}_2"})
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_LATER_{appliance.device_id}:2"})
     await hass.async_block_till_done()
 
     assert len(appliance.others["Kid"]) == 2
@@ -1067,7 +1067,7 @@ async def test_withdrawing_remote_start_removes_the_preview_everywhere(
         hass, tmp_path, freezer, memory_helper=MEMORY, extra_phones={"Away": "not_home", "Kid": None}
     )
     await appliance.set(REMOTE, "on")
-    hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_LATER_{appliance.device_id}_3"})
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_LATER_{appliance.device_id}:3"})
     await hass.async_block_till_done()
 
     await appliance.set(REMOTE, "off")

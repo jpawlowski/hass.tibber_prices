@@ -12,7 +12,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from homeassistant.components.home_connect.services import SERVICE_START_SELECTED_PROGRAM_SCHEMA
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.template import Template
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -1123,6 +1123,44 @@ async def test_smart_plug_shows_only_the_selected_buttons(
     await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
 
     assert [action["title"] for action in home.messages[-1].data["data"]["actions"]] == ["No delay"]
+
+
+async def test_smart_plug_starting_with_everybody_away_is_still_reported(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The plan was made at home, the start falls when nobody is."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer)
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    phone = next(
+        device
+        for entry in hass.config_entries.async_entries("mobile_app")
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    )
+    tracker = er.async_get(hass).async_get_or_create("device_tracker", "mobile_app", "phone", device_id=phone.id)
+    await home.set(tracker.entity_id, "not_home")
+
+    await home.wait(16201)
+
+    assert len(switched) == 1
+    assert home.title == "🧺 Washing machine: started"
+
+
+async def test_smart_plug_button_of_a_second_phone_does_not_name_another_plug(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Home Assistant numbers a second plug of the same name plug_2, so the phone number needs another separator."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer)
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+
+    actions = [button["action"] for button in home.messages[-1].data["data"]["actions"]]
+    assert actions
+    assert all(action.endswith(f"_{PLUG}:1") for action in actions)
+
+    await home.press("NOW", f"{PLUG}_2")
+    assert not switched
+
+    await home.press("NOW", f"{PLUG}:1")
+    assert len(switched) == 1
 
 
 async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None:

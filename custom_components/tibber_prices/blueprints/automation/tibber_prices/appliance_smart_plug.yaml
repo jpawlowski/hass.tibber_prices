@@ -338,8 +338,7 @@ blueprint:
           name: Unload reminders
           description: >
             A notification when the load has been waiting, then more often.
-            Opening the door, as set below, or switching the appliance off
-            ends them. Without a door sensor, tap **Emptied** on a reminder.
+            Opening the door, as set below, ends them. Without a door sensor, tap **Emptied** on a reminder.
           default: true
           selector:
             boolean:
@@ -372,7 +371,7 @@ blueprint:
             **Automatic** takes it as emptied for a washing machine and a dryer,
             and only as opened for a dishwasher, which is often opened to let
             the steam out. **Ignored** keeps the reminders going until you tap
-            **Emptied** on one of them or switch the appliance off. Needs a
+            **Emptied** on one of them. Needs a
             door sensor.
           default: auto
           selector:
@@ -614,32 +613,32 @@ triggers:
     id: earlier
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_EARLIER_{{ appliance_switch }}_1"
+      action: "TP_EARLIER_{{ appliance_switch }}:1"
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_EARLIER_{{ appliance_switch }}_2"
+      action: "TP_EARLIER_{{ appliance_switch }}:2"
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_EARLIER_{{ appliance_switch }}_3"
+      action: "TP_EARLIER_{{ appliance_switch }}:3"
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_EARLIER_{{ appliance_switch }}_4"
+      action: "TP_EARLIER_{{ appliance_switch }}:4"
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_EARLIER_{{ appliance_switch }}_5"
+      action: "TP_EARLIER_{{ appliance_switch }}:5"
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_EARLIER_{{ appliance_switch }}_6"
+      action: "TP_EARLIER_{{ appliance_switch }}:6"
   - trigger: event
     id: later
     event_type: mobile_app_notification_action
@@ -649,32 +648,32 @@ triggers:
     id: later
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_LATER_{{ appliance_switch }}_1"
+      action: "TP_LATER_{{ appliance_switch }}:1"
   - trigger: event
     id: later
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_LATER_{{ appliance_switch }}_2"
+      action: "TP_LATER_{{ appliance_switch }}:2"
   - trigger: event
     id: later
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_LATER_{{ appliance_switch }}_3"
+      action: "TP_LATER_{{ appliance_switch }}:3"
   - trigger: event
     id: later
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_LATER_{{ appliance_switch }}_4"
+      action: "TP_LATER_{{ appliance_switch }}:4"
   - trigger: event
     id: later
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_LATER_{{ appliance_switch }}_5"
+      action: "TP_LATER_{{ appliance_switch }}:5"
   - trigger: event
     id: later
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_LATER_{{ appliance_switch }}_6"
+      action: "TP_LATER_{{ appliance_switch }}:6"
   - trigger: event
     id: now
     event_type: mobile_app_notification_action
@@ -684,32 +683,32 @@ triggers:
     id: now
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_NOW_{{ appliance_switch }}_1"
+      action: "TP_NOW_{{ appliance_switch }}:1"
   - trigger: event
     id: now
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_NOW_{{ appliance_switch }}_2"
+      action: "TP_NOW_{{ appliance_switch }}:2"
   - trigger: event
     id: now
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_NOW_{{ appliance_switch }}_3"
+      action: "TP_NOW_{{ appliance_switch }}:3"
   - trigger: event
     id: now
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_NOW_{{ appliance_switch }}_4"
+      action: "TP_NOW_{{ appliance_switch }}:4"
   - trigger: event
     id: now
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_NOW_{{ appliance_switch }}_5"
+      action: "TP_NOW_{{ appliance_switch }}:5"
   - trigger: event
     id: now
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_NOW_{{ appliance_switch }}_6"
+      action: "TP_NOW_{{ appliance_switch }}:6"
   - trigger: event
     id: emptied
     event_type: mobile_app_notification_action
@@ -734,32 +733,32 @@ triggers:
     id: take
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_TAKE_{{ appliance_switch }}_1"
+      action: "TP_TAKE_{{ appliance_switch }}:1"
   - trigger: event
     id: take
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_TAKE_{{ appliance_switch }}_2"
+      action: "TP_TAKE_{{ appliance_switch }}:2"
   - trigger: event
     id: take
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_TAKE_{{ appliance_switch }}_3"
+      action: "TP_TAKE_{{ appliance_switch }}:3"
   - trigger: event
     id: take
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_TAKE_{{ appliance_switch }}_4"
+      action: "TP_TAKE_{{ appliance_switch }}:4"
   - trigger: event
     id: take
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_TAKE_{{ appliance_switch }}_5"
+      action: "TP_TAKE_{{ appliance_switch }}:5"
   - trigger: event
     id: take
     event_type: mobile_app_notification_action
     event_data:
-      action: "TP_TAKE_{{ appliance_switch }}_6"
+      action: "TP_TAKE_{{ appliance_switch }}:6"
 
 variables:
   appliance_type: !input appliance_type
@@ -1301,7 +1300,9 @@ actions:
                   m_owner: 0
                   m_claimed: 0
                   m_due: 0
-                  plan_phones: "{{ home_plan }}"
+                  # Nobody may be home at the planned time: the start and a failed plug must still be told.
+                  plan_phones: "{{ home_plan or notify_devices }}"
+                  plan_ids: "{{ plan_ids + [trigger.id] }}"
               - *remember
               - action: switch.turn_on
                 continue_on_error: true
@@ -1339,7 +1340,7 @@ actions:
                           {% set shown = namespace(list=[]) %}
                           {% for button in actions %}
                             {% if button.action not in numbered %}{% set shown.list = shown.list + [button] %}
-                            {% elif 0 < index <= 6 %}{% set shown.list = shown.list + [dict(button, action=button.action ~ '_' ~ index)] %}
+                            {% elif 0 < index <= 6 %}{% set shown.list = shown.list + [dict(button, action=button.action ~ ':' ~ index)] %}
                             {% elif button.action != 'TP_TAKE_' ~ appliance_switch %}{% set shown.list = shown.list + [button] %}{% endif %}
                           {% endfor %}
                           {% set data = {'tag': tag, 'actions': shown.list, 'push': {'interruption-level': level}} %}
@@ -1698,10 +1699,10 @@ actions:
             id: take
           - condition: template
             value_template: >-
-              {{ m_finished > 0 and 0 < trigger.event.data.action.split('_')[-1] | int <= phones_later | length }}
+              {{ m_finished > 0 and 0 < trigger.event.data.action.split(':')[-1] | int <= phones_later | length }}
         sequence:
           - variables:
-              m_owner: "{{ trigger.event.data.action.split('_')[-1] | int }}"
+              m_owner: "{{ trigger.event.data.action.split(':')[-1] | int }}"
               m_claimed: "{{ as_timestamp(now()) }}"
               owner_device: "{{ phones_later[m_owner - 1] }}"
               owner_name: "{{ device_attr(owner_device, 'name_by_user') or device_attr(owner_device, 'name') }}"
@@ -1750,7 +1751,7 @@ actions:
         sequence:
           - variables:
               tapped: >-
-                {% set k = trigger.event.data.action.split('_')[-1] | int(0)
+                {% set k = trigger.event.data.action.split(':')[-1] | int(0)
                      if trigger.id in ['earlier', 'later', 'now'] else 0 %}
                 {{ k if 0 < k <= 6 else 0 }}
           - variables:
