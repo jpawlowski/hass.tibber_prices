@@ -141,6 +141,7 @@ These blueprints need no planning time: you select the program, close the door a
 - Home Connect Local and Direct disable the **Remote start allowed** entity by default. Enable it on the device page before you create the automation.
 - Home Connect Alt must use the translation mode **local**, the default.
 - With **Anti-crease setting** (Local, Direct and Alt), the notifications of a dryer tell you how long that phase still runs.
+- A dryer's operation state stays at run until the anti-crease phase is over, and says nothing if you end that phase early. With a **Memory** helper, the blueprint therefore takes the earlier signal, so the finished message and the reminders start with anti-crease: select **Process phase** (Local, Direct and Alt) and, on Home Connect Direct, **Message**. Home Connect Alt also uses the appliance's drying finished event without a sensor. Without the helper or a signal, the message comes when the operation state says finished. A signal that falls into a lost connection is not made up for.
 
 #### With a smart plug
 

@@ -713,6 +713,54 @@ async def test_home_connect_alt_sends_program_and_delay(
     assert home.title == "🍽️ Dishwasher: Finished"
 
 
+@pytest.mark.parametrize("signal", ["event", "phase"])
+async def test_home_connect_alt_announces_a_dryer_once_when_anti_crease_starts(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, signal: str
+) -> None:
+    """The appliance's event or its process phase come an hour before "Finished"."""
+    phase = "sensor.dryer_process_phase"
+    phases = "LaundryCare.Common.EnumType.ProcessPhase."
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "off")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, f"{ALT}Run")
+    hass.states.async_set(phase, f"{phases}Drying")
+    home = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        "home_connect_alt",
+        {**ALT_INPUTS, "appliance_type": "dryer", "memory_helper": "input_text.memory", "process_phase_sensor": phase},
+    )
+
+    async def send(state: str) -> None:
+        if signal == "phase":
+            await home.set(phase, f"{phases}{state}")
+            return
+        hass.bus.async_fire(
+            "home_connect_alt_event",
+            {
+                "device_id": home.device_id,
+                "key": "LaundryCare.Dryer.Event.DryingProcessFinished",
+                "value": "BSH.Common.EnumType.EventPresentState."
+                + ("Present" if state == "GuardingWrinkle" else "Off"),
+            },
+        )
+        await hass.async_block_till_done()
+
+    await send("Cooldown")
+    assert not home.messages
+
+    await send("GuardingWrinkle")
+    assert home.title == "Dryer finished"
+    count = len(home.messages)
+
+    await send("GuardingWrinkle")
+    await home.set(OPERATION, f"{ALT}Finished")
+
+    assert len(home.messages) == count
+
+
 async def test_home_connect_alt_dishwasher_learns_the_duration_after_the_start(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:

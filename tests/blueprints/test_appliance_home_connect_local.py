@@ -32,6 +32,8 @@ RUNTIME = "sensor.dishwasher_remaining"
 MEMORY = "input_text.dishwasher_memory"
 ENERGY = "sensor.dishwasher_energy"
 PRICE = "sensor.current_price"
+MESSAGE = "sensor.dryer_message"
+PHASE = "sensor.dryer_process_phase"
 
 
 @pytest.fixture(autouse=True)
@@ -1218,12 +1220,14 @@ async def test_dryer_reminder_waits_for_the_conditions_and_names_anti_crease(
         appliance_type="dryer",
         memory_helper=MEMORY,
         anticrease_entity="select.anticrease",
+        process_phase_sensor=PHASE,
         notify_conditions=[{"condition": "state", "entity_id": "input_boolean.meeting", "state": "off"}],
     )
     # A dryer only runs with its door closed, and an open one at reminder time means emptied.
     await appliance.set(DOOR, "off")
     await appliance.set(OPERATION, "run")
-    await appliance.set(OPERATION, "finished")
+    await appliance.set(PHASE, "drying")
+    await appliance.set(PHASE, "guardingwrinkle")
     assert "another 120 min" in appliance.messages[-1].data["message"]
     await appliance.set("input_boolean.meeting", "on")
     count = len(appliance.messages)
@@ -1235,6 +1239,138 @@ async def test_dryer_reminder_waits_for_the_conditions_and_names_anti_crease(
 
     assert appliance.messages[-1].data["title"] == "Laundry is waiting"
     assert "another 53 min" in appliance.messages[-1].data["message"]
+
+
+async def _drying(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, **inputs: object) -> Appliance:
+    """A dryer that is running, with both of the signals that come before its state changes."""
+    hass.states.async_set(MESSAGE, "none")
+    hass.states.async_set(PHASE, "nophase")
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        **{
+            "appliance_type": "dryer",
+            "memory_helper": MEMORY,
+            "message_sensor": MESSAGE,
+            "process_phase_sensor": PHASE,
+            **inputs,
+        },
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    return appliance
+
+
+def _finished_messages(appliance: Appliance) -> list[ServiceCall]:
+    return [call for call in appliance.messages if call.data.get("title") == "Dryer finished"]
+
+
+@pytest.mark.parametrize(("sensor", "value"), [(MESSAGE, "drying_process_finished"), (PHASE, "guardingwrinkle")])
+async def test_dryer_is_announced_once_when_anti_crease_starts(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, sensor: str, value: str
+) -> None:
+    """The operation state says "finished" only an hour later."""
+    appliance = await _drying(hass, tmp_path, freezer)
+
+    await appliance.set(sensor, value)
+
+    assert len(_finished_messages(appliance)) == 1
+    due = _memory(hass)[6]
+    assert due == dt_util.utcnow().timestamp() + 3600
+
+    await appliance.set(MESSAGE, "drying_process_finished")
+    await appliance.set(PHASE, "guardingwrinkle")
+    await appliance.wait(3600)
+    await appliance.set(OPERATION, "finished")
+
+    assert len(_finished_messages(appliance)) == 1
+    assert appliance.messages[-1].data["title"] == "Laundry is waiting"
+
+
+async def test_dryer_ended_during_anti_crease_is_announced_again_after_the_next_run(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Ending anti-crease goes straight to "ready"."""
+    appliance = await _drying(hass, tmp_path, freezer)
+    await appliance.set(PHASE, "guardingwrinkle")
+    await appliance.set(PHASE, "unavailable")
+    await appliance.set(OPERATION, "ready")
+    assert _memory(hass)[8] == 0
+
+    await appliance.set(OPERATION, "run")
+    await appliance.set(PHASE, "drying")
+    await appliance.set(PHASE, "guardingwrinkle")
+
+    assert len(_finished_messages(appliance)) == 2
+
+
+async def test_dryer_reconnect_and_stale_signals_say_nothing(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A signal that comes back with the connection, or outside a run, is not an end."""
+    appliance = await _drying(hass, tmp_path, freezer)
+    for lost in ("unavailable", "unknown"):
+        await appliance.set(MESSAGE, lost)
+        await appliance.set(MESSAGE, "drying_process_finished")
+        await appliance.set(PHASE, lost)
+        await appliance.set(PHASE, "guardingwrinkle")
+    await appliance.set(OPERATION, "ready")
+    await appliance.set(MESSAGE, "none")
+    await appliance.set(MESSAGE, "drying_process_finished")
+
+    assert not _finished_messages(appliance)
+
+
+async def test_dryer_without_a_signal_is_announced_by_its_state_without_the_anti_crease_hint(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """ "finished" comes when anti-crease is over."""
+    hass.states.async_set("select.anticrease", "min60")
+    appliance = await _drying(hass, tmp_path, freezer, anticrease_entity="select.anticrease")
+
+    await appliance.set(OPERATION, "finished")
+
+    assert len(_finished_messages(appliance)) == 1
+    assert "anti-crease" not in appliance.messages[-1].data["message"]
+
+
+async def test_dryer_without_memory_waits_for_the_operation_state(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Without the helper nothing could keep the second message back."""
+    appliance = await _drying(hass, tmp_path, freezer, memory_helper=[])
+    await appliance.set(PHASE, "guardingwrinkle")
+    assert not _finished_messages(appliance)
+
+    await appliance.set(OPERATION, "finished")
+
+    assert len(_finished_messages(appliance)) == 1
+
+
+async def test_washer_ignores_the_dryer_signals(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A washer is finished when its state says so."""
+    appliance = await _drying(hass, tmp_path, freezer, appliance_type="washing_machine")
+    await appliance.set(MESSAGE, "drying_process_finished")
+    await appliance.set(PHASE, "guardingwrinkle")
+
+    assert not [call for call in appliance.messages if "finished" in call.data.get("title", "")]
+
+
+async def test_anti_crease_energy_is_not_counted_for_the_next_run(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The drum still turns after the last message was sent."""
+    hass.states.async_set(PRICE, "20", {"unit_of_measurement": "ct/kWh"})
+    hass.states.async_set(ENERGY, "10", {"unit_of_measurement": "kWh"})
+    appliance = await _drying(hass, tmp_path, freezer, energy_sensor=ENERGY, price_sensor=PRICE)
+    await appliance.set(PHASE, "guardingwrinkle")
+
+    await appliance.set(ENERGY, "10.1", {"unit_of_measurement": "kWh"})
+
+    assert _memory(hass)[2] == 0
 
 
 async def test_every_language_has_every_text_with_the_same_placeholders() -> None:

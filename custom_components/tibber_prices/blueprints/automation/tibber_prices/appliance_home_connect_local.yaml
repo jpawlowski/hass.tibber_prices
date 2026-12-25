@@ -123,6 +123,30 @@ blueprint:
                 integration: homeconnect_ws
                 domain: sensor
                 device_class: duration
+        message_sensor:
+          name: Message (dryer, optional)
+          description: >
+            Home Connect Direct only. Its **Drying finished** message comes when the
+            program is done, while the operation state stays at run until the
+            anti-crease phase ends. Needs the **Memory** helper.
+          default: []
+          selector:
+            entity:
+              filter:
+                integration: homeconnect_ws
+                domain: sensor
+        process_phase_sensor:
+          name: Process phase (dryer, optional)
+          description: >
+            Its **Guarding wrinkle** phase shows that the program is done, while the
+            operation state stays at run until the anti-crease phase ends. Needs the
+            **Memory** helper.
+          default: []
+          selector:
+            entity:
+              filter:
+                integration: homeconnect_ws
+                domain: sensor
         anticrease_entity:
           name: Anti-crease setting (dryer, optional)
           description: >
@@ -605,6 +629,31 @@ triggers:
       - run
       - pause
     to: finished
+  # A dryer's operation state stays at run through anti-crease, so its end is read here.
+  - trigger: state
+    id: dried
+    enabled: "{{ appliance_type == 'dryer' }}"
+    entity_id: !input message_sensor
+    to: drying_process_finished
+    not_from:
+      - unavailable
+      - unknown
+  - trigger: state
+    id: dried
+    enabled: "{{ appliance_type == 'dryer' }}"
+    entity_id: !input process_phase_sensor
+    to: guardingwrinkle
+    not_from:
+      - unavailable
+      - unknown
+  - trigger: state
+    id: over
+    enabled: "{{ appliance_type == 'dryer' }}"
+    entity_id: !input operation_state_sensor
+    to:
+      - ready
+      - delayedstart
+      - inactive
   # The start of a wash is kept: a dropout resets when the state last changed.
   - trigger: state
     id: began
@@ -1350,15 +1399,21 @@ actions:
       # m_wet: end of the last wash, or while one runs its start, negated.
       # A washer's drum dries for about half a day after its program.
       # Half a second on m_wet marks that the door hint is shown.
+      # For a dryer m_wet is when its end was announced while it still ran.
       drum_wet: >-
         {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
            and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
+      # Anti-crease lasts three hours at most.
+      announced: >-
+        {{ appliance_type == 'dryer' and m_wet > 0 and as_timestamp(now()) - m_wet < 14400 }}
 
   - choose:
       - alias: Count consumption and cost
         conditions:
           - condition: trigger
             id: energy
+          - condition: template
+            value_template: "{{ not announced }}"
           - condition: state
             entity_id: !input operation_state_sensor
             state:
@@ -1418,16 +1473,34 @@ actions:
               m_wet: "{{ 0 - as_timestamp(now()) }}"
           - *remember
 
+      - alias: Dryer run over
+        conditions:
+          - condition: trigger
+            id: over
+          - condition: template
+            value_template: "{{ appliance_type == 'dryer' and m_wet > 0 }}"
+        sequence:
+          - variables:
+              m_wet: 0
+          - *remember
+
       - alias: Program finished
         conditions:
           - condition: trigger
             id:
               - finished
               - missed
+              - dried
           - condition: template
             value_template: >-
-              {{ trigger.id != 'missed'
-                 or (m_sent == 1 and (states(operation_state_sensor).split('.') | last | lower) == 'finished') }}
+              {% if trigger.id == 'dried' %}
+                 {{ has_memory and not announced
+                 and (states(operation_state_sensor).split('.') | last | lower) in ['run', 'pause'] }}
+               {% elif trigger.id == 'missed' %}
+                 {{ m_sent == 1 and (states(operation_state_sensor).split('.') | last | lower) == 'finished' }}
+               {% else %}
+                 {{ not announced }}
+               {% endif %}
         sequence:
           - *drop_hint
           - variables:
@@ -1458,7 +1531,7 @@ actions:
                 {% endif %}
               crease_minutes: >-
                 {{ (states(anticrease_entity) | regex_findall('[0-9]+') or ['0']) | first | int
-                   if appliance_type == 'dryer' and anticrease_entity else 0 }}
+                   if trigger.id == 'dried' and anticrease_entity else 0 }}
           - variables:
               waiting: "{{ has_memory and unload_reminders }}"
           # -1 without a series.
@@ -1549,7 +1622,9 @@ actions:
               m_told: 0
               m_owner: 0
               m_claimed: 0
-              m_wet: "{{ as_timestamp(now()) | int if appliance_type == 'washing_machine' else 0 }}"
+              m_wet: >-
+                {{ as_timestamp(now()) | int
+                   if appliance_type == 'washing_machine' or trigger.id == 'dried' else 0 }}
               m_due: >-
                 {{ as_timestamp(now())
                    + (unload_first_minutes * 60 if unload_first_minutes > 0
@@ -1646,7 +1721,10 @@ actions:
                       waiting: true
                       crease_left: >-
                         {{ ((states(anticrease_entity) | regex_findall('[0-9]+') or ['0']) | first | int)
-                           - elapsed_minutes if appliance_type == 'dryer' and anticrease_entity else 0 }}
+                           - elapsed_minutes
+                           if appliance_type == 'dryer' and anticrease_entity
+                              and (states(operation_state_sensor).split('.') | last | lower) in ['run', 'pause']
+                           else 0 }}
                   - variables:
                       title: >-
                         {{ texts[language].waiting_title_dishwasher if appliance_type == 'dishwasher'
