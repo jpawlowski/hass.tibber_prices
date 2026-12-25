@@ -285,7 +285,7 @@ Safety limits:
 
 **Day-boundary artifact filtering:**
 Each day has its own min/max/avg — so the same absolute price can qualify as "cheap" or "peak" on one day but not the next. The integration catches these misleading artifacts with several automatic checks:
-- **Both Best _and_ Peak periods** near midnight (00:00-05:59) must qualify against **both** adjacent days' reference prices. Without this, a 7 ct interval could become "best" only because today's minimum happens to be lower than yesterday's, or a 30 ct interval could become "peak" only because tomorrow's maximum happens to be lower than today's.
+- **Both Best _and_ Peak periods** near midnight (00:00-05:59) must qualify against **both** adjacent days' reference prices. Without this, a 7 ct interval could become "best" only because today's minimum happens to be lower than yesterday's, or a 30 ct interval could become "peak" only because tomorrow's maximum happens to be lower than today's. The check does not apply to a day whose night is close to its own minimum (Best) or maximum (Peak): if the cheapest hours of a day are its night hours, they stay eligible even when the day before was cheaper overall.
 - **Peak periods** must exceed the daily average by at least 10% (overnight periods use the higher average of both days).
 - Early-morning "peaks" that are significantly weaker than yesterday's late-evening peak are recognized as artifacts and filtered out.
 

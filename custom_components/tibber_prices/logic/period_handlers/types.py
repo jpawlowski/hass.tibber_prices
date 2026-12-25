@@ -57,6 +57,13 @@ PEAK_MIN_PREMIUM_ABOVE_AVG_PCT = 10.0  # Peak mean must be ≥ 10% above daily a
 # but weren't peak against today's higher max.
 CROSS_DAY_OVERNIGHT_VALIDATION_HOUR = 6  # Validate 00:00-05:59 against previous day too
 
+# Summary prices are rounded to four decimals.
+SUMMARY_PRICE_TOLERANCE = 0.0001
+
+# The overnight check does not apply on a day whose night comes within this share of the
+# day's span (|avg - ref|) of its reference price: that night is the day's own valley or peak.
+OVERNIGHT_EXTREME_REACH = 0.10
+
 # Relaxation flex increment per step (decimal, e.g. 0.03 = 3% per step).
 # Hard-coded for reliability and predictability across all callers (see
 # docs/development/PERIODS.md). Keeps escalation moderate
