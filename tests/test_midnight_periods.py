@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.tibber_prices.logic.period_handlers.relaxation import group_periods_by_start_day
+from custom_components.tibber_prices.logic.period_handlers.relaxation import _days_covered, group_periods_by_start_day
 
 
 @pytest.fixture
@@ -112,3 +112,13 @@ def test_min_periods_scenario(base_date: datetime) -> None:
 
     assert len(result[yesterday.date()]) == 2
     assert len(result[base_date.date()]) == 1
+
+
+@pytest.mark.unit
+def test_fallback_sees_a_day_as_covered_only_if_a_period_reaches_into_it(base_date: datetime) -> None:
+    """The min-duration fallback leaves a day alone that the previous day's period runs into, not one it only touches."""
+    tomorrow = base_date + timedelta(days=1)
+    until_midnight = {"start": base_date.replace(hour=23), "end": tomorrow}
+
+    assert _days_covered([until_midnight]) == {base_date.date()}
+    assert _days_covered([create_test_period(23, 2, base_date)]) == {base_date.date(), tomorrow.date()}

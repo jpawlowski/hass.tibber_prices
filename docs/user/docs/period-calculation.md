@@ -313,6 +313,8 @@ flowchart LR
 - A period found next to or over an existing period does not replace it: the existing period only grows by the neighboring intervals priced close to its own average
 - The `relaxation_active` and `relaxation_level` attributes show if and how relaxation was applied; for a period that grew, they describe the larger part of it
 
+A period counts for the day it **starts** on. One that runs past midnight, or ends at 00:00, does not count for the next day, so that day is still relaxed until it has enough periods of its own.
+
 **See [Relaxation Guide](period-relaxation.md)** for a deep dive.
 
 ### Phase 7: Fallback (Last Resort)

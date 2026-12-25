@@ -1,5 +1,6 @@
 """Relaxation strategy for finding minimum periods per day."""
 
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -262,6 +263,18 @@ def group_prices_by_day(all_prices: list[dict], *, time: TimeSource) -> dict[dat
     return prices_by_day
 
 
+def _days_covered(periods: list[dict]) -> set[date]:
+    """Return the days at least one period covers; a period ending at 00:00 does not cover that day."""
+    days: set[date] = set()
+    for period in periods:
+        day = period["start"].date()
+        last = (period["end"] - timedelta(microseconds=1)).date()
+        while day <= last:
+            days.add(day)
+            day += timedelta(days=1)
+    return days
+
+
 def _try_min_duration_fallback(
     *,
     config: TibberPricesPeriodConfig,
@@ -304,8 +317,8 @@ def _try_min_duration_fallback(
         return None, metadata
 
     # Check which days have ZERO periods (not just below target)
-    existing_by_day = group_periods_by_start_day(existing_periods)
-    days_with_zero_periods = [day for day in prices_by_day if not existing_by_day.get(day)]
+    covered = _days_covered(existing_periods)
+    days_with_zero_periods = [day for day in prices_by_day if day not in covered]
 
     if not days_with_zero_periods:
         _LOGGER_DETAILS.debug(
@@ -414,8 +427,8 @@ def _try_min_duration_fallback(
         # If we found periods for all zero-period days, we can stop
         if fallback_periods:
             # Remove days that now have periods from the list
-            fallback_by_day = group_periods_by_start_day(fallback_periods)
-            days_with_zero_periods = [day for day in days_with_zero_periods if not fallback_by_day.get(day)]
+            covered = _days_covered(fallback_periods)
+            days_with_zero_periods = [day for day in days_with_zero_periods if day not in covered]
 
             if not days_with_zero_periods:
                 break
