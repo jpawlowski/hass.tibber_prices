@@ -99,7 +99,7 @@ async def _setup(
     **inputs: object,
 ) -> Appliance:
     await hass.config.async_set_time_zone("Europe/Berlin")
-    freezer.move_to("2026-12-14T22:00:00+01:00")
+    freezer.move_to("2026-12-14T22:00:00.123456+01:00")
     appliance = Appliance(hass, freezer)
 
     hass.config.config_dir = str(tmp_path)
@@ -195,7 +195,7 @@ async def _setup(
     # 2.5 h, rounded up to 2 h 30 min by the price search.
     hass.states.async_set(RUNTIME, "2.42", {"unit_of_measurement": "h"})
 
-    assert await async_setup_component(hass, "input_text", {"input_text": {"dishwasher_memory": {"max": 255}}})
+    assert await async_setup_component(hass, "input_text", {"input_text": {"dishwasher_memory": {"max": 100}}})
     assert await async_setup_component(
         hass,
         "automation",
@@ -965,12 +965,14 @@ async def test_nobody_home_for_a_week_ends_the_reminders_unsent(
     assert all(message.data["message"] == "clear_notification" for message in appliance.messages)
 
 
+# The washer also keeps when its drum got wet, the longest memory: it has to fit the helper's default.
+@pytest.mark.parametrize("appliance_type", ["dishwasher", "washing_machine"])
 async def test_somebody_takes_the_load_over(
-    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, appliance_type: str
 ) -> None:
     """The others are told who takes care of it, and only that phone gets the reminders, for three hours."""
     appliance = await _setup(
-        hass, tmp_path, freezer, appliance_type="dishwasher", memory_helper=MEMORY, extra_phones={"Kid": None}
+        hass, tmp_path, freezer, appliance_type=appliance_type, memory_helper=MEMORY, extra_phones={"Kid": None}
     )
     await appliance.set(DOOR, "off")
     await appliance.set(OPERATION, "run")
@@ -1277,7 +1279,7 @@ async def test_dryer_is_announced_once_when_anti_crease_starts(
 
     assert len(_finished_messages(appliance)) == 1
     due = _memory(hass)[6]
-    assert due == dt_util.utcnow().timestamp() + 3600
+    assert due == int(dt_util.utcnow().timestamp() + 3600)
 
     await appliance.set(MESSAGE, "drying_process_finished")
     await appliance.set(PHASE, "guardingwrinkle")

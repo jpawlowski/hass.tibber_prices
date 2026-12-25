@@ -1258,8 +1258,16 @@ actions:
               entity_id: !input memory_helper
             data:
               value: >-
-                {{ [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due, m_wet, m_told, m_owner, m_claimed]
-                   | map('float') | map('round', 4) | join(';') }}
+                {#- A text helper holds 100 characters by default: times are kept without decimals. -#}
+                {%- set ns = namespace(out=[]) -%}
+                {%- for v in [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due, m_wet, m_told, m_owner, m_claimed]
+                           | map('float') -%}
+                {#- The half second marks the shown door hint. -#}
+                {%- set short = v | int + (0.5 if v % 1 == 0.5 else 0) if v > 100000000 or v % 1 == 0
+                                else v | int if v < -100000000 else v | round(4) -%}
+                {%- set ns.out = ns.out + [short] -%}
+                {%- endfor -%}
+                {{ ns.out | join(';') }}
 
       - alias: Switch on
         conditions:
