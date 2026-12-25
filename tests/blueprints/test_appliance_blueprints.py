@@ -803,6 +803,41 @@ async def test_home_connect_alt_dishwasher_learns_the_duration_after_the_start(
     assert home.searches[-1]["duration"] == "03:45:00"
 
 
+async def test_home_connect_alt_names_the_reported_duration_instead_of_the_assumed_one(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A delayed finish keeps its end, so the reported duration moves the start."""
+    finish = "sensor.dishwasher_remaining_time"
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "on")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, f"{ALT}Ready")
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {key: value for key, value in ALT_INPUTS.items() if key != "runtime_sensor"}
+    home = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        "home_connect_alt",
+        {**inputs, "finish_sensor": finish, "delay_mode": "finish_in"},
+    )
+
+    async def start_program(call: ServiceCall) -> None:
+        hass.states.async_set(finish, (dt_util.utcnow() + timedelta(hours=3, minutes=35)).isoformat())
+        hass.states.async_set(OPERATION, f"{ALT}DelayedStart")
+
+    hass.services.async_register("home_connect_alt", "start_program", start_program)
+
+    await home.set(REMOTE, "on")
+    assert "so 2:00 h is assumed." in home.message
+    await home.set(DOOR, "off")
+    await home.wait(4)
+
+    assert "Finished around 04:30, starts about 00:55." in home.message
+    assert "The appliance says the program takes 3:35 h." in home.message
+    assert "assumed" not in home.message
+
+
 @pytest.mark.parametrize(
     ("appliance_type", "runtime", "expected"),
     [

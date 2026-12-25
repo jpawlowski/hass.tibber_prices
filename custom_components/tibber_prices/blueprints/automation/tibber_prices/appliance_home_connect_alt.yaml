@@ -2476,17 +2476,22 @@ actions:
                                   {% set end = as_timestamp(now()) + (real if real > 0 else duration_seconds) %}
                                   {{ [t.ran_at_once.format(finish=end | timestamp_custom('%H:%M')),
                                       '' if real > 0 else assumed_note] | select | join(' ') }}
-                                {% elif real > 0 and moves_end and (real - duration_seconds) | abs > 300 %}
-                                  {% set end = as_timestamp(now()) + start_in + real %}
+                                {% elif real > 0 and (real - duration_seconds) | abs > 300 %}
+                                  {# A finish time stays, so another duration moves the start. #}
+                                  {% set at = as_timestamp(now()) %}
+                                  {% set end = [at + start_in + (real if moves_end else duration_seconds), at + real] | max %}
+                                  {% set start = end - real %}
                                   {% set finish = end | timestamp_custom('%H:%M') %}
                                   {% set limit = pinned_end if pinned_end > 0 else as_timestamp(deadline) %}
-                                  {% set head = t.finish_later.format(
-                                         finish=finish, start=(as_timestamp(now()) + start_in) | timestamp_custom('%H:%M'))
-                                       if start_in > 0 else t.finish_now.format(finish=finish) %}
+                                  {% set head = t.finish_later.format(finish=finish, start=start | timestamp_custom('%H:%M'))
+                                       if start > at + 60 else t.finish_now.format(finish=finish) %}
                                   {% set duration = '%d:%02d' | format(real // 3600, (real % 3600) // 60) %}
                                   {% set late = t.late.format(deadline=limit | timestamp_custom('%H:%M'))
                                        if end > limit + 300 else '' %}
                                   {{ [head, t.actual.format(duration=duration), late] | select | join(' ') }}
+                                {% elif real > 0 and assumed_note %}
+                                  {% set duration = '%d:%02d' | format(real // 3600, (real % 3600) // 60) %}
+                                  {{ plan_text | replace(assumed_note, t.actual.format(duration=duration)) }}
                                 {% else %}
                                   {{ plan_text }}
                                 {% endif %}
