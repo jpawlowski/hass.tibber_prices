@@ -12,7 +12,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from homeassistant.components.home_connect.services import SERVICE_START_SELECTED_PROGRAM_SCHEMA
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.template import Template
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -713,6 +713,54 @@ async def test_home_connect_alt_sends_program_and_delay(
     assert home.title == "🍽️ Dishwasher: Finished"
 
 
+@pytest.mark.parametrize("signal", ["event", "phase"])
+async def test_home_connect_alt_announces_a_dryer_once_when_anti_crease_starts(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, signal: str
+) -> None:
+    """The appliance's event or its process phase come an hour before "Finished"."""
+    phase = "sensor.dryer_process_phase"
+    phases = "LaundryCare.Common.EnumType.ProcessPhase."
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "off")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, f"{ALT}Run")
+    hass.states.async_set(phase, f"{phases}Drying")
+    home = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        "home_connect_alt",
+        {**ALT_INPUTS, "appliance_type": "dryer", "memory_helper": "input_text.memory", "process_phase_sensor": phase},
+    )
+
+    async def send(state: str) -> None:
+        if signal == "phase":
+            await home.set(phase, f"{phases}{state}")
+            return
+        hass.bus.async_fire(
+            "home_connect_alt_event",
+            {
+                "device_id": home.device_id,
+                "key": "LaundryCare.Dryer.Event.DryingProcessFinished",
+                "value": "BSH.Common.EnumType.EventPresentState."
+                + ("Present" if state == "GuardingWrinkle" else "Off"),
+            },
+        )
+        await hass.async_block_till_done()
+
+    await send("Cooldown")
+    assert not home.messages
+
+    await send("GuardingWrinkle")
+    assert home.title == "Dryer finished"
+    count = len(home.messages)
+
+    await send("GuardingWrinkle")
+    await home.set(OPERATION, f"{ALT}Finished")
+
+    assert len(home.messages) == count
+
+
 async def test_home_connect_alt_dishwasher_learns_the_duration_after_the_start(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -1077,6 +1125,44 @@ async def test_smart_plug_shows_only_the_selected_buttons(
     assert [action["title"] for action in home.messages[-1].data["data"]["actions"]] == ["No delay"]
 
 
+async def test_smart_plug_starting_with_everybody_away_is_still_reported(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The plan was made at home, the start falls when nobody is."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer)
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    phone = next(
+        device
+        for entry in hass.config_entries.async_entries("mobile_app")
+        for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    )
+    tracker = er.async_get(hass).async_get_or_create("device_tracker", "mobile_app", "phone", device_id=phone.id)
+    await home.set(tracker.entity_id, "not_home")
+
+    await home.wait(16201)
+
+    assert len(switched) == 1
+    assert home.title == "🧺 Washing machine: started"
+
+
+async def test_smart_plug_button_of_a_second_phone_does_not_name_another_plug(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Home Assistant numbers a second plug of the same name plug_2, so the phone number needs another separator."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer)
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+
+    actions = [button["action"] for button in home.messages[-1].data["data"]["actions"]]
+    assert actions
+    assert all(action.endswith(f"_{PLUG}:1") for action in actions)
+
+    await home.press("NOW", f"{PLUG}_2")
+    assert not switched
+
+    await home.press("NOW", f"{PLUG}:1")
+    assert len(switched) == 1
+
+
 async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None:
     """One wording for all integrations; only the smart plug has two texts of its own."""
     texts = {name: load_yaml_dict(str(BLUEPRINTS / f"appliance_{name}.yaml"))["variables"]["texts"] for name in FAMILY}
@@ -1090,8 +1176,12 @@ async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None
             "home_connect_alt": {"actual", "late"},
         }.get(name, set())
         assert set(blueprint) == set(local), name
-        # Only Home Connect has a preview to confirm.
-        missing = {"confirm"} if name == "smart_plug" else set()
+        # Only Home Connect has a preview to confirm, and a start by hand to catch.
+        missing = (
+            {"confirm", "by_hand_title", "by_hand", "by_hand_cancelled", "by_hand_not_cancelled"}
+            if name == "smart_plug"
+            else set()
+        )
         for language, strings in blueprint.items():
             assert set(strings) == (set(local[language]) | extra) - missing, (name, language)
             shared = {key: value for key, value in local[language].items() if key not in missing}
