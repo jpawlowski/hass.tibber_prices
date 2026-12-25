@@ -856,6 +856,50 @@ async def test_home_connect_starts_when_the_door_closes(
     assert home.starts == [{"device_id": home.device_id, **expected}]
 
 
+@pytest.mark.parametrize(
+    ("blueprint", "action", "ready", "run", "runtime", "finish"),
+    [
+        ("home_connect_alt", ("home_connect_alt", "start_program"), f"{ALT}Ready", f"{ALT}Run", "2:25", "00:25"),
+        ("home_connect", ("home_connect", "start_selected_program"), "ready", "run", "8700", "00:25"),
+    ],
+)
+async def test_an_appliance_that_drops_the_delay_is_reported(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    blueprint: str,
+    action: tuple[str, str],
+    ready: str,
+    run: str,
+    runtime: str,
+    finish: str,
+) -> None:
+    """A program that runs although a delay was sent is not reported as scheduled."""
+    door = DOOR if blueprint == "home_connect_alt" else CORE_DOOR
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(door, "on" if door == DOOR else "open")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, ready)
+    hass.states.async_set(RUNTIME, runtime, {"unit_of_measurement": "s"} if runtime.isdigit() else {})
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {**ALT_INPUTS, "door_sensor": door}
+    if blueprint == "home_connect":
+        del inputs["program_entity"]
+    home = await _setup(hass, tmp_path, freezer, blueprint, inputs)
+
+    async def start(call: ServiceCall) -> None:
+        hass.states.async_set(OPERATION, run)
+
+    hass.services.async_register(*action, start)
+
+    await home.set(REMOTE, "on")
+    await home.set(door, "off" if door == DOOR else "closed")
+    await home.wait(4)
+
+    assert home.title == "⚠️ Dishwasher: started without delay"
+    assert home.message.endswith(f"is already running. Finished around {finish}.")
+
+
 async def _setup_plug(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, **inputs: object
 ) -> tuple[Home, list[ServiceCall]]:
@@ -1176,9 +1220,10 @@ async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None
             "home_connect_alt": {"actual", "late"},
         }.get(name, set())
         assert set(blueprint) == set(local), name
-        # Only Home Connect has a preview to confirm, and a start by hand to catch.
+        # Only Home Connect has a preview to confirm, a start by hand to catch and a delayed program.
         missing = (
             {"confirm", "by_hand_title", "by_hand", "by_hand_cancelled", "by_hand_not_cancelled"}
+            | {"not_delayed", "ran_at_once", "assumed"}
             if name == "smart_plug"
             else set()
         )

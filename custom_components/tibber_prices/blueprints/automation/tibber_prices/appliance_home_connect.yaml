@@ -64,7 +64,8 @@ blueprint:
           name: Delay type
           description: >
             Change it only if your appliance rejects the program. Automatic uses
-            "Start in" for a dishwasher and "Finish in" for a washer or dryer.
+            "Start in" for a dishwasher and "Finish in" for a washer or dryer. A washer
+            may not offer "Start in" at all.
           default: auto
           selector:
             select:
@@ -978,6 +979,9 @@ variables:
       scheduled: Start eingeplant
       started: gestartet
       not_confirmed: Start nicht bestätigt
+      not_delayed: ohne Verzögerung gestartet
+      ran_at_once: "Das Gerät hat den späteren Start nicht übernommen und läuft bereits. Fertig gegen {finish} Uhr."
+      assumed: "Das Gerät meldet keine Programmdauer, angenommen sind {duration} Std."
       check: Nach dem Startbefehl hat sich der Betriebszustand nicht geändert. Bitte am Gerät prüfen.
       finish_later: "Fertig gegen {finish} Uhr, Start ca. {start} Uhr."
       finish_now: "Fertig gegen {finish} Uhr, Start sofort."
@@ -1049,6 +1053,9 @@ variables:
       scheduled: start scheduled
       started: started
       not_confirmed: start not confirmed
+      not_delayed: started without delay
+      ran_at_once: "The appliance did not take the delayed start and is already running. Finished around {finish}."
+      assumed: "The appliance reports no program duration, so {duration} h is assumed."
       check: The operation state did not change after the start command. Please check the appliance.
       finish_later: "Finished around {finish}, starts about {start}."
       finish_now: "Finished around {finish}, starts right away."
@@ -1120,6 +1127,9 @@ variables:
       scheduled: start ingepland
       started: gestart
       not_confirmed: start niet bevestigd
+      not_delayed: zonder vertraging gestart
+      ran_at_once: "Het apparaat heeft de uitgestelde start niet overgenomen en draait al. Klaar rond {finish} uur."
+      assumed: "Het apparaat meldt geen programmaduur, daarom is {duration} u aangenomen."
       check: Na het startcommando is de bedrijfsstatus niet veranderd. Controleer het apparaat.
       finish_later: "Klaar rond {finish} uur, start rond {start} uur."
       finish_now: "Klaar rond {finish} uur, start direct."
@@ -1191,6 +1201,9 @@ variables:
       scheduled: start planlagt
       started: startet
       not_confirmed: start ikke bekreftet
+      not_delayed: startet uten utsettelse
+      ran_at_once: "Apparatet tok ikke imot den utsatte starten og går allerede. Ferdig rundt kl. {finish}."
+      assumed: "Apparatet melder ingen programtid, så det antas {duration} t."
       check: Driftsstatusen endret seg ikke etter startkommandoen. Sjekk apparatet.
       finish_later: "Ferdig rundt kl. {finish}, start ca. kl. {start}."
       finish_now: "Ferdig rundt kl. {finish}, starter med en gang."
@@ -1262,6 +1275,9 @@ variables:
       scheduled: start inplanerad
       started: startad
       not_confirmed: starten inte bekräftad
+      not_delayed: startad utan fördröjning
+      ran_at_once: "Apparaten tog inte emot den fördröjda starten och går redan. Klar omkring kl. {finish}."
+      assumed: "Apparaten anger ingen programtid, så {duration} h antas."
       check: Driftstatusen ändrades inte efter startkommandot. Kontrollera apparaten.
       finish_later: "Klar omkring kl. {finish}, start cirka kl. {start}."
       finish_now: "Klar omkring kl. {finish}, startar direkt."
@@ -1939,14 +1955,18 @@ actions:
                         data:
                           tag: "{{ tag }}"
           - variables:
-              duration_seconds: >-
+              known_seconds: >-
                 {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
                      state_attr(runtime_sensor, 'unit_of_measurement') if runtime_sensor else none, 0) %}
                 {% set seconds = (states(runtime_sensor) | float(0) * factor) | int if runtime_sensor else 0 %}
                 {% set minutes = states(duration_override) | float(0)
                      if duration_override and has_value(duration_override) else 0 %}
                 {{ seconds if seconds > 0 else (minutes | int * 60 if minutes
-                   else m_duration | int if m_duration > 0 else fallback_minutes | int * 60) }}
+                   else m_duration | int) }}
+              duration_seconds: "{{ known_seconds | int or fallback_minutes | int * 60 }}"
+              assumed_note: >-
+                {{ texts[language].assumed.format(duration='%d:%02d' | format(duration_seconds // 3600, (duration_seconds % 3600) // 60))
+                   if known_seconds | int == 0 else '' }}
           - variables:
               block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
               # A pinned end older than 12 hours is a leftover, not a wish.
@@ -2291,7 +2311,7 @@ actions:
                   {% set tail = tail ~ ' ' ~ line.format(
                        count=loads_left - 1, time=night_ts | timestamp_custom('%H:%M')) %}
                 {% endif %}
-                {{ [head, tail] | select | join(' ') }}
+                {{ [head, tail, assumed_note] | select | join(' ') }}
           - choose:
               - alias: Send the program
                 conditions:
@@ -2334,6 +2354,8 @@ actions:
                               seconds: 20
                           - variables:
                               accepted: "{{ wait.completed }}"
+                              # The appliance can take the program and drop the delay.
+                              at_once: "{{ accepted and start_in > 0 and states(operation_state_sensor) == 'run' }}"
                           - wait_template: >-
                               {{ not accepted or not finish_sensor
                                  or (has_value(finish_sensor)
@@ -2356,14 +2378,19 @@ actions:
                           - variables:
                               title: >-
                                 {% set t = texts[language] %}
-                                {{ icons[appliance_type] if accepted else '⚠️' }} {{ appliance_name }}:
+                                {{ icons[appliance_type] if accepted and not at_once else '⚠️' }} {{ appliance_name }}:
                                 {{ t.not_confirmed if not accepted
+                                   else t.not_delayed if at_once
                                    else t.scheduled if start_in > 0 else t.started }}
                               message: >-
                                 {% set t = texts[language] %}
                                 {% set moves_end = delay_type == 'start_in' or start_in == 0 %}
                                 {% if not accepted %}
                                   {{ t.check }}
+                                {% elif at_once %}
+                                  {% set end = as_timestamp(now()) + (real if real > 0 else duration_seconds) %}
+                                  {{ [t.ran_at_once.format(finish=end | timestamp_custom('%H:%M')),
+                                      '' if real > 0 else assumed_note] | select | join(' ') }}
                                 {% elif real > 0 and moves_end and (real - duration_seconds) | abs > 300 %}
                                   {% set end = as_timestamp(now()) + start_in + real %}
                                   {% set finish = end | timestamp_custom('%H:%M') %}

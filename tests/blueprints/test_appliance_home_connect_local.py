@@ -342,6 +342,53 @@ async def test_appliance_that_does_not_confirm_is_reported(
     assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: start not confirmed"
 
 
+async def test_an_appliance_that_drops_the_delay_is_reported(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A program that runs although a delay was sent is not reported as scheduled."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    appliance.state_after_start = "run"
+
+    await appliance.close_door_and_enable_remote_start()
+
+    assert "start_in" in appliance.starts[-1]
+    message = appliance.messages[-1].data
+    assert message["title"] == "⚠️ Dishwasher: started without delay"
+    # Started at 22:00:04 with a program of 2.42 h.
+    assert message["message"].endswith("is already running. Finished around 00:25.")
+
+
+@pytest.mark.parametrize(("runtime", "assumed"), [("0", True), ("2.42", False)])
+async def test_an_assumed_duration_is_named(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, runtime: str, assumed: bool
+) -> None:
+    """The message says when the fallback stands in for the program duration."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    await appliance.set(RUNTIME, runtime, {"unit_of_measurement": "h"})
+
+    await appliance.close_door_and_enable_remote_start()
+
+    sentence = "The appliance reports no program duration, so 2:00 h is assumed."
+    assert (sentence in appliance.messages[-1].data["message"]) is assumed
+
+
+async def test_a_dropped_delay_names_the_assumed_duration(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The end of a program that runs at once is only as good as its duration."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    appliance.state_after_start = "run"
+    await appliance.set(RUNTIME, "0", {"unit_of_measurement": "h"})
+
+    await appliance.close_door_and_enable_remote_start()
+
+    assert (
+        appliance.messages[-1]
+        .data["message"]
+        .endswith("Finished around 00:00. The appliance reports no program duration, so 2:00 h is assumed.")
+    )
+
+
 async def test_preview_without_helper_has_no_buttons(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
