@@ -68,6 +68,8 @@ blueprint:
             Change it only if your appliance rejects the program. Automatic uses
             "Start in" for a dishwasher and "Finish in" for a washer or dryer. A washer
             may not offer "Start in" at all.
+            With a **Memory** helper, automatic takes the other one after the appliance
+            dropped a delay.
           default: auto
           selector:
             select:
@@ -655,6 +657,14 @@ triggers:
       - ready
       - delayedstart
       - inactive
+  # The duration shown as a program starts serves as the next one's where none is shown before.
+  - trigger: state
+    id: running
+    enabled: "{{ memory_helper | length > 0 }}"
+    entity_id: !input operation_state_sensor
+    to: ~
+    for:
+      seconds: 5
   # The start of a wash is kept: a dropout resets when the state last changed.
   - trigger: state
     id: began
@@ -701,7 +711,7 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ m | length == 12 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 14 and 0 < m[6] | float(0) <= now().timestamp() }}
   - trigger: homeassistant
     id: due
     event: start
@@ -711,13 +721,13 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length == 12
+      {{ now().minute % 5 == 0 and m | length == 14
          and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: missed
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length == 12 and m[7] | float(0) == 1 }}
+      {{ now().minute % 5 == 0 and m | length == 14 and m[7] | float(0) == 1 }}
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
@@ -1393,7 +1403,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ m | map('float', 0) | list if m | length == 12 else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 14 else [0] * 14 }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"
@@ -1403,10 +1413,12 @@ actions:
       m_finished: "{{ memory[5] }}"
       m_due: "{{ memory[6] }}"
       m_sent: "{{ memory[7] }}"
-      m_wet: "{{ memory[8] }}"
-      m_told: "{{ memory[9] }}"
-      m_owner: "{{ memory[10] }}"
-      m_claimed: "{{ memory[11] }}"
+      m_duration: "{{ memory[8] }}"
+      m_wet: "{{ memory[9] }}"
+      m_told: "{{ memory[10] }}"
+      m_owner: "{{ memory[11] }}"
+      m_claimed: "{{ memory[12] }}"
+      m_dropped: "{{ memory[13] }}"
       # Whoever took the load over gets the reminders, for three hours while at home.
       reminder_phones: >-
         {% set owner = phones_later[m_owner | int - 1]
@@ -1468,14 +1480,40 @@ actions:
                   value: >-
                     {#- A text helper holds 100 characters by default: times are kept without decimals. -#}
                     {%- set ns = namespace(out=[]) -%}
-                    {%- for v in [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_wet, m_told, m_owner, m_claimed]
+                    {%- for v in [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_duration, m_wet, m_told, m_owner, m_claimed, m_dropped]
                                | map('float') -%}
                     {#- The half second marks the shown door hint. -#}
                     {%- set short = v | int + (0.5 if v % 1 == 0.5 else 0) if v > 100000000 or v % 1 == 0
                                     else v | int if v < -100000000 else v | round(4) -%}
                     {%- set ns.out = ns.out + [short] -%}
                     {%- endfor -%}
-                    {{ ns.out | join(';') }}
+                    {%- set text = ns.out | join(';') -%}
+                    {#- A helper rejects a longer text: the consumption figures go first. -#}
+                    {%- if text | length > state_attr(memory_helper, 'max') | int(100) -%}
+                    {%- set text = (ns.out[:2] + [0, 0, 0] + ns.out[5:]) | join(';') -%}
+                    {%- endif -%}
+                    {{ text }}
+
+      - alias: Program runs
+        conditions:
+          - condition: trigger
+            id: running
+          - condition: template
+            value_template: >-
+              {{ trigger.from_state is not none
+                 and trigger.from_state.state.split('.') | last | lower in ['ready', 'delayedstart']
+                 and trigger.to_state.state.split('.') | last | lower == 'run' }}
+        sequence:
+          - variables:
+              seconds: &runtime_seconds >-
+                {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
+                     state_attr(runtime_sensor, 'unit_of_measurement'), 0) %}
+                {{ (states(runtime_sensor) | float(0) * factor) | int }}
+          - condition: template
+            value_template: "{{ 600 <= seconds <= 86400 }}"
+          - variables:
+              m_duration: "{{ seconds }}"
+          - *remember
 
       - alias: Program began
         conditions:
@@ -2046,13 +2084,13 @@ actions:
                     data:
                       tag: "{{ tag }}"
           - variables:
+              reported_seconds: *runtime_seconds
+          - variables:
               known_seconds: >-
-                {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
-                     state_attr(runtime_sensor, 'unit_of_measurement'), 0) %}
-                {% set seconds = (states(runtime_sensor) | float(0) * factor) | int %}
+                {% set seconds = reported_seconds | int %}
                 {% set minutes = states(duration_override) | float(0)
                      if duration_override and has_value(duration_override) else 0 %}
-                {{ seconds if seconds > 0 else minutes | int * 60 }}
+                {{ seconds if seconds > 0 else minutes | int * 60 or m_duration | int }}
               duration_seconds: "{{ known_seconds | int or fallback_minutes | int * 60 }}"
               assumed_note: >-
                 {{ texts[language].assumed.format(duration='%d:%02d' | format(duration_seconds // 3600, (duration_seconds % 3600) // 60))
@@ -2352,8 +2390,10 @@ actions:
                 {{ (now_start.price_mean or 0.0001) if now_start else 0 }}
           - variables:
               delay_type: >-
+                {% set own = 'start_in' if appliance_type == 'dishwasher' else 'finish_in' %}
+                {% set other = 'finish_in' if own == 'start_in' else 'start_in' %}
                 {{ delay_mode if delay_mode != 'auto'
-                   else 'start_in' if appliance_type == 'dishwasher' else 'finish_in' }}
+                   else other if m_dropped | int == (1 if own == 'start_in' else 2) else own }}
           - variables:
               plan_text: >-
                 {% set t = texts[language] %}
@@ -2443,17 +2483,29 @@ actions:
                             timeout:
                               seconds: 20
                           - variables:
+                              accepted: "{{ wait.completed }}"
+                          # An appliance may show run for a moment before it shows the delay.
+                          - wait_template: >-
+                              {{ not (accepted and start_in > 0) or states(operation_state_sensor) == 'delayedstart' }}
+                            timeout:
+                              seconds: 15
+                          - variables:
                               # The appliance can take the program and drop the delay.
-                              at_once: "{{ wait.completed and start_in > 0 and states(operation_state_sensor) == 'run' }}"
+                              at_once: "{{ accepted and start_in > 0 and not wait.completed }}"
+                              m_dropped: >-
+                                {{ m_dropped | int | bitwise_or(1 if delay_type == 'start_in' else 2) if at_once
+                                   else m_dropped | int if accepted else 0 }}
+                          - *remember
+                          - variables:
                               title: >-
                                 {% set t = texts[language] %}
-                                {{ icons[appliance_type] if wait.completed and not at_once else '⚠️' }} {{ appliance_name }}:
-                                {{ t.not_confirmed if not wait.completed
+                                {{ icons[appliance_type] if accepted and not at_once else '⚠️' }} {{ appliance_name }}:
+                                {{ t.not_confirmed if not accepted
                                    else t.not_delayed if at_once
                                    else t.scheduled if start_in > 0 else t.started }}
                               message: >-
                                 {% set t = texts[language] %}
-                                {% if not wait.completed %}
+                                {% if not accepted %}
                                   {{ t.check }}
                                 {% elif at_once %}
                                   {% set end = (as_timestamp(now()) + duration_seconds) | timestamp_custom('%H:%M') %}

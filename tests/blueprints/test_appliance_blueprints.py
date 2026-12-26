@@ -1,5 +1,6 @@
 """The Home Connect, Home Connect Alt and smart plug appliance blueprints in a real Home Assistant."""
 
+import asyncio
 from collections.abc import AsyncGenerator, Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -39,6 +40,18 @@ async def stop_automation(hass: HomeAssistant) -> AsyncGenerator[None]:
     yield
     if hass.services.has_service("automation", "turn_off"):
         await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+
+
+async def tick_through(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, seconds: int, *, step: int = 5, fire_all: bool = True
+) -> None:
+    """Let time pass while a script itself waits for the clock."""
+    # async_block_till_done() would wait for the script, which waits for the clock.
+    for _ in range(seconds // step):
+        freezer.tick(timedelta(seconds=step))
+        async_fire_time_changed(hass, fire_all=fire_all)
+        for _ in range(100):
+            await asyncio.sleep(0)
 
 
 class Home:
@@ -803,6 +816,46 @@ async def test_home_connect_alt_dishwasher_learns_the_duration_after_the_start(
     assert home.searches[-1]["duration"] == "03:45:00"
 
 
+@pytest.mark.parametrize(
+    ("blueprint", "ready", "run"),
+    [("home_connect_alt", f"{ALT}Ready", f"{ALT}Run"), ("home_connect", "ready", "run")],
+)
+async def test_the_duration_shown_as_a_program_starts_is_learned(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    blueprint: str,
+    ready: str,
+    run: str,
+) -> None:
+    """A program started at the appliance teaches its duration to the next plan."""
+    finish = "sensor.dishwasher_remaining_time"
+    door = DOOR if blueprint == "home_connect_alt" else CORE_DOOR
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(door, "on" if door == DOOR else "open")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, ready)
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {key: value for key, value in ALT_INPUTS.items() if key != "runtime_sensor"}
+    if blueprint == "home_connect":
+        del inputs["program_entity"]
+    home = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        blueprint,
+        {**inputs, "door_sensor": door, "finish_sensor": finish, "memory_helper": MEMORY},
+    )
+
+    hass.states.async_set(finish, (dt_util.utcnow() + timedelta(hours=3, minutes=35)).isoformat())
+    await home.set(OPERATION, run)
+    await home.wait(6)
+    await home.set(OPERATION, ready)
+    await home.set(REMOTE, "on")
+
+    assert home.searches[-1]["duration"] == "03:45:00"
+
+
 async def test_home_connect_alt_names_the_reported_duration_instead_of_the_assumed_one(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -928,8 +981,8 @@ async def test_an_appliance_that_drops_the_delay_is_reported(
     hass.services.async_register(*action, start)
 
     await home.set(REMOTE, "on")
-    await home.set(door, "off" if door == DOOR else "closed")
-    await home.wait(4)
+    hass.states.async_set(door, "off" if door == DOOR else "closed")
+    await tick_through(hass, freezer, 80)
 
     assert home.title == "⚠️ Dishwasher: started without delay"
     assert home.message.endswith(f"is already running. Finished around {finish}.")
