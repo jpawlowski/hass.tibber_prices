@@ -536,7 +536,7 @@ triggers:
     id: start
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ 0 < m[0] | float(0) <= now().timestamp() }}
+      {{ m | length > 1 and 0 < m[0] | float(0) <= now().timestamp() }}
   # Three hours of grace if a power sensor is there but never reports the end.
   - trigger: template
     id: finished
@@ -590,7 +590,7 @@ triggers:
     id: start
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and 0 < m[0] | float(0) <= now().timestamp() - 60 }}
+      {{ now().minute % 5 == 0 and m | length > 1 and 0 < m[0] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: finished
     value_template: >-
@@ -1238,14 +1238,19 @@ actions:
 
   - if:
       - condition: template
-        value_template: "{{ memory_helper | length > 0 and state_attr(memory_helper, 'max') | int(255) < 255 }}"
+        value_template: "{{ state_attr(memory_helper, 'max') | int(255) < 255 }}"
     then:
-      - action: persistent_notification.create
-        data:
-          notification_id: "tibber_prices_memory_{{ appliance_device }}"
-          title: "{{ appliance_name }}"
-          message: >-
-            {{ texts[language].memory_small.format(entity=memory_helper, max=state_attr(memory_helper, 'max')) }}
+      - if:
+          - condition: template
+            value_template: "{{ trigger.id != 'energy' }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: "tibber_prices_memory_{{ appliance_device }}"
+              title: "{{ appliance_name }}"
+              message: >-
+                {{ texts[language].memory_small.format(entity=memory_helper, max=state_attr(memory_helper, 'max')) }}
+      - stop: The memory helper is too small.
 
   - choose:
       - alias: Count consumption and cost
@@ -1271,12 +1276,10 @@ actions:
               m_cost: "{{ m_cost + delta * states(price_sensor) | float }}"
           - &remember
             action: input_text.set_value
-            continue_on_error: true
             target:
               entity_id: !input memory_helper
             data:
               value: >-
-                {#- Times are kept without decimals. -#}
                 {%- set ns = namespace(out=[]) -%}
                 {%- for v in [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due, m_wet, m_told, m_owner, m_claimed]
                            | map('float') -%}

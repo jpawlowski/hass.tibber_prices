@@ -1405,7 +1405,7 @@ actions:
               value: 0
       - stop: The series of loads has ended.
   - variables:
-      has_memory: "{{ memory_helper | length > 0 }}"
+      has_memory: "{{ memory_helper | length > 0 and state_attr(memory_helper, 'max') | int(255) >= 255 }}"
       tag: "tibber_prices_{{ appliance_device }}"
       appliance_name: "{{ appliance_label or texts[language][appliance_type] }}"
   # The memory helper holds: pinned end; shown end; kWh; cost; comparison price;
@@ -1452,7 +1452,7 @@ actions:
 
   - if:
       - condition: template
-        value_template: "{{ memory_helper | length > 0 and state_attr(memory_helper, 'max') | int(255) < 255 }}"
+        value_template: "{{ memory_helper | length > 0 and not has_memory and trigger.id != 'energy' }}"
     then:
       - action: persistent_notification.create
         data:
@@ -1493,12 +1493,10 @@ actions:
                 value_template: "{{ has_memory }}"
             then:
               - action: input_text.set_value
-                continue_on_error: true
                 target:
                   entity_id: !input memory_helper
                 data:
                   value: >-
-                    {#- Times are kept without decimals. -#}
                     {%- set ns = namespace(out=[]) -%}
                     {%- for v in [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_duration, m_wet, m_told, m_owner, m_claimed, m_dropped]
                                | map('float') -%}

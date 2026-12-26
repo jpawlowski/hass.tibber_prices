@@ -472,20 +472,21 @@ async def test_a_delay_never_seen_is_reported_although_the_program_stopped(
     assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: started without delay"
 
 
-@pytest.mark.parametrize(("memory_max", "warned"), [(100, True), (255, False)])
-async def test_a_small_memory_helper_is_reported_and_stops_nothing(
-    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, memory_max: int, warned: bool
+@pytest.mark.parametrize(("memory_max", "used"), [(100, False), (255, True)])
+async def test_a_small_memory_helper_is_reported_and_left_alone(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, memory_max: int, used: bool
 ) -> None:
-    """A helper rejects a text longer than it holds."""
+    """A helper rejects a text longer than it holds, so a small one counts as none."""
     appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, memory_max=memory_max)
     notifications = async_mock_service(hass, "persistent_notification", "create")
+    before = hass.states.get(MEMORY).state
 
     await appliance.set(OPERATION, "run")
     await appliance.wait(6)
 
-    assert _memory(hass)[8] == 8712
-    assert bool(notifications) is warned
-    if warned:
+    assert (hass.states.get(MEMORY).state != before) is used
+    assert bool(notifications) is not used
+    if not used:
         assert "255" in notifications[0].data["message"]
 
 

@@ -125,7 +125,7 @@ The older blueprints with one file per appliance type, and the **Notify Resident
 - A washer should stand open after a wash, so the drum can dry. If its door is closed and no program is started, you are asked to open it again. **Remind to leave the door open** sets how long that takes (10 minutes, 0 turns it off). With Home Connect, the appliance has to stay switched on for that time. The smart plug blueprint needs a **Door** contact and a **Power** sensor for this; it also notices when you unloaded before it saw the program end, and then sends no reminders.
 - To change the deadline or a duration on a dashboard, create a helper and select it in the field that starts with **Override**.
 - If nothing fits before your deadline, or there are no prices, the program starts right away (a smart plug not before **Earliest start**).
-- The buttons, costs and reminders need a **text** helper under **Memory**, with its **Maximum length** set to 255; the blueprint tells you in Home Assistant if it holds less. Use one helper per appliance. The smart plug blueprint always needs it, because it holds the planned start.
+- The buttons, costs and reminders need a **text** helper under **Memory**, with its **Maximum length** set to 255; if it holds less, the blueprint tells you in Home Assistant and does without the memory, and the smart plug blueprint does nothing until you change it. Use one helper per appliance. The smart plug blueprint always needs it, because it holds the planned start.
 
 #### With Home Connect: close the door and enable Remote Start
 

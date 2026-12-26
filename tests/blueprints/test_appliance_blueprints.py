@@ -113,6 +113,8 @@ async def _setup(
     freezer: FrozenDateTimeFactory,
     blueprint: str,
     inputs: dict[str, object],
+    *,
+    memory_max: int = 255,
 ) -> Home:
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to("2026-12-14T22:00:00+01:00")
@@ -163,7 +165,7 @@ async def _setup(
     phone_id = _device(hass, "mobile_app", "Phone")
     home.messages = async_mock_service(hass, "notify", "mobile_app_phone")
 
-    assert await async_setup_component(hass, "input_text", {"input_text": {"memory": {"max": 255}}})
+    assert await async_setup_component(hass, "input_text", {"input_text": {"memory": {"max": memory_max}}})
     assert await async_setup_component(
         hass,
         "automation",
@@ -1053,7 +1055,7 @@ async def test_smart_plug_takes_old_reminders_off_the_phones_that_get_no_plan(
 
 
 async def _setup_plug(
-    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, **inputs: object
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, memory_max: int = 255, **inputs: object
 ) -> tuple[Home, list[ServiceCall]]:
     switched: list[ServiceCall] = []
 
@@ -1076,8 +1078,23 @@ async def _setup_plug(
             "plan_button": "input_button.plan",
             **inputs,
         },
+        memory_max=memory_max,
     )
     return home, switched
+
+
+async def test_smart_plug_does_nothing_with_a_small_memory_helper(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The planned start lives in the helper, so a rejected write would lose it."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer, memory_max=100)
+    notifications = async_mock_service(hass, "persistent_notification", "create")
+
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+
+    assert "255" in notifications[0].data["message"]
+    assert home.searches == []
+    assert switched == []
 
 
 async def test_smart_plug_plans_switches_on_and_reports_the_end(
