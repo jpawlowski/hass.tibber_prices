@@ -1,5 +1,6 @@
 """The Home Connect, Home Connect Alt and smart plug appliance blueprints in a real Home Assistant."""
 
+import asyncio
 from collections.abc import AsyncGenerator, Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -928,8 +929,13 @@ async def test_an_appliance_that_drops_the_delay_is_reported(
     hass.services.async_register(*action, start)
 
     await home.set(REMOTE, "on")
-    await home.set(door, "off" if door == DOOR else "closed")
-    await home.wait(4)
+    hass.states.async_set(door, "off" if door == DOOR else "closed")
+    # async_block_till_done() would wait for the script, which waits for the clock.
+    for _ in range(16):
+        freezer.tick(timedelta(seconds=5))
+        async_fire_time_changed(hass, fire_all=True)
+        for _ in range(100):
+            await asyncio.sleep(0)
 
     assert home.title == "⚠️ Dishwasher: started without delay"
     assert home.message.endswith(f"is already running. Finished around {finish}.")

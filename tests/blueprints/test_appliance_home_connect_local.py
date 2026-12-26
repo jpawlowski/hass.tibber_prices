@@ -80,6 +80,15 @@ class Appliance:
         async_fire_time_changed(self.hass)
         await self.hass.async_block_till_done(wait_background_tasks=True)
 
+    async def tick_through(self, seconds: int = 40, *, fire_all: bool = True) -> None:
+        """Let time pass while the script itself waits for the clock."""
+        # async_block_till_done() would wait for the script, which waits for the clock.
+        for _ in range(seconds // 5):
+            self.freezer.tick(timedelta(seconds=5))
+            async_fire_time_changed(self.hass, fire_all=fire_all)
+            for _ in range(100):
+                await asyncio.sleep(0)
+
     async def press(self, button: str) -> None:
         """Tap a button of the preview notification."""
         self.hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_{button}_{self.device_id}"})
@@ -349,7 +358,9 @@ async def test_an_appliance_that_drops_the_delay_is_reported(
     appliance = await _setup(hass, tmp_path, freezer)
     appliance.state_after_start = "run"
 
-    await appliance.close_door_and_enable_remote_start()
+    await appliance.set(REMOTE, "on")
+    hass.states.async_set(DOOR, "off")
+    await appliance.tick_through()
 
     assert "start_in" in appliance.starts[-1]
     message = appliance.messages[-1].data
@@ -380,13 +391,79 @@ async def test_a_dropped_delay_names_the_assumed_duration(
     appliance.state_after_start = "run"
     await appliance.set(RUNTIME, "0", {"unit_of_measurement": "h"})
 
-    await appliance.close_door_and_enable_remote_start()
+    await appliance.set(REMOTE, "on")
+    hass.states.async_set(DOOR, "off")
+    await appliance.tick_through()
 
     assert (
         appliance.messages[-1]
         .data["message"]
         .endswith("Finished around 00:00. The appliance reports no program duration, so 2:00 h is assumed.")
     )
+
+
+async def test_a_delay_shown_a_moment_later_is_not_reported_as_dropped(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """An appliance may show run for a moment before it shows the delay."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    appliance.state_after_start = "run"
+
+    await appliance.set(REMOTE, "on")
+    hass.states.async_set(DOOR, "off")
+    await appliance.tick_through(10, fire_all=False)
+    hass.states.async_set(OPERATION, "delayedstart")
+    await appliance.tick_through()
+
+    assert "without delay" not in appliance.messages[-1].data["title"]
+
+
+@pytest.mark.parametrize(
+    ("appliance_type", "first", "second"),
+    [("dishwasher", "start_in", "finish_in"), ("washing_machine", "finish_in", "start_in")],
+)
+async def test_the_next_plan_delays_the_other_way_after_a_dropped_delay(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    appliance_type: str,
+    first: str,
+    second: str,
+) -> None:
+    """A delay the appliance dropped is not sent the same way again."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type=appliance_type, memory_helper=MEMORY)
+    appliance.state_after_start = "run"
+    await appliance.set(REMOTE, "on")
+    hass.states.async_set(DOOR, "off")
+    await appliance.tick_through()
+    assert first in appliance.starts[-1]
+
+    appliance.state_after_start = "delayedstart"
+    await appliance.set(REMOTE, "off")
+    await appliance.set(DOOR, "on")
+    await appliance.set(OPERATION, "ready")
+    await appliance.close_door_and_enable_remote_start()
+    await appliance.wait(31)
+
+    assert second in appliance.starts[-1]
+
+
+async def test_the_duration_shown_as_a_program_starts_serves_the_next_plan(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A duration that is only shown once the program runs is learned."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.set(RUNTIME, "1.5", {"unit_of_measurement": "h"})
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(6)
+    await appliance.set(OPERATION, "ready")
+    await appliance.set(RUNTIME, "0", {"unit_of_measurement": "h"})
+
+    await appliance.close_door_and_enable_remote_start()
+    await appliance.wait(31)
+
+    assert appliance.searches[-1]["duration"] == "01:30:00"
+    assert "assumed" not in appliance.messages[-1].data["message"]
 
 
 async def test_preview_without_helper_has_no_buttons(
@@ -1159,7 +1236,7 @@ async def test_somebody_takes_the_load_over(
     await hass.async_block_till_done()
 
     assert appliance.messages[-1].data["message"] == "Kid is taking care of it."
-    assert _memory(hass)[10] == 2
+    assert _memory(hass)[11] == 2
     kid_count, phone_count = len(appliance.others["Kid"]), len(appliance.messages)
     await appliance.wait(61 * 60)
     assert len(appliance.others["Kid"]) > kid_count
@@ -1222,7 +1299,7 @@ async def test_the_first_to_change_the_preview_gets_the_next_ones_and_everybody_
     assert len(appliance.others["Kid"]) == 2
     assert len(appliance.messages) == 2
     assert appliance.messages[-1].data["message"] == "clear_notification"
-    assert _memory(hass)[10] == 2
+    assert _memory(hass)[11] == 2
 
     await appliance.set(DOOR, "off")
     await appliance.wait(4)
@@ -1230,7 +1307,7 @@ async def test_the_first_to_change_the_preview_gets_the_next_ones_and_everybody_
     assert appliance.starts
     assert len(appliance.messages) == 3
     assert len(appliance.others["Kid"]) == 3
-    assert _memory(hass)[10] == 0
+    assert _memory(hass)[11] == 0
 
 
 async def test_withdrawing_remote_start_removes_the_preview_everywhere(
