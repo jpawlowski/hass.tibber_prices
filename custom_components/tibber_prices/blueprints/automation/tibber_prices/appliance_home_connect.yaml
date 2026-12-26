@@ -1380,7 +1380,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ ((m | map('float', 0) | list) + [0] * 14)[:14] }}
+        {{ ((m | map('float', 0) | list if m | length <= 14 else []) + [0] * 14)[:14] }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"

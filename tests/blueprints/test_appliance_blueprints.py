@@ -1093,8 +1093,24 @@ async def test_smart_plug_does_nothing_with_a_small_memory_helper(
     await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
 
     assert "255" in notifications[0].data["message"]
+    assert notifications[0].data["notification_id"] == f"tibber_prices_memory_{PLUG}"
     assert home.searches == []
     assert switched == []
+
+
+@pytest.mark.parametrize(("fields", "starts"), [(2, True), (11, True), (14, False)])
+async def test_smart_plug_reads_a_shorter_memory_but_not_a_longer_one(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, fields: int, starts: bool
+) -> None:
+    """A longer text belongs to another blueprint and must not switch anything on."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer)
+    due = int(dt_util.now().timestamp()) + 60
+    memory = [due, due + 3600] + [0] * (fields - 2)
+
+    await home.set(MEMORY, ";".join(str(value) for value in memory))
+    await home.wait(301)
+
+    assert bool(switched) is starts
 
 
 async def test_smart_plug_plans_switches_on_and_reports_the_end(

@@ -536,13 +536,13 @@ triggers:
     id: start
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ m | length > 1 and 0 < m[0] | float(0) <= now().timestamp() }}
+      {{ 1 < m | length <= 11 and 0 < m[0] | float(0) <= now().timestamp() }}
   # Three hours of grace if a power sensor is there but never reports the end.
   - trigger: template
     id: finished
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ m | length > 1 and m[0] | float(0) == 0 and m[1] | float(0) > 0
+      {{ 1 < m | length <= 11 and m[0] | float(0) == 0 and m[1] | float(0) > 0
          and m[1] | float(0) + (10800 if power_sensor else 0) <= now().timestamp() }}
   - trigger: numeric_state
     id: idle
@@ -583,25 +583,25 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ m | length > 6 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ 6 < m | length <= 11 and 0 < m[6] | float(0) <= now().timestamp() }}
   # A template that is already true when the automation is switched on does not fire,
   # so whatever is overdue is looked for again.
   - trigger: template
     id: start
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and m | length > 1 and 0 < m[0] | float(0) <= now().timestamp() - 60 }}
+      {{ now().minute % 5 == 0 and 1 < m | length <= 11 and 0 < m[0] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: finished
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and m | length > 1 and m[0] | float(0) == 0 and m[1] | float(0) > 0
+      {{ now().minute % 5 == 0 and 1 < m | length <= 11 and m[0] | float(0) == 0 and m[1] | float(0) > 0
          and m[1] | float(0) + (10800 if power_sensor else 0) <= now().timestamp() - 60 }}
   - trigger: template
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') %}
-      {{ now().minute % 5 == 0 and m | length > 6 and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
+      {{ now().minute % 5 == 0 and 6 < m | length <= 11 and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   # A template trigger that is already true at startup does not fire.
   - trigger: homeassistant
     id: restart
@@ -1207,7 +1207,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') %}
-        {{ ((m | map('float', 0) | list) + [0] * 11)[:11] }}
+        {{ ((m | map('float', 0) | list if m | length <= 11 else []) + [0] * 11)[:11] }}
   - variables:
       m_start: "{{ memory[0] }}"
       m_end: "{{ memory[1] }}"
@@ -1246,7 +1246,7 @@ actions:
         then:
           - action: persistent_notification.create
             data:
-              notification_id: "tibber_prices_memory_{{ appliance_device }}"
+              notification_id: "tibber_prices_memory_{{ appliance_switch }}"
               title: "{{ appliance_name }}"
               message: >-
                 {{ texts[language].memory_small.format(entity=memory_helper, max=state_attr(memory_helper, 'max')) }}

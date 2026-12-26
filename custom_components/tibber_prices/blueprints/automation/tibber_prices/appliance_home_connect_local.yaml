@@ -1406,10 +1406,11 @@ actions:
       appliance_name: "{{ appliance_label or texts[language][appliance_type] }}"
   # The memory helper holds: pinned end; shown end; kWh; cost; comparison price;
   # finished since; next due time; 1 while a sent program has not been reported.
+  # A shorter memory has another field order here, so it is not padded.
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ ((m | map('float', 0) | list) + [0] * 14)[:14] }}
+        {{ m | map('float', 0) | list if m | length == 14 else [0] * 14 }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"

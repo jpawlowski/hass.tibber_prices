@@ -490,19 +490,18 @@ async def test_a_small_memory_helper_is_reported_and_left_alone(
         assert "255" in notifications[0].data["message"]
 
 
-async def test_a_shorter_memory_keeps_what_it_holds(
+async def test_a_shorter_memory_is_not_read(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Fields added later are appended and start empty."""
+    """Its fields were in another order."""
     appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
     await appliance.set(MEMORY, "0;0;0;0;28.5")
 
     await appliance.set(OPERATION, "run")
     await appliance.wait(6)
 
-    assert _memory(hass)[4] == 28.5
+    assert _memory(hass)[4] == 0
     assert _memory(hass)[8] == 8712
-    assert len(_memory(hass)) == 14
 
 
 async def test_preview_without_helper_has_no_buttons(
