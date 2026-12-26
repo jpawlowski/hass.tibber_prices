@@ -841,72 +841,6 @@ variables:
     washing_machine: "🧺"
     dryer: "👕"
   texts:
-    de:
-      decimal: ","
-      memory_small: "Der Speicher-Helfer {entity} fasst nur {max} Zeichen. Stell seine maximale Länge auf 255, sonst gehen Angaben verloren."
-      quiet_channel: "Tibber Prices: leise"
-      door_title: "{name}: Tür offen lassen"
-      door_open: "Bitte die Tür wieder öffnen, damit die Trommel trocknen kann. Sonst riecht es muffig und es kann schimmeln."
-      dishwasher: Geschirrspüler
-      washing_machine: Waschmaschine
-      dryer: Trockner
-      earlier: Früher fertig
-      later: Später fertig
-      now: Ohne Verzögerung
-      preview: Vorschau
-      after_door: Eingestellt wird, sobald die Tür geschlossen ist.
-      after_grace: "Eingestellt wird in {seconds} Sekunden."
-      scheduled: Start eingeplant
-      started: gestartet
-      not_confirmed: Start nicht bestätigt
-      check: Nach dem Startbefehl hat sich der Betriebszustand nicht geändert. Bitte am Gerät prüfen.
-      finish_later: "Fertig gegen {finish} Uhr, Start ca. {start} Uhr."
-      finish_now: "Fertig gegen {finish} Uhr, Start sofort."
-      no_prices: Für dieses Fenster liegen noch keine Preise vor.
-      compare: "Ø {price} {unit} statt {now_price} {unit} bei sofortigem Start"
-      cheaper: "{percent} % günstiger"
-      best_now: "Jetzt ist das günstigste Fenster (Ø {price} {unit})."
-      too_early: Früher fertig geht nicht.
-      not_worth: "Ø {now_price} {unit} beim Sofortstart. Warten bis {start} Uhr würde nur {saving} {unit} sparen."
-      fresh: "So liegt nach dem Ende nichts lange herum."
-      then_dry: "Das Trocknen danach ist mit eingeplant."
-      series: "Für die weiteren Ladungen ({count}) bleibt bis {time} Platz."
-      series_tight: "Bis {time} wird es für die weiteren Ladungen ({count}) knapp, darum wartet diese nicht."
-      series_next: "Noch zu waschen: {count}. Nächste Ladung einlegen."
-      no_window: "Vor der Frist um {deadline} Uhr passt kein Fenster mehr."
-      no_data: Keine Preisdaten oder keine Frist verfügbar.
-      dishwasher_done: "{name}: Fertig"
-      laundry_done: "{name} fertig"
-      ended: Das Programm ist beendet.
-      steam: Tür öffnen lässt den Dampf abziehen und verringert Wasserflecken.
-      ready_washing_machine: Die Waschmaschine ist fertig. Zeit, die Wäsche rauszunehmen!
-      ready_dryer: Der Trockner ist fertig. Zeit, die Wäsche rauszunehmen!
-      crease: "Der Knitterschutz läuft noch {minutes} Min – jetzt ist der beste Moment zum Rausnehmen, dann lässt sich die Wäsche faltenfrei zusammenlegen."
-      waiting_title: Wäsche wartet
-      waiting_washing_machine: "Die Wäsche liegt seit {duration} in der Maschine. Zeit, sie rauszunehmen!"
-      waiting_dryer: "Die Wäsche liegt seit {duration} im Trockner. Zeit, sie rauszunehmen!"
-      waiting_crease: "Die Wäsche liegt seit {duration} im Trockner – der Knitterschutz läuft noch {minutes} Min, jetzt ließe sie sich noch faltenfrei zusammenlegen."
-      snooze15: 15 Min schlummern
-      snooze30: 30 Min schlummern
-      snooze60: 1 Std schlummern
-      empty_title: "{name} leer"
-      emptied: "Wäsche nach {duration} rausgenommen."
-      waiting_title_dishwasher: Geschirr wartet
-      waiting_dishwasher: "Das Geschirr steht seit {duration} fertig in der Spülmaschine. Zeit, sie auszuräumen!"
-      opened_title: "{name} geöffnet"
-      opened: "Tür nach {duration} geöffnet."
-      emptied_dishwasher: "Geschirr nach {duration} ausgeräumt."
-      usage: "Verbrauch {kwh} kWh, Kosten {cost} {currency} (Ø {average} {unit})."
-      saved: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency} bzw. {percent} %."
-      saved_plain: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency}."
-      lost: "Start bei der Programmierung wäre rund {amount} {currency} günstiger gewesen (Ø {base} {unit})."
-      hours: Std
-      minutes: Min
-      plug_check: Die Steckdose hat nicht eingeschaltet. Bitte prüfen.
-      emptied_button: Ausgeräumt
-      take_button: Ich kümmere mich
-      taken_title: "{name}: jemand kümmert sich"
-      taken: "{who} kümmert sich darum."
     en:
       decimal: "."
       memory_small: "The memory helper {entity} holds only {max} characters. Set its maximum length to 255, or information gets lost."
@@ -973,6 +907,73 @@ variables:
       take_button: I'll take care of it
       taken_title: "{name}: someone is on it"
       taken: "{who} is taking care of it."
+    # codespell:ignore-begin (not English)
+    de:
+      decimal: ","
+      memory_small: "Der Speicher-Helfer {entity} fasst nur {max} Zeichen. Stell seine maximale Länge auf 255, sonst gehen Angaben verloren."
+      quiet_channel: "Tibber Prices: leise"
+      door_title: "{name}: Tür offen lassen"
+      door_open: "Bitte die Tür wieder öffnen, damit die Trommel trocknen kann. Sonst riecht es muffig und es kann schimmeln."
+      dishwasher: Geschirrspüler
+      washing_machine: Waschmaschine
+      dryer: Trockner
+      earlier: Früher fertig
+      later: Später fertig
+      now: Ohne Verzögerung
+      preview: Vorschau
+      after_door: Eingestellt wird, sobald die Tür geschlossen ist.
+      after_grace: "Eingestellt wird in {seconds} Sekunden."
+      scheduled: Start eingeplant
+      started: gestartet
+      not_confirmed: Start nicht bestätigt
+      check: Nach dem Startbefehl hat sich der Betriebszustand nicht geändert. Bitte am Gerät prüfen.
+      finish_later: "Fertig gegen {finish} Uhr, Start ca. {start} Uhr."
+      finish_now: "Fertig gegen {finish} Uhr, Start sofort."
+      no_prices: Für dieses Fenster liegen noch keine Preise vor.
+      compare: "Ø {price} {unit} statt {now_price} {unit} bei sofortigem Start"
+      cheaper: "{percent} % günstiger"
+      best_now: "Jetzt ist das günstigste Fenster (Ø {price} {unit})."
+      too_early: Früher fertig geht nicht.
+      not_worth: "Ø {now_price} {unit} beim Sofortstart. Warten bis {start} Uhr würde nur {saving} {unit} sparen."
+      fresh: "So liegt nach dem Ende nichts lange herum."
+      then_dry: "Das Trocknen danach ist mit eingeplant."
+      series: "Für die weiteren Ladungen ({count}) bleibt bis {time} Platz."
+      series_tight: "Bis {time} wird es für die weiteren Ladungen ({count}) knapp, darum wartet diese nicht."
+      series_next: "Noch zu waschen: {count}. Nächste Ladung einlegen."
+      no_window: "Vor der Frist um {deadline} Uhr passt kein Fenster mehr."
+      no_data: Keine Preisdaten oder keine Frist verfügbar.
+      dishwasher_done: "{name}: Fertig"
+      laundry_done: "{name} fertig"
+      ended: Das Programm ist beendet.
+      steam: Tür öffnen lässt den Dampf abziehen und verringert Wasserflecken.
+      ready_washing_machine: Die Waschmaschine ist fertig. Zeit, die Wäsche rauszunehmen!
+      ready_dryer: Der Trockner ist fertig. Zeit, die Wäsche rauszunehmen!
+      crease: "Der Knitterschutz läuft noch {minutes} Min – jetzt ist der beste Moment zum Rausnehmen, dann lässt sich die Wäsche faltenfrei zusammenlegen."
+      waiting_title: Wäsche wartet
+      waiting_washing_machine: "Die Wäsche liegt seit {duration} in der Maschine. Zeit, sie rauszunehmen!"
+      waiting_dryer: "Die Wäsche liegt seit {duration} im Trockner. Zeit, sie rauszunehmen!"
+      waiting_crease: "Die Wäsche liegt seit {duration} im Trockner – der Knitterschutz läuft noch {minutes} Min, jetzt ließe sie sich noch faltenfrei zusammenlegen."
+      snooze15: 15 Min schlummern
+      snooze30: 30 Min schlummern
+      snooze60: 1 Std schlummern
+      empty_title: "{name} leer"
+      emptied: "Wäsche nach {duration} rausgenommen."
+      waiting_title_dishwasher: Geschirr wartet
+      waiting_dishwasher: "Das Geschirr steht seit {duration} fertig in der Spülmaschine. Zeit, sie auszuräumen!"
+      opened_title: "{name} geöffnet"
+      opened: "Tür nach {duration} geöffnet."
+      emptied_dishwasher: "Geschirr nach {duration} ausgeräumt."
+      usage: "Verbrauch {kwh} kWh, Kosten {cost} {currency} (Ø {average} {unit})."
+      saved: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency} bzw. {percent} %."
+      saved_plain: "Gespart gegenüber Start bei der Programmierung (Ø {base} {unit}): rund {amount} {currency}."
+      lost: "Start bei der Programmierung wäre rund {amount} {currency} günstiger gewesen (Ø {base} {unit})."
+      hours: Std
+      minutes: Min
+      plug_check: Die Steckdose hat nicht eingeschaltet. Bitte prüfen.
+      emptied_button: Ausgeräumt
+      take_button: Ich kümmere mich
+      taken_title: "{name}: jemand kümmert sich"
+      taken: "{who} kümmert sich darum."
     nl:
       decimal: ","
       memory_small: "De geheugenhelper {entity} bevat maar {max} tekens. Zet de maximale lengte op 255, anders gaan gegevens verloren."
@@ -1171,6 +1172,7 @@ variables:
       take_button: Jag fixar det
       taken_title: "{name}: någon tar hand om det"
       taken: "{who} tar hand om det."
+    # codespell:ignore-end
 
 actions:
   - if:
