@@ -671,7 +671,7 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ m | length > 6 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 14 and 0 < m[6] | float(0) <= now().timestamp() }}
   - trigger: homeassistant
     id: due
     event: start
@@ -681,13 +681,13 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length > 6
+      {{ now().minute % 5 == 0 and m | length == 14
          and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: missed
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length > 7 and m[7] | float(0) == 1 }}
+      {{ now().minute % 5 == 0 and m | length == 14 and m[7] | float(0) == 1 }}
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
@@ -1380,7 +1380,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ ((m | map('float', 0) | list if m | length <= 14 else []) + [0] * 14)[:14] }}
+        {{ m | map('float', 0) | list if m | length == 14 else [0] * 14 }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"

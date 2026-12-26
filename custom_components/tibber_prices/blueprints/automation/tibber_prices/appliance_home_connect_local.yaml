@@ -712,7 +712,7 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ m | length > 6 and 0 < m[6] | float(0) <= now().timestamp() }}
+      {{ m | length == 14 and 0 < m[6] | float(0) <= now().timestamp() }}
   - trigger: homeassistant
     id: due
     event: start
@@ -722,13 +722,13 @@ triggers:
     id: due
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length > 6
+      {{ now().minute % 5 == 0 and m | length == 14
          and 0 < m[6] | float(0) <= now().timestamp() - 60 }}
   - trigger: template
     id: missed
     value_template: >-
       {% set m = states(memory_helper).split(';') if memory_helper else [] %}
-      {{ now().minute % 5 == 0 and m | length > 7 and m[7] | float(0) == 1 }}
+      {{ now().minute % 5 == 0 and m | length == 14 and m[7] | float(0) == 1 }}
   - trigger: event
     id: earlier
     event_type: mobile_app_notification_action
@@ -1406,7 +1406,6 @@ actions:
       appliance_name: "{{ appliance_label or texts[language][appliance_type] }}"
   # The memory helper holds: pinned end; shown end; kWh; cost; comparison price;
   # finished since; next due time; 1 while a sent program has not been reported.
-  # A shorter memory has another field order here, so it is not padded.
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}

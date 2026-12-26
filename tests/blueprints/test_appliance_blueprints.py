@@ -1098,11 +1098,11 @@ async def test_smart_plug_does_nothing_with_a_small_memory_helper(
     assert switched == []
 
 
-@pytest.mark.parametrize(("fields", "starts"), [(2, True), (11, True), (14, False)])
-async def test_smart_plug_reads_a_shorter_memory_but_not_a_longer_one(
+@pytest.mark.parametrize(("fields", "starts"), [(2, False), (11, True), (14, False)])
+async def test_smart_plug_reads_only_a_memory_of_its_own_length(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, fields: int, starts: bool
 ) -> None:
-    """A longer text belongs to another blueprint and must not switch anything on."""
+    """Any other text belongs to another blueprint and must not switch anything on."""
     home, switched = await _setup_plug(hass, tmp_path, freezer)
     due = int(dt_util.now().timestamp()) + 60
     memory = [due, due + 3600] + [0] * (fields - 2)
