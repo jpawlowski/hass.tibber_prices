@@ -363,8 +363,9 @@ blueprint:
         memory_helper:
           name: Memory
           description: >
-            A **text** helper used only by this automation. Without it there are no
-            preview buttons, no costs and no unload reminders.
+            A **text** helper used only by this automation, with its maximum length
+            set to 255. Without it there are no preview buttons, no costs and no
+            unload reminders.
           default: []
           selector:
             entity:
@@ -978,6 +979,7 @@ variables:
   texts:
     de:
       decimal: ","
+      memory_small: "Der Speicher-Helfer {entity} fasst nur {max} Zeichen. Stell seine maximale Länge auf 255, sonst gehen Angaben verloren."
       quiet_channel: "Tibber Prices: leise"
       door_title: "{name}: Tür offen lassen"
       door_open: "Bitte die Tür wieder öffnen, damit die Trommel trocknen kann. Sonst riecht es muffig und es kann schimmeln."
@@ -1052,6 +1054,7 @@ variables:
       minutes: Min
     en:
       decimal: "."
+      memory_small: "The memory helper {entity} holds only {max} characters. Set its maximum length to 255, or information gets lost."
       quiet_channel: "Tibber Prices: quiet"
       door_title: "{name}: leave the door open"
       door_open: "Please open the door again so the drum can dry. Closed, it starts to smell and can grow mold."
@@ -1126,6 +1129,7 @@ variables:
       minutes: min
     nl:
       decimal: ","
+      memory_small: "De geheugenhelper {entity} bevat maar {max} tekens. Zet de maximale lengte op 255, anders gaan gegevens verloren."
       quiet_channel: "Tibber Prices: stil"
       door_title: "{name}: deur open laten"
       door_open: "Zet de deur weer open, zodat de trommel kan drogen. Anders gaat het muf ruiken en kan er schimmel ontstaan."
@@ -1200,6 +1204,7 @@ variables:
       minutes: min
     nb:
       decimal: ","
+      memory_small: "Minnehjelperen {entity} rommer bare {max} tegn. Sett maksimal lengde til 255, ellers går opplysninger tapt."
       quiet_channel: "Tibber Prices: stille"
       door_title: "{name}: la døren stå åpen"
       door_open: "Åpne døren igjen, så trommelen får tørke. Ellers lukter det innestengt, og det kan bli mugg."
@@ -1274,6 +1279,7 @@ variables:
       minutes: min
     sv:
       decimal: ","
+      memory_small: "Minneshjälparen {entity} rymmer bara {max} tecken. Ställ in maxlängden på 255, annars går uppgifter förlorade."
       quiet_channel: "Tibber Prices: tyst"
       door_title: "{name}: låt luckan stå öppen"
       door_open: "Öppna luckan igen, så att trumman kan torka. Annars börjar det lukta instängt och det kan mögla."
@@ -1365,7 +1371,7 @@ actions:
               value: 0
       - stop: The series of loads has ended.
   - variables:
-      has_memory: "{{ memory_helper | length > 0 }}"
+      has_memory: "{{ memory_helper | length > 0 and state_attr(memory_helper, 'max') | int(255) >= 255 }}"
       tag: "tibber_prices_{{ appliance_device }}"
       appliance_name: "{{ appliance_label or texts[language][appliance_type] }}"
   # The memory helper holds: pinned end; shown end; kWh; cost; comparison price;
@@ -1406,6 +1412,17 @@ actions:
         {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
            and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
 
+  - if:
+      - condition: template
+        value_template: "{{ memory_helper | length > 0 and not has_memory and trigger.id != 'energy' }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          notification_id: "tibber_prices_memory_{{ appliance_device }}"
+          title: "{{ appliance_name }}"
+          message: >-
+            {{ texts[language].memory_small.format(entity=memory_helper, max=state_attr(memory_helper, 'max')) }}
+
   - choose:
       - alias: Count consumption and cost
         conditions:
@@ -1443,7 +1460,6 @@ actions:
                   entity_id: !input memory_helper
                 data:
                   value: >-
-                    {#- A text helper holds 100 characters by default: times are kept without decimals. -#}
                     {%- set ns = namespace(out=[]) -%}
                     {%- for v in [m_pinned, m_shown, m_kwh, m_cost, m_base, m_finished, m_due, m_sent, m_duration, m_wet, m_told, m_owner, m_claimed, m_dropped]
                                | map('float') -%}
@@ -1452,12 +1468,7 @@ actions:
                                     else v | int if v < -100000000 else v | round(4) -%}
                     {%- set ns.out = ns.out + [short] -%}
                     {%- endfor -%}
-                    {%- set text = ns.out | join(';') -%}
-                    {#- A helper rejects a longer text: the consumption figures go first. -#}
-                    {%- if text | length > state_attr(memory_helper, 'max') | int(100) -%}
-                    {%- set text = (ns.out[:2] + [0, 0, 0] + ns.out[5:]) | join(';') -%}
-                    {%- endif -%}
-                    {{ text }}
+                    {{ ns.out | join(';') }}
 
       - alias: Program runs
         conditions:

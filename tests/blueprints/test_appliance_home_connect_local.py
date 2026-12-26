@@ -108,6 +108,8 @@ async def _setup(
     hass: HomeAssistant,
     tmp_path: Path,
     freezer: FrozenDateTimeFactory,
+    *,
+    memory_max: int = 255,
     **inputs: object,
 ) -> Appliance:
     await hass.config.async_set_time_zone("Europe/Berlin")
@@ -207,7 +209,7 @@ async def _setup(
     # 2.5 h, rounded up to 2 h 30 min by the price search.
     hass.states.async_set(RUNTIME, "2.42", {"unit_of_measurement": "h"})
 
-    assert await async_setup_component(hass, "input_text", {"input_text": {"dishwasher_memory": {"max": 100}}})
+    assert await async_setup_component(hass, "input_text", {"input_text": {"dishwasher_memory": {"max": memory_max}}})
     assert await async_setup_component(
         hass,
         "automation",
@@ -470,21 +472,36 @@ async def test_a_delay_never_seen_is_reported_although_the_program_stopped(
     assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: started without delay"
 
 
-async def test_a_full_memory_gives_up_the_consumption_instead_of_the_write(
-    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+@pytest.mark.parametrize(("memory_max", "used"), [(100, False), (255, True)])
+async def test_a_small_memory_helper_is_reported_and_left_alone(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, memory_max: int, used: bool
 ) -> None:
-    """A text too long for the helper would stop the run."""
-    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
-    now = int(dt_util.now().timestamp())
-    full = [now, now, 0.0012, 0.0003, 28.4525, now, now + 86400, 0, 0, now, now, 1, now, 0]
-    await appliance.set(MEMORY, ";".join(str(value) for value in full))
-    assert len(hass.states.get(MEMORY).state) > 100
+    """A helper rejects a text longer than it holds, so a small one counts as none."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, memory_max=memory_max)
+    notifications = async_mock_service(hass, "persistent_notification", "create")
+    before = hass.states.get(MEMORY).state
 
     await appliance.set(OPERATION, "run")
     await appliance.wait(6)
 
+    assert (hass.states.get(MEMORY).state != before) is used
+    assert bool(notifications) is not used
+    if not used:
+        assert "255" in notifications[0].data["message"]
+
+
+async def test_a_shorter_memory_is_not_read(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Its fields were in another order."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.set(MEMORY, "0;0;0;0;28.5")
+
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(6)
+
+    assert _memory(hass)[4] == 0
     assert _memory(hass)[8] == 8712
-    assert _memory(hass)[2:5] == [0, 0, 0]
 
 
 async def test_preview_without_helper_has_no_buttons(

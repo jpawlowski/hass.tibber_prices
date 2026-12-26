@@ -57,8 +57,8 @@ blueprint:
         memory_helper:
           name: Memory
           description: >
-            A **text** helper used only by this automation. It holds the planned
-            start, so it is required.
+            A **text** helper used only by this automation, with its maximum length
+            set to 255. It holds the planned start, so it is required.
           selector:
             entity:
               filter:
@@ -843,6 +843,7 @@ variables:
   texts:
     de:
       decimal: ","
+      memory_small: "Der Speicher-Helfer {entity} fasst nur {max} Zeichen. Stell seine maximale Länge auf 255, sonst gehen Angaben verloren."
       quiet_channel: "Tibber Prices: leise"
       door_title: "{name}: Tür offen lassen"
       door_open: "Bitte die Tür wieder öffnen, damit die Trommel trocknen kann. Sonst riecht es muffig und es kann schimmeln."
@@ -908,6 +909,7 @@ variables:
       taken: "{who} kümmert sich darum."
     en:
       decimal: "."
+      memory_small: "The memory helper {entity} holds only {max} characters. Set its maximum length to 255, or information gets lost."
       quiet_channel: "Tibber Prices: quiet"
       door_title: "{name}: leave the door open"
       door_open: "Please open the door again so the drum can dry. Closed, it starts to smell and can grow mold."
@@ -973,6 +975,7 @@ variables:
       taken: "{who} is taking care of it."
     nl:
       decimal: ","
+      memory_small: "De geheugenhelper {entity} bevat maar {max} tekens. Zet de maximale lengte op 255, anders gaan gegevens verloren."
       quiet_channel: "Tibber Prices: stil"
       door_title: "{name}: deur open laten"
       door_open: "Zet de deur weer open, zodat de trommel kan drogen. Anders gaat het muf ruiken en kan er schimmel ontstaan."
@@ -1038,6 +1041,7 @@ variables:
       taken: "{who} regelt het."
     nb:
       decimal: ","
+      memory_small: "Minnehjelperen {entity} rommer bare {max} tegn. Sett maksimal lengde til 255, ellers går opplysninger tapt."
       quiet_channel: "Tibber Prices: stille"
       door_title: "{name}: la døren stå åpen"
       door_open: "Åpne døren igjen, så trommelen får tørke. Ellers lukter det innestengt, og det kan bli mugg."
@@ -1103,6 +1107,7 @@ variables:
       taken: "{who} tar seg av det."
     sv:
       decimal: ","
+      memory_small: "Minneshjälparen {entity} rymmer bara {max} tecken. Ställ in maxlängden på 255, annars går uppgifter förlorade."
       quiet_channel: "Tibber Prices: tyst"
       door_title: "{name}: låt luckan stå öppen"
       door_open: "Öppna luckan igen, så att trumman kan torka. Annars börjar det lukta instängt och det kan mögla."
@@ -1231,6 +1236,22 @@ actions:
         {{ appliance_type == 'washing_machine' and door_hint_minutes | int > 0
            and m_finished == 0 and m_wet > 0 and as_timestamp(now()) - m_wet < 43200 }}
 
+  - if:
+      - condition: template
+        value_template: "{{ state_attr(memory_helper, 'max') | int(255) < 255 }}"
+    then:
+      - if:
+          - condition: template
+            value_template: "{{ trigger.id != 'energy' }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: "tibber_prices_memory_{{ appliance_switch }}"
+              title: "{{ appliance_name }}"
+              message: >-
+                {{ texts[language].memory_small.format(entity=memory_helper, max=state_attr(memory_helper, 'max')) }}
+      - stop: The memory helper is too small.
+
   - choose:
       - alias: Count consumption and cost
         conditions:
@@ -1259,7 +1280,6 @@ actions:
               entity_id: !input memory_helper
             data:
               value: >-
-                {#- A text helper holds 100 characters by default: times are kept without decimals. -#}
                 {%- set ns = namespace(out=[]) -%}
                 {%- for v in [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due, m_wet, m_told, m_owner, m_claimed]
                            | map('float') -%}
