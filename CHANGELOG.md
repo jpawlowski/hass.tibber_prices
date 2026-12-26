@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.1.0-beta.2](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.1.0-beta.1...v1.1.0-beta.2) (2026-12-26)
+
+
+### 🎉 What's new
+
+* **blueprints:** ask for a 255-character memory helper ([#435](https://github.com/jpawlowski/hass.tibber_prices/issues/435)) ([fb021b9](https://github.com/jpawlowski/hass.tibber_prices/commit/fb021b941f5dd9706afca95f90aff1579b1a10da))
+* **blueprints:** dishwasher unload reminders, household phones, start by hand ([#419](https://github.com/jpawlowski/hass.tibber_prices/issues/419)) ([d16ed4f](https://github.com/jpawlowski/hass.tibber_prices/commit/d16ed4f9095af909eed79da9dabeacc8489cf19b))
+* **blueprints:** learn the duration and remember a dropped delayed start ([#434](https://github.com/jpawlowski/hass.tibber_prices/issues/434)) ([27e0ce6](https://github.com/jpawlowski/hass.tibber_prices/commit/27e0ce6fbdd9eb1a46d6a8f9506eea2de4fa1bb9))
+* **blueprints:** report a dropped delayed start and an assumed duration ([#432](https://github.com/jpawlowski/hass.tibber_prices/issues/432)) ([ff58c4d](https://github.com/jpawlowski/hass.tibber_prices/commit/ff58c4d90f8fdcb83185969136d82dded0eadf78))
+
+
+### 🐛 Fixed
+
+* **coordinator:** count a period towards min_periods only on its start day ([#423](https://github.com/jpawlowski/hass.tibber_prices/issues/423)) ([d234cf4](https://github.com/jpawlowski/hass.tibber_prices/commit/d234cf41b6f05e5529806be3abd31c73d0562144))
+* **coordinator:** keep a day's own night valley out of the overnight cross-day check ([#422](https://github.com/jpawlowski/hass.tibber_prices/issues/422)) ([5fcaab0](https://github.com/jpawlowski/hass.tibber_prices/commit/5fcaab0ea04b731cdb5c5c65741ba387ae0be1ae))
+* **frontend:** keep the hour arrows pointing the way the price went ([#420](https://github.com/jpawlowski/hass.tibber_prices/issues/420)) ([d523899](https://github.com/jpawlowski/hass.tibber_prices/commit/d523899244187185bfe6f306d78e42fd2afdd8ab))
+
+
+### Maintenance
+
+* release 1.1.0-beta.2 ([#424](https://github.com/jpawlowski/hass.tibber_prices/issues/424)) ([03bc909](https://github.com/jpawlowski/hass.tibber_prices/commit/03bc9096eff38967433cc88fbe11b34677d41be8))
+
 ## [1.1.0-beta.1](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.0.0...v1.1.0-beta.1) (2026-12-19)
 
 
