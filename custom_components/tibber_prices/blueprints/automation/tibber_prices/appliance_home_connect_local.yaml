@@ -660,11 +660,9 @@ triggers:
   # The duration shown as a program starts serves as the next one's where none is shown before.
   - trigger: state
     id: running
+    enabled: "{{ memory_helper | length > 0 }}"
     entity_id: !input operation_state_sensor
-    from:
-      - ready
-      - delayedstart
-    to: run
+    to: ~
     for:
       seconds: 5
   # The start of a wash is kept: a dropout resets when the state last changed.
@@ -1405,7 +1403,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ m | map('float', 0) | list if m | length == 14 else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 14 else [0] * 14 }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"
@@ -1500,19 +1498,22 @@ actions:
         conditions:
           - condition: trigger
             id: running
+          - condition: template
+            value_template: >-
+              {{ trigger.from_state is not none
+                 and trigger.from_state.state.split('.') | last | lower in ['ready', 'delayedstart']
+                 and trigger.to_state.state.split('.') | last | lower == 'run' }}
         sequence:
           - variables:
-              seconds: >-
+              seconds: &runtime_seconds >-
                 {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
                      state_attr(runtime_sensor, 'unit_of_measurement'), 0) %}
                 {{ (states(runtime_sensor) | float(0) * factor) | int }}
-          - if:
-              - condition: template
-                value_template: "{{ 600 <= seconds <= 86400 }}"
-            then:
-              - variables:
-                  m_duration: "{{ seconds }}"
-              - *remember
+          - condition: template
+            value_template: "{{ 600 <= seconds <= 86400 }}"
+          - variables:
+              m_duration: "{{ seconds }}"
+          - *remember
 
       - alias: Program began
         conditions:
@@ -2083,14 +2084,13 @@ actions:
                     data:
                       tag: "{{ tag }}"
           - variables:
+              reported_seconds: *runtime_seconds
+          - variables:
               known_seconds: >-
-                {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
-                     state_attr(runtime_sensor, 'unit_of_measurement'), 0) %}
-                {% set seconds = (states(runtime_sensor) | float(0) * factor) | int %}
+                {% set seconds = reported_seconds | int %}
                 {% set minutes = states(duration_override) | float(0)
                      if duration_override and has_value(duration_override) else 0 %}
-                {{ seconds if seconds > 0 else (minutes | int * 60 if minutes
-                   else m_duration | int) }}
+                {{ seconds if seconds > 0 else minutes | int * 60 or m_duration | int }}
               duration_seconds: "{{ known_seconds | int or fallback_minutes | int * 60 }}"
               assumed_note: >-
                 {{ texts[language].assumed.format(duration='%d:%02d' | format(duration_seconds // 3600, (duration_seconds % 3600) // 60))
@@ -2390,9 +2390,10 @@ actions:
                 {{ (now_start.price_mean or 0.0001) if now_start else 0 }}
           - variables:
               delay_type: >-
+                {% set own = 'start_in' if appliance_type == 'dishwasher' else 'finish_in' %}
+                {% set other = 'finish_in' if own == 'start_in' else 'start_in' %}
                 {{ delay_mode if delay_mode != 'auto'
-                   else 'finish_in' if m_dropped | int == 1
-                   else 'start_in' if m_dropped | int == 2 or appliance_type == 'dishwasher' else 'finish_in' }}
+                   else other if m_dropped | int == (1 if own == 'start_in' else 2) else own }}
           - variables:
               plan_text: >-
                 {% set t = texts[language] %}
@@ -2492,7 +2493,7 @@ actions:
                               # The appliance can take the program and drop the delay.
                               at_once: "{{ accepted and start_in > 0 and not wait.completed }}"
                               m_dropped: >-
-                                {{ (1 if delay_type == 'start_in' else 2) if at_once
+                                {{ m_dropped | int | bitwise_or(1 if delay_type == 'start_in' else 2) if at_once
                                    else m_dropped | int if accepted else 0 }}
                           - *remember
                           - variables:

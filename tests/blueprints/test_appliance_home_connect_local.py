@@ -19,6 +19,8 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml_dict
 
+from .test_appliance_blueprints import tick_through  # noqa: TID251 - shared between these two modules only
+
 BLUEPRINT = (
     Path(__file__).parents[2]
     / "custom_components/tibber_prices/blueprints/automation/tibber_prices/appliance_home_connect_local.yaml"
@@ -80,14 +82,15 @@ class Appliance:
         async_fire_time_changed(self.hass)
         await self.hass.async_block_till_done(wait_background_tasks=True)
 
-    async def tick_through(self, seconds: int = 40, *, fire_all: bool = True) -> None:
+    async def tick_through(self, seconds: int = 40, *, step: int = 5, fire_all: bool = True) -> None:
         """Let time pass while the script itself waits for the clock."""
-        # async_block_till_done() would wait for the script, which waits for the clock.
-        for _ in range(seconds // 5):
-            self.freezer.tick(timedelta(seconds=5))
-            async_fire_time_changed(self.hass, fire_all=fire_all)
-            for _ in range(100):
-                await asyncio.sleep(0)
+        await tick_through(self.hass, self.freezer, seconds, step=step, fire_all=fire_all)
+
+    async def start_waiting(self, seconds: int = 40, *, fire_all: bool = True) -> None:
+        """Load the machine and let the script wait for the appliance."""
+        await self.set(REMOTE, "on")
+        self.hass.states.async_set(DOOR, "off")
+        await self.tick_through(seconds, fire_all=fire_all)
 
     async def press(self, button: str) -> None:
         """Tap a button of the preview notification."""
@@ -341,12 +344,7 @@ async def test_appliance_that_does_not_confirm_is_reported(
     appliance.state_after_start = state_after_start
     await appliance.set(REMOTE, "on")
     hass.states.async_set(DOOR, "off")
-    # async_block_till_done() would wait for the script, which waits for the clock.
-    for _ in range(10):
-        freezer.tick(timedelta(seconds=8))
-        async_fire_time_changed(hass, fire_all=True)
-        for _ in range(100):
-            await asyncio.sleep(0)
+    await appliance.tick_through(80, step=8)
 
     assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: start not confirmed"
 
@@ -358,9 +356,7 @@ async def test_an_appliance_that_drops_the_delay_is_reported(
     appliance = await _setup(hass, tmp_path, freezer)
     appliance.state_after_start = "run"
 
-    await appliance.set(REMOTE, "on")
-    hass.states.async_set(DOOR, "off")
-    await appliance.tick_through()
+    await appliance.start_waiting()
 
     assert "start_in" in appliance.starts[-1]
     message = appliance.messages[-1].data
@@ -391,9 +387,7 @@ async def test_a_dropped_delay_names_the_assumed_duration(
     appliance.state_after_start = "run"
     await appliance.set(RUNTIME, "0", {"unit_of_measurement": "h"})
 
-    await appliance.set(REMOTE, "on")
-    hass.states.async_set(DOOR, "off")
-    await appliance.tick_through()
+    await appliance.start_waiting()
 
     assert (
         appliance.messages[-1]
@@ -409,9 +403,7 @@ async def test_a_delay_shown_a_moment_later_is_not_reported_as_dropped(
     appliance = await _setup(hass, tmp_path, freezer)
     appliance.state_after_start = "run"
 
-    await appliance.set(REMOTE, "on")
-    hass.states.async_set(DOOR, "off")
-    await appliance.tick_through(10, fire_all=False)
+    await appliance.start_waiting(10, fire_all=False)
     hass.states.async_set(OPERATION, "delayedstart")
     await appliance.tick_through()
 
@@ -433,9 +425,7 @@ async def test_the_next_plan_delays_the_other_way_after_a_dropped_delay(
     """A delay the appliance dropped is not sent the same way again."""
     appliance = await _setup(hass, tmp_path, freezer, appliance_type=appliance_type, memory_helper=MEMORY)
     appliance.state_after_start = "run"
-    await appliance.set(REMOTE, "on")
-    hass.states.async_set(DOOR, "off")
-    await appliance.tick_through()
+    await appliance.start_waiting()
     assert first in appliance.starts[-1]
 
     appliance.state_after_start = "delayedstart"
@@ -473,9 +463,7 @@ async def test_a_delay_never_seen_is_reported_although_the_program_stopped(
     appliance = await _setup(hass, tmp_path, freezer)
     appliance.state_after_start = "run"
 
-    await appliance.set(REMOTE, "on")
-    hass.states.async_set(DOOR, "off")
-    await appliance.tick_through(10, fire_all=False)
+    await appliance.start_waiting(10, fire_all=False)
     hass.states.async_set(OPERATION, "pause")
     await appliance.tick_through()
 

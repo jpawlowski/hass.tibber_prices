@@ -130,8 +130,9 @@ blueprint:
           description: >
             The **Program finish time** sensor. It is read after the program was
             accepted: if the program takes longer or shorter than assumed, the
-            message says when it really ends. With a **Memory** helper the duration
-            is also used the next time the appliance reports none beforehand.
+            message says when it really ends. With a **Memory** helper it is also
+            read as any program starts, and that duration is used the next time the
+            appliance reports none beforehand.
           default: []
           selector:
             entity:
@@ -611,6 +612,14 @@ triggers:
       - run
       - pause
     to: finished
+  # The duration shown as a program starts serves as the next one's where none is shown before.
+  - trigger: state
+    id: running
+    enabled: "{{ memory_helper | length > 0 }}"
+    entity_id: !input operation_state_sensor
+    to: ~
+    for:
+      seconds: 5
   # The start of a wash is kept: a dropout resets when the state last changed.
   - trigger: state
     id: began
@@ -1365,7 +1374,7 @@ actions:
   - variables:
       memory: >-
         {% set m = states(memory_helper).split(';') if has_memory else [] %}
-        {{ m | map('float', 0) | list if m | length == 14 else [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }}
+        {{ m | map('float', 0) | list if m | length == 14 else [0] * 14 }}
   - variables:
       m_pinned: "{{ memory[0] }}"
       m_shown: "{{ memory[1] }}"
@@ -1449,6 +1458,34 @@ actions:
                     {%- set text = (ns.out[:2] + [0, 0, 0] + ns.out[5:]) | join(';') -%}
                     {%- endif -%}
                     {{ text }}
+
+      - alias: Program runs
+        conditions:
+          - condition: trigger
+            id: running
+          - condition: template
+            value_template: >-
+              {{ trigger.from_state is not none
+                 and trigger.from_state.state.split('.') | last | lower in ['ready', 'delayedstart']
+                 and trigger.to_state.state.split('.') | last | lower == 'run' }}
+        sequence:
+          - variables:
+              seconds: >-
+                {% set seconds = 0 %}
+                {% if finish_sensor and has_value(finish_sensor) %}
+                  {% set sensor = states[finish_sensor] %}
+                  {# An older finish time belongs to an earlier program. #}
+                  {% if as_timestamp(now()) - as_timestamp(sensor.last_updated) < 120 %}
+                    {% set seconds = (as_timestamp(sensor.state, 0)
+                                      - as_timestamp(sensor.last_updated)) | round(0) | int %}
+                  {% endif %}
+                {% endif %}
+                {{ seconds }}
+          - condition: template
+            value_template: "{{ 600 <= seconds <= 86400 }}"
+          - variables:
+              m_duration: "{{ seconds }}"
+          - *remember
 
       - alias: Program began
         conditions:
@@ -2002,8 +2039,7 @@ actions:
                 {% set seconds = (states(runtime_sensor) | float(0) * factor) | int if runtime_sensor else 0 %}
                 {% set minutes = states(duration_override) | float(0)
                      if duration_override and has_value(duration_override) else 0 %}
-                {{ seconds if seconds > 0 else (minutes | int * 60 if minutes
-                   else m_duration | int) }}
+                {{ seconds if seconds > 0 else minutes | int * 60 or m_duration | int }}
               duration_seconds: "{{ known_seconds | int or fallback_minutes | int * 60 }}"
               assumed_note: >-
                 {{ texts[language].assumed.format(duration='%d:%02d' | format(duration_seconds // 3600, (duration_seconds % 3600) // 60))
@@ -2303,9 +2339,10 @@ actions:
                 {{ (now_start.price_mean or 0.0001) if now_start else 0 }}
           - variables:
               delay_type: >-
+                {% set own = 'start_in' if appliance_type == 'dishwasher' else 'finish_in' %}
+                {% set other = 'finish_in' if own == 'start_in' else 'start_in' %}
                 {{ delay_mode if delay_mode != 'auto'
-                   else 'finish_in' if m_dropped | int == 1
-                   else 'start_in' if m_dropped | int == 2 or appliance_type == 'dishwasher' else 'finish_in' }}
+                   else other if m_dropped | int == (1 if own == 'start_in' else 2) else own }}
           - variables:
               plan_text: >-
                 {% set t = texts[language] %}
@@ -2423,7 +2460,7 @@ actions:
                           - variables:
                               m_duration: "{{ real if real > 0 else m_duration }}"
                               m_dropped: >-
-                                {{ (1 if delay_type == 'start_in' else 2) if at_once
+                                {{ m_dropped | int | bitwise_or(1 if delay_type == 'start_in' else 2) if at_once
                                    else m_dropped | int if accepted else 0 }}
                           - *remember
                           - variables:
