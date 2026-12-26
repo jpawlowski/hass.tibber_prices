@@ -36,7 +36,7 @@ jobs:
 
       # No cache in a workflow that publishes: a poisoned cache would reach the site
       - name: Set up Node and Python (mise.toml, .config/mise/conf.d/project.toml)
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           install_args: "node python"
           cache: false
