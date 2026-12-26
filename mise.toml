@@ -1,6 +1,6 @@
 # The blueprint's tool pins for every environment. This integration's own tools go in .config/mise/conf.d/project.toml,
 # which template sync leaves alone; personal overrides in the gitignored mise.local.toml.
-min_version = "2026.12.6"
+min_version = "2026.12.15"
 
 # Unset, these fall back to a source build when no precompiled one matches; false makes that an error instead.
 [settings]
@@ -10,11 +10,11 @@ node.compile = false
 [tools]
 # Follows the Python version Home Assistant requires.
 python = "3.14.9"
-uv = "0.13.14"
+uv = "0.14.0"
 shellcheck = "0.12.0"
 shfmt = "3.15.0"
 jq = "1.8.2"
-yq = "4.54.3"
+yq = "4.55.1"
 ripgrep = "16.0.0"
 fd = "10.5.2"
 betterleaks = "2.0.3"
@@ -28,7 +28,7 @@ _.python.venv = { path = ".venv" }
 [tasks.renovate-dry-run]
 description = "Show what Renovate would raise, without a pull request"
 # @yarnpkg/libzip 3.2.2, a Renovate dependency, lost the provenance 3.2.1 had, which mise's npm trust policy refuses.
-tools = { node = "24.24.0", "npm:renovate" = { version = "45.28.5", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] } }
+tools = { node = "24.24.0", "npm:renovate" = { version = "45.49.7", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] } }
 shell = "bash -c"
 run = '''
 token="${RENOVATE_GITHUB_COM_TOKEN:-$(gh auth token 2>/dev/null)}"
