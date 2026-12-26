@@ -222,7 +222,18 @@ gather_git_context() {
     log_info "Integration title: $INTEGRATION_TITLE"
 
     # Find last tag (fallback to initial commit if none exists)
-    LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+    # A final release covers everything since the last final one, betas included;
+    # release-please itself only reaches back to the last beta.
+    PLANNED_VERSION=""
+    if [[ -n "$PR_BODY" ]]; then
+        PLANNED_VERSION=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import release_notes_body as b; print(b.version_of(sys.stdin.read()) or "")' \
+            "$SCRIPT_DIR/.lib" <<<"$PR_BODY" 2>/dev/null || true)
+    fi
+    if [[ -n "$PLANNED_VERSION" && "$PLANNED_VERSION" != *-* ]]; then
+        LAST_TAG=$(git describe --tags --abbrev=0 --exclude '*-*' 2>/dev/null || true)
+    else
+        LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+    fi
     if [[ -n "$LAST_TAG" ]]; then
         RANGE="$LAST_TAG..HEAD"
         log_info "Changes since tag: $LAST_TAG"
@@ -290,14 +301,14 @@ gather_skipped_commits() {
 
 log_header "Gathering release context"
 # --apply-file needs only the PR; --prompt never reads it.
-if [[ "$MODE" != --apply-file ]]; then
-    gather_git_context
-    gather_skipped_commits
-fi
 PR_BODY=""
 PR_NUMBER=""
 if [[ "$MODE" != --prompt ]]; then
     find_release_pr
+fi
+if [[ "$MODE" != --apply-file ]]; then
+    gather_git_context
+    gather_skipped_commits
 fi
 log_success "Context gathered"
 
