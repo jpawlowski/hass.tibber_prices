@@ -466,6 +466,39 @@ async def test_the_duration_shown_as_a_program_starts_serves_the_next_plan(
     assert "assumed" not in appliance.messages[-1].data["message"]
 
 
+async def test_a_delay_never_seen_is_reported_although_the_program_stopped(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Leaving run for anything but the delayed state does not show a kept delay."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    appliance.state_after_start = "run"
+
+    await appliance.set(REMOTE, "on")
+    hass.states.async_set(DOOR, "off")
+    await appliance.tick_through(10, fire_all=False)
+    hass.states.async_set(OPERATION, "pause")
+    await appliance.tick_through()
+
+    assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: started without delay"
+
+
+async def test_a_full_memory_gives_up_the_consumption_instead_of_the_write(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A text too long for the helper would stop the run."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    now = int(dt_util.now().timestamp())
+    full = [now, now, 0.0012, 0.0003, 28.4525, now, now + 86400, 0, 0, now, now, 1, now, 0]
+    await appliance.set(MEMORY, ";".join(str(value) for value in full))
+    assert len(hass.states.get(MEMORY).state) > 100
+
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(6)
+
+    assert _memory(hass)[8] == 8712
+    assert _memory(hass)[2:5] == [0, 0, 0]
+
+
 async def test_preview_without_helper_has_no_buttons(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:

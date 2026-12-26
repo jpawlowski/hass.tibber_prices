@@ -68,6 +68,8 @@ blueprint:
             Change it only if your appliance rejects the program. Automatic uses
             "Start in" for a dishwasher and "Finish in" for a washer or dryer. A washer
             may not offer "Start in" at all.
+            With a **Memory** helper, automatic takes the other one after the appliance
+            dropped a delay.
           default: auto
           selector:
             select:
@@ -1487,7 +1489,12 @@ actions:
                                     else v | int if v < -100000000 else v | round(4) -%}
                     {%- set ns.out = ns.out + [short] -%}
                     {%- endfor -%}
-                    {{ ns.out | join(';') }}
+                    {%- set text = ns.out | join(';') -%}
+                    {#- A helper rejects a longer text: the consumption figures go first. -#}
+                    {%- if text | length > state_attr(memory_helper, 'max') | int(100) -%}
+                    {%- set text = (ns.out[:2] + [0, 0, 0] + ns.out[5:]) | join(';') -%}
+                    {%- endif -%}
+                    {{ text }}
 
       - alias: Program runs
         conditions:
@@ -2478,12 +2485,12 @@ actions:
                               accepted: "{{ wait.completed }}"
                           # An appliance may show run for a moment before it shows the delay.
                           - wait_template: >-
-                              {{ not (accepted and start_in > 0) or states(operation_state_sensor) != 'run' }}
+                              {{ not (accepted and start_in > 0) or states(operation_state_sensor) == 'delayedstart' }}
                             timeout:
                               seconds: 15
                           - variables:
                               # The appliance can take the program and drop the delay.
-                              at_once: "{{ accepted and start_in > 0 and states(operation_state_sensor) == 'run' }}"
+                              at_once: "{{ accepted and start_in > 0 and not wait.completed }}"
                               m_dropped: >-
                                 {{ (1 if delay_type == 'start_in' else 2) if at_once
                                    else m_dropped | int if accepted else 0 }}
