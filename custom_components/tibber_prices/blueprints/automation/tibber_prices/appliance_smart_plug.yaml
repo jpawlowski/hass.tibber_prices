@@ -1765,19 +1765,19 @@ actions:
                      if 0 < m_owner <= notify_devices | length and as_timestamp(now()) - m_claimed < 10800 else none %}
                 {{ [owner] if owner and owner in home_plan else home_plan }}
           # The first preview is no use to the others once somebody works on the plan.
-          - if:
-              - condition: template
-                value_template: "{{ tapped > 0 and notify_devices | length > 1 }}"
-            then:
-              - repeat:
-                  for_each: "{{ notify_devices | reject('in', plan_phones) | list }}"
-                  sequence:
-                    - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
-                      continue_on_error: true
-                      data:
-                        message: clear_notification
-                        data:
-                          tag: "{{ tag }}"
+          # A phone outside this plan would keep what an earlier load left on it.
+          - repeat:
+              for_each: >-
+                {% set others = notify_devices if tapped > 0 else [] %}
+                {% if m_finished > 0 or m_due > 0 %}{% set others = others + phones_later %}{% endif %}
+                {{ others | unique | reject('in', plan_phones) | list }}
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
+                  data:
+                    message: clear_notification
+                    data:
+                      tag: "{{ tag }}"
           - variables:
               block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
               pinned_end: >-

@@ -342,6 +342,53 @@ async def test_appliance_that_does_not_confirm_is_reported(
     assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: start not confirmed"
 
 
+async def test_an_appliance_that_drops_the_delay_is_reported(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A program that runs although a delay was sent is not reported as scheduled."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    appliance.state_after_start = "run"
+
+    await appliance.close_door_and_enable_remote_start()
+
+    assert "start_in" in appliance.starts[-1]
+    message = appliance.messages[-1].data
+    assert message["title"] == "⚠️ Dishwasher: started without delay"
+    # Started at 22:00:04 with a program of 2.42 h.
+    assert message["message"].endswith("is already running. Finished around 00:25.")
+
+
+@pytest.mark.parametrize(("runtime", "assumed"), [("0", True), ("2.42", False)])
+async def test_an_assumed_duration_is_named(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, runtime: str, assumed: bool
+) -> None:
+    """The message says when the fallback stands in for the program duration."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    await appliance.set(RUNTIME, runtime, {"unit_of_measurement": "h"})
+
+    await appliance.close_door_and_enable_remote_start()
+
+    sentence = "The appliance reports no program duration, so 2:00 h is assumed."
+    assert (sentence in appliance.messages[-1].data["message"]) is assumed
+
+
+async def test_a_dropped_delay_names_the_assumed_duration(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The end of a program that runs at once is only as good as its duration."""
+    appliance = await _setup(hass, tmp_path, freezer)
+    appliance.state_after_start = "run"
+    await appliance.set(RUNTIME, "0", {"unit_of_measurement": "h"})
+
+    await appliance.close_door_and_enable_remote_start()
+
+    assert (
+        appliance.messages[-1]
+        .data["message"]
+        .endswith("Finished around 00:00. The appliance reports no program duration, so 2:00 h is assumed.")
+    )
+
+
 async def test_preview_without_helper_has_no_buttons(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -830,6 +877,133 @@ async def test_the_program_of_the_automation_is_not_taken_for_a_start_by_hand(
     await appliance.set(REMOTE, "off")
 
     assert "Started at the appliance" not in [message.data["title"] for message in appliance.messages]
+
+
+async def test_a_cancelled_program_of_the_automation_is_forgotten(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """It never reports its end, so a later start by hand would stay unnoticed."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.close_door_and_enable_remote_start()
+    assert _memory(hass)[7] == 1
+
+    await appliance.set(OPERATION, "aborting")
+    await appliance.set(OPERATION, "ready")
+
+    assert _memory(hass)[7] == 0
+
+
+async def test_the_cancel_notice_survives_remote_start_going_off(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The cancellation itself may end Remote Start, and the notice asks to enable it again."""
+    stop = "button.dishwasher_stop"
+
+    async def press(call: ServiceCall) -> None:
+        hass.states.async_set(REMOTE, "off")
+        hass.states.async_set(OPERATION, "ready")
+
+    hass.services.async_register("button", "press", press)
+    hass.states.async_set(stop, "unknown")
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY, cancel_button=stop)
+    await appliance.set(REMOTE, "on")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(DOOR, "off")
+    await appliance.wait(4)
+
+    assert "has been cancelled" in appliance.messages[-1].data["message"]
+
+
+async def test_the_warning_about_an_unconfirmed_start_survives_remote_start_going_off(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The queued run for the end of Remote Start leaves the warning where it is."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    appliance.reacts = False
+    await appliance.set(REMOTE, "on")
+    hass.states.async_set(DOOR, "off")
+    # async_block_till_done() would wait for the script, which waits for the clock.
+    for second in range(10):
+        freezer.tick(timedelta(seconds=8))
+        async_fire_time_changed(hass, fire_all=True)
+        for _ in range(100):
+            await asyncio.sleep(0)
+        if second == 0:
+            hass.states.async_set(REMOTE, "off")
+
+    assert appliance.starts
+    assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: start not confirmed"
+
+
+async def test_a_new_plan_removes_the_reminder_from_the_other_phones(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A phone that gets no plan must not keep reminding of the load before."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        appliance_type="dishwasher",
+        memory_helper=MEMORY,
+        extra_phones={"Kid": None},
+        finished_phones=["Kid"],
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.wait(61 * 60)
+    assert appliance.others["Kid"][-1].data["title"] == "Dishes are waiting"
+
+    await appliance.set(OPERATION, "ready")
+    await appliance.set(REMOTE, "on")
+    assert appliance.others["Kid"][-1].data["title"] == "Dishes are waiting"
+    await appliance.wait(300)
+
+    assert appliance.starts
+    assert appliance.others["Kid"][-1].data["message"] == "clear_notification"
+
+
+async def test_removing_a_confirmation_does_not_take_the_next_preview_with_it(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Loaded again within the five minutes in which the confirmation would be removed."""
+    appliance = await _setup(hass, tmp_path, freezer, appliance_type="dishwasher", memory_helper=MEMORY)
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.set(DOOR, "on")
+    await appliance.set(OPERATION, "ready")
+    await appliance.set(REMOTE, "on")
+    await appliance.wait(6 * 60)
+
+    assert appliance.messages[-1].data["message"] != "clear_notification"
+
+
+async def test_a_start_by_hand_takes_the_confirmation_off_the_other_phones(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Its removal is no longer due, and the notice about the start does not reach them."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        appliance_type="dishwasher",
+        memory_helper=MEMORY,
+        extra_phones={"Kid": None},
+        finished_phones=["Kid"],
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    # Already on, so that no preview runs and clears the phone first.
+    await appliance.set(REMOTE, "on")
+    await appliance.set(DOOR, "on")
+    await appliance.set(OPERATION, "ready")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(REMOTE, "off")
+
+    assert appliance.messages[-1].data["title"].endswith("Started at the appliance")
+    assert appliance.others["Kid"][-1].data["message"] == "clear_notification"
 
 
 async def test_phones_whose_owner_is_away_get_nothing(

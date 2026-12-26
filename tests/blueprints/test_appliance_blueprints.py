@@ -803,6 +803,41 @@ async def test_home_connect_alt_dishwasher_learns_the_duration_after_the_start(
     assert home.searches[-1]["duration"] == "03:45:00"
 
 
+async def test_home_connect_alt_names_the_reported_duration_instead_of_the_assumed_one(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A delayed finish keeps its end, so the reported duration moves the start."""
+    finish = "sensor.dishwasher_remaining_time"
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(DOOR, "on")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, f"{ALT}Ready")
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {key: value for key, value in ALT_INPUTS.items() if key != "runtime_sensor"}
+    home = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        "home_connect_alt",
+        {**inputs, "finish_sensor": finish, "delay_mode": "finish_in"},
+    )
+
+    async def start_program(call: ServiceCall) -> None:
+        hass.states.async_set(finish, (dt_util.utcnow() + timedelta(hours=3, minutes=35)).isoformat())
+        hass.states.async_set(OPERATION, f"{ALT}DelayedStart")
+
+    hass.services.async_register("home_connect_alt", "start_program", start_program)
+
+    await home.set(REMOTE, "on")
+    assert "so 2:00 h is assumed." in home.message
+    await home.set(DOOR, "off")
+    await home.wait(4)
+
+    assert "Finished around 04:30, starts about 00:55." in home.message
+    assert "The appliance says the program takes 3:35 h." in home.message
+    assert "assumed" not in home.message
+
+
 @pytest.mark.parametrize(
     ("appliance_type", "runtime", "expected"),
     [
@@ -854,6 +889,114 @@ async def test_home_connect_starts_when_the_door_closes(
     await home.wait(4)
 
     assert home.starts == [{"device_id": home.device_id, **expected}]
+
+
+@pytest.mark.parametrize(
+    ("blueprint", "action", "ready", "run", "runtime", "finish"),
+    [
+        ("home_connect_alt", ("home_connect_alt", "start_program"), f"{ALT}Ready", f"{ALT}Run", "2:25", "00:25"),
+        ("home_connect", ("home_connect", "start_selected_program"), "ready", "run", "8700", "00:25"),
+    ],
+)
+async def test_an_appliance_that_drops_the_delay_is_reported(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    blueprint: str,
+    action: tuple[str, str],
+    ready: str,
+    run: str,
+    runtime: str,
+    finish: str,
+) -> None:
+    """A program that runs although a delay was sent is not reported as scheduled."""
+    door = DOOR if blueprint == "home_connect_alt" else CORE_DOOR
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(door, "on" if door == DOOR else "open")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, ready)
+    hass.states.async_set(RUNTIME, runtime, {"unit_of_measurement": "s"} if runtime.isdigit() else {})
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {**ALT_INPUTS, "door_sensor": door}
+    if blueprint == "home_connect":
+        del inputs["program_entity"]
+    home = await _setup(hass, tmp_path, freezer, blueprint, inputs)
+
+    async def start(call: ServiceCall) -> None:
+        hass.states.async_set(OPERATION, run)
+
+    hass.services.async_register(*action, start)
+
+    await home.set(REMOTE, "on")
+    await home.set(door, "off" if door == DOOR else "closed")
+    await home.wait(4)
+
+    assert home.title == "⚠️ Dishwasher: started without delay"
+    assert home.message.endswith(f"is already running. Finished around {finish}.")
+
+
+@pytest.mark.parametrize(
+    ("blueprint", "action", "ready", "waiting"),
+    [
+        ("home_connect_alt", ("home_connect_alt", "start_program"), f"{ALT}Ready", f"{ALT}DelayedStart"),
+        ("home_connect", ("home_connect", "start_selected_program"), "ready", "delayedstart"),
+    ],
+)
+async def test_a_cancelled_program_is_forgotten(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    blueprint: str,
+    action: tuple[str, str],
+    ready: str,
+    waiting: str,
+) -> None:
+    """It never reports its end, so a later start by hand would stay unnoticed."""
+    door = DOOR if blueprint == "home_connect_alt" else CORE_DOOR
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(door, "on" if door == DOOR else "open")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, ready)
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {**ALT_INPUTS, "door_sensor": door, "memory_helper": MEMORY}
+    del inputs["runtime_sensor"]
+    if blueprint == "home_connect":
+        del inputs["program_entity"]
+    home = await _setup(hass, tmp_path, freezer, blueprint, inputs)
+
+    async def start(call: ServiceCall) -> None:
+        hass.states.async_set(OPERATION, waiting)
+
+    hass.services.async_register(*action, start)
+
+    await home.set(REMOTE, "on")
+    await home.set(door, "off" if door == DOOR else "closed")
+    await home.wait(4)
+    assert float(hass.states.get(MEMORY).state.split(";")[7]) == 1
+
+    await home.set(OPERATION, ready)
+
+    assert float(hass.states.get(MEMORY).state.split(";")[7]) == 0
+
+
+async def test_smart_plug_takes_old_reminders_off_the_phones_that_get_no_plan(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A new plan ends the reminders, so none may stay on a phone that only gets the later messages."""
+    other_id = _device(hass, "mobile_app", "Kid")
+    other = async_mock_service(hass, "notify", "mobile_app_kid")
+    home, _ = await _setup_plug(hass, tmp_path, freezer, notify_devices_finished=[other_id])
+    home.window_in = None
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    await home.wait(1)
+    await home.wait(7200)
+    assert other[-1].data["title"] == "Washing machine finished"
+
+    home.window_in = timedelta(hours=4, minutes=30)
+    await home.set(PLUG, "off")
+    await home.set("input_button.plan", "2026-12-14T23:30:00+00:00")
+
+    assert other[-1].data["message"] == "clear_notification"
 
 
 async def _setup_plug(
@@ -1176,9 +1319,10 @@ async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None
             "home_connect_alt": {"actual", "late"},
         }.get(name, set())
         assert set(blueprint) == set(local), name
-        # Only Home Connect has a preview to confirm, and a start by hand to catch.
+        # Only Home Connect has a preview to confirm, a start by hand to catch and a delayed program.
         missing = (
             {"confirm", "by_hand_title", "by_hand", "by_hand_cancelled", "by_hand_not_cancelled"}
+            | {"not_delayed", "ran_at_once", "assumed"}
             if name == "smart_plug"
             else set()
         )

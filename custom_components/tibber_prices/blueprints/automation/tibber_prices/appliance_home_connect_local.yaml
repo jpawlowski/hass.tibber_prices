@@ -66,7 +66,8 @@ blueprint:
           name: Delay type
           description: >
             Change it only if your appliance rejects the program. Automatic uses
-            "Start in" for a dishwasher and "Finish in" for a washer or dryer.
+            "Start in" for a dishwasher and "Finish in" for a washer or dryer. A washer
+            may not offer "Start in" at all.
           default: auto
           selector:
             select:
@@ -666,6 +667,10 @@ triggers:
       - finished
     to: run
   - trigger: state
+    id: ended
+    entity_id: !input operation_state_sensor
+    to: ~
+  - trigger: state
     id: unload
     entity_id: !input door_sensor
     from: "off"
@@ -1019,6 +1024,9 @@ variables:
       scheduled: Start eingeplant
       started: gestartet
       not_confirmed: Start nicht bestätigt
+      not_delayed: ohne Verzögerung gestartet
+      ran_at_once: "Das Gerät hat den späteren Start nicht übernommen und läuft bereits. Fertig gegen {finish} Uhr."
+      assumed: "Das Gerät meldet keine Programmdauer, angenommen sind {duration} Std."
       check: Nach dem Startbefehl hat sich der Betriebszustand nicht geändert. Bitte am Gerät prüfen.
       finish_later: "Fertig gegen {finish} Uhr, Start ca. {start} Uhr."
       finish_now: "Fertig gegen {finish} Uhr, Start sofort."
@@ -1088,6 +1096,9 @@ variables:
       scheduled: start scheduled
       started: started
       not_confirmed: start not confirmed
+      not_delayed: started without delay
+      ran_at_once: "The appliance did not take the delayed start and is already running. Finished around {finish}."
+      assumed: "The appliance reports no program duration, so {duration} h is assumed."
       check: The operation state did not change after the start command. Please check the appliance.
       finish_later: "Finished around {finish}, starts about {start}."
       finish_now: "Finished around {finish}, starts right away."
@@ -1157,6 +1168,9 @@ variables:
       scheduled: start ingepland
       started: gestart
       not_confirmed: start niet bevestigd
+      not_delayed: zonder vertraging gestart
+      ran_at_once: "Het apparaat heeft de uitgestelde start niet overgenomen en draait al. Klaar rond {finish} uur."
+      assumed: "Het apparaat meldt geen programmaduur, daarom is {duration} u aangenomen."
       check: Na het startcommando is de bedrijfsstatus niet veranderd. Controleer het apparaat.
       finish_later: "Klaar rond {finish} uur, start rond {start} uur."
       finish_now: "Klaar rond {finish} uur, start direct."
@@ -1226,6 +1240,9 @@ variables:
       scheduled: start planlagt
       started: startet
       not_confirmed: start ikke bekreftet
+      not_delayed: startet uten utsettelse
+      ran_at_once: "Apparatet tok ikke imot den utsatte starten og går allerede. Ferdig rundt kl. {finish}."
+      assumed: "Apparatet melder ingen programtid, så det antas {duration} t."
       check: Driftsstatusen endret seg ikke etter startkommandoen. Sjekk apparatet.
       finish_later: "Ferdig rundt kl. {finish}, start ca. kl. {start}."
       finish_now: "Ferdig rundt kl. {finish}, starter med en gang."
@@ -1295,6 +1312,9 @@ variables:
       scheduled: start inplanerad
       started: startad
       not_confirmed: starten inte bekräftad
+      not_delayed: startad utan fördröjning
+      ran_at_once: "Apparaten tog inte emot den fördröjda starten och går redan. Klar omkring kl. {finish}."
+      assumed: "Apparaten anger ingen programtid, så {duration} h antas."
       check: Driftstatusen ändrades inte efter startkommandot. Kontrollera apparaten.
       finish_later: "Klar omkring kl. {finish}, start cirka kl. {start}."
       finish_now: "Klar omkring kl. {finish}, startar direkt."
@@ -1881,6 +1901,22 @@ actions:
               m_due: "{{ as_timestamp(now()) + (trigger.id[6:] | int) * 60 }}"
           - *remember
 
+      # A sent program that was cancelled never reports its end.
+      - alias: Sent program given up
+        conditions:
+          - condition: trigger
+            id: ended
+          - condition: template
+            value_template: >-
+              {{ m_sent == 1
+                 and (trigger.from_state.state.split('.') | last | lower)
+                     in ['delayedstart', 'run', 'pause', 'aborting', 'actionrequired', 'error']
+                 and (trigger.to_state.state.split('.') | last | lower) in ['ready', 'inactive'] }}
+        sequence:
+          - variables:
+              m_sent: 0
+          - *remember
+
       - alias: Remote Start withdrawn before the program was sent
         conditions:
           - condition: trigger
@@ -1888,8 +1924,9 @@ actions:
           - condition: state
             entity_id: !input operation_state_sensor
             state: ready
+          # A negative shown end marks the notice about a start by hand, which stays like the one about a sent program.
           - condition: template
-            value_template: "{{ m_finished == 0 and m_due == 0 }}"
+            value_template: "{{ m_finished == 0 and m_due == 0 and m_sent != 1 and m_shown >= 0 }}"
         sequence:
           - variables:
               m_pinned: 0
@@ -1916,9 +1953,21 @@ actions:
                  and (states(operation_state_sensor).split('.') | last | lower) in ['run', 'delayedstart']
                  and as_timestamp(now()) - as_timestamp(states[operation_state_sensor].last_changed) < 120 }}
         sequence:
+          # Its removal is dropped below, and the notice that follows reaches only the phones of a plan.
+          - repeat:
+              for_each: "{{ phones_later | reject('in', plan_phones) | list if m_finished == 0 and m_due > 0 else [] }}"
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
+                  data:
+                    message: clear_notification
+                    data:
+                      tag: "{{ tag }}"
           # The plan is gone with it.
           - variables:
               m_pinned: 0
+              m_shown: -1
+              m_due: "{{ 0 if m_finished == 0 else m_due }}"
               m_owner: 0
               m_claimed: 0
           - *remember
@@ -1983,27 +2032,31 @@ actions:
                      if 0 < m_owner <= notify_devices | length and as_timestamp(now()) - m_claimed < 10800 else none %}
                 {{ [owner] if owner and owner in home_plan else home_plan }}
           # The first preview is no use to the others once somebody works on the plan.
-          - if:
-              - condition: template
-                value_template: "{{ tapped > 0 and notify_devices | length > 1 }}"
-            then:
-              - repeat:
-                  for_each: "{{ notify_devices | reject('in', plan_phones) | list }}"
-                  sequence:
-                    - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
-                      continue_on_error: true
-                      data:
-                        message: clear_notification
-                        data:
-                          tag: "{{ tag }}"
+          # A phone outside this plan would keep what an earlier load left on it.
+          - repeat:
+              for_each: >-
+                {% set others = notify_devices if tapped > 0 else [] %}
+                {% if (m_finished == 0 and m_due > 0) or (m_finished > 0 and trigger.id in ['start', 'send']) %}{% set others = others + phones_later %}{% endif %}
+                {{ others | unique | reject('in', plan_phones) | list }}
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
+                  data:
+                    message: clear_notification
+                    data:
+                      tag: "{{ tag }}"
           - variables:
-              duration_seconds: >-
+              known_seconds: >-
                 {% set factor = {'d': 86400, 'h': 3600, 'min': 60, 's': 1}.get(
                      state_attr(runtime_sensor, 'unit_of_measurement'), 0) %}
                 {% set seconds = (states(runtime_sensor) | float(0) * factor) | int %}
                 {% set minutes = states(duration_override) | float(0)
                      if duration_override and has_value(duration_override) else 0 %}
-                {{ seconds if seconds > 0 else (minutes or fallback_minutes) | int * 60 }}
+                {{ seconds if seconds > 0 else minutes | int * 60 }}
+              duration_seconds: "{{ known_seconds | int or fallback_minutes | int * 60 }}"
+              assumed_note: >-
+                {{ texts[language].assumed.format(duration='%d:%02d' | format(duration_seconds // 3600, (duration_seconds % 3600) // 60))
+                   if known_seconds | int == 0 else '' }}
           - variables:
               block_seconds: "{{ ((duration_seconds / 900) | round(0, 'ceil') | int) * 900 }}"
               # A pinned end older than 12 hours is a leftover, not a wish.
@@ -2348,7 +2401,7 @@ actions:
                   {% set tail = tail ~ ' ' ~ line.format(
                        count=loads_left - 1, time=night_ts | timestamp_custom('%H:%M')) %}
                 {% endif %}
-                {{ [head, tail] | select | join(' ') }}
+                {{ [head, tail, assumed_note] | select | join(' ') }}
           - choose:
               - alias: Send the program
                 conditions:
@@ -2390,17 +2443,33 @@ actions:
                             timeout:
                               seconds: 20
                           - variables:
+                              # The appliance can take the program and drop the delay.
+                              at_once: "{{ wait.completed and start_in > 0 and states(operation_state_sensor) == 'run' }}"
                               title: >-
                                 {% set t = texts[language] %}
-                                {{ icons[appliance_type] if wait.completed else '⚠️' }} {{ appliance_name }}:
+                                {{ icons[appliance_type] if wait.completed and not at_once else '⚠️' }} {{ appliance_name }}:
                                 {{ t.not_confirmed if not wait.completed
+                                   else t.not_delayed if at_once
                                    else t.scheduled if start_in > 0 else t.started }}
-                              message: "{{ plan_text if wait.completed else texts[language].check }}"
+                              message: >-
+                                {% set t = texts[language] %}
+                                {% if not wait.completed %}
+                                  {{ t.check }}
+                                {% elif at_once %}
+                                  {% set end = (as_timestamp(now()) + duration_seconds) | timestamp_custom('%H:%M') %}
+                                  {{ [t.ran_at_once.format(finish=end), assumed_note] | select | join(' ') }}
+                                {% else %}
+                                  {{ plan_text }}
+                                {% endif %}
                               actions: []
                               level: time-sensitive
                           - *send
             default:
               - variables:
+                  # Ready with Remote Start on, so nothing sent is still out there.
+                  m_sent: 0
+                  # A pending removal of a confirmation would take this preview with it.
+                  m_due: "{{ 0 if m_finished == 0 else m_due }}"
                   m_pinned: "{{ pinned_end }}"
                   m_shown: "{{ as_timestamp(now()) + start_in + duration_seconds }}"
                   title: "{{ icons[appliance_type] }} {{ appliance_name }}: {{ texts[language].preview }}"
