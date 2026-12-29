@@ -162,9 +162,9 @@ blueprint:
           selector:
             text:
 
-# One run takes in all changes of the same moment, and looks again before it ends
-mode: single
-max_exceeded: silent
+# One run takes in all changes of the same moment, and looks again before it ends.
+# Only the condition below lets a trigger through while it is active, to replace a run that hangs.
+mode: restart
 
 triggers:
   - trigger: state
@@ -180,6 +180,13 @@ triggers:
   - trigger: event
     event_type: automation_reloaded
 
+conditions:
+  # A run waits up to 5 minutes for the sensors; Home Assistant itself never gives up on a call to a device
+  - condition: template
+    value_template: >
+      {{ not replaces_run
+         or now() - this.attributes.last_triggered > timedelta(minutes=12) }}
+
 variables:
   _blueprint_variant: "heat_pump_smart_boost"
   period_sensor: !input period_sensor
@@ -191,6 +198,7 @@ variables:
   _normal_temp_default: !input normal_temperature
   _normal_temp_override: !input normal_temperature_override
   notify_service: !input notify_service
+  replaces_run: "{{ this.attributes.current | default(0) > 0 }}"
   # Before the change that started this run; unknown if a sensor was not there, as after a restart
   was_boosting: >
     {% set changed = trigger.entity_id | default('') %}
@@ -222,15 +230,23 @@ actions:
   - repeat:
       sequence:
         # Sensors that are gone while Home Assistant or the integration starts say nothing about the price
-        - wait_template: >
-            {{ states(period_sensor) not in ['unknown', 'unavailable']
-               and states(level_sensor) not in ['unknown', 'unavailable'] }}
-          timeout:
-            minutes: 5
-
-        # Until every sensor has its new value; the variables below have to be evaluated after it
-        - delay:
-            seconds: 5
+        - variables:
+            wait_until: "{{ now().timestamp() + 300 }}"
+        - repeat:
+            sequence:
+              - wait_template: >
+                  {{ states(period_sensor) not in ['unknown', 'unavailable']
+                     and states(level_sensor) not in ['unknown', 'unavailable'] }}
+                timeout:
+                  # Without a limit if it was 0
+                  seconds: "{{ [wait_until - now().timestamp(), 1] | max }}"
+              # Until every sensor has its new value; the variables below have to be evaluated after it
+              - delay:
+                  seconds: 5
+            until: >
+              {{ now().timestamp() >= wait_until
+                 or (states(period_sensor) not in ['unknown', 'unavailable']
+                     and states(level_sensor) not in ['unknown', 'unavailable']) }}
 
         - variables:
             in_period: >
@@ -244,37 +260,51 @@ actions:
               {% set helper = _boost_temp_override if should_boost else _normal_temp_override %}
               {{ (states(helper) if helper else default) | float(default) }}
 
-        - action: climate.set_temperature
-          continue_on_error: true
-          target:
-            entity_id: "{{ heat_pump_entity }}"
-          data:
-            temperature: "{{ target }}"
-
-        - if:
-            - condition: template
-              value_template: >
-                {{ notify_service | length > 0
-                   and was_boosting is boolean and was_boosting != should_boost }}
-          then:
-            - repeat:
-                for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
-                sequence:
-                  - action: "{{ repeat.item }}"
-                    continue_on_error: true
-                    data:
-                      title: >
-                        {% if should_boost %}🌡️ Heat Pump — Boost Active
-                        {% else %}🌡️ Heat Pump — Normal Mode
-                        {% endif %}
-                      message: >
-                        {% if in_period %}Best price period is active.
-                        {%- elif should_boost %}Price is cheap and not falling.
-                        {%- else %}Boost ended.
-                        {%- endif %}
-                        Target temperature: {{ target }}°C.
+        # Side by side, so that a device that does not answer holds up only its own call
+        - parallel:
+            - action: climate.set_temperature
+              continue_on_error: true
+              target:
+                entity_id: "{{ heat_pump_entity }}"
+              data:
+                temperature: "{{ target }}"
+            - if:
+                - condition: template
+                  value_template: >
+                    {{ notify_service | length > 0
+                       and was_boosting is boolean and was_boosting != should_boost }}
+              then:
+                - repeat:
+                    for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
+                    sequence:
+                      - action: "{{ repeat.item }}"
+                        continue_on_error: true
+                        data:
+                          title: >
+                            {% if should_boost %}🌡️ Heat Pump — Boost Active
+                            {% else %}🌡️ Heat Pump — Normal Mode
+                            {% endif %}
+                          message: >
+                            {% if in_period %}Best price period is active.
+                            {%- elif should_boost %}Price is cheap and not falling.
+                            {%- else %}Boost ended.
+                            {%- endif %}
+                            Target temperature: {{ target }}°C.
+            - if:
+                - condition: template
+                  value_template: "{{ replaces_run }}"
+              then:
+                - action: system_log.write
+                  data:
+                    level: warning
+                    logger: homeassistant.components.automation
+                    message: >
+                      {{ this.entity_id }}: the run before did not finish within 12 minutes and was ended.
+                      A call to {{ heat_pump_entity }}{{ ' or ' ~ notify_service if notify_service else '' }}
+                      probably did not return.
 
         - variables:
+            replaces_run: false
             was_boosting: "{{ should_boost }}"
             boosts_now: *should_boost
       until: "{{ boosts_now == was_boosting }}"
