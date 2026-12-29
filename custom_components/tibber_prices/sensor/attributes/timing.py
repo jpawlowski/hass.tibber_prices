@@ -27,13 +27,13 @@ _PHASE_TIMING_KEYS = frozenset(
 )
 
 
-def _hours_to_minutes(state_value: Any) -> int | None:
-    """Convert hour-based state back to rounded minutes for attributes."""
+def _round_minutes(state_value: Any) -> int | None:
+    """Round a native value, which is already in minutes, to whole minutes."""
     if state_value is None:
         return None
 
     try:
-        return round(float(state_value) * 60)
+        return round(float(state_value))
     except TypeError, ValueError:
         return None
 
@@ -44,7 +44,15 @@ def _is_timing_or_volatility_sensor(key: str) -> bool:
         return True
     # best/peak price timing sensors
     if key.startswith(("best_price_", "peak_price_")) and any(
-        suffix in key for suffix in ["end_time", "remaining_minutes", "progress", "next_start_time", "next_in_minutes"]
+        suffix in key
+        for suffix in [
+            "end_time",
+            "period_duration",
+            "remaining_minutes",
+            "progress",
+            "next_start_time",
+            "next_in_minutes",
+        ]
     ):
         return True
     # price phase timing sensors
@@ -62,7 +70,7 @@ def add_period_timing_attributes(
     Add timestamp and icon_color attributes for best_price/peak_price timing sensors.
 
     The timestamp indicates when the sensor value was calculated:
-    - Quarter-hour sensors (end_time, next_start_time): Rounded to 15-min boundary (:00, :15, :30, :45)
+    - Quarter-hour sensors (end_time, next_start_time, period_duration): Rounded to 15-min boundary (:00, :15, :30, :45)
     - 30-second update sensors (remaining_minutes, progress, next_in_minutes): Current time with seconds
 
     Args:
@@ -74,7 +82,7 @@ def add_period_timing_attributes(
     """
     # Determine if this is a quarter-hour or 30-second update sensor
     # Includes *_start_time to catch next_[type]_phase_start_time keys
-    is_quarter_hour_sensor = key.endswith(("_end_time", "_next_start_time", "_start_time"))
+    is_quarter_hour_sensor = key.endswith(("_end_time", "_next_start_time", "_start_time", "_period_duration"))
 
     now = time.now()
 
@@ -91,8 +99,8 @@ def add_period_timing_attributes(
 
     attributes["timestamp"] = timestamp
 
-    # Add minute-precision attributes for hour-based states to keep automation-friendly values
-    minute_value = _hours_to_minutes(state_value)
+    # The state is shown in hours by default, so automations get the native minutes as an attribute
+    minute_value = _round_minutes(state_value)
 
     if minute_value is not None:
         if key.endswith("period_duration"):
