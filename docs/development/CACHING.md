@@ -18,6 +18,11 @@ midnight: `get_intervals_for_day_offsets()` (`coordinator/helpers.py`) filters t
 and a new day simply selects different intervals. The pool's garbage collector keeps the range from the day before
 yesterday to tomorrow (`PROTECTED_DAYS_BEFORE`, `PROTECTED_DAYS_AFTER` in `coordinator/interval_pool/cache.py`).
 
+**A long range is answered beside the cache, not from it.** Beyond `MAX_CACHE_SIZE`
+(`coordinator/interval_pool/garbage_collector.py`) the pool evicts unprotected intervals, also those just fetched, so
+`get_intervals()` in `coordinator/interval_pool/manager.py` returns what was cached before the request together with
+what it fetched. Asking for the same long range again fetches it again.
+
 User data is refreshed once a day (`_user_update_interval` in `coordinator/core.py`), and hourly while the
 subscription is still pending (`PENDING_USER_UPDATE_INTERVAL` in `coordinator/price_data_manager.py`).
 

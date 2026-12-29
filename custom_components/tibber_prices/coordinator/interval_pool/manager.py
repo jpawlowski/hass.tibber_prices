@@ -52,6 +52,19 @@ def _normalize_starts_at(starts_at: datetime | str) -> str:
     return starts_at[:19]
 
 
+def _merge_intervals(
+    cached: list[dict[str, Any]], fetched: list[dict[str, Any]], start_time: datetime, end_time: datetime
+) -> list[dict[str, Any]]:
+    """
+    Return the intervals of both that start in [start_time, end_time), each moment once and in order.
+
+    A fetched interval replaces the cached one of the same moment, and is copied so the cache keeps its own.
+    """
+    by_moment = {datetime.fromisoformat(interval["startsAt"]): interval for interval in cached}
+    by_moment.update({datetime.fromisoformat(interval["startsAt"]): dict(interval) for interval in fetched})
+    return [by_moment[moment] for moment in sorted(by_moment) if start_time <= moment < end_time]
+
+
 def _is_same_instant(first: datetime, second: datetime) -> bool:
     """Return True if two aware datetimes are the same moment, within the re-fetch tolerance."""
     return abs((first - second).total_seconds()) <= _DST_COLLISION_MAX_SAME_UTC_S
@@ -240,10 +253,10 @@ class TibberPricesIntervalPool:
         2. Detect missing time ranges
         3. Fetch missing ranges from API
         4. Add new intervals to cache (may trigger GC)
-        5. Return complete interval list
+        5. Return what was cached before the request together with what was fetched
 
-        User receives ALL requested intervals even if cache exceeds limits.
-        Cache only keeps the most recent intervals (FIFO eviction).
+        The result is never read back from the cache after fetching: the cache holds at most
+        MAX_CACHE_SIZE intervals and evicts the rest, also those just asked for.
 
         Args:
             start_time: Start of range (inclusive, timezone-aware).
@@ -259,8 +272,9 @@ class TibberPricesIntervalPool:
 
         Returns:
             Tuple of (intervals, api_called):
-            - intervals: List of price interval dicts, sorted by startsAt.
-                        Contains ALL intervals in requested range (cached + fetched).
+            - intervals: List of price interval dicts in chronological order.
+                        Contains ALL intervals in requested range (cached + fetched) that
+                        Tibber has.
             - api_called: True if API was called to fetch missing data, False if all from cache.
 
         Raises:
@@ -305,16 +319,19 @@ class TibberPricesIntervalPool:
 
         # Fetch missing ranges from API
         api_fetch_failed = False
-        fallback_intervals: list[dict[str, Any]] | None = None
+        fetched: list[dict[str, Any]] = []
         if missing_ranges:
             fetch_time_iso = dt_util.now().isoformat()
 
+            def _keep(intervals: list[dict[str, Any]], _: str) -> None:
+                fetched.extend(intervals)
+                self._add_intervals(intervals, fetch_time_iso)
+
             try:
-                # Fetch with callback for immediate caching
                 await self._fetcher.fetch_missing_ranges(
                     user_data=user_data,
                     missing_ranges=missing_ranges,
-                    on_intervals_fetched=lambda intervals, _: self._add_intervals(intervals, fetch_time_iso),
+                    on_intervals_fetched=_keep,
                 )
             except TibberPricesApiClientTransientError as err:
                 if not track_degraded:
@@ -329,9 +346,8 @@ class TibberPricesIntervalPool:
                 # working benevolently through temporary outages. The next regular update
                 # cycle will retry the API automatically.
                 #
-                # Re-read the cache because the fetcher may have partially cached some
-                # ranges before failing.
-                available_intervals = self._get_cached_intervals(start_time_iso, end_time_iso)
+                # Ranges fetched before the failure count as well.
+                available_intervals = _merge_intervals(cached_intervals, fetched, start_time, end_time)
                 if self._covers_current_interval(available_intervals):
                     self._log.log(
                         logging.INFO if isinstance(err, TibberPricesApiClientUnreachableError) else logging.WARNING,
@@ -342,7 +358,6 @@ class TibberPricesIntervalPool:
                         len(available_intervals),
                     )
                     api_fetch_failed = True
-                    fallback_intervals = available_intervals
                     # Flag degraded mode so the coordinator/connection sensor can surface it.
                     self._last_fetch_degraded = True
                     self._last_fetch_error = str(err)
@@ -364,15 +379,7 @@ class TibberPricesIntervalPool:
                     self._last_fetch_degraded = False
                     self._last_fetch_error = None
 
-        # After caching all API responses, read from cache again to get final result.
-        # This ensures we return exactly what user requested, filtering out extra intervals.
-        # When we fell back to cache during an outage, reuse the already-read intervals
-        # instead of querying the cache a second time.
-        final_result = (
-            fallback_intervals
-            if fallback_intervals is not None
-            else self._get_cached_intervals(start_time_iso, end_time_iso)
-        )
+        final_result = _merge_intervals(cached_intervals, fetched, start_time, end_time)
 
         # Track if API was called (True if any missing ranges were attempted)
         # If fetch failed but we fell back to cache, treat as "no API call succeeded"
@@ -771,10 +778,11 @@ class TibberPricesIntervalPool:
 
         Returns:
             List of cached interval dicts in time range (may be empty or incomplete).
-            Sorted by startsAt timestamp. Each dict is a shallow copy.
+            In chronological order. Each dict is a shallow copy.
 
         """
         result: list[dict[str, Any]] = []
+        has_extras = False
         fetch_groups = self._cache.get_fetch_groups()
 
         for timestamp_key in self._index.keys_in_range(start_time_iso, end_time_iso):
@@ -793,6 +801,10 @@ class TibberPricesIntervalPool:
             # version was stored in _dst_extras instead of being discarded.
             if timestamp_key in self._dst_extras:
                 result.extend(dict(extra) for extra in self._dst_extras[timestamp_key])
+                has_extras = True
+
+        if has_extras:
+            result.sort(key=lambda interval: datetime.fromisoformat(interval["startsAt"]))
 
         self._log_details.debug(
             "Retrieved %d intervals from cache (range %s to %s)",
@@ -833,20 +845,30 @@ class TibberPricesIntervalPool:
         if _is_same_instant(new_dt, existing_dt):
             return False
 
-        # Different UTC time → DST fall-back collision: preserve both. Re-fetches deliver
-        # the same extra again and again: keep one per UTC time, refreshed with the latest data.
+        self._store_dst_extra(starts_at_normalized, interval)
+        return True
+
+    def _store_dst_extra(self, starts_at_normalized: str, interval: dict[str, Any]) -> None:
+        """
+        Store the second interval of a wall-clock time that a DST fall-back night has twice.
+
+        Re-fetches deliver the same extra again and again: keep one per UTC time, refreshed with the latest data.
+        """
+        new_dt = datetime.fromisoformat(interval["startsAt"])
         extras = self._dst_extras.setdefault(starts_at_normalized, [])
         for position, extra in enumerate(extras):
             if _is_same_instant(datetime.fromisoformat(extra["startsAt"]), new_dt):
                 extras[position] = dict(interval)
-                return True
+                return
         extras.append(dict(interval))
-        self._log.debug(
-            "DST fall-back: stored extra interval %s alongside %s",
-            interval["startsAt"],
-            existing_interval["startsAt"],
-        )
-        return True
+        self._log.debug("DST fall-back: stored extra interval %s", interval["startsAt"])
+
+    def _run_gc(self) -> bool:
+        """Run garbage collection and drop DST extras whose indexed interval was evicted."""
+        changed = self._gc.run_gc()
+        if changed and self._dst_extras:
+            self._dst_extras = {key: extras for key, extras in self._dst_extras.items() if self._index.contains(key)}
+        return changed
 
     def _indexed_interval(self, starts_at_normalized: str) -> dict[str, Any] | None:
         """Return the interval the index holds for a normalized timestamp, if any."""
@@ -861,12 +883,12 @@ class TibberPricesIntervalPool:
         fetch_time_iso: str,
     ) -> None:
         """
-        Add intervals as new fetch group to cache with GC.
+        Add intervals to the cache as new fetch groups, then run GC.
 
         Strategy:
         1. Filter out duplicates (intervals already in cache)
         2. Handle "touch" (move cached intervals to new fetch group)
-        3. Add new fetch group to cache
+        3. Add new fetch groups to cache: one with the protected days, one with the rest
         4. Update timestamp index
         5. Run GC if needed
         6. Schedule debounced auto-save
@@ -882,13 +904,16 @@ class TibberPricesIntervalPool:
         fetch_time_dt = datetime.fromisoformat(fetch_time_iso)
 
         # Classify intervals: new vs already cached
-        new_intervals = []
+        new_by_key: dict[str, dict[str, Any]] = {}
         intervals_to_touch = []
 
         for interval in intervals:
             starts_at_normalized = _normalize_starts_at(interval["startsAt"])
             if not self._index.contains(starts_at_normalized):
-                new_intervals.append(interval)
+                first = new_by_key.setdefault(starts_at_normalized, interval)
+                if first["startsAt"] != interval["startsAt"]:
+                    # Both 02:xx of a DST fall-back night in one answer
+                    self._store_dst_extra(starts_at_normalized, interval)
             elif self._handle_index_collision(starts_at_normalized, interval):
                 # DST fall-back: extra stored inside _handle_index_collision, skip touch
                 pass
@@ -905,8 +930,8 @@ class TibberPricesIntervalPool:
 
         # Run GC after touch even if no new intervals — touching creates dead
         # intervals in old fetch groups that should be cleaned up promptly.
-        if intervals_to_touch and not new_intervals:
-            gc_changed_data = self._gc.run_gc()
+        if intervals_to_touch and not new_by_key:
+            gc_changed_data = self._run_gc()
 
             self._log_details.debug(
                 "All %d intervals already cached (touched only, GC ran: %s)",
@@ -918,31 +943,27 @@ class TibberPricesIntervalPool:
                 self._schedule_debounced_save()
             return
 
-        # Sort new intervals by startsAt
-        new_intervals.sort(key=lambda x: x["startsAt"])
+        new_intervals = sorted(new_by_key.values(), key=lambda x: x["startsAt"])
 
-        # Add new fetch group to cache
-        fetch_group_index = self._cache.add_fetch_group(new_intervals, fetch_time_dt)
-
-        # Update timestamp index for all new intervals
-        for interval_index, interval in enumerate(new_intervals):
-            starts_at_normalized = _normalize_starts_at(interval["startsAt"])
-            self._index.add(interval, fetch_group_index, interval_index)
+        # GC keeps or evicts whole groups: history in one group with a protected day would never leave
+        protected: list[dict[str, Any]] = []
+        unprotected: list[dict[str, Any]] = []
+        for interval in new_intervals:
+            (protected if self._cache.is_interval_protected(interval) else unprotected).append(interval)
+        for group in (unprotected, protected):
+            if group:
+                fetch_group_index = self._cache.add_fetch_group(group, fetch_time_dt)
+                for interval_index, interval in enumerate(group):
+                    self._index.add(interval, fetch_group_index, interval_index)
 
         self._log_details.debug(
-            "Added fetch group %d to cache: %d new intervals (fetched at %s)",
-            fetch_group_index,
+            "Added %d new intervals to cache, %d of them protected (fetched at %s)",
             len(new_intervals),
+            len(protected),
             fetch_time_iso,
         )
 
-        # Run GC to evict old fetch groups if needed
-        gc_changed_data = self._gc.run_gc()
-
-        # After GC, prune DST extras whose main index entry was evicted.
-        # (Extras are only meaningful while their CEST counterpart is still indexed.)
-        if gc_changed_data and self._dst_extras:
-            self._dst_extras = {key: extras for key, extras in self._dst_extras.items() if self._index.contains(key)}
+        gc_changed_data = self._run_gc()
 
         # Schedule debounced auto-save if data changed
         data_changed = len(new_intervals) > 0 or len(intervals_to_touch) > 0 or gc_changed_data

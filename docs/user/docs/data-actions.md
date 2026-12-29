@@ -8,6 +8,8 @@ Actions for fetching raw price data and managing integration state.
 
 **Purpose:** Fetches raw price interval data for any time range. Uses intelligent caching — only intervals not already cached are fetched from the Tibber API.
 
+Tibber's prices are hourly before 1 October 2025 and quarter-hourly from then on. A range across that date returns both.
+
 **Parameters:**
 
 | Parameter | Description | Required |
