@@ -8,7 +8,7 @@ Common questions about the Tibber Prices integration.
 
 Tomorrow's prices are published by Tibber around **13:00 CET** (12:00 UTC in winter, 11:00 UTC in summer).
 
-- **Before publication**: Sensors show `unavailable` or use today's data
+- **Before publication**: Sensors for tomorrow show `unknown`; sensors that cover both days use today's data
 - **After publication**: Integration automatically fetches new data within 15 minutes
 - **No manual refresh needed** - polling happens automatically
 

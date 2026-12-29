@@ -85,17 +85,17 @@
     },
     "lowest_price_tomorrow": {
       "description": "Den laveste elektrisitetsprisen i morgen per kWh",
-      "long_description": "Viser den laveste prisen per kWh for morgendagen fra ditt Tibber-abonnement. Denne sensoren blir utilgjengelig inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
+      "long_description": "Viser den laveste prisen per kWh for morgendagen fra ditt Tibber-abonnement. Denne sensoren viser 'Ukjent' inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
       "usage_tips": "Bruk dette til å planlegge energikrevende aktiviteter for morgendagens billigste tid. Perfekt for forhåndsplanlegging av oppvarming, elbillading eller apparater."
     },
     "highest_price_tomorrow": {
       "description": "Den høyeste elektrisitetsprisen i morgen per kWh",
-      "long_description": "Viser den høyeste prisen per kWh for morgendagen fra ditt Tibber-abonnement. Denne sensoren blir utilgjengelig inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
+      "long_description": "Viser den høyeste prisen per kWh for morgendagen fra ditt Tibber-abonnement. Denne sensoren viser 'Ukjent' inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
       "usage_tips": "Bruk dette til å unngå å kjøre apparater i morgendagens toppristider. Nyttig for å planlegge rundt dyre perioder."
     },
     "average_price_tomorrow": {
       "description": "Typisk elektrisitetspris i morgen per kWh (konfigurerbart visningsformat)",
-      "long_description": "Viser prisen per kWh for morgendagen fra ditt Tibber-abonnement. **Som standard viser statusen medianen** (motstandsdyktig mot ekstreme prisspiss). Du kan endre dette i integrasjonsinnstillingene for å vise det aritmetiske gjennomsnittet i stedet. Den alternative verdien er tilgjengelig som attributt. Denne sensoren blir utilgjengelig inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
+      "long_description": "Viser prisen per kWh for morgendagen fra ditt Tibber-abonnement. **Som standard viser statusen medianen** (motstandsdyktig mot ekstreme prisspiss). Du kan endre dette i integrasjonsinnstillingene for å vise det aritmetiske gjennomsnittet i stedet. Den alternative verdien er tilgjengelig som attributt. Denne sensoren viser 'Ukjent' inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
       "usage_tips": "Bruk dette som baseline for å sammenligne morgendagens priser og planlegge forbruk. Sammenlign med dagens median for å se om morgendagen vil være mer eller mindre dyr totalt sett."
     },
     "yesterday_price_level": {
@@ -110,7 +110,7 @@
     },
     "tomorrow_price_level": {
       "description": "Aggregert prisnivå for i morgen",
-      "long_description": "Viser det aggregerte prisnivået for alle intervaller i morgen. Bruker samme logikk som timesensorene for å bestemme det samlede prisnivået for hele dagen. Denne sensoren blir utilgjengelig inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
+      "long_description": "Viser det aggregerte prisnivået for alle intervaller i morgen. Bruker samme logikk som timesensorene for å bestemme det samlede prisnivået for hele dagen. Denne sensoren viser 'Ukjent' inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
       "usage_tips": "Bruk dette for å forstå morgendagens generelle prissituasjon. Sammenlign med i dag for å se om morgendagen vil være mer eller mindre gunstig for energiforbruk."
     },
     "yesterday_price_rating": {
@@ -125,7 +125,7 @@
     },
     "tomorrow_price_rating": {
       "description": "Aggregert prisvurdering for i morgen",
-      "long_description": "Viser den aggregerte prisvurderingen (lav/normal/høy) for alle intervaller i morgen, basert på dine konfigurerte terskelverdier. Bruker samme logikk som timesensorene for å bestemme den samlede vurderingen for hele dagen. Denne sensoren blir utilgjengelig inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
+      "long_description": "Viser den aggregerte prisvurderingen (lav/normal/høy) for alle intervaller i morgen, basert på dine konfigurerte terskelverdier. Bruker samme logikk som timesensorene for å bestemme den samlede vurderingen for hele dagen. Denne sensoren viser 'Ukjent' inntil morgendagens data er publisert av Tibber (vanligvis rundt 13:00-14:00 CET).",
       "usage_tips": "Bruk dette for å planlegge morgendagens energiforbruk basert på dine personlige pristerskelverdier. Sammenlign med i dag for å bestemme om du skal flytte forbruk til i morgen eller bruke energi i dag."
     },
     "trailing_price_average": {
@@ -256,7 +256,7 @@
     "price_outlook_2h": {
       "description": "Prisutblikk for neste 2 timer",
       "long_description": "Sammenligner din nåværende pris med gjennomsnittet av alle intervaller de neste 2 timene (8 intervaller). 'stigende' = nåværende pris er under 2t-vindusgjennomsnittet; 'fallende' = vindusgjennomsnittet er billigere enn nå. Stigende/fallende ved ±3%, sterkt ved ±9% (konfigurerbart, volatilitetstilpasset).",
-      "usage_tips": "Apparater: 'stigende' = start nå, du har en god pris i forhold til neste 2t. 'fallende' = bedre priser venter, utsett hvis mulig. Kombiner med price_trajectory_2h for å skille 'faller nå, stiger senere' fra 'faller gjennom hele vinduet'."
+      "usage_tips": "Apparater: 'stigende' = start nå, du har en god pris i forhold til neste 2t. 'fallende' = bedre priser venter, utsett hvis mulig. Kombiner med price_trajectory_2h for å se hvilken halvdel av vinduet som er billigst."
     },
     "price_outlook_3h": {
       "description": "Prisutblikk for neste 3 timer",
@@ -266,7 +266,7 @@
     "price_outlook_4h": {
       "description": "Prisutblikk for neste 4 timer",
       "long_description": "Sammenligner din nåværende pris med gjennomsnittet av alle intervaller de neste 4 timene (16 intervaller). 'stigende' = nåværende pris er under 4t-vindusgjennomsnittet; 'fallende' = vindusgjennomsnittet er billigere enn nå. Stigende/fallende ved ±3%, sterkt ved ±9% (konfigurerbart, volatilitetstilpasset).",
-      "usage_tips": "Varmepumpe/batteri: 'stigende' = lad nå, du er på et relativt lavpunkt. 'fallende' = vent på bedre gjennomsnittsvindu. Kombiner med price_trajectory_4h for å se om prisene fortsatt faller eller allerede stiger igjen."
+      "usage_tips": "Varmepumpe/batteri: 'stigende' = lad nå, du er på et relativt lavpunkt. 'fallende' = vent på bedre gjennomsnittsvindu. Kombiner med price_trajectory_4h for å se hvilken halvdel av vinduet som er billigst."
     },
     "price_outlook_5h": {
       "description": "Prisutblikk for neste 5 timer",
@@ -290,38 +290,38 @@
     },
     "price_trajectory_2h": {
       "description": "Prisretning innenfor neste 2-timers vindu",
-      "long_description": "Compares the average of the first hour (4 intervals) with the average of the second hour (4 intervals) within the next 2-hour window. 'rising' = second half more expensive than first half — prices are climbing within the window. 'falling' = second half cheaper — prices are dropping. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "At a price minimum: price_outlook_2h may show 'falling' (window average is below current), but price_trajectory_2h shows 'rising' (second half more expensive than first) — revealing the upcoming reversal. 'outlook: falling + trajectory: rising' = you're AT the minimum, act now."
+      "long_description": "Sammenligner gjennomsnittet av den første timen (4 intervaller) med gjennomsnittet av den andre timen (4 intervaller) i det neste 2-timersvinduet. 'rising' = andre halvdel er dyrere enn første halvdel — prisene stiger innenfor vinduet. 'falling' = andre halvdel er billigere — prisene faller innenfor vinduet. Viser retningen på prisbevegelsen innenfor utblikksvinduet. Stigende/fallende ved ±3%, sterkt ved ±9% (konfigurerbart, volatilitetstilpasset).",
+      "usage_tips": "Kombiner med price_outlook_2h: 'outlook: falling + trajectory: rising' = billigere priser kommer fortsatt, mest i den første timen — vent litt, men ikke til slutten av vinduet. 'outlook: falling + trajectory: falling' = den andre timen er i snitt billigere enn nå — vent på den hvis du kan. 'outlook: rising + trajectory: rising' = den andre timen er i snitt dyrere enn nå — start nå eller snart."
     },
     "price_trajectory_3h": {
       "description": "Prisretning innenfor neste 3-timers vindu",
-      "long_description": "Compares the average of the first 1.5 hours with the average of the second 1.5 hours within the next 3-hour window. 'rising' = prices are climbing over the 3h window; 'falling' = prices are dropping. Reveals direction of movement independent of current price level. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Appliance timing: 'outlook: strongly_falling + trajectory: rising' = you're at or past the minimum, prices are already recovering — start now."
+      "long_description": "Sammenligner gjennomsnittet av de første 1,5 timene med gjennomsnittet av de siste 1,5 timene i det neste 3-timersvinduet. 'rising' = prisene stiger i løpet av 3-timersvinduet; 'falling' = prisene faller. Viser retningen på prisbevegelsen uavhengig av det nåværende prisnivået. Stigende/fallende ved ±3%, sterkt ved ±9% (konfigurerbart, volatilitetstilpasset).",
+      "usage_tips": "Apparater: 'outlook: falling + trajectory: rising' = billigere priser kommer fortsatt, mest i de første 1,5 timene — vent litt, men ikke til slutten av vinduet. 'outlook: stable + trajectory: rising' = snittet fremover ligger nær din nåværende pris, men andre halvdel er dyrere enn første — ingen hast, bare ikke vent til andre halvdel."
     },
     "price_trajectory_4h": {
       "description": "Prisretning innenfor neste 4-timers vindu",
-      "long_description": "Compares the average of the first 2 hours with the average of the second 2 hours within the next 4-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Complements price_outlook_4h: outlook answers 'is NOW cheap vs window average?', trajectory answers 'are prices rising or falling within the window?'. Rising/falling at ±3%, strongly at ±9%.",
-      "usage_tips": "Heat pump charging: 'rising' = first half is cheaper, charge now. 'falling' = second half is cheaper, wait. Combine with outlook: if both rising, very strong signal to act now."
+      "long_description": "Sammenligner gjennomsnittet av de første 2 timene med gjennomsnittet av de siste 2 timene i det neste 4-timersvinduet. 'rising' = prisene stiger i løpet av 4-timersvinduet; 'falling' = prisene faller. Utfyller price_outlook_4h: utblikket svarer på 'er det billig NÅ sammenlignet med vindusgjennomsnittet?', forløpet svarer på 'stiger eller faller prisene innenfor vinduet?'. Stigende/fallende ved ±3%, sterkt ved ±9% (konfigurerbart, volatilitetstilpasset).",
+      "usage_tips": "Lading med varmepumpe: 'rising' = første halvdel av vinduet er i snitt billigst, så lad heller i løpet av de neste 2 timene enn senere. 'falling' = andre halvdel av vinduet er i snitt billigst, vent hvis du kan. 'stable' = begge halvdelene koster omtrent det samme i snitt — lad når det passer deg. Kombiner med price_outlook_4h: hvis begge viser 'rising', er andre halvdel også dyrere enn nå — start nå eller snart."
     },
     "price_trajectory_5h": {
       "description": "Prisretning innenfor neste 5-timers vindu",
-      "long_description": "Compares the average of the first 2.5 hours with the average of the second 2.5 hours within the next 5-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Long cycles: 'outlook: rising + trajectory: rising' = clear signal to start now. 'outlook: falling + trajectory: rising' = you're near the bottom, good time to start before costs climb."
+      "long_description": "Sammenligner gjennomsnittet av de første 2,5 timene med gjennomsnittet av de siste 2,5 timene i det neste 5-timersvinduet. 'rising' = prisene stiger i løpet av 5-timersvinduet; 'falling' = prisene faller. Stigende/fallende ved ±3%, sterkt ved ±9% (konfigurerbart, volatilitetstilpasset).",
+      "usage_tips": "Eco-programmer og lange sykluser: kombiner med price_outlook_5h. 'outlook: rising + trajectory: rising' = andre halvdel av vinduet er i snitt dyrere enn nå — start det lange programmet nå eller snart. 'outlook: falling + trajectory: rising' = billigere priser kommer fortsatt, mest i de første 2,5 timene — vent litt, men ikke til slutten av vinduet. 'outlook: falling + trajectory: falling' = andre halvdel er i snitt billigere enn nå — vent på den hvis du kan."
     },
     "price_trajectory_6h": {
       "description": "Prisretning innenfor neste 6-timers vindu",
-      "long_description": "Compares the average of the first 3 hours with the average of the second 3 hours within the next 6-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Evening/overnight planning: 'falling' at evening peak = overnight will be cheaper, postpone. 'rising' in the morning = current morning prices are the low — good time for high consumption."
+      "long_description": "Sammenligner gjennomsnittet av de første 3 timene med gjennomsnittet av de siste 3 timene i det neste 6-timersvinduet. 'rising' = prisene stiger i løpet av 6-timersvinduet; 'falling' = prisene faller. Stigende/fallende ved ±3%, sterkt ved ±9% (konfigurerbart, volatilitetstilpasset).",
+      "usage_tips": "Planlegging for kveld og natt: 'rising' = time 4 til 6 er i snitt dyrere enn de neste 3 timene — legg høyt forbruk heller til de neste 3 timene enn senere. 'falling', for eksempel ved kveldstoppen = time 4 til 6 er i snitt billigere — utsett hvis du kan. Sensoren sammenligner ikke med din nåværende pris; bruk price_outlook_6h til det. De daglige volatilitetssensorene viser om optimaliseringen lønner seg."
     },
     "price_trajectory_8h": {
       "description": "Prisretning innenfor neste 8-timers vindu",
-      "long_description": "Compares the average of the first 4 hours with the average of the second 4 hours within the next 8-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Overnight charging: 'rising' during evening = first half of night is cheapest, start charging earlier. 'falling' = second half of night will be cheapest, delay start."
+      "long_description": "Sammenligner gjennomsnittet av de første 4 timene med gjennomsnittet av de siste 4 timene i det neste 8-timersvinduet. 'rising' = prisene stiger i løpet av 8-timersvinduet; 'falling' = prisene faller. Stigende/fallende ved ±3%, sterkt ved ±9% (konfigurerbart, volatilitetstilpasset).",
+      "usage_tips": "Lading over natten: 'rising' om kvelden = første halvdel av natten er billigst, start ladingen tidligere. 'falling' = andre halvdel av natten blir billigst, utsett starten. Nyttig for smart elbillading når du bare trenger halve nattevinduet."
     },
     "price_trajectory_12h": {
       "description": "Prisretning innenfor neste 12-timers vindu",
-      "long_description": "Compares the average of the first 6 hours with the average of the second 6 hours within the next 12-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Day-ahead planning: 'rising' at midnight = first half of day is cheaper, schedule morning loads. 'falling' = prices drop in second part of the day, afternoon/evening scheduling is better."
+      "long_description": "Sammenligner gjennomsnittet av de første 6 timene med gjennomsnittet av de siste 6 timene i det neste 12-timersvinduet. 'rising' = prisene stiger i løpet av 12-timersvinduet; 'falling' = prisene faller. Stigende/fallende ved ±3%, sterkt ved ±9% (konfigurerbart, volatilitetstilpasset).",
+      "usage_tips": "Planlegging av døgnet: 'rising' ved midnatt = første halvdel av døgnet er billigst, legg forbruket til morgenen. 'falling' = prisene faller i andre halvdel av døgnet, ettermiddag eller kveld passer bedre. Nyttig for store beslutninger: varmtvannsanlegg og ladeplan for hjemmebatteri."
     },
     "current_price_trend": {
       "description": "Hvilken retning prisene beveger seg i akkurat nå",
@@ -374,13 +374,13 @@
     },
     "data_lifecycle_status": {
       "description": "Gjeldende tilstand for prisdatalivssyklus og hurtigbufring",
-      "long_description": "Viser om integrasjonen bruker hurtigbufrede data eller ferske data fra API-et. Viser gjeldende livssyklustilstand: 'cached' (bruker lagrede data), 'fresh' (nettopp hentet fra API), 'refreshing' (henter for øyeblikket), 'searching_tomorrow' (søker aktivt etter morgendagens data etter 13:00), 'turnover_pending' (innen 15 minutter før midnatt, 23:45-00:00), eller 'error' (henting mislyktes). Inkluderer omfattende attributter som cache-alder, neste API-spørring, datafullstendighet og API-anropsstatistikk. Viser også 'awaiting_subscription' så lenge Tibber-avtalen din ikke har startet ennå (da finnes det ingen priser, så ingenting hentes) og 'subscription_ended' når den er avsluttet (entitetene blir stående på avtalens siste dag).",
-      "usage_tips": "Bruk denne diagnosesensoren for å forstå dataferskhet og API-anropsmønstre. Sjekk 'cache_age'-attributtet for å se hvor gamle de nåværende dataene er. Overvåk 'next_api_poll' for å vite når neste oppdatering er planlagt. Bruk 'data_completeness' for å se om data for i går/i dag/i morgen er tilgjengelig. 'api_calls_today'-telleren hjelper med å spore API-bruk. Perfekt for feilsøking eller forståelse av integrasjonens oppførsel."
+      "long_description": "Viser om integrasjonen bruker hurtigbufrede data eller ferske data fra API-et. Viser gjeldende livssyklustilstand: 'cached' (bruker lagrede data), 'fresh' (nettopp hentet fra API), 'refreshing' (henter for øyeblikket), 'searching_tomorrow' (søker aktivt etter morgendagens data etter 13:00), 'turnover_pending' (innen 15 minutter før midnatt, 23:45-00:00), eller 'error' (henting mislyktes). Attributter: `tomorrow_available` (om morgendagens priser er på plass), `next_api_poll` (når neste spørring etter morgendagens priser er planlagt), `updates_today` (hvor mange ganger priser er hentet i dag), `last_turnover` (siste døgnskifte ved midnatt) og `last_error` (bare så lenge det er en feil). Viser også 'awaiting_subscription' så lenge Tibber-avtalen din ikke har startet ennå (da finnes det ingen priser, så ingenting hentes) og 'subscription_ended' når den er avsluttet (entitetene blir stående på avtalens siste dag).",
+      "usage_tips": "Bruk denne diagnosesensoren for å forstå dataferskhet og API-aktivitet. Sjekk 'tomorrow_available' for å se om morgendagens priser er på plass. Overvåk 'next_api_poll' for å vite når neste spørring etter morgendagens priser er planlagt. 'updates_today' viser hvor mange ganger priser er hentet i dag. Hvis tilstanden er 'error', oppgir 'last_error' årsaken. Perfekt for feilsøking eller forståelse av integrasjonens oppførsel."
     },
     "best_price_end_time": {
-      "description": "Total lengde på nåværende eller neste billigperiode (state i timer, attributt i minutter)",
-      "long_description": "Viser hvor lenge billigperioden varer. State bruker timer (desimal) for lesbar UI; attributtet `period_duration_minutes` beholder avrundede minutter for automasjoner. Aktiv → varighet for gjeldende periode, ellers neste.",
-      "usage_tips": "UI kan vise 1,5 t mens `period_duration_minutes` = 90 for automasjoner."
+      "description": "Når gjeldende eller neste billigperiode slutter",
+      "long_description": "Viser sluttidspunktet for gjeldende billigperiode når den er aktiv, eller slutten på neste periode når ingen periode er aktiv. Viser alltid en nyttig tidsreferanse for planlegging. Returnerer 'Ukjent' bare når ingen perioder er konfigurert.",
+      "usage_tips": "Bruk dette til å vise en nedtelling som 'Billigperioden slutter om 2 timer' (når aktiv) eller 'Neste billigperiode slutter kl. 14:00' (når inaktiv). Home Assistant viser automatisk relativ tid for tidsstempelsensorer."
     },
     "best_price_period_duration": {
       "description": "Lengde på gjeldende/neste billigperiode",
@@ -398,9 +398,9 @@
       "usage_tips": "Flott for visuelle fremgangsindikatorer. Bruk i automatiseringer: 'Hvis progress > 0 OG progress > 75, send varsel om at billigperioden snart slutter'. Verdi 0 indikerer ingen aktiv periode."
     },
     "best_price_next_start_time": {
-      "description": "Total lengde på nåværende eller neste dyr-periode (state i timer, attributt i minutter)",
-      "long_description": "Viser hvor lenge den dyre perioden varer. State bruker timer (desimal) for UI; attributtet `period_duration_minutes` beholder avrundede minutter for automasjoner. Aktiv → varighet for gjeldende periode, ellers neste.",
-      "usage_tips": "UI kan vise 0,75 t mens `period_duration_minutes` = 45 for automasjoner."
+      "description": "Når neste billigperiode starter",
+      "long_description": "Viser når neste kommende billigperiode starter. Under en aktiv periode viser dette starten av NESTE periode etter den gjeldende. Returnerer 'Ukjent' bare når ingen fremtidige perioder er konfigurert.",
+      "usage_tips": "Alltid nyttig for planlegging: 'Neste billigperiode starter om 3 timer' (enten du er i en periode nå eller ikke). Kombiner med automasjoner: 'Når neste starttid er om 10 minutter, send varsel om å gjøre klar vaskemaskinen'."
     },
     "best_price_next_in_minutes": {
       "description": "Tid til neste billigperiode",
@@ -408,9 +408,9 @@
       "usage_tips": "For automasjoner: Bruk attributtet `next_in_minutes` som 'Hvis next_in_minutes > 0 OG next_in_minutes < 15, vent før start av oppvaskmaskin'. Verdi > 0 indikerer alltid at en fremtidig periode er planlagt."
     },
     "peak_price_end_time": {
-      "description": "Tid til neste dyr-periode (state i timer, attributt i minutter)",
-      "long_description": "Viser hvor lenge til neste dyre periode starter. State bruker timer (desimal); attributtet `next_in_minutes` beholder avrundede minutter for automasjoner. Under aktiv periode viser dette tiden til perioden etter den nåværende. 0 i korte overgangsøyeblikk. Oppdateres hvert minutt.",
-      "usage_tips": "Bruk `next_in_minutes` i automasjoner (f.eks. < 10) mens state er lett å lese i timer."
+      "description": "Når gjeldende eller neste dyrperiode slutter",
+      "long_description": "Viser sluttidspunktet for gjeldende dyrperiode når den er aktiv, eller slutten på neste periode når ingen periode er aktiv. Viser alltid en nyttig tidsreferanse for planlegging. Returnerer 'Ukjent' bare når ingen perioder er konfigurert.",
+      "usage_tips": "Bruk dette til å vise 'Dyrperioden slutter om 1 time' (når aktiv) eller 'Neste dyrperiode slutter kl. 18:00' (når inaktiv). Kombiner med automasjoner for å gjenoppta driften etter pristoppen."
     },
     "peak_price_period_duration": {
       "description": "Lengde på gjeldende/neste dyr periode",
@@ -510,31 +510,31 @@
     "day_pattern_yesterday": {
       "description": "Oppdaget prismønster for gårsdagens strømpriser",
       "long_description": "Klassifiserer i går i et prismønster: Dal (billig midt på dagen), Topp (dyrt midt på dagen), Dobbel dal (to billige perioder), Dobbel topp (to dyre perioder), Flat (liten variasjon), Stigende, Fallende eller Blandet. Konfidensen og CV-attributtene viser hvor pålitelig mønsteret ble oppdaget.",
-      "usage_tips": "Bruk gårsdagens mønster til å forbedre automatikaene dine: et Dalmønster gjentar seg ofte neste dag og antyder at du bør forhåndsplanlegge billige middagstimer."
+      "usage_tips": "Bruk gårsdagens mønster til å forbedre automasjonene dine: et Dalmønster gjentar seg ofte neste dag og antyder at du bør forhåndsplanlegge billige middagstimer."
     },
     "day_pattern_today": {
       "description": "Oppdaget prismønster for dagens strømpriser",
       "long_description": "Klassifiserer i dag i et prismønster: Dal (billig midt på dagen), Topp (dyrt midt på dagen), Dobbel dal (W-form), Dobbel topp (M-form), Flat, Stigende, Fallende eller Blandet. Attributter inkluderer konfidensverdi (0–1), variasjonskoeffisient, knepunktstider og dagsegmenter.",
-      "usage_tips": "Bruk dagens mønster til å flytte forbruk. Daldag: kjør oppvaskmaskin, vaskemaskin eller lad elbilen rundt billige middagstimer. Toppdag: kjør apparater tidlig morgen eller sent kveld. Bruk valley_start og valley_end for presise automatikaer."
+      "usage_tips": "Bruk dagens mønster til å flytte forbruk. Daldag: kjør oppvaskmaskin, vaskemaskin eller lad elbilen rundt billige middagstimer. Toppdag: kjør apparater tidlig morgen eller sent kveld. Bruk valley_start og valley_end for presise automasjoner."
     },
     "day_pattern_tomorrow": {
       "description": "Oppdaget prismønster for morgendagens strømpriser",
       "long_description": "Klassifiserer i morgen (når data er tilgjengelig, typisk etter kl. 13) i et prismønster med samme algoritme som i dag. Attributtene valley_start/valley_end eller peak_start/peak_end gir knepunktstider.",
-      "usage_tips": "Sett opp kveldsautomasjonar som leser morgendagens mønster og forhåndskonfigurerer varmepumpe, billader eller varmtvannsberedere. Kombiner med tomorrow_data_available-binærsensoren."
+      "usage_tips": "Sett opp kveldsautomasjoner som leser morgendagens mønster og forhåndskonfigurerer varmepumpe, billader eller varmtvannsberedere. Kombiner med tomorrow_data_available-binærsensoren."
     },
     "current_price_phase": {
       "description": "Om strømprisene nå stiger, faller eller er stabile – innenfor dagens intra-dag prisform",
       "long_description": "Viser retningen på prisbevegelsen nå ved å identifisere det aktive monotone segmentet i dagens priskurve. Dagens priser deles inn i fortløpende stigende, fallende eller flate strekninger (faser). Denne sensoren viser hvilken fase som er aktivt akkurat nå. Attributter inkluderer fasens start- og sluttid, prisområde (min/maks/gjennomsnitt), posisjon blant dagens faser (segment_index og segment_count) og den fullstendige listen over alle dagens faser (all_segments). Oppdateres hvert 15. minutt.",
-      "usage_tips": "Bruk i automasjonar: 'Hvis current_price_phase = fallende, vent med fleksible laster til prisene når bunnen'. Kombiner med Dagens Prismønster for å se både den overordnede dagformen og din nåværende posisjon i den. Sjekk segment_index og segment_count for å forstå hvor langt inn i bevegelsen du er. Bruk all_segments i maler eller dashbord for å vise hele dagsforløpet."
+      "usage_tips": "Bruk i automasjoner: 'Hvis current_price_phase = fallende, vent med fleksible laster til prisene når bunnen'. Kombiner med Dagens Prismønster for å se både den overordnede dagformen og din nåværende posisjon i den. Sjekk segment_index og segment_count for å forstå hvor langt inn i bevegelsen du er. Bruk all_segments i maler eller dashbord for å vise hele dagsforløpet."
     },
     "next_price_phase": {
       "description": "Den neste intra-dag prisfasen – hva som kommer etter den nåværende prisbevegelsen",
-      "long_description": "Viser det monotone prissegmentet som følger etter den for øyeblikket aktive fasen. Attributtet start viser nøyaktig når neste fase begynner, noe som gjør det enkelt å planlegge automasjonar. Når den nåværende fasen er den siste for dagen (f.eks. det siste kveldsfall), blir denne sensoren utilgjengelig. Attributter: start (når den begynner), end, prisområde (min/maks/gjennomsnitt), segment_index, segment_count. Oppdateres hvert 15. minutt.",
-      "usage_tips": "Bruk i automasjonar: 'Hvis next_price_phase = stigende og next_price_phase.start er innen 1 time, start vaskemaskin nå'. Eller kombiner med current_price_phase: 'Hvis current_price_phase = fallende og next_price_phase = flat, nærmer vi oss daglig lavpunkt – godt tidspunkt for fleksible laster'. Attributtet start er spesielt verdifullt: utløs automasjonar nøyaktig når neste fase begynner."
+      "long_description": "Viser det monotone prissegmentet som følger etter den for øyeblikket aktive fasen. Attributtet start viser nøyaktig når neste fase begynner, noe som gjør det enkelt å planlegge automasjoner. Når den nåværende fasen er den siste for dagen (f.eks. det siste kveldsfallet), viser sensoren den første fasen i morgen og legger til attributtet is_tomorrow; så lenge morgendagens priser mangler, er tilstanden 'Ukjent'. Attributter: start (når den begynner), end, prisområde (min/maks/gjennomsnitt), segment_index, segment_count. Oppdateres hvert 15. minutt.",
+      "usage_tips": "Bruk i automasjoner: 'Hvis next_price_phase = stigende og next_price_phase.start er innen 1 time, start vaskemaskin nå'. Eller kombiner med current_price_phase: 'Hvis current_price_phase = fallende og next_price_phase = flat, nærmer vi oss daglig lavpunkt – godt tidspunkt for fleksible laster'. Attributtet start er spesielt verdifullt: utløs automasjoner nøyaktig når neste fase begynner."
     },
     "current_price_phase_end_time": {
       "description": "Når den gjeldende prisfasen slutter",
-      "long_description": "Viser nøyaktig tidsstempel for når den aktive stigende, fallende eller flate prisfasen slutter og går over til neste fase. Blir utilgjengelig når det ikke finnes segmentdata. Oppdateres ved intervallgrenser (hvert 15. minutt). Kombiner med current_price_phase for å vite både hvilken fase du er i og når den slutter.",
+      "long_description": "Viser nøyaktig tidsstempel for når den aktive stigende, fallende eller flate prisfasen slutter og går over til neste fase. Viser 'Ukjent' når det ikke finnes segmentdata. Oppdateres ved intervallgrenser (hvert 15. minutt). Kombiner med current_price_phase for å vite både hvilken fase du er i og når den slutter.",
       "usage_tips": "Bruk i automasjoner for å planlegge oppgaver som må fullføres før prisene endres: 'Start vaskemaskinen hvis current_price_phase = falling og current_price_phase_end_time er mer enn 2 timer unna'. Eller for å varsle når en billig fase snart er over."
     },
     "current_price_phase_remaining_minutes": {
@@ -554,38 +554,38 @@
     },
     "next_rising_phase_start_time": {
       "description": "Når den neste stigende prisfasen begynner",
-      "long_description": "Viser tidsstempelet for det neste kommende stigende prissegmentet på tvers av dagens gjenværende faser og morgendagens faser. Returnerer utilgjengelig når det ikke finnes flere stigende faser i dagens eller morgendagens data. Oppdateres ved intervallgrenser (hvert 15. minutt).",
+      "long_description": "Viser tidsstempelet for det neste kommende stigende prissegmentet på tvers av dagens gjenværende faser og morgendagens faser. Returnerer 'Ukjent' når det ikke finnes flere stigende faser i dagens eller morgendagens data. Oppdateres ved intervallgrenser (hvert 15. minutt).",
       "usage_tips": "Bruk in_falling_price_phase og next_rising_phase_start_time for å planlegge fleksible laster: kjør dem nå mens prisene faller, og avslutt før neste oppgang starter. 'Hvis in_falling_price_phase er ON og next_rising_phase_start_time er mindre enn 1 time unna, start vaskemaskinen umiddelbart'."
     },
     "next_falling_phase_start_time": {
       "description": "Når den neste fallende prisfasen begynner",
-      "long_description": "Viser tidsstempelet for det neste kommende fallende prissegmentet på tvers av dagens gjenværende faser og morgendagens faser. Returnerer utilgjengelig når det ikke finnes flere fallende faser i dagens eller morgendagens data. Oppdateres ved intervallgrenser (hvert 15. minutt).",
+      "long_description": "Viser tidsstempelet for det neste kommende fallende prissegmentet på tvers av dagens gjenværende faser og morgendagens faser. Returnerer 'Ukjent' når det ikke finnes flere fallende faser i dagens eller morgendagens data. Oppdateres ved intervallgrenser (hvert 15. minutt).",
       "usage_tips": "Bruk det til å utsette fleksible laster til neste prisfall starter. 'Hvis next_falling_phase_start_time er innen 2 timer, vurder å vente før du starter oppvaskmaskinen eller varmepumpen'."
     },
     "next_flat_phase_start_time": {
       "description": "Når den neste flate (stabile) prisfasen begynner",
-      "long_description": "Viser tidsstempelet for det neste kommende flate prissegmentet (der prisene varierer lite) på tvers av dagens gjenværende faser og morgendagens faser. Returnerer utilgjengelig når det ikke finnes flere flate faser i tilgjengelige data. Oppdateres ved intervallgrenser (hvert 15. minutt).",
+      "long_description": "Viser tidsstempelet for det neste kommende flate prissegmentet (der prisene varierer lite) på tvers av dagens gjenværende faser og morgendagens faser. Returnerer 'Ukjent' når det ikke finnes flere flate faser i tilgjengelige data. Oppdateres ved intervallgrenser (hvert 15. minutt).",
       "usage_tips": "Flate faser indikerer prisstabilitet — nyttig for å planlegge laster som trenger forutsigbar kostnad over tid. 'Hvis next_flat_phase_start_time er innen 30 minutter og current_price_phase = rising, er pristoppen nesten over'."
     },
     "next_rising_phase_in_minutes": {
       "description": "Minutter til den neste stigende prisfasen begynner",
-      "long_description": "Viser hvor mange minutter til den neste stigende prisfasen starter. Oppdateres hvert minutt. Returnerer utilgjengelig hvis det ikke finnes flere stigende faser i dagens eller morgendagens data. Attributtet next_in_minutes speiler sensorverdien i hele minutter for automasjonsmaler.",
+      "long_description": "Viser hvor mange minutter til den neste stigende prisfasen starter. Oppdateres hvert minutt. Returnerer 'Ukjent' hvis det ikke finnes flere stigende faser i dagens eller morgendagens data. Attributtet next_in_minutes speiler sensorverdien i hele minutter for automasjonsmaler.",
       "usage_tips": "Bruk i nedtellingsautomasjoner: 'Varsle meg 15 minutter før neste prisoppgang så jeg kan utsette fleksible laster'. Kombiner med in_falling_price_phase: hvis prisene faller nå og en oppgang er nært forestående, handle før prisene begynner å stige."
     },
     "next_falling_phase_in_minutes": {
       "description": "Minutter til den neste fallende prisfasen begynner",
-      "long_description": "Viser hvor mange minutter til den neste fallende prisfasen starter. Oppdateres hvert minutt. Returnerer utilgjengelig hvis det ikke finnes flere fallende faser i dagens eller morgendagens data. Attributtet next_in_minutes speiler sensorverdien i hele minutter for automasjonsmaler.",
+      "long_description": "Viser hvor mange minutter til den neste fallende prisfasen starter. Oppdateres hvert minutt. Returnerer 'Ukjent' hvis det ikke finnes flere fallende faser i dagens eller morgendagens data. Attributtet next_in_minutes speiler sensorverdien i hele minutter for automasjonsmaler.",
       "usage_tips": "Bruk det til å time fleksible laster optimalt: 'Hvis next_falling_phase_in_minutes < 60, utsett starten av vaskemaskinen for å dra nytte av det kommende prisfallet'."
     },
     "next_flat_phase_in_minutes": {
       "description": "Minutter til den neste flate (stabile) prisfasen begynner",
-      "long_description": "Viser hvor mange minutter til den neste flate prisfasen starter. Oppdateres hvert minutt. Returnerer utilgjengelig hvis det ikke finnes flere flate faser i dagens eller morgendagens data. Attributtet next_in_minutes speiler sensorverdien i hele minutter.",
+      "long_description": "Viser hvor mange minutter til den neste flate prisfasen starter. Oppdateres hvert minutt. Returnerer 'Ukjent' hvis det ikke finnes flere flate faser i dagens eller morgendagens data. Attributtet next_in_minutes speiler sensorverdien i hele minutter.",
       "usage_tips": "Bruk det til å forutse prisstabilisering etter en volatil fase. 'Hvis next_flat_phase_in_minutes < 30 og current_price_phase = rising, vil pristoppen snart flate ut — vurder å utsette laster til da'."
     },
     "chart_data_export": {
       "description": "Dataeksport for dashboardintegrasjoner",
-      "long_description": "Denne sensoren kaller get_chartdata-tjenesten med din konfigurerte YAML-konfigurasjon og eksponerer resultatet som entitetsattributter. Status viser 'ready' når data er tilgjengelig, 'error' ved feil, eller 'pending' før første kall. Perfekt for dashboardintegrasjoner som trenger å lese prisdata fra entitetsattributter.",
-      "usage_tips": "Konfigurer YAML-parametrene i integrasjonsinnstillingene for å matche get_chartdata-tjenestekallet ditt. Sensoren vil automatisk oppdatere når prisdata oppdateres (typisk etter midnatt og når morgendagens data ankommer). Få tilgang til tjenesteresponsdataene direkte fra entitetens attributter - strukturen matcher nøyaktig det get_chartdata returnerer."
+      "long_description": "Denne sensoren kaller get_chartdata-tjenesten og eksponerer resultatet som entitetsattributter. Status viser 'ready' når data er tilgjengelig, 'error' ved feil, eller 'pending' før første kall. Perfekt for dashboardintegrasjoner som trenger å lese prisdata fra entitetsattributter.",
+      "usage_tips": "Ingen konfigurasjon nødvendig: sensoren oppdateres automatisk, og prislisten ligger i attributtet `data`. Trenger du et annet tidsrom, en annen oppløsning eller et annet format, kaller du get_chartdata-tjenesten direkte."
     },
     "chart_metadata": {
       "description": "Lettvekts metadata for diagramkonfigurasjon",
@@ -594,17 +594,17 @@
     },
     "current_interval_price_rank_today": {
       "description": "Hvor nåværende intervallpris plasserer seg i dagens rangering — som prosentilrang (0 % = billigste øyeblikk)",
-      "long_description": "Viser hvor billig eller dyr prisen for det gjældende kvarter er sammenlignet med alle 96 kvarterstimer i dag. 0 % betyr at dette er det billigste øyeblikket i dag. 50 % betyr at halvparten av dagens tidsluker er billigere. ca. 99 % betyr det dyreste tidssluket i dag. Formel: antall billigere tidsluker ÷ totalt antall × 100. Attributter: `current_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
-      "usage_tips": "Ideelt for automatiseringer: 'Hvis current_interval_price_rank_today < 25, start oppvaskmaskinen'. A value of 0 garanterer at du er på det billigste tidssluket i dag."
+      "long_description": "Viser hvor billig eller dyr prisen for det gjeldende kvarter er sammenlignet med alle 96 kvarterstimer i dag. 0 % betyr at dette er det billigste øyeblikket i dag. 50 % betyr at halvparten av dagens tidsluker er billigere. ca. 99 % betyr det dyreste tidssluket i dag. Formel: antall billigere tidsluker ÷ totalt antall × 100. Attributter: `current_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
+      "usage_tips": "Ideelt for automatiseringer: 'Hvis current_interval_price_rank_today < 25, start oppvaskmaskinen'. Verdien 0 garanterer at du er på det billigste tidssluket i dag."
     },
     "current_interval_price_rank_tomorrow": {
-      "description": "Prosentilrang for gjældende intervallpris i morgendagens rangering (0 % = billigste av i morgen)",
-      "long_description": "Viser hvordan gjældende intervallpris sammenlignes med alle 96 kvarterstimer i morgen. 0 % betyr at gjældende pris er billigere enn alle morgendagens tidsluker. Returnerer 'Ukjent' til morgendagens data er tilgjengelig (vanligvis etter kl. 13:00). Attributter: `current_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
+      "description": "Prosentilrang for gjeldende intervallpris i morgendagens rangering (0 % = billigste av i morgen)",
+      "long_description": "Viser hvordan gjeldende intervallpris sammenlignes med alle 96 kvarterstimer i morgen. 0 % betyr at gjeldende pris er billigere enn alle morgendagens tidsluker. Returnerer 'Ukjent' til morgendagens data er tilgjengelig (vanligvis etter kl. 13:00). Attributter: `current_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
       "usage_tips": "Bruk for å avgjøre om det er verdt å vente: 'Hvis current_interval_price_rank_tomorrow < 10, finnes det enda billigere tidsluker i morgen — utsett oppgaven'."
     },
     "current_interval_price_rank_today_tomorrow": {
-      "description": "Prosentilrang for gjældende intervallpris over i dag+i morgen samlet (0 % = billigste i to-dagers-vinduet)",
-      "long_description": "Viser hvor billig eller dyr gjældende intervallpris er sammenlignet med alle tidsluker over i dag og i morgen samlet (opptil 192 kvarterstimer). Fæller tilbake til kun i dag når morgendagens data ikke er tilgjengelig. Attributter: `current_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
+      "description": "Prosentilrang for gjeldende intervallpris over i dag+i morgen samlet (0 % = billigste i to-dagers-vinduet)",
+      "long_description": "Viser hvor billig eller dyr gjeldende intervallpris er sammenlignet med alle tidsluker over i dag og i morgen samlet (opptil 192 kvarterstimer). Faller tilbake til kun i dag når morgendagens data ikke er tilgjengelig. Attributter: `current_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
       "usage_tips": "Det bredeste signalet for 'er det nå et godt tidspunkt?'. Bruk 'Hvis current_interval_price_rank_today_tomorrow < 20, kjør energikrevende oppgave nå'."
     },
     "next_interval_price_rank_today": {
@@ -614,7 +614,7 @@
     },
     "next_interval_price_rank_today_tomorrow": {
       "description": "Prosentilrang for neste intervalls pris over i dag+i morgen samlet (0 % = billigste i to-dagers-vinduet)",
-      "long_description": "Viser prosentilrangen for det kommende kvarter innenfor det kombinerte i dag+i morgen-bassenget (opptil 192 tidsluker). Fæller tilbake til kun i dag. Attributter: `next_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
+      "long_description": "Viser prosentilrangen for det kommende kvarter innenfor det kombinerte i dag+i morgen-bassenget (opptil 192 tidsluker). Faller tilbake til kun i dag. Attributter: `next_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
       "usage_tips": "Bredeste fremtidsvisning: 'Hvis next_interval_price_rank_today_tomorrow < 10, er neste intervall blant de billigste i to-dagers-vinduet'."
     },
     "previous_interval_price_rank_today": {
@@ -629,12 +629,12 @@
     },
     "current_hour_price_rank_today": {
       "description": "Prosentilrang for glidende timegjennomsnittpris i dagens rangering (0 % = billigste time i dag)",
-      "long_description": "Viser plasseringen til det glidende 5-intervall-gjennomsnittet (2 intervaller før + gjældende + 2 etter, ca. 1 time) i dagens prisrangering. Jevner ut korte pristopper. Attributter: `current_hour_avg_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
+      "long_description": "Viser plasseringen til det glidende 5-intervall-gjennomsnittet (2 intervaller før + gjeldende + 2 etter, ca. 1 time) i dagens prisrangering. Jevner ut korte pristopper. Attributter: `current_hour_avg_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
       "usage_tips": "For oppgaver som tar omtrent en time: 'Hvis current_hour_price_rank_today < 20, er dette en billig time — start vaskemaskinen'."
     },
     "current_hour_price_rank_today_tomorrow": {
       "description": "Glidende timegjennomsnittprisrang over i dag+i morgen samlet (0 % = billigste time i to-dagers-vinduet)",
-      "long_description": "Viser plasseringen til det glidende 5-intervall-gjennomsnittet (±2 intervaller, ca. 1 time) i den kombinerte i dag+i morgen-rangeringen (opptil 192 tidsluker). Fæller tilbake til kun i dag. Attributter: `current_hour_avg_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
+      "long_description": "Viser plasseringen til det glidende 5-intervall-gjennomsnittet (±2 intervaller, ca. 1 time) i den kombinerte i dag+i morgen-rangeringen (opptil 192 tidsluker). Faller tilbake til kun i dag. Attributter: `current_hour_avg_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
       "usage_tips": "Bredeste timesignal: 'Hvis current_hour_price_rank_today_tomorrow < 15, er dette en av de billigste timene i to-dagers-vinduet'."
     },
     "next_hour_price_rank_today": {
@@ -644,7 +644,7 @@
     },
     "next_hour_price_rank_today_tomorrow": {
       "description": "Neste glidende timegjennomsnittprisrang over i dag+i morgen samlet (0 % = billigste time i to-dagers-vinduet)",
-      "long_description": "Viser plasseringen til det 5-intervall-gjennomsnittet sentrert på neste intervall i den kombinerte i dag+i morgen-rangeringen (opptil 192 tidsluker). Fæller tilbake til kun i dag. Attributter: `next_hour_avg_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
+      "long_description": "Viser plasseringen til det 5-intervall-gjennomsnittet sentrert på neste intervall i den kombinerte i dag+i morgen-rangeringen (opptil 192 tidsluker). Faller tilbake til kun i dag. Attributter: `next_hour_avg_price`, `prices_below_count`, `interval_count`, `reference_min`, `reference_max`, `reference_mean`.",
       "usage_tips": "Bredeste timefremtidsvisning: 'Hvis next_hour_price_rank_today_tomorrow < 10, er den kommende timen blant de billigste i to-dagers-vinduet'."
     }
   },
@@ -666,7 +666,7 @@
     },
     "in_rising_price_phase": {
       "description": "Om prisene for øyeblikket er i en stigende fase",
-      "long_description": "Slår seg PÅ når den gjeldende prisfasen er stigende — dvs. prisene har steget siden forrige faseovergang. Nøyaktig én av in_rising_price_phase, in_falling_price_phase og in_flat_price_phase er PÅ til enhver tid. Blir utilgjengelig når det ikke finnes segmentdata.",
+      "long_description": "Slår seg PÅ når den gjeldende prisfasen er stigende — dvs. prisene har steget siden forrige faseovergang. Nøyaktig én av in_rising_price_phase, in_falling_price_phase og in_flat_price_phase er PÅ til enhver tid. Viser 'Ukjent' når det ikke finnes segmentdata.",
       "usage_tips": "Bruk i automasjoner for å utsette eller unngå å kjøre fleksible laster: 'Hvis in_rising_price_phase er PÅ, utsett oppvaskmaskinen'. Kombiner med next_falling_phase_start_time for å vite når prisene begynner å falle igjen."
     },
     "in_falling_price_phase": {

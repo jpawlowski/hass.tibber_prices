@@ -85,17 +85,17 @@
     },
     "lowest_price_tomorrow": {
       "description": "The lowest electricity price for tomorrow per kWh",
-      "long_description": "Shows the lowest price per kWh for tomorrow from your Tibber subscription. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the lowest price per kWh for tomorrow from your Tibber subscription. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to plan energy-intensive activities for tomorrow's cheapest time. Perfect for pre-scheduling heating, EV charging, or appliances."
     },
     "highest_price_tomorrow": {
       "description": "The highest electricity price for tomorrow per kWh",
-      "long_description": "Shows the highest price per kWh for tomorrow from your Tibber subscription. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the highest price per kWh for tomorrow from your Tibber subscription. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to avoid running appliances during tomorrow's peak price times. Helpful for planning around expensive periods."
     },
     "average_price_tomorrow": {
       "description": "The typical electricity price for tomorrow per kWh (configurable display format)",
-      "long_description": "Shows the typical price per kWh for tomorrow. **By default, the state displays the median** (resistant to extreme spikes). You can change this in the integration options to show the arithmetic mean instead. The alternate value is available as attribute. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the typical price per kWh for tomorrow. **By default, the state displays the median** (resistant to extreme spikes). You can change this in the integration options to show the arithmetic mean instead. The alternate value is available as attribute. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to plan tomorrow's energy consumption. For cost calculations, use: {{ state_attr('sensor.average_price_tomorrow', 'price_mean') }}"
     },
     "yesterday_price_level": {
@@ -110,7 +110,7 @@
     },
     "tomorrow_price_level": {
       "description": "Aggregated price level for tomorrow",
-      "long_description": "Shows the aggregated price level classification for all intervals in tomorrow. Uses the same logic as hourly sensors to determine the overall price level for the entire day. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the aggregated price level classification for all intervals in tomorrow. Uses the same logic as hourly sensors to determine the overall price level for the entire day. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to understand tomorrow's overall price situation. Compare with today to see if tomorrow will be more or less favorable for energy consumption."
     },
     "yesterday_price_rating": {
@@ -125,7 +125,7 @@
     },
     "tomorrow_price_rating": {
       "description": "Aggregated price rating for tomorrow",
-      "long_description": "Shows the aggregated price rating (low/normal/high) for all intervals in tomorrow, based on your configured thresholds. Uses the same logic as hourly sensors to determine the overall rating for the entire day. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the aggregated price rating (low/normal/high) for all intervals in tomorrow, based on your configured thresholds. Uses the same logic as hourly sensors to determine the overall rating for the entire day. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to plan tomorrow's energy consumption based on your personalized price thresholds. Compare with today to decide if you should shift consumption to tomorrow or use energy today."
     },
     "trailing_price_average": {
@@ -256,7 +256,7 @@
     "price_outlook_2h": {
       "description": "Price outlook for the next 2 hours",
       "long_description": "Compares your current price with the average of all intervals in the next 2 hours (8 intervals). 'rising' = current price is below the 2h window average; 'falling' = window average is cheaper than now. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Appliances: 'rising' = start now, you're at a good price relative to the next 2h. 'falling' = better prices ahead, postpone if possible. 'stable' = doesn't matter, start when convenient. Pair with price_trajectory_2h to distinguish 'falling now, rising later' from 'falling throughout'."
+      "usage_tips": "Appliances: 'rising' = start now, you're at a good price relative to the next 2h. 'falling' = better prices ahead, postpone if possible. 'stable' = doesn't matter, start when convenient. Combine with price_trajectory_2h to see which half of the window is cheaper."
     },
     "price_outlook_3h": {
       "description": "Price outlook for the next 3 hours",
@@ -266,7 +266,7 @@
     "price_outlook_4h": {
       "description": "Price outlook for the next 4 hours",
       "long_description": "Compares your current price with the average of all intervals in the next 4 hours (16 intervals). 'rising' = current price is below the 4h window average; 'falling' = window average is cheaper than now. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Heat pump/battery: 'rising' = charge now, you're at a relative low. 'falling' = wait for better window on average. Important: 'strongly_falling' at a price minimum means the 4h average is much cheaper — but combine with price_trajectory_4h to tell if prices are still dropping or already bouncing back."
+      "usage_tips": "Heat pump/battery: 'rising' = charge now, you're at a relative low. 'falling' = wait for better window on average. Combine with price_trajectory_4h to see which half of the window is cheaper."
     },
     "price_outlook_5h": {
       "description": "Price outlook for the next 5 hours",
@@ -291,27 +291,27 @@
     "price_trajectory_2h": {
       "description": "Price direction within the next 2-hour window",
       "long_description": "Compares the average of the first hour (4 intervals) with the average of the second hour (4 intervals) within the next 2-hour window. 'rising' = second half more expensive than first half — prices are climbing within the window. 'falling' = second half cheaper — prices are dropping within the window. Reveals the direction of price movement inside the outlook window. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "At a price minimum: price_outlook_2h may show 'falling' (because window average is below current), but price_trajectory_2h shows 'rising' (second half more expensive than first) — revealing the upcoming reversal. Power combination: 'outlook: falling + trajectory: rising' = you're AT the minimum, act now. 'outlook: falling + trajectory: falling' = prices still dropping, keep waiting."
+      "usage_tips": "Combine with price_outlook_2h: 'outlook: falling + trajectory: rising' = cheaper prices are still ahead, mostly in the first hour — wait a little, but not until the end of the window. 'outlook: falling + trajectory: falling' = the second hour is cheaper on average than now — wait for it if you can. 'outlook: rising + trajectory: rising' = the second hour is more expensive on average than now — start now or soon."
     },
     "price_trajectory_3h": {
       "description": "Price direction within the next 3-hour window",
       "long_description": "Compares the average of the first 1.5 hours with the average of the second 1.5 hours within the next 3-hour window. 'rising' = prices are climbing over the 3h window; 'falling' = prices are dropping. Reveals the direction of price movement independent of the current price level. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Appliance timing: 'outlook: strongly_falling + trajectory: rising' = you're at or past the minimum, the window average is low but prices are already recovering — start now. 'outlook: stable + trajectory: rising' = quiet market with an upward drift — no urgency but slight favor to starting now."
+      "usage_tips": "Appliance timing: 'outlook: falling + trajectory: rising' = cheaper prices are still ahead, mostly in the first 1.5 hours — wait a little, but not until the end of the window. 'outlook: stable + trajectory: rising' = the average ahead is close to your current price, but the second half is more expensive than the first — no urgency, just don't wait for the second half."
     },
     "price_trajectory_4h": {
       "description": "Price direction within the next 4-hour window",
       "long_description": "Compares the average of the first 2 hours with the average of the second 2 hours within the next 4-hour window. 'rising' = prices are climbing over the 4h window; 'falling' = prices are dropping. Complementary to price_outlook_4h: outlook answers 'is NOW cheap vs the window average?', trajectory answers 'are prices rising or falling within the window?'. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Heat pump charging: 'rising' = first half window is cheaper, charge now before prices climb. 'falling' = second half window is cheaper, wait if you can. 'stable' = prices flat throughout 4h — charge when convenient. Combine with outlook: if both rising, very strong signal to act now."
+      "usage_tips": "Heat pump charging: 'rising' = the first half of the window is cheaper on average, so charge in the next 2 hours rather than later. 'falling' = the second half of the window is cheaper on average, wait if you can. 'stable' = both halves cost about the same on average — charge when convenient. Combine with price_outlook_4h: if both show 'rising', the second half is also more expensive than now — start now or soon."
     },
     "price_trajectory_5h": {
       "description": "Price direction within the next 5-hour window",
       "long_description": "Compares the average of the first 2.5 hours with the average of the second 2.5 hours within the next 5-hour window. 'rising' = prices are climbing over the 5h window; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Eco/long cycles: combine both sensors — 'outlook: rising + trajectory: rising' = clear signal to start the long program now. 'outlook: falling + trajectory: rising' = you're near the bottom, good time to start before costs climb. 'outlook: falling + trajectory: falling' = wait, still getting cheaper."
+      "usage_tips": "Eco/long cycles: combine with price_outlook_5h. 'outlook: rising + trajectory: rising' = the second half of the window is more expensive on average than now — start the long program now or soon. 'outlook: falling + trajectory: rising' = cheaper prices are still ahead, mostly in the first 2.5 hours — wait a little, but not until the end of the window. 'outlook: falling + trajectory: falling' = the second half is cheaper on average than now — wait for it if you can."
     },
     "price_trajectory_6h": {
       "description": "Price direction within the next 6-hour window",
       "long_description": "Compares the average of the first 3 hours with the average of the second 3 hours within the next 6-hour window. 'rising' = prices are climbing over the 6h window; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Evening/overnight planning: 'falling' at evening peak = overnight will be cheaper, postpone. 'rising' in the morning = current morning prices are the day's low — good time for high consumption. Pairs well with daily volatility sensors to decide if 6h window optimization is worthwhile."
+      "usage_tips": "Evening/overnight planning: 'rising' = hours 4 to 6 are more expensive on average than the next 3 hours — plan high consumption for the next 3 hours rather than later. 'falling', for example at the evening peak = hours 4 to 6 are cheaper on average — postpone if you can. The sensor doesn't compare with your current price; use price_outlook_6h for that. The daily volatility sensors show whether the optimization is worthwhile."
     },
     "price_trajectory_8h": {
       "description": "Price direction within the next 8-hour window",
@@ -374,8 +374,8 @@
     },
     "data_lifecycle_status": {
       "description": "Current state of price data lifecycle and caching",
-      "long_description": "Shows whether the integration is using cached data or fresh data from the API. Displays current lifecycle state: 'cached' (using stored data), 'fresh' (just fetched from API), 'refreshing' (currently fetching), 'searching_tomorrow' (actively polling for tomorrow's data after 13:00), 'turnover_pending' (within 15 minutes of midnight, 23:45-00:00), or 'error' (fetch failed). Includes comprehensive attributes like cache age, next API poll time, data completeness, and API call statistics. Also shows 'awaiting_subscription' while your Tibber contract has not started yet (no prices exist then, so nothing is fetched) and 'subscription_ended' once it ended (the entities stay on the last day of the contract).",
-      "usage_tips": "Use this diagnostic sensor to understand data freshness and API call patterns. Check 'cache_age' attribute to see how old the current data is. Monitor 'next_api_poll' to know when the next update is scheduled. Use 'data_completeness' to see if yesterday/today/tomorrow data is available. The 'api_calls_today' counter helps track API usage. Perfect for troubleshooting or understanding the integration's behavior."
+      "long_description": "Shows whether the integration is using cached data or fresh data from the API. Displays current lifecycle state: 'cached' (using stored data), 'fresh' (just fetched from API), 'refreshing' (currently fetching), 'searching_tomorrow' (actively polling for tomorrow's data after 13:00), 'turnover_pending' (within 15 minutes of midnight, 23:45-00:00), or 'error' (fetch failed). Attributes: `tomorrow_available` (whether tomorrow's prices are there), `next_api_poll` (when the next poll for tomorrow's prices is planned), `updates_today` (how often prices were fetched today), `last_turnover` (last midnight turnover) and `last_error` (only while there is an error). Also shows 'awaiting_subscription' while your Tibber contract has not started yet (no prices exist then, so nothing is fetched) and 'subscription_ended' once it ended (the entities stay on the last day of the contract).",
+      "usage_tips": "Use this diagnostic sensor to understand data freshness and API activity. Check 'tomorrow_available' to see whether tomorrow's prices are there. Monitor 'next_api_poll' to know when the next poll for tomorrow's prices is planned. 'updates_today' shows how often prices were fetched today. If the state is 'error', 'last_error' names the reason. Perfect for troubleshooting or understanding the integration's behavior."
     },
     "best_price_end_time": {
       "description": "When the current or next best price period ends",
@@ -529,12 +529,12 @@
     },
     "next_price_phase": {
       "description": "The next intra-day price phase — what comes after the current price movement",
-      "long_description": "Shows the monotone price phase that will follow after the currently active phase ends. The start attribute tells you exactly when the next phase begins, making it easy to schedule automations. When the current phase is the last one of the day (e.g. the final evening fall), this sensor becomes unavailable. Attributes: start (when it begins), end, price range (min/max/mean), segment_index, segment_count. Updates every 15 minutes.",
+      "long_description": "Shows the monotone price phase that will follow after the currently active phase ends. The start attribute tells you exactly when the next phase begins, making it easy to schedule automations. When the current phase is the last one of the day (e.g. the final evening fall), the sensor shows the first phase of tomorrow and adds the attribute is_tomorrow; until tomorrow's prices are available, the state is 'Unknown'. Attributes: start (when it begins), end, price range (min/max/mean), segment_index, segment_count. Updates every 15 minutes.",
       "usage_tips": "Use in automations: 'If next_price_phase = rising and next_price_phase.start is within 1 hour, start the washing machine now'. Or combine with current_price_phase: 'If current_price_phase = falling and next_price_phase = flat, we are approaching the daily low — good time for flexible loads'. The start attribute is particularly valuable: trigger automations precisely when the next phase begins."
     },
     "current_price_phase_end_time": {
       "description": "When the current intra-day price phase ends",
-      "long_description": "Shows the exact timestamp when the currently active rising, falling, or flat price phase will end and transition to the next phase. Becomes unavailable when no segment data is available. Updates at interval boundaries (every 15 minutes). Pair with current_price_phase to know both what phase you are in and when it ends.",
+      "long_description": "Shows the exact timestamp when the currently active rising, falling, or flat price phase will end and transition to the next phase. Shows 'Unknown' when no segment data is available. Updates at interval boundaries (every 15 minutes). Pair with current_price_phase to know both what phase you are in and when it ends.",
       "usage_tips": "Use in automations to schedule tasks that must finish before prices change: 'Start washing machine if current_price_phase = falling and current_price_phase_end_time is more than 2 hours away'. Or to alert when a cheap phase is about to end."
     },
     "current_price_phase_remaining_minutes": {
@@ -554,38 +554,38 @@
     },
     "next_rising_phase_start_time": {
       "description": "When the next rising price phase begins",
-      "long_description": "Shows the timestamp of the next upcoming rising price segment across today's remaining phases and tomorrow's phases. Returns unavailable when no more rising phases exist in today's or tomorrow's data. Updates at interval boundaries (every 15 minutes).",
+      "long_description": "Shows the timestamp of the next upcoming rising price segment across today's remaining phases and tomorrow's phases. Returns 'Unknown' when no more rising phases exist in today's or tomorrow's data. Updates at interval boundaries (every 15 minutes).",
       "usage_tips": "Use with in_falling_price_phase and next_rising_phase_start_time to schedule flexible loads: run them now while prices fall, and wrap up before the next rise starts. 'If in_falling_price_phase is ON and next_rising_phase_start_time is less than 1 hour away, start the washing machine immediately'."
     },
     "next_falling_phase_start_time": {
       "description": "When the next falling price phase begins",
-      "long_description": "Shows the timestamp of the next upcoming falling price segment across today's remaining phases and tomorrow's phases. Returns unavailable when no more falling phases exist in today's or tomorrow's data. Updates at interval boundaries (every 15 minutes).",
+      "long_description": "Shows the timestamp of the next upcoming falling price segment across today's remaining phases and tomorrow's phases. Returns 'Unknown' when no more falling phases exist in today's or tomorrow's data. Updates at interval boundaries (every 15 minutes).",
       "usage_tips": "Use to delay flexible loads until the next price drop starts. 'If next_falling_phase_start_time is within 2 hours, consider waiting before starting the dishwasher or heat pump'."
     },
     "next_flat_phase_start_time": {
       "description": "When the next flat (stable) price phase begins",
-      "long_description": "Shows the timestamp of the next upcoming flat price segment (where prices show little variation) across today's remaining phases and tomorrow's phases. Returns unavailable when no more flat phases exist in the available data. Updates at interval boundaries (every 15 minutes).",
+      "long_description": "Shows the timestamp of the next upcoming flat price segment (where prices show little variation) across today's remaining phases and tomorrow's phases. Returns 'Unknown' when no more flat phases exist in the available data. Updates at interval boundaries (every 15 minutes).",
       "usage_tips": "Flat phases indicate price stability — useful for scheduling loads that need a predictable cost over time. 'If next_flat_phase_start_time is within 30 minutes and current_price_phase = rising, the price peak is nearly over'."
     },
     "next_rising_phase_in_minutes": {
       "description": "Minutes until the next rising price phase begins",
-      "long_description": "Shows how many minutes until the next rising price phase starts. Updates every minute. Returns unavailable if no more rising phases exist in today's or tomorrow's data. The next_in_minutes attribute mirrors the sensor value in integer minutes for automation templates.",
+      "long_description": "Shows how many minutes until the next rising price phase starts. Updates every minute. Returns 'Unknown' if no more rising phases exist in today's or tomorrow's data. The next_in_minutes attribute mirrors the sensor value in integer minutes for automation templates.",
       "usage_tips": "Use in countdown automations: 'Alert me 15 minutes before the next price rise so I can delay flexible loads'. Combine with in_falling_price_phase: if currently falling and a rise is imminent, act before prices start climbing."
     },
     "next_falling_phase_in_minutes": {
       "description": "Minutes until the next falling price phase begins",
-      "long_description": "Shows how many minutes until the next falling price phase starts. Updates every minute. Returns unavailable if no more falling phases exist in today's or tomorrow's data. The next_in_minutes attribute mirrors the sensor value in integer minutes for automation templates.",
+      "long_description": "Shows how many minutes until the next falling price phase starts. Updates every minute. Returns 'Unknown' if no more falling phases exist in today's or tomorrow's data. The next_in_minutes attribute mirrors the sensor value in integer minutes for automation templates.",
       "usage_tips": "Use to time flexible loads optimally: 'If next_falling_phase_in_minutes < 60, delay the washing machine start to benefit from the upcoming price drop'."
     },
     "next_flat_phase_in_minutes": {
       "description": "Minutes until the next flat (stable) price phase begins",
-      "long_description": "Shows how many minutes until the next flat price phase starts. Updates every minute. Returns unavailable if no more flat phases exist in today's or tomorrow's data. The next_in_minutes attribute mirrors the sensor value in integer minutes.",
+      "long_description": "Shows how many minutes until the next flat price phase starts. Updates every minute. Returns 'Unknown' if no more flat phases exist in today's or tomorrow's data. The next_in_minutes attribute mirrors the sensor value in integer minutes.",
       "usage_tips": "Use to anticipate price stabilisation after a volatile phase. 'If next_flat_phase_in_minutes < 30 and current_price_phase = rising, the price peak will soon level off — consider delaying loads until then'."
     },
     "chart_data_export": {
       "description": "Data export for dashboard integrations",
-      "long_description": "This binary sensor calls the get_chartdata service with your configured YAML parameters and exposes the result as entity attributes. The state is 'on' when the service call succeeds and data is available, 'off' when the call fails or no configuration is set. Perfect for dashboard integrations that need to read price data from entity attributes.",
-      "usage_tips": "Configure the YAML parameters in the integration options to match your get_chartdata service call. The sensor will automatically refresh when price data updates (typically after midnight and when tomorrow's data arrives). Access the service response data directly from the entity's attributes - the structure matches exactly what get_chartdata returns."
+      "long_description": "This sensor calls the get_chartdata service and exposes the result as entity attributes. The state shows 'ready' when data is available, 'error' when the call fails, or 'pending' before the first call. Perfect for dashboard integrations that need to read price data from entity attributes.",
+      "usage_tips": "No configuration needed: the sensor refreshes automatically, and the price list is in the `data` attribute. If you need another range, resolution or format, call the get_chartdata service directly."
     },
     "chart_metadata": {
       "description": "Lightweight metadata for chart configuration",
@@ -666,7 +666,7 @@
     },
     "in_rising_price_phase": {
       "description": "Whether prices are currently in a rising phase",
-      "long_description": "Turns ON when the current intra-day price phase is rising — i.e. prices have been moving upward since the last phase transition. Exactly one of in_rising_price_phase, in_falling_price_phase, and in_flat_price_phase is ON at any time. Becomes unavailable when no segment data is available.",
+      "long_description": "Turns ON when the current intra-day price phase is rising — i.e. prices have been moving upward since the last phase transition. Exactly one of in_rising_price_phase, in_falling_price_phase, and in_flat_price_phase is ON at any time. Shows 'Unknown' when no segment data is available.",
       "usage_tips": "Use in automations to delay or avoid running flexible loads: 'If in_rising_price_phase is ON, postpone the dishwasher'. Pair with next_falling_phase_start_time to know when prices will start dropping again."
     },
     "in_falling_price_phase": {
