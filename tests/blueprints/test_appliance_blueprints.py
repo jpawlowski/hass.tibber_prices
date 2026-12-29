@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncGenerator, Callable
 from datetime import datetime, timedelta
 from pathlib import Path
+import re
 import shutil
 from typing import Any
 
@@ -1434,11 +1435,33 @@ async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None
             assert {key: strings[key] for key in shared} == shared, (name, language)
 
 
-async def test_every_appliance_blueprint_finds_the_people_at_home_the_same_way() -> None:
-    """The Home Connect Local tests cover this logic for all of them."""
-    variables = {name: load_yaml_dict(str(BLUEPRINTS / f"appliance_{name}.yaml")) for name in FAMILY}
+def _person_templates(blueprint: str) -> list[str]:
+    """Return every template that depends on which person a phone belongs to, with one name for the appliance."""
+    found: list[str] = []
 
-    for name in ("people", "home_phones", "home_plan", "home_later", "reminder_phones", "plan_phones", "owner_phones"):
-        found = {blueprint: _find_variable(config, name) for blueprint, config in variables.items()}
-        assert found["home_connect_local"], name
-        assert len(set(found.values())) == 1, name
+    def collect(node: object, name: str = "") -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                collect(value, key)
+        elif isinstance(node, list):
+            for value in node:
+                collect(value, name)
+        elif name == "actions":
+            take = re.findall(r"{% set reminded.*?if reminded .*?%}", str(node), re.DOTALL)
+            found.extend(text.replace("appliance_switch", "appliance_device") for text in take)
+        elif name in {"people", "home_phones", "home_plan", "home_later", "owner_name"} or "people" in str(node):
+            found.append(f"{name}: {node}")
+
+    config = load_yaml_dict(str(BLUEPRINTS / f"appliance_{blueprint}.yaml"))
+    collect({"variables": config["variables"], "actions": config["actions"]})
+    return sorted(set(found))
+
+
+@pytest.mark.parametrize("blueprint", [name for name in FAMILY if name != "home_connect_local"])
+async def test_every_appliance_blueprint_finds_the_people_at_home_the_same_way(blueprint: str) -> None:
+    """The Home Connect Local tests cover this logic for all of them."""
+    local = _person_templates("home_connect_local")
+
+    # Five variables, two plan_phones, reminder_phones, owner_phones and the button to take over.
+    assert len(local) == 10
+    assert _person_templates(blueprint) == local
