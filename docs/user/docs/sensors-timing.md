@@ -36,7 +36,7 @@ For each period type (Best Price and Peak Price):
 | <EntityRef id="best_price_next_in_minutes" also="peak_price_next_in_minutes">Next In Minutes</EntityRef> | Minutes until the period after the current one starts | Minutes to next period |
 
 :::note "Unknown" during an active period is normal
-While a period is active, **Next Start Time** and **Next In Minutes** look for the period *after* the current one. If no further period exists (for example, because tomorrow's prices are not published yet), there is nothing to show and both sensors report "Unknown". The same applies to the Peak Price counterparts. They fill in automatically once a further period is found. See [Troubleshooting](troubleshooting.md#timing-sensors-show-unknown-during-an-active-period).
+While a period is active, **Next Start Time** and **Next In Minutes** look for the period *after* the current one. If no further period exists (for example, because tomorrow's prices are not published yet), there is nothing to show and both sensors report "Unknown". The same applies to the Peak Price counterparts. They fill in automatically once a further period is found. Outside a period it is the same: as long as no later period is known, both report "Unknown", never 0. See [Troubleshooting](troubleshooting.md#timing-sensors-show-unknown-during-an-active-period).
 :::
 
 ## Usage Examples

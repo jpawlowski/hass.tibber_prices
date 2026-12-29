@@ -404,7 +404,7 @@
     },
     "best_price_next_in_minutes": {
       "description": "Tijd tot volgende goedkope periode",
-      "long_description": "Toont hoe lang het duurt tot de volgende goedkope periode. De state wordt weergegeven in uren (bijv. 2,25 u) voor dashboards, terwijl het attribuut `next_in_minutes` minuten levert (bijv. 135) voor automatiseringsvoorwaarden. Tijdens een actieve periode toont dit de tijd tot de periode NA de huidige. Geeft 0 terug tijdens korte overgangsmomenten. Werkt elke minuut bij.",
+      "long_description": "Toont hoe lang het duurt tot de volgende goedkope periode. De state wordt weergegeven in uren (bijv. 2,25 u) voor dashboards, terwijl het attribuut `next_in_minutes` minuten levert (bijv. 135) voor automatiseringsvoorwaarden. Tijdens een actieve periode toont dit de tijd tot de periode NA de huidige. Geeft 'Onbekend' terug zolang er geen latere periode bekend is. Werkt elke minuut bij.",
       "usage_tips": "Voor automatiseringen: Gebruik attribuut `next_in_minutes` zoals 'Als next_in_minutes > 0 EN next_in_minutes < 15, wacht met het starten van de vaatwasser'. Waarde > 0 geeft altijd aan dat een toekomstige periode is gepland."
     },
     "peak_price_end_time": {
@@ -434,7 +434,7 @@
     },
     "peak_price_next_in_minutes": {
       "description": "Tijd tot volgende dure periode",
-      "long_description": "Toont hoe lang het duurt tot de volgende dure periode. De state wordt weergegeven in uren (bijv. 0,5 u) voor dashboards, terwijl het attribuut `next_in_minutes` minuten levert (bijv. 30) voor automatiseringsvoorwaarden. Tijdens een actieve periode toont dit de tijd tot de periode NA de huidige. Geeft 0 terug tijdens korte overgangsmomenten. Werkt elke minuut bij.",
+      "long_description": "Toont hoe lang het duurt tot de volgende dure periode. De state wordt weergegeven in uren (bijv. 0,5 u) voor dashboards, terwijl het attribuut `next_in_minutes` minuten levert (bijv. 30) voor automatiseringsvoorwaarden. Tijdens een actieve periode toont dit de tijd tot de periode NA de huidige. Geeft 'Onbekend' terug zolang er geen latere periode bekend is. Werkt elke minuut bij.",
       "usage_tips": "Voor automatiseringen: Gebruik attribuut `next_in_minutes` zoals 'Als next_in_minutes > 0 EN next_in_minutes < 10, voltooi huidige laadcyclus nu voordat prijzen stijgen'. Waarde > 0 geeft altijd aan dat een toekomstige dure periode is gepland."
     },
     "home_type": {

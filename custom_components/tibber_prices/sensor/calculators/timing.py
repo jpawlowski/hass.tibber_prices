@@ -11,7 +11,7 @@ This module handles all timing-related calculations for period-based sensors:
 The calculator provides smart defaults:
 - Active period → show current period timing
     - No active → show next period timing
-    - No more periods → 0 for numeric values, None for timestamps
+    - No more periods → 0 for remaining minutes and progress, None for everything else
 """
 
 from typing import TYPE_CHECKING
@@ -64,7 +64,7 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
 
         Returns:
             - datetime for end_time/next_start_time
-            - float for remaining_minutes/next_in_minutes/progress (or 0 when not active)
+            - float for remaining_minutes/progress (0 when not active) and next_in_minutes
             - None if no relevant period data available
 
         """
@@ -76,8 +76,7 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
         period_data = periods_data.get(period_type)
 
         if not period_data or not period_data.get("periods"):
-            # No periods available - return 0 for numeric sensors, None for timestamps
-            return 0 if value_type in ("remaining_minutes", "progress", "next_in_minutes") else None
+            return 0 if value_type in ("remaining_minutes", "progress") else None
 
         period_summaries = period_data["periods"]
         time = self.coordinator.time

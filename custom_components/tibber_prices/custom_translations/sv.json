@@ -404,7 +404,7 @@
     },
     "best_price_next_in_minutes": {
       "description": "Tid till nästa billigperiod",
-      "long_description": "Visar hur länge till nästa billigperiod. State visas i timmar (t.ex. 2,25 h) för instrumentpaneler, medan attributet `next_in_minutes` ger minuter (t.ex. 135) för automationsvillkor. Under en aktiv period visar detta tiden till perioden EFTER den nuvarande. Returnerar 0 under korta övergångsmoment. Uppdateras varje minut.",
+      "long_description": "Visar hur länge till nästa billigperiod. State visas i timmar (t.ex. 2,25 h) för instrumentpaneler, medan attributet `next_in_minutes` ger minuter (t.ex. 135) för automationsvillkor. Under en aktiv period visar detta tiden till perioden EFTER den nuvarande. Returnerar 'Okänt' så länge ingen senare period är känd. Uppdateras varje minut.",
       "usage_tips": "För automationer: Använd attribut `next_in_minutes` som 'Om next_in_minutes > 0 OCH next_in_minutes < 15, vänta med att starta diskmaskinen'. Värde > 0 indikerar alltid att en framtida period är planerad."
     },
     "peak_price_end_time": {
@@ -434,7 +434,7 @@
     },
     "peak_price_next_in_minutes": {
       "description": "Tid till nästa dyrperiod",
-      "long_description": "Visar hur länge till nästa dyrperiod. State visas i timmar (t.ex. 0,5 h) för instrumentpaneler, medan attributet `next_in_minutes` ger minuter (t.ex. 30) för automationsvillkor. Under en aktiv period visar detta tiden till perioden EFTER den nuvarande. Returnerar 0 under korta övergångsmoment. Uppdateras varje minut.",
+      "long_description": "Visar hur länge till nästa dyrperiod. State visas i timmar (t.ex. 0,5 h) för instrumentpaneler, medan attributet `next_in_minutes` ger minuter (t.ex. 30) för automationsvillkor. Under en aktiv period visar detta tiden till perioden EFTER den nuvarande. Returnerar 'Okänt' så länge ingen senare period är känd. Uppdateras varje minut.",
       "usage_tips": "För automationer: Använd attribut `next_in_minutes` som 'Om next_in_minutes > 0 OCH next_in_minutes < 10, slutför nuvarande laddcykel nu innan priserna ökar'. Värde > 0 indikerar alltid att en framtida dyrperiod är planerad."
     },
     "home_type": {
