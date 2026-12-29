@@ -58,8 +58,8 @@ def _merge_intervals(
     """
     Return the intervals of both that start in [start_time, end_time), each moment once and in order.
 
-    The cached interval wins over a fetched one of the same moment, because the cache keeps it as well
-    (_touch_intervals) and the next call returns it.
+    The cached interval wins over a fetched one of the same moment, as in the cache itself (_touch_intervals).
+    The next call returns the same price as long as garbage collection has not evicted the interval.
     """
     by_moment = {datetime.fromisoformat(interval["startsAt"]): dict(interval) for interval in fetched}
     by_moment.update({datetime.fromisoformat(interval["startsAt"]): interval for interval in cached})
@@ -275,8 +275,10 @@ class TibberPricesIntervalPool:
             Tuple of (intervals, api_called):
             - intervals: List of price interval dicts in chronological order.
                         Contains ALL intervals in requested range (cached + fetched) that
-                        Tibber has.
-            - api_called: True if API was called to fetch missing data, False if all from cache.
+                        Tibber has. Exception: with track_degraded=True, a failed fetch returns
+                        what is available as long as it covers the current interval.
+            - api_called: True if API was called to fetch missing data, False if all from cache
+                        or if the fetch failed.
 
         Raises:
             TibberPricesApiClientError: If API calls fail or validation errors.
