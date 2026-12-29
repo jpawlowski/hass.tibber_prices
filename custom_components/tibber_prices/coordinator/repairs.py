@@ -16,6 +16,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.const import DOMAIN
+from custom_components.tibber_prices.logic.time import as_utc
 from homeassistant.helpers import issue_registry as ir
 
 if TYPE_CHECKING:
@@ -167,7 +168,7 @@ class TibberPricesRepairManager:
         if self._outage_since is None:
             self._outage_since = current_time
 
-        outage_duration = current_time - self._outage_since
+        outage_duration = as_utc(current_time) - as_utc(self._outage_since)
         if outage_duration >= OUTAGE_REPAIR_DELAY and not self._shown("api_outage"):
             await self._create_outage_repair()
 

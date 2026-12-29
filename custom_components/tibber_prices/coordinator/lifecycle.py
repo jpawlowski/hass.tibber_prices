@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.logic.subscription import PHASE_ENDED, PHASE_PENDING
+from custom_components.tibber_prices.logic.time import as_utc
 
 from .constants import TOMORROW_DATA_CHECK_HOUR, UPDATE_INTERVAL
 
@@ -109,7 +110,7 @@ class TibberPricesLifecycle:
             return "searching_tomorrow"
 
         if self._last_price_update:
-            age = now_local - self._last_price_update
+            age = as_utc(now_local) - as_utc(self._last_price_update)
             if age <= timedelta(minutes=FRESH_DATA_THRESHOLD_MINUTES):
                 return "fresh"
 

@@ -810,9 +810,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         end = attrs.get("end")
         if not start or not end:
             return False
-        time = self.coordinator.time
-        now = time.now()
-        return start <= now < end
+        return self.coordinator.time.is_current_interval(start, end)
 
     def _is_peak_price_period_active(self) -> bool:
         """Check if the current time is within a peak price period."""
@@ -830,8 +828,7 @@ class TibberPricesSensor(TibberPricesEntity, RestoreSensor):
         end = attrs.get("end")
         if not start or not end:
             return False
-        time = self.coordinator.time
-        return time.is_current_interval(start, end)
+        return self.coordinator.time.is_current_interval(start, end)
 
     @property
     def icon(self) -> str | None:
