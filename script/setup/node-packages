@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+
+# script/setup/node-packages: Install the npm packages package-lock.json pins
+#
+# Prettier, markdownlint-cli2, commitlint and Pyright, which the commit hooks, the push gate and script/type-check
+# need. Waits for a run already in progress, since two `npm ci` in one checkout delete each other's node_modules.
+# Without npm it warns and exits 0. bootstrap runs it, the session-start hook and the dev container run it
+# with --if-missing, and .local/node-packages.status says how the last run ended.
+#
+# Usage:
+#   ./script/setup/node-packages [--if-missing]
+#
+# Examples:
+#   ./script/setup/node-packages
+#   ./script/setup/node-packages --if-missing   # do nothing when a finished install is there
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$SCRIPT_DIR/.."
+
+# shellcheck source=script/.lib/output.sh
+source "$SCRIPT_DIR/.lib/output.sh"
+
+run_hook "setup/node-packages" "pre"
+wait_for_run node-packages || die "The other script/setup/node-packages run is still going after 15 minutes"
+if [[ ${1:-} == "--if-missing" ]] && ! node_packages_missing; then
+    log_info "The npm packages are installed"
+    exit 0
+fi
+track_run node-packages
+
+log_header "Installing Node.js dependencies"
+if command -v npm >/dev/null 2>&1; then
+    # node_modules is kept off the bind mount via a named Docker volume (devcontainer.json).
+    # Docker creates named volumes owned by root — fix ownership before npm ci writes into it.
+    if [[ -d node_modules && "$(stat -c %U node_modules 2>/dev/null)" == "root" ]]; then
+        log_step "Fixing node_modules ownership (Docker volume created as root)"
+        sudo -n chown "$(id -un):$(id -gn)" node_modules
+    fi
+    npm ci --silent
+else
+    log_warning "npm not found — skipping Node.js dependency installation"
+    log_info "Install Node.js to enable: prettier, markdownlint-cli2"
+fi
+
+run_hook "setup/node-packages" "post"

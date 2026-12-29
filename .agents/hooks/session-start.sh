@@ -18,6 +18,8 @@
 #     script/setup/toolchain, which installs mise only where the environment belongs to the project. When the agent
 #     plugins this checkout installed fell behind the pin, it brings them up to date in the background, and it says
 #     when the haci rules files are older than the release the pinned major tag points at.
+#   - Wherever the venv exists, a missing .venv link is restored, and missing npm packages are installed by
+#     script/setup/node-packages, unless a bootstrap that brings both is running or has failed.
 #
 # Started by a bash older than 4.4, such as a Mac's /bin/bash, it runs itself again under a Homebrew bash and puts a
 # link to that one, and nothing else of its directory, first on PATH for the session and for what it starts. mise is
@@ -145,7 +147,7 @@ in_background() {
         launcher=(setsid nohup)
     fi
     mkdir -p .local
-    "${launcher[@]}" "script/setup/$1" >".local/$1.log" 2>&1 </dev/null &
+    "${launcher[@]}" "script/setup/$1" "${@:2}" >".local/$1.log" 2>&1 </dev/null &
 }
 
 bootstrap_started() {
@@ -164,6 +166,37 @@ if resolve_venv_path >/dev/null 2>&1; then
     have_venv=1
 fi
 
+# The two can go missing while the venv survives, and only a bootstrap would bring them back.
+if [[ ! -e .venv && -f .local/ha-venv/bin/activate ]]; then
+    link_workspace_venv
+    use_mise_env
+    note "restored the .venv link"
+fi
+
+restore_node_packages() {
+    [[ -x script/setup/node-packages ]] && node_packages_missing || return 0
+    local needed="committing, pushing, script/lint or script/type-check"
+    local wait_for=".local/node-packages.status reads running, done or failed. Wait for done before $needed."
+    case "$(run_state node-packages)" in
+    running)
+        echo "The npm packages are already being installed. $wait_for"
+        ;;
+    failed)
+        echo "The npm packages are missing and the last run of script/setup/node-packages failed;" \
+            ".local/node-packages.log says why. Fix it and run the script again before $needed."
+        ;;
+    *)
+        if command -v npm >/dev/null 2>&1; then
+            in_background node-packages --if-missing
+            echo "The npm packages were missing and are being installed in the background. $wait_for"
+        else
+            echo "The npm packages are missing and npm is not installed. Ask the developer to install Node.js, then" \
+                "run script/setup/node-packages before $needed."
+        fi
+        ;;
+    esac
+}
+
 if [[ ${CLAUDE_CODE_REMOTE:-} == "true" ]]; then
     if [[ $bootstrap == "running" ]]; then
         note "the cloud setup is already running"
@@ -172,6 +205,7 @@ if [[ ${CLAUDE_CODE_REMOTE:-} == "true" ]]; then
     # Once per boot: a later start on this machine (resume, compaction) finds this boot's run done, while the run a
     # snapshot carried predates the boot.
     if [[ $bootstrap == "done" && $have_venv -eq 1 ]] && ! _written_before_boot .local/bootstrap.status; then
+        restore_node_packages
         note "cloud session already set up; nothing to start"
         exit 0
     fi
@@ -231,6 +265,10 @@ fi
 if [[ $bootstrap != "running" && $toolchain != "running" && -x script/setup/toolchain ]]; then
     in_background toolchain
     note "checking the pinned tools in the background (.local/toolchain.log)"
+fi
+
+if [[ $bootstrap != "running" && $bootstrap != "failed" ]]; then
+    restore_node_packages
 fi
 
 if [[ $bootstrap != "running" && "$(run_state agent-plugins)" != "running" && -x script/setup/agent-plugins ]] &&
