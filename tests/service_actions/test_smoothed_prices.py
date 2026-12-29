@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
+import random
 from typing import Any
 from unittest.mock import AsyncMock
 from zoneinfo import ZoneInfo
@@ -11,6 +12,8 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tibber_prices.api.queries import TibberPricesQueryType
 from custom_components.tibber_prices.const import DOMAIN
+from custom_components.tibber_prices.service_actions.find_cheapest_block import _attempt_find_block
+from custom_components.tibber_prices.service_actions.helpers import check_min_distance_from_avg
 from homeassistant.core import HomeAssistant
 
 pytestmark = [pytest.mark.integration, pytest.mark.freeze_time("2026-12-06T11:00:00+00:00")]
@@ -244,3 +247,136 @@ async def test_choice_that_misses_the_distance_gives_way_to_one_that_keeps_it(
     assert f"'starts_at': '{SPIKE_OF_TWO_BLOCKS}'" not in str(response)
     # Without a distance to keep, the smoothed price still decides
     assert f"'starts_at': '{SPIKE_OF_TWO_BLOCKS}'" in str(unlimited)
+
+
+# Two quarter hours of heating, then almost nothing
+HEATING_FIRST = [2000, 2000, 100, 100]
+
+
+def _cheap_while_heating(starts_at: str) -> float:
+    """The hour from 01:00 is cheap for its first half only: 0.119 by consumption, but 0.30 as a plain mean."""
+    start = datetime.fromisoformat(starts_at)
+    return {(1, 0): 0.10, (1, 15): 0.10, (1, 30): 0.50, (1, 45): 0.50}.get((start.hour, start.minute), 0.30)
+
+
+def _cheap_after_heating(starts_at: str) -> float:
+    """The last hour is cheap for its second half only: 0.19 as a plain mean, but 0.271 by consumption."""
+    start = datetime.fromisoformat(starts_at)
+    return {(3, 0): 0.28, (3, 15): 0.28, (3, 30): 0.10, (3, 45): 0.10}.get((start.hour, start.minute), 0.30)
+
+
+def _mirrored(price: Callable[[str], float]) -> Callable[[str], float]:
+    """Turn cheap into expensive."""
+    return lambda starts_at: round(0.60 - price(starts_at), 2)
+
+
+@pytest.mark.parametrize("allow_relaxation", [False, True])
+@pytest.mark.parametrize(
+    ("prices_with_two_blocks", "action"),
+    [
+        pytest.param(_cheap_while_heating, "find_cheapest_block", id="cheapest"),
+        pytest.param(_mirrored(_cheap_while_heating), "find_most_expensive_block", id="most expensive"),
+    ],
+    indirect=["prices_with_two_blocks"],
+)
+async def test_distance_with_a_power_profile_counts_by_consumption(
+    hass: HomeAssistant,
+    prices_with_two_blocks: None,
+    init_integration: MockConfigEntry,
+    action: str,
+    allow_relaxation: bool,
+) -> None:
+    """The block that is cheap while the appliance heats keeps the distance, although its plain mean does not."""
+    data = {"duration": {"hours": 1}, "power_profile": HEATING_FIRST, "min_distance_from_avg": 20}
+    response = await _call(hass, init_integration, action, {**data, "allow_relaxation": allow_relaxation})
+
+    assert response["window_found"] is True
+    assert response["relaxation_applied"] is False
+    window = response["window"]
+    assert window["start"] == (TOMORROW + timedelta(hours=1)).isoformat()
+    # What the distance is measured by can be calculated from the answer
+    by_consumption = window["estimated_total_cost"] / window["estimated_load_kwh"]
+    assert window["price_mean"] == pytest.approx(30)
+    assert abs(by_consumption - 30) > 30 * 0.2
+
+
+@pytest.mark.parametrize(
+    ("prices_with_two_blocks", "action", "reason"),
+    [
+        pytest.param(_cheap_after_heating, "find_cheapest_block", "window_above_distance_threshold", id="cheapest"),
+        pytest.param(
+            _mirrored(_cheap_after_heating),
+            "find_most_expensive_block",
+            "window_below_distance_threshold",
+            id="most expensive",
+        ),
+    ],
+    indirect=["prices_with_two_blocks"],
+)
+async def test_distance_with_a_power_profile_is_not_met_by_the_plain_mean(
+    hass: HomeAssistant, prices_with_two_blocks: None, init_integration: MockConfigEntry, action: str, reason: str
+) -> None:
+    """A block that is cheap only when the appliance needs next to nothing saves next to nothing."""
+    data = {"duration": {"hours": 1}, "min_distance_from_avg": 10, "allow_relaxation": False}
+
+    weighted = await _call(hass, init_integration, action, {**data, "power_profile": HEATING_FIRST})
+    plain = await _call(hass, init_integration, action, data)
+
+    assert weighted["window_found"] is False
+    assert weighted["reason"] == reason
+    assert plain["window_found"] is True
+
+
+@pytest.mark.parametrize("prices_with_two_blocks", [_cheap_while_heating], indirect=True)
+@pytest.mark.parametrize(("distance", "found"), [(30, True), (35, False)])
+async def test_distance_of_hours_counts_the_plain_mean_with_a_power_profile(
+    hass: HomeAssistant, prices_with_two_blocks: None, init_integration: MockConfigEntry, distance: int, found: bool
+) -> None:
+    """Hours are chosen by their plain price, a third below the average here, and the profile changes nothing."""
+    data = {"duration": {"hours": 1}, "min_distance_from_avg": distance, "allow_relaxation": False}
+
+    with_profile = await _call(hass, init_integration, "find_cheapest_hours", {**data, "power_profile": HEATING_FIRST})
+    without = await _call(hass, init_integration, "find_cheapest_hours", data)
+
+    assert with_profile["intervals_found"] is found
+    assert without["intervals_found"] is found
+
+
+@pytest.mark.parametrize("with_profile", [False, True])
+def test_block_is_found_exactly_when_one_keeps_the_distance(with_profile: bool) -> None:
+    """Compare with every window of small random ranges, with and without smoothing, in both directions."""
+    rng = random.Random(20261229)
+    found = 0
+    for _ in range(1500):
+        prices = [rng.choice([-0.05, 0.1, 0.2, 0.21, 0.22, 0.35, 0.4]) for _ in range(rng.randint(8, 11))]
+        if rng.random() < 0.5:
+            prices = [0.2, 0.202, 0.198, 0.201, 0.2, 0.202, 0.198, 0.201, 0.35, 0.2, 0.199, 0.201]
+        intervals = [
+            {"startsAt": (TOMORROW + timedelta(minutes=15 * index)).isoformat(), "total": price, "level": "NORMAL"}
+            for index, price in enumerate(prices)
+        ]
+        count, distance, reverse = rng.randint(2, 4), round(rng.uniform(1, 45), 1), rng.random() < 0.5
+        profile = [rng.choice([100, 800, 2000]) for _ in range(count)]
+        weights = profile if with_profile else [1] * count
+        means = [
+            sum(price * weight for price, weight in zip(prices[first : first + count], weights, strict=True))
+            / sum(weights)
+            for first in range(len(prices) - count + 1)
+        ]
+        average = sum(prices) / len(prices)
+
+        result, _ = _attempt_find_block(
+            intervals,
+            max_price_level=None,
+            min_price_level=None,
+            duration_intervals=count,
+            smooth_outliers=rng.random() < 0.5,
+            min_distance_from_avg=distance,
+            power_profile=profile if with_profile else None,
+            reverse=reverse,
+        )
+
+        keeps = [check_min_distance_from_avg(mean, average, distance, reverse=reverse) for mean in means]
+        assert (result is not None) == any(keeps), (prices, profile, distance, reverse)
+        found += result is not None
+    assert 300 < found < 1200

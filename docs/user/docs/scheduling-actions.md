@@ -158,7 +158,7 @@ These parameters are available across all scheduling actions:
 | `energy_kwh` | Only for the two block actions: consumption of one run in kWh. Adds [cost and savings](#compared-with-starting-now). Not together with `power_profile`. | — |
 
 :::note `min_distance_from_avg` availability
-`min_distance_from_avg` is available in `find_cheapest_block`, `find_most_expensive_block`, `find_cheapest_hours`, and `find_most_expensive_hours`. It is **not** available in `find_cheapest_schedule` (multi-task semantics make a single threshold ambiguous).
+`min_distance_from_avg` is available in `find_cheapest_block`, `find_most_expensive_block`, `find_cheapest_hours`, `find_most_expensive_hours`, and `plan_charging`. It is **not** available in `find_cheapest_schedule` (multi-task semantics make a single threshold ambiguous).
 :::
 
 :::note `power_profile` selection impact
@@ -239,6 +239,16 @@ Opt-in quality gate. Ensures the found result is meaningfully different from the
 
 - **For cheapest:** the result must be at least X% _below_ the average.
 - **For most expensive:** the result must be at least X% _above_ the average.
+
+The average is always the plain mean of all prices in the search range. Which mean of the result is compared with it depends on what the action chooses by:
+
+| Action | Mean of the result |
+|---|---|
+| `find_cheapest_block`, `find_most_expensive_block` | Plain mean (`price_mean`). With a `power_profile`: mean weighted by consumption, `estimated_total_cost` ÷ `estimated_load_kwh` |
+| `find_cheapest_hours`, `find_most_expensive_hours` | Plain mean (`price_mean`), also with a `power_profile` |
+| `plan_charging` | Plain mean of the chosen intervals, whatever their charging power |
+
+With a power profile, `price_mean` of a block can therefore be close to the average although the block passes: an appliance that heats for the first half hour saves money when that half hour is cheap, even if the rest of the block is not. The reverse holds too: a block that is only cheap while the appliance needs next to nothing does not pass.
 
 If the condition is not met, **no result is returned** and the `reason` field explains why (`window_above_distance_threshold` for blocks, `selection_above_distance_threshold` for hours — or `..._below_...` for most expensive).
 

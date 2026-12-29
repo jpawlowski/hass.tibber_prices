@@ -887,7 +887,7 @@ def search_attempts(
     Return the intervals to search one after the other until a selection keeps its distance from the average.
 
     The distance counts real prices, so a selection found with smoothed prices can miss it although another one
-    keeps it. The selection with the best real mean keeps it if any does.
+    keeps it. The best selection at real prices keeps it if any does.
     """
     if not smooth_outliers:
         return [intervals]
@@ -901,14 +901,23 @@ def selection_keeps_distance(
     min_distance_from_avg: float | None,
     *,
     reverse: bool,
+    power_profile: list[int] | None = None,
 ) -> bool:
-    """Return whether the mean of the selection is far enough from the average of the range, or no distance is asked."""
+    """
+    Return whether the mean of the selection is far enough from the average of the range, or no distance is asked.
+
+    With a power profile the mean is weighted by consumption. Pass it only where it decides the selection as
+    well: then the best selection is also the one farthest from the average.
+    """
     if min_distance_from_avg is None or not selection:
         return True
     range_avg = calculate_search_range_avg(price_info)
     if range_avg is None:
         return True
-    mean = sum(float(interval["total"]) for interval in selection) / len(selection)
+    weights = power_profile or [1] * len(selection)
+    mean = sum(float(interval["total"]) * weight for interval, weight in zip(selection, weights, strict=True)) / sum(
+        weights
+    )
     return check_min_distance_from_avg(mean, range_avg, min_distance_from_avg, reverse=reverse)
 
 

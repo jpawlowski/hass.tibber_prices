@@ -6051,7 +6051,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstand fra gjennomsnitt",
-          "description": "Krev at resultatet avviker fra søkeområdets gjennomsnitt med minst denne prosenten. For billigst: resultatet må være minst X% under gjennomsnittet. For dyrest: minst X% over. Hvis betingelsen ikke oppfylles, returneres intet resultat (reason: selection_above/below_distance_threshold). La stå tom for å deaktivere."
+          "description": "Krev at resultatet avviker fra søkeområdets gjennomsnitt med minst denne prosenten. For billigst: resultatet må være minst X% under gjennomsnittet. For dyrest: minst X% over. Hvis betingelsen ikke oppfylles, returneres intet resultat (reason: selection_above/below_distance_threshold). Med en effektprofil teller blokkens gjennomsnitt vektet etter forbruk, som ved valget av blokken: estimated_total_cost delt på estimated_load_kwh. price_mean i svaret er fortsatt det enkle gjennomsnittet. La stå tom for å deaktivere."
         },
         "allow_relaxation": {
           "name": "Tillat slakking",
@@ -6179,7 +6179,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstand fra gjennomsnitt",
-          "description": "Krev at resultatet avviker fra søkeområdets gjennomsnitt med minst denne prosenten. For billigst: resultatet må være minst X% under gjennomsnittet. For dyrest: minst X% over. Hvis betingelsen ikke oppfylles, returneres intet resultat (reason: selection_above/below_distance_threshold). La stå tom for å deaktivere."
+          "description": "Krev at resultatet avviker fra søkeområdets gjennomsnitt med minst denne prosenten. For billigst: resultatet må være minst X% under gjennomsnittet. For dyrest: minst X% over. Hvis betingelsen ikke oppfylles, returneres intet resultat (reason: selection_above/below_distance_threshold). Med en effektprofil teller blokkens gjennomsnitt vektet etter forbruk, som ved valget av blokken: estimated_total_cost delt på estimated_load_kwh. price_mean i svaret er fortsatt det enkle gjennomsnittet. La stå tom for å deaktivere."
         },
         "allow_relaxation": {
           "name": "Tillat slakking",
@@ -6307,7 +6307,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstand fra gjennomsnitt",
-          "description": "Krev at resultatet avviker fra søkeområdets gjennomsnitt med minst denne prosenten. For billigst: resultatet må være minst X% under gjennomsnittet. For dyrest: minst X% over. Hvis betingelsen ikke oppfylles, returneres intet resultat (reason: selection_above/below_distance_threshold). La stå tom for å deaktivere."
+          "description": "Krev at resultatet avviker fra søkeområdets gjennomsnitt med minst denne prosenten. For billigst: resultatet må være minst X% under gjennomsnittet. For dyrest: minst X% over. Hvis betingelsen ikke oppfylles, returneres intet resultat (reason: selection_above/below_distance_threshold). Det enkle gjennomsnittet av de valgte intervallene teller, også med en effektprofil. La stå tom for å deaktivere."
         },
         "allow_relaxation": {
           "name": "Tillat slakking",
@@ -6435,7 +6435,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstand fra gjennomsnitt",
-          "description": "Krev at resultatet avviker fra søkeområdets gjennomsnitt med minst denne prosenten. For billigst: resultatet må være minst X% under gjennomsnittet. For dyrest: minst X% over. Hvis betingelsen ikke oppfylles, returneres intet resultat (reason: selection_above/below_distance_threshold). La stå tom for å deaktivere."
+          "description": "Krev at resultatet avviker fra søkeområdets gjennomsnitt med minst denne prosenten. For billigst: resultatet må være minst X% under gjennomsnittet. For dyrest: minst X% over. Hvis betingelsen ikke oppfylles, returneres intet resultat (reason: selection_above/below_distance_threshold). Det enkle gjennomsnittet av de valgte intervallene teller, også med en effektprofil. La stå tom for å deaktivere."
         },
         "allow_relaxation": {
           "name": "Tillat slakking",
@@ -6711,7 +6711,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstand fra gjennomsnitt",
-          "description": "Krev at de valgte ladeintervallene ligger minst denne prosenten under gjennomsnittsprisen for hele søkeområdet. La stå tom for å deaktivere."
+          "description": "Krev at de valgte ladeintervallene ligger minst denne prosenten under gjennomsnittsprisen for hele søkeområdet. Det enkle gjennomsnittet av de valgte intervallene teller, uansett ladeeffekt. La stå tom for å deaktivere."
         },
         "allow_relaxation": {
           "name": "Tillat oppmykning",

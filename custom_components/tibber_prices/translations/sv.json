@@ -6051,7 +6051,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från genomsnitt",
-          "description": "Kräv att resultatet avviker från sökområdets genomsnitt med minst denna procent. För billigast: resultatet måste vara minst X% under genomsnittet. För dyrast: minst X% över. Om villkoret inte uppfylls returneras inget resultat (reason: selection_above/below_distance_threshold). Lämna tomt för att inaktivera."
+          "description": "Kräv att resultatet avviker från sökområdets genomsnitt med minst denna procent. För billigast: resultatet måste vara minst X% under genomsnittet. För dyrast: minst X% över. Om villkoret inte uppfylls returneras inget resultat (reason: selection_above/below_distance_threshold). Med en effektprofil räknas blockets medelvärde viktat efter förbrukning, precis som vid valet av block: estimated_total_cost delat med estimated_load_kwh. price_mean i svaret är fortfarande det enkla medelvärdet. Lämna tomt för att inaktivera."
         },
         "allow_relaxation": {
           "name": "Tillåt avslappning",
@@ -6179,7 +6179,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från genomsnitt",
-          "description": "Kräv att resultatet avviker från sökområdets genomsnitt med minst denna procent. För billigast: resultatet måste vara minst X% under genomsnittet. För dyrast: minst X% över. Om villkoret inte uppfylls returneras inget resultat (reason: selection_above/below_distance_threshold). Lämna tomt för att inaktivera."
+          "description": "Kräv att resultatet avviker från sökområdets genomsnitt med minst denna procent. För billigast: resultatet måste vara minst X% under genomsnittet. För dyrast: minst X% över. Om villkoret inte uppfylls returneras inget resultat (reason: selection_above/below_distance_threshold). Med en effektprofil räknas blockets medelvärde viktat efter förbrukning, precis som vid valet av block: estimated_total_cost delat med estimated_load_kwh. price_mean i svaret är fortfarande det enkla medelvärdet. Lämna tomt för att inaktivera."
         },
         "allow_relaxation": {
           "name": "Tillåt avslappning",
@@ -6307,7 +6307,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från genomsnitt",
-          "description": "Kräv att resultatet avviker från sökområdets genomsnitt med minst denna procent. För billigast: resultatet måste vara minst X% under genomsnittet. För dyrast: minst X% över. Om villkoret inte uppfylls returneras inget resultat (reason: selection_above/below_distance_threshold). Lämna tomt för att inaktivera."
+          "description": "Kräv att resultatet avviker från sökområdets genomsnitt med minst denna procent. För billigast: resultatet måste vara minst X% under genomsnittet. För dyrast: minst X% över. Om villkoret inte uppfylls returneras inget resultat (reason: selection_above/below_distance_threshold). Det enkla medelvärdet av de valda intervallen räknas, även med en effektprofil. Lämna tomt för att inaktivera."
         },
         "allow_relaxation": {
           "name": "Tillåt avslappning",
@@ -6435,7 +6435,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från genomsnitt",
-          "description": "Kräv att resultatet avviker från sökområdets genomsnitt med minst denna procent. För billigast: resultatet måste vara minst X% under genomsnittet. För dyrast: minst X% över. Om villkoret inte uppfylls returneras inget resultat (reason: selection_above/below_distance_threshold). Lämna tomt för att inaktivera."
+          "description": "Kräv att resultatet avviker från sökområdets genomsnitt med minst denna procent. För billigast: resultatet måste vara minst X% under genomsnittet. För dyrast: minst X% över. Om villkoret inte uppfylls returneras inget resultat (reason: selection_above/below_distance_threshold). Det enkla medelvärdet av de valda intervallen räknas, även med en effektprofil. Lämna tomt för att inaktivera."
         },
         "allow_relaxation": {
           "name": "Tillåt avslappning",
@@ -6711,7 +6711,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från medel",
-          "description": "Kräv att de valda laddintervallen ligger minst denna procent under medelpriset för hela sökintervallet. Lämna tomt för att inaktivera."
+          "description": "Kräv att de valda laddintervallen ligger minst denna procent under medelpriset för hela sökintervallet. Det enkla medelvärdet av de valda intervallen räknas, oavsett laddeffekt. Lämna tomt för att inaktivera."
         },
         "allow_relaxation": {
           "name": "Tillåt uppmjukning",

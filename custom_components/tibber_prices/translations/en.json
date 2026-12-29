@@ -6051,7 +6051,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",
-          "description": "Require the found result to differ from the search-range average by at least this percentage. For cheapest: result must be at least X% below average. For most expensive: at least X% above. If the condition is not met, no result is returned (reason: selection_above/below_distance_threshold). Leave empty to disable."
+          "description": "Require the found result to differ from the search-range average by at least this percentage. For cheapest: result must be at least X% below average. For most expensive: at least X% above. If the condition is not met, no result is returned (reason: selection_above/below_distance_threshold). With a power profile, the mean of the block is weighted by consumption, as for the choice of the block: estimated_total_cost divided by estimated_load_kwh. price_mean in the response stays the plain mean. Leave empty to disable."
         },
         "allow_relaxation": {
           "name": "Allow relaxation",
@@ -6179,7 +6179,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",
-          "description": "Require the found result to differ from the search-range average by at least this percentage. For cheapest: result must be at least X% below average. For most expensive: at least X% above. If the condition is not met, no result is returned (reason: selection_above/below_distance_threshold). Leave empty to disable."
+          "description": "Require the found result to differ from the search-range average by at least this percentage. For cheapest: result must be at least X% below average. For most expensive: at least X% above. If the condition is not met, no result is returned (reason: selection_above/below_distance_threshold). With a power profile, the mean of the block is weighted by consumption, as for the choice of the block: estimated_total_cost divided by estimated_load_kwh. price_mean in the response stays the plain mean. Leave empty to disable."
         },
         "allow_relaxation": {
           "name": "Allow relaxation",
@@ -6307,7 +6307,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",
-          "description": "Require the found result to differ from the search-range average by at least this percentage. For cheapest: result must be at least X% below average. For most expensive: at least X% above. If the condition is not met, no result is returned (reason: selection_above/below_distance_threshold). Leave empty to disable."
+          "description": "Require the found result to differ from the search-range average by at least this percentage. For cheapest: result must be at least X% below average. For most expensive: at least X% above. If the condition is not met, no result is returned (reason: selection_above/below_distance_threshold). The plain mean of the chosen intervals counts, also with a power profile. Leave empty to disable."
         },
         "allow_relaxation": {
           "name": "Allow relaxation",
@@ -6435,7 +6435,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",
-          "description": "Require the found result to differ from the search-range average by at least this percentage. For cheapest: result must be at least X% below average. For most expensive: at least X% above. If the condition is not met, no result is returned (reason: selection_above/below_distance_threshold). Leave empty to disable."
+          "description": "Require the found result to differ from the search-range average by at least this percentage. For cheapest: result must be at least X% below average. For most expensive: at least X% above. If the condition is not met, no result is returned (reason: selection_above/below_distance_threshold). The plain mean of the chosen intervals counts, also with a power profile. Leave empty to disable."
         },
         "allow_relaxation": {
           "name": "Allow relaxation",
@@ -6711,7 +6711,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",
-          "description": "Require the selected charging intervals to be at least this percentage below the average price of the full search range. Leave empty to disable."
+          "description": "Require the selected charging intervals to be at least this percentage below the average price of the full search range. The plain mean of the chosen intervals counts, whatever their charging power. Leave empty to disable."
         },
         "allow_relaxation": {
           "name": "Allow relaxation",
