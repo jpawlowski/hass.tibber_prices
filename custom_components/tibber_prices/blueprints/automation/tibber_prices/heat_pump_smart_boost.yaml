@@ -149,8 +149,7 @@ blueprint:
       icon: mdi:bell-outline
       collapsed: true
       description: >
-        Optional mobile notifications when the boost starts and ends,
-        sent once the heat pump shows the new target temperature.
+        Optional mobile notifications when the boost starts and ends.
       input:
         notify_service:
           name: Notification Service
@@ -163,22 +162,44 @@ blueprint:
           selector:
             text:
 
-# A second run waits its turn, so that no change is missed and no message is cut off; more would only repeat it.
+# Runs wait their turn, so that no change is missed and no message is cut off
 mode: queued
-max: 2
-max_exceeded: silent
+
+trigger_variables:
+  period_sensor: !input period_sensor
+  level_sensor: !input level_sensor
+  trend_sensor: !input trend_sensor
 
 triggers:
+  # The sensors update one after the other, so both conditions have to hold for a moment
+  - trigger: template
+    value_template: >
+      {{ is_state(period_sensor, 'on')
+             or (states(level_sensor) in ['very_cheap', 'cheap']
+                 and state_attr(trend_sensor, 'trend_value') | int(0) >= 0) }}
+    for:
+      seconds: 5
+    id: boost_start
+  - trigger: template
+    value_template: >
+      {{ states(period_sensor) == 'off'
+         and states(level_sensor) not in ['unknown', 'unavailable']
+         and not
+             (states(level_sensor) in ['very_cheap', 'cheap']
+              and state_attr(trend_sensor, 'trend_value') | int(0) >= 0) }}
+    for:
+      seconds: 5
+    id: boost_end
+  # Updates every 15 minutes, which sets the temperature again
   - trigger: state
-    entity_id: !input period_sensor
-    to:
-      - "on"
-      - "off"
-  # Level and outlook update every 15 minutes, one after the other
-  - trigger: state
-    entity_id:
-      - !input level_sensor
-      - !input trend_sensor
+    entity_id: !input level_sensor
+    id: update
+  - trigger: homeassistant
+    event: start
+    id: update
+  - trigger: event
+    event_type: automation_reloaded
+    id: update
 
 variables:
   _blueprint_variant: "heat_pump_smart_boost"
@@ -201,6 +222,13 @@ actions:
         value_template: "{{ _tp_entities | length == 0 }}"
     then:
       - stop: "Tibber Prices integration not found"
+
+  # Sensors that are gone while Home Assistant or the integration starts say nothing about the price
+  - wait_template: >
+      {{ states(period_sensor) not in ['unknown', 'unavailable']
+         and states(level_sensor) not in ['unknown', 'unavailable'] }}
+    timeout:
+      minutes: 5
 
   # Until every sensor has its new value; the variables below have to be evaluated after it
   - delay:
@@ -234,50 +262,38 @@ actions:
       should_boost: >
         {{ in_period or (is_cheap and not_falling) }}
 
-  - variables:
-      target: >
-        {{ (boost_temperature if should_boost else normal_temperature) | float }}
-      other_target: >
-        {{ (normal_temperature if should_boost else boost_temperature) | float }}
-      # Compares distances, as a heat pump may round the target
-      was_at_other_target: >
-        {% set shown = state_attr(heat_pump_entity, 'temperature') %}
-        {{ shown is number
-           and (shown - other_target) | abs < (shown - target) | abs }}
-
   - action: climate.set_temperature
     target:
       entity_id: "{{ heat_pump_entity }}"
     data:
-      temperature: "{{ target }}"
+      temperature: >
+        {{ (boost_temperature if should_boost else normal_temperature) | float }}
 
   # ════════════════════════════════════════════════════════
-  # NOTIFY ONCE THE HEAT PUMP SHOWS THE NEW TARGET
+  # NOTIFY
   # ════════════════════════════════════════════════════════
+  # A sensor that was not there before shows how things stand, not that they changed
   - if:
       - condition: template
         value_template: >
-          {{ notify_service | length > 0 and was_at_other_target }}
+          {{ notify_service | length > 0
+             and trigger.id in ['boost_start', 'boost_end']
+             and trigger.from_state is not none
+             and trigger.from_state.state not in ['unknown', 'unavailable'] }}
     then:
-      - wait_template: >
-          {% set shown = state_attr(heat_pump_entity, 'temperature') %}
-          {{ shown is number
-             and (shown - target) | abs <= (shown - other_target) | abs }}
-        timeout:
-          minutes: 5
-        continue_on_timeout: false
       - repeat:
           for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
           sequence:
             - action: "{{ repeat.item }}"
               data:
                 title: >
-                  {% if should_boost %}🌡️ Heat Pump — Boost Active
+                  {% if trigger.id == 'boost_start' %}🌡️ Heat Pump — Boost Active
                   {% else %}🌡️ Heat Pump — Normal Mode
                   {% endif %}
                 message: >
-                  {% if in_period %}Best price period is active.
-                  {% elif should_boost %}Price is cheap and not falling.
-                  {% else %}Boost ended.
-                  {% endif %}
-                  Target set to {{ target }}°C.
+                  {% if trigger.id == 'boost_end' %}Boost ended.
+                  {%- elif in_period %}Best price period is active.
+                  {%- else %}Price is cheap and not falling.
+                  {%- endif %}
+                  Target set to
+                  {{ (boost_temperature if trigger.id == 'boost_start' else normal_temperature) | float }}°C.
