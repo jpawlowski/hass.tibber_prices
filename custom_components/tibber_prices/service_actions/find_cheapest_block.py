@@ -222,7 +222,9 @@ def _attempt_find_block(
             )
 
         result["intervals"] = restore_original_prices(result["intervals"])
-        if selection_keeps_distance(result["intervals"], price_info, min_distance_from_avg, reverse=reverse):
+        if selection_keeps_distance(
+            result["intervals"], price_info, min_distance_from_avg, reverse=reverse, power_profile=power_profile
+        ):
             return result, ""
 
     return None, "window_above_distance_threshold" if not reverse else "window_below_distance_threshold"

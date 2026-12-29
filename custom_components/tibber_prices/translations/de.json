@@ -6051,7 +6051,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. Abstand vom Durchschnitt",
-          "description": "Ergebnis muss mindestens um diesen Prozentsatz vom Suchbereichs-Durchschnitt abweichen. Für günstigste: Ergebnis muss mindestens X% unter dem Durchschnitt liegen. Für teuerste: mindestens X% darüber. Wird die Bedingung nicht erfüllt, wird kein Ergebnis zurückgegeben (reason: selection_above/below_distance_threshold). Leer lassen zum Deaktivieren."
+          "description": "Ergebnis muss mindestens um diesen Prozentsatz vom Suchbereichs-Durchschnitt abweichen. Für günstigste: Ergebnis muss mindestens X% unter dem Durchschnitt liegen. Für teuerste: mindestens X% darüber. Wird die Bedingung nicht erfüllt, wird kein Ergebnis zurückgegeben (reason: selection_above/below_distance_threshold). Mit einem Leistungsprofil zählt der nach Verbrauch gewichtete Mittelwert des Blocks, wie schon bei der Wahl des Blocks: estimated_total_cost geteilt durch estimated_load_kwh. price_mean in der Antwort bleibt der einfache Mittelwert. Leer lassen zum Deaktivieren."
         },
         "allow_relaxation": {
           "name": "Lockerung erlauben",
@@ -6179,7 +6179,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. Abstand vom Durchschnitt",
-          "description": "Ergebnis muss mindestens um diesen Prozentsatz vom Suchbereichs-Durchschnitt abweichen. Für günstigste: Ergebnis muss mindestens X% unter dem Durchschnitt liegen. Für teuerste: mindestens X% darüber. Wird die Bedingung nicht erfüllt, wird kein Ergebnis zurückgegeben (reason: selection_above/below_distance_threshold). Leer lassen zum Deaktivieren."
+          "description": "Ergebnis muss mindestens um diesen Prozentsatz vom Suchbereichs-Durchschnitt abweichen. Für günstigste: Ergebnis muss mindestens X% unter dem Durchschnitt liegen. Für teuerste: mindestens X% darüber. Wird die Bedingung nicht erfüllt, wird kein Ergebnis zurückgegeben (reason: selection_above/below_distance_threshold). Mit einem Leistungsprofil zählt der nach Verbrauch gewichtete Mittelwert des Blocks, wie schon bei der Wahl des Blocks: estimated_total_cost geteilt durch estimated_load_kwh. price_mean in der Antwort bleibt der einfache Mittelwert. Leer lassen zum Deaktivieren."
         },
         "allow_relaxation": {
           "name": "Lockerung erlauben",
@@ -6307,7 +6307,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. Abstand vom Durchschnitt",
-          "description": "Ergebnis muss mindestens um diesen Prozentsatz vom Suchbereichs-Durchschnitt abweichen. Für günstigste: Ergebnis muss mindestens X% unter dem Durchschnitt liegen. Für teuerste: mindestens X% darüber. Wird die Bedingung nicht erfüllt, wird kein Ergebnis zurückgegeben (reason: selection_above/below_distance_threshold). Leer lassen zum Deaktivieren."
+          "description": "Ergebnis muss mindestens um diesen Prozentsatz vom Suchbereichs-Durchschnitt abweichen. Für günstigste: Ergebnis muss mindestens X% unter dem Durchschnitt liegen. Für teuerste: mindestens X% darüber. Wird die Bedingung nicht erfüllt, wird kein Ergebnis zurückgegeben (reason: selection_above/below_distance_threshold). Es zählt der einfache Mittelwert der gewählten Intervalle, auch mit einem Leistungsprofil. Leer lassen zum Deaktivieren."
         },
         "allow_relaxation": {
           "name": "Lockerung erlauben",
@@ -6435,7 +6435,7 @@
         },
         "min_distance_from_avg": {
           "name": "Min. Abstand vom Durchschnitt",
-          "description": "Ergebnis muss mindestens um diesen Prozentsatz vom Suchbereichs-Durchschnitt abweichen. Für günstigste: Ergebnis muss mindestens X% unter dem Durchschnitt liegen. Für teuerste: mindestens X% darüber. Wird die Bedingung nicht erfüllt, wird kein Ergebnis zurückgegeben (reason: selection_above/below_distance_threshold). Leer lassen zum Deaktivieren."
+          "description": "Ergebnis muss mindestens um diesen Prozentsatz vom Suchbereichs-Durchschnitt abweichen. Für günstigste: Ergebnis muss mindestens X% unter dem Durchschnitt liegen. Für teuerste: mindestens X% darüber. Wird die Bedingung nicht erfüllt, wird kein Ergebnis zurückgegeben (reason: selection_above/below_distance_threshold). Es zählt der einfache Mittelwert der gewählten Intervalle, auch mit einem Leistungsprofil. Leer lassen zum Deaktivieren."
         },
         "allow_relaxation": {
           "name": "Lockerung erlauben",
@@ -6711,7 +6711,7 @@
         },
         "min_distance_from_avg": {
           "name": "Mindestabstand zum Durchschnitt",
-          "description": "Verlange, dass die ausgewählten Ladeintervalle mindestens diesen Prozentsatz unter dem Durchschnittspreis des gesamten Suchbereichs liegen. Leer lassen zum Deaktivieren."
+          "description": "Verlange, dass die ausgewählten Ladeintervalle mindestens diesen Prozentsatz unter dem Durchschnittspreis des gesamten Suchbereichs liegen. Es zählt der einfache Mittelwert der gewählten Intervalle, unabhängig von ihrer Ladeleistung. Leer lassen zum Deaktivieren."
         },
         "allow_relaxation": {
           "name": "Lockerung zulassen",
