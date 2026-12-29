@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 import probatio
 
 from custom_components.tibber_prices.const import DOMAIN, get_display_unit_factor, get_display_unit_string
+from custom_components.tibber_prices.logic.period_handlers.outlier_filtering import restore_original_prices
 from custom_components.tibber_prices.logic.price_window import calculate_window_statistics, find_cheapest_n_intervals
 from custom_components.tibber_prices.utils.currency import get_entry_currency
 from custom_components.tibber_prices.utils.entity_resolver import or_entity_ref, resolve_entity_references
@@ -31,15 +32,13 @@ from .helpers import (
     async_run_search,
     build_rating_lookup,
     build_response_interval,
-    calculate_search_range_avg,
-    check_min_distance_from_avg,
     filter_intervals_by_price_level,
     interval_end,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
-    restore_original_prices,
-    smooth_service_intervals,
+    search_attempts,
+    selection_keeps_distance,
     validate_power_profile_length,
     validate_price_level_range,
     validate_search_params,
@@ -160,34 +159,22 @@ def _attempt_find_hours(
     level_filter_active = min_price_level is not None or max_price_level is not None
     filtered = filter_intervals_by_price_level(price_info, min_price_level, max_price_level)
 
-    if smooth_outliers and filtered:
-        search_data = smooth_service_intervals(filtered)
-    else:
-        search_data = filtered
+    for search_data in search_attempts(
+        filtered, smooth_outliers=smooth_outliers, min_distance_from_avg=min_distance_from_avg
+    ):
+        result = find_cheapest_n_intervals(search_data, total_intervals, min_segment_intervals, reverse=reverse)
+        if result is None:
+            return None, _determine_no_intervals_reason(
+                price_info, filtered, total_intervals, level_filter_active=level_filter_active
+            )
 
-    result = find_cheapest_n_intervals(search_data, total_intervals, min_segment_intervals, reverse=reverse)
-
-    if result is None:
-        return None, _determine_no_intervals_reason(
-            price_info, filtered, total_intervals, level_filter_active=level_filter_active
-        )
-
-    # Restore original prices (smoothing only affects scoring)
-    if smooth_outliers:
         result["intervals"] = restore_original_prices(result["intervals"])
         for seg in result["segments"]:
             seg["intervals"] = restore_original_prices(seg["intervals"])
+        if selection_keeps_distance(result["intervals"], price_info, min_distance_from_avg, reverse=reverse):
+            return result, ""
 
-    # Check distance constraint
-    if min_distance_from_avg is not None:
-        range_avg = calculate_search_range_avg(price_info)
-        window_mean = sum(iv["total"] for iv in result["intervals"]) / len(result["intervals"])
-        if range_avg is not None and not check_min_distance_from_avg(
-            window_mean, range_avg, min_distance_from_avg, reverse=reverse
-        ):
-            return None, "selection_above_distance_threshold" if not reverse else "selection_below_distance_threshold"
-
-    return result, ""
+    return None, "selection_above_distance_threshold" if not reverse else "selection_below_distance_threshold"
 
 
 def _build_found_response(

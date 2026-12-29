@@ -22,6 +22,10 @@ from .loggers import get_logger
 _LOGGER = get_logger(__name__)
 _LOGGER_DETAILS = get_logger(__name__, details=True)
 
+# Fields filter_price_outliers() adds to a smoothed interval; read them through these names only
+SMOOTHED_FIELD = "_smoothed"
+ORIGINAL_PRICE_FIELD = "_original_price"
+
 # Outlier filtering constants
 MIN_CONTEXT_SIZE = 3  # Minimum intervals needed before/after for analysis
 VOLATILITY_THRESHOLD = 0.05  # 5% max relative std dev for zigzag detection
@@ -539,8 +543,8 @@ def filter_price_outliers(intervals: list[dict], *, reverse_sort: bool | None = 
         # ALL CHECKS PASSED - Smooth the spike
         smoothed = current.copy()
         smoothed["total"] = expected_price  # Use trend-based prediction
-        smoothed["_smoothed"] = True
-        smoothed["_original_price"] = current_price
+        smoothed[SMOOTHED_FIELD] = True
+        smoothed[ORIGINAL_PRICE_FIELD] = current_price
 
         result.append(smoothed)
         smoothed_count += 1
@@ -565,3 +569,14 @@ def filter_price_outliers(intervals: list[dict], *, reverse_sort: bool | None = 
         )
 
     return result
+
+
+def restore_original_prices(intervals: list[dict]) -> list[dict]:
+    """Return the intervals with the prices they had before filter_price_outliers(), without its fields."""
+    return [
+        {key: value for key, value in interval.items() if key not in (SMOOTHED_FIELD, ORIGINAL_PRICE_FIELD)}
+        | {"total": interval[ORIGINAL_PRICE_FIELD]}
+        if ORIGINAL_PRICE_FIELD in interval
+        else interval
+        for interval in intervals
+    ]

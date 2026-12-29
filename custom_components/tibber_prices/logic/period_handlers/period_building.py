@@ -18,6 +18,7 @@ from .level_filtering import (
     compute_geometric_flex_bonus,
 )
 from .loggers import get_logger
+from .outlier_filtering import ORIGINAL_PRICE_FIELD, SMOOTHED_FIELD
 from .types import (
     CROSS_DAY_EARLY_MORNING_HOUR,
     CROSS_DAY_MAX_BRIDGE_GAP_INTERVALS,
@@ -275,7 +276,7 @@ def extend_negative_core_periods_for_min_length(
 
 def _interval_price(price_data: dict) -> float:
     """Return an interval's real price, never the smoothed one."""
-    return float(price_data.get("_original_price", price_data["total"]))
+    return float(price_data.get(ORIGINAL_PRICE_FIELD, price_data["total"]))
 
 
 def _days_with_overnight_extreme(
@@ -488,7 +489,7 @@ def build_periods(
 
         # If this interval was smoothed, check if smoothing actually made a difference
         smoothing_was_impactful = False
-        if price_data.get("_smoothed", False):
+        if price_data.get(SMOOTHED_FIELD, False):
             # Check if original price would have passed the same criteria
             in_flex_original, meets_min_distance_original = check_interval_criteria(price_original, effective_criteria)
             # Smoothing was impactful if original would have failed but smoothed passed

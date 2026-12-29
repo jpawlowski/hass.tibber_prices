@@ -1,6 +1,6 @@
 """Service handler for the plan_charging service."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, time as dt_time
 from functools import partial
 import logging
@@ -44,14 +44,13 @@ from .helpers import (
     async_run_search,
     build_rating_lookup,
     build_response_interval,
-    calculate_search_range_avg,
-    check_min_distance_from_avg,
     filter_intervals_by_price_level,
     interval_end,
     localize_to_home_tz,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
+    selection_keeps_distance,
     smooth_service_intervals,
     validate_price_level_range,
     validate_search_params,
@@ -511,21 +510,6 @@ def _build_raw_schedule(
     return schedule, ""
 
 
-def _selection_passes_distance_check(
-    ctx: _PlanContext,
-    scheduled_intervals: list[dict[str, Any]],
-    min_distance_from_avg: float | None,
-) -> bool:
-    """Return True if the selection meets min_distance_from_avg (or the check is disabled)."""
-    if min_distance_from_avg is None or not scheduled_intervals:
-        return True
-    range_avg = calculate_search_range_avg(ctx.price_info)
-    if range_avg is None:
-        return True
-    selection_mean = sum(float(interval["total"]) for interval in scheduled_intervals) / len(scheduled_intervals)
-    return check_min_distance_from_avg(selection_mean, range_avg, min_distance_from_avg, reverse=False)
-
-
 def _build_deadline_info(
     ctx: _PlanContext,
     scheduled_intervals: list[dict[str, Any]],
@@ -607,8 +591,17 @@ def _attempt_plan(
         schedule["intervals"], ctx.current_soc_kwh, ctx.capacity_kwh
     )
 
-    if not _selection_passes_distance_check(ctx, scheduled_intervals, min_distance_from_avg):
-        return None, "selection_above_distance_threshold"
+    if not selection_keeps_distance(scheduled_intervals, ctx.price_info, min_distance_from_avg, reverse=False):
+        if not ctx.smooth_outliers:
+            return None, "selection_above_distance_threshold"
+        # Chosen by smoothed prices: the cheapest intervals at real prices may keep the distance
+        return _attempt_plan(
+            replace(ctx, smooth_outliers=False),
+            effective_energy_needed_grid_kwh=effective_energy_needed_grid_kwh,
+            max_price_level=max_price_level,
+            min_price_level=min_price_level,
+            min_distance_from_avg=min_distance_from_avg,
+        )
 
     economics = calculate_plan_economics(
         scheduled_intervals,
