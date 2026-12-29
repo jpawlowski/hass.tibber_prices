@@ -53,10 +53,10 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
 
         Value types behavior:
         - end_time: Active period → current end | No active → next period end | None if no periods
-        - next_start_time: Active period → next-next start | No active → next start | None if no more
+        - next_start_time: Active period → start of the one after it | No active → next start | None if no more
         - remaining_minutes: Active period → minutes to end | No active → 0
         - progress: Active period → 0-100% | No active → 0
-        - next_in_minutes: Active period → minutes to next-next | No active → minutes to next | None if no more
+        - next_in_minutes: Active period → minutes to the one after it | No active → minutes to next | None if no more
 
         Args:
             period_type: "best_price" or "peak_price"
@@ -86,7 +86,7 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
         # Find current, previous and next periods
         current_period = self._find_active_period(period_summaries)
         previous_period = self._find_previous_period(period_summaries)
-        next_period = self._find_next_period(period_summaries, skip_current=bool(current_period))
+        next_period = self._find_next_period(period_summaries, current_period=current_period)
 
         # Delegate to specific calculators
         return self._calculate_timing_value(value_type, current_period, previous_period, next_period, now)
@@ -155,35 +155,25 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
         past_periods.sort(key=lambda p: p["end"], reverse=True)
         return past_periods[0]
 
-    def _find_next_period(self, periods: list, *, skip_current: bool = False) -> dict | None:
+    def _find_next_period(self, periods: list, *, current_period: dict | None = None) -> dict | None:
         """
-        Find next future period.
+        Find the first period that starts from now on and is not the running one.
+
+        In its exact start minute the running period still counts as future, so it is left out explicitly.
 
         Args:
             periods: List of period dictionaries
-            skip_current: If True, try to skip the first future period (to get next-next)
-                         If only one future period exists, return it anyway (pragmatic fallback)
+            current_period: The running period, if any
 
         Returns:
-            Next period dict or None if no future periods
+            Next period dict or None if no later period exists
 
         """
         time = self.coordinator.time
-        future_periods = [p for p in periods if p.get("start") and time.is_in_future(p["start"])]
-
-        if not future_periods:
-            return None
-
-        # Sort by start time to ensure correct order
-        future_periods.sort(key=lambda p: p["start"])
-
-        # If skip_current requested and we have multiple periods, return second
-        # If only one period left, return it anyway (pragmatic: better than showing unknown)
-        if skip_current and len(future_periods) > 1:
-            return future_periods[1]
-
-        # Default: return first future period
-        return future_periods[0]
+        future_periods = [
+            p for p in periods if p is not current_period and p.get("start") and time.is_in_future(p["start"])
+        ]
+        return min(future_periods, key=lambda p: p["start"], default=None)
 
     def _calc_remaining_minutes(self, period: dict) -> int:
         """
