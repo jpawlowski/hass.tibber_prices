@@ -1,4 +1,4 @@
-"""The find actions choose by smoothed prices and answer with the real ones."""
+"""The search actions choose by real prices, or by smoothed ones when asked to, and answer with the real ones."""
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -27,7 +27,7 @@ def _price(starts_at: str) -> float:
     """
     A cheap block from 02:00 to 04:00 with one spike at 03:00; the extremes of the night lie before it.
 
-    A spike this large is smoothed only close to the end of the search range.
+    The spike is smoothed when the search range ends at 04:00.
     """
     start = datetime.fromisoformat(starts_at)
     prices = {(0, 30): 0.10, (1, 0): 0.45, (3, 0): 0.35}
@@ -80,7 +80,9 @@ def prices_with_two_blocks(mock_api: AsyncMock, request: pytest.FixtureRequest) 
     _replace_prices(mock_api, request.param)
 
 
-async def _call(hass: HomeAssistant, entry: MockConfigEntry, action: str, data: dict[str, Any]) -> dict[str, Any]:
+async def _call_with_defaults(
+    hass: HomeAssistant, entry: MockConfigEntry, action: str, data: dict[str, Any]
+) -> dict[str, Any]:
     response = await hass.services.async_call(
         DOMAIN,
         action,
@@ -93,6 +95,11 @@ async def _call(hass: HomeAssistant, entry: MockConfigEntry, action: str, data: 
     assert "_original" not in str(response)
     assert "_sort_total" not in str(response)
     return dict(response)
+
+
+async def _call(hass: HomeAssistant, entry: MockConfigEntry, action: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Call an action that smooths outliers, unless the data say otherwise."""
+    return await _call_with_defaults(hass, entry, action, {"smooth_outliers": True, **data})
 
 
 def _assert_real(result: dict[str, Any], intervals: list[dict[str, Any]]) -> None:
@@ -380,3 +387,85 @@ def test_block_is_found_exactly_when_one_keeps_the_distance(with_profile: bool) 
         assert (result is not None) == any(keeps), (prices, profile, distance, reverse)
         found += result is not None
     assert 300 < found < 1200
+
+
+def _night_with(outlier: float, lowest: float) -> Callable[[str], float]:
+    """A flat night with an outlier at 05:00, beside the lowest price at 00:30, which is never smoothed."""
+
+    def price(starts_at: str) -> float:
+        start = datetime.fromisoformat(starts_at)
+        return {(0, 30): lowest, (2, 0): 0.45, (5, 0): outlier}.get((start.hour, start.minute), 0.30)
+
+    return price
+
+
+OUTLIERS = [
+    pytest.param(_two_blocks, id="spike"),
+    pytest.param(_night_with(0.15, 0.10), id="dip"),
+    pytest.param(_night_with(-0.05, -0.10), id="negative price"),
+]
+
+
+def _reported_prices(response: dict[str, Any]) -> list[float]:
+    """Return the prices of all intervals the action chose, in ct."""
+    charging = (response.get("charging") or {}).get("schedule")
+    parts = [response.get("window"), *(response.get("tasks") or [])]
+    for schedule in (response.get("schedule"), charging):
+        parts += schedule["segments"] if schedule else []
+    return [interval["price"] for part in parts if part for interval in part["intervals"]]
+
+
+@pytest.mark.parametrize("prices_with_two_blocks", OUTLIERS, indirect=True)
+@pytest.mark.parametrize("hours", [0.5, 1, 2])
+async def test_default_finds_the_truly_cheapest_selection(
+    hass: HomeAssistant,
+    prices_with_two_blocks: None,
+    init_integration: MockConfigEntry,
+    request: pytest.FixtureRequest,
+    hours: float,
+) -> None:
+    """Without smooth_outliers no window and no pick of quarter hours costs less than the one returned."""
+    price = request.node.callspec.params["prices_with_two_blocks"]
+    night = [price((TOMORROW + timedelta(minutes=15 * index)).isoformat()) * 100 for index in range(24)]
+    count = int(hours * 4)
+    windows = [sum(night[first : first + count]) for first in range(len(night) - count + 1)]
+    duration = {"duration": {"minutes": 15 * count}}
+    end = {"search_end": TOMORROW + timedelta(hours=6)}
+    battery = {"current_soc_kwh": 0, "target_soc_kwh": count, "max_charge_power_w": 4000}
+
+    async def total(action: str, data: dict[str, Any]) -> float:
+        prices = _reported_prices(await _call_with_defaults(hass, init_integration, action, {**end, **data}))
+        assert len(prices) == count
+        return sum(prices)
+
+    assert await total("find_cheapest_block", duration) == pytest.approx(min(windows))
+    assert await total("find_most_expensive_block", duration) == pytest.approx(max(windows))
+    assert await total("find_cheapest_schedule", {"tasks": [{"name": "a", **duration}]}) == pytest.approx(min(windows))
+    assert await total("find_cheapest_hours", duration) == pytest.approx(sum(sorted(night)[:count]))
+    assert await total("find_most_expensive_hours", duration) == pytest.approx(sum(sorted(night)[-count:]))
+    assert await total("plan_charging", battery) == pytest.approx(sum(sorted(night)[:count]))
+
+
+@pytest.mark.parametrize("prices_with_two_blocks", [_night_with(-0.05, -0.10)], indirect=True)
+@pytest.mark.parametrize(
+    ("action", "data"),
+    [
+        ("find_cheapest_hours", {"duration": {"minutes": 30}}),
+        ("plan_charging", {"current_soc_kwh": 0, "target_soc_kwh": 2, "max_charge_power_w": 4000}),
+    ],
+)
+async def test_smoothing_on_request_leaves_out_the_outlier(
+    hass: HomeAssistant,
+    prices_with_two_blocks: None,
+    init_integration: MockConfigEntry,
+    action: str,
+    data: dict[str, Any],
+) -> None:
+    """With smooth_outliers the odd quarter hour does not decide, even where it is the cheaper choice."""
+    night = {"search_end": TOMORROW + timedelta(hours=6)}
+
+    by_default = _reported_prices(await _call_with_defaults(hass, init_integration, action, {**data, **night}))
+    smoothed = _reported_prices(await _call(hass, init_integration, action, {**data, **night}))
+
+    assert sorted(by_default) == pytest.approx([-10, -5])
+    assert sorted(smoothed) == pytest.approx([-10, 30])

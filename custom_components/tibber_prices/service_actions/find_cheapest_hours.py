@@ -108,7 +108,7 @@ _COMMON_HOURS_SCHEMA = {
     ),
     probatio.Optional("include_current_interval", default=True): cv.boolean,
     probatio.Optional("use_base_unit", default=False): cv.boolean,
-    probatio.Optional("smooth_outliers", default=True): cv.boolean,
+    probatio.Optional("smooth_outliers", default=False): cv.boolean,
     probatio.Optional("min_distance_from_avg"): or_entity_ref(
         probatio.All(probatio.Coerce(float), probatio.Range(min=0.1, max=50.0)),
     ),
@@ -303,7 +303,7 @@ async def _handle_find_hours(
     min_price_level: str | None = data.get("min_price_level")
     include_comparison_details: bool = data.get("include_comparison_details", False)
     power_profile: list[int] | None = data.get("power_profile")
-    smooth_outliers: bool = data.get("smooth_outliers", True)
+    smooth_outliers: bool = data.get("smooth_outliers", False)
     min_distance_from_avg: float | None = data.get("min_distance_from_avg")
     allow_relaxation: bool = data.get("allow_relaxation", True)
     duration_flexibility_minutes: int | None = data.get("duration_flexibility_minutes")

@@ -126,7 +126,7 @@ FIND_CHEAPEST_SCHEDULE_SERVICE_SCHEMA = probatio.Schema(
         probatio.Optional("include_comparison_details", default=False): cv.boolean,
         probatio.Optional("use_base_unit", default=False): cv.boolean,
         probatio.Optional("sequential", default=False): cv.boolean,
-        probatio.Optional("smooth_outliers", default=True): cv.boolean,
+        probatio.Optional("smooth_outliers", default=False): cv.boolean,
         probatio.Optional("allow_relaxation", default=True): cv.boolean,
         probatio.Optional("duration_flexibility_minutes"): or_entity_ref(
             probatio.All(probatio.Coerce(int), probatio.Range(min=0, max=120)),
@@ -404,7 +404,7 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
     max_price_level: str | None = data_dict.get("max_price_level")
     min_price_level: str | None = data_dict.get("min_price_level")
     include_comparison_details: bool = data_dict.get("include_comparison_details", False)
-    smooth_outliers: bool = data_dict.get("smooth_outliers", True)
+    smooth_outliers: bool = data_dict.get("smooth_outliers", False)
     allow_relaxation: bool = data_dict.get("allow_relaxation", True)
     sequential: bool = data_dict.get("sequential", False)
     duration_flexibility_minutes: int | None = data_dict.get("duration_flexibility_minutes")
