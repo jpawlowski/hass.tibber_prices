@@ -151,8 +151,7 @@ class TibberPricesIntervalPoolTimestampIndex:
 
         Selecting what is actually indexed - rather than generating the timestamps a
         range is expected to contain and looking each one up - is what makes lookups
-        independent of interval length. Ranges spanning the 2025-10-01 hourly to
-        quarter-hourly switch, ranges whose bounds sit off the interval grid, and
+        independent of interval length. Ranges whose bounds sit off the interval grid and
         caches with gaps all work without the caller knowing the resolution.
 
         Args:

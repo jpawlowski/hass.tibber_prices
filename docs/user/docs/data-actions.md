@@ -8,7 +8,9 @@ Actions for fetching raw price data and managing integration state.
 
 **Purpose:** Fetches raw price interval data for any time range. Uses intelligent caching — only intervals not already cached are fetched from the Tibber API.
 
-Tibber's prices are hourly before 1 October 2025 and quarter-hourly from then on. A range across that date returns both.
+Every price is for 15 minutes. Before 1 October 2025 prices changed only once an hour, so the four intervals of an hour have the same price there.
+
+Tibber sends at most seven days per request. A long range that is not cached therefore takes one request per week, one after the other, and a year takes a while.
 
 **Parameters:**
 

@@ -7,7 +7,7 @@ from custom_components.tibber_prices.coordinator.interval_pool.manager import Ti
 
 
 def _pool_with_hourly_intervals() -> TibberPricesIntervalPool:
-    """Create a pool holding one day of hourly intervals, as Tibber sent them before 2025-10-01."""
+    """Create a pool holding one day of hourly intervals, so the lookup cannot rely on an interval length."""
     pool = TibberPricesIntervalPool(home_id="test_home_id", api=MagicMock())
     base = datetime(2025, 9, 29, 0, 0, tzinfo=UTC)
     intervals = [
