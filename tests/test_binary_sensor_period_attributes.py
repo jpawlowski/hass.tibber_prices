@@ -91,8 +91,21 @@ def test_better_before_start_is_converted_and_serialisable() -> None:
 
     attributes = build_final_attributes_simple(period, [period], time=time, config_entry=config_entry)
 
-    expected = {"start": "2025-11-21T23:30:00+01:00", "price": 15.0}
-    assert attributes["better_before_start"] == expected
-    assert attributes["periods"][0]["better_before_start"] == expected
+    for shown in (attributes, attributes["periods"][0]):
+        assert shown["better_before_start"] == "2025-11-21T23:30:00+01:00"
+        assert shown["better_before_start_price"] == 15.0
     assert attributes["day_price_avg"] == 30.0
     assert attributes["periods"][0]["day_price_avg"] == 30.0
+
+
+@pytest.mark.unit
+def test_better_before_start_stays_without_a_better_price() -> None:
+    """The attributes do not come and go: templates read None when nothing before the period was better."""
+    period = {"start": _dt("2025-11-22T00:00:00+01:00"), "end": _dt("2025-11-22T01:00:00+01:00"), "price_mean": 0.2}
+    time = TibberPricesTimeService(reference_time=_dt("2025-11-21T12:00:00+01:00"))
+    config_entry = Mock(options={CONF_CURRENCY_DISPLAY_MODE: DISPLAY_MODE_SUBUNIT})
+
+    attributes = build_final_attributes_simple(period, [period], time=time, config_entry=config_entry)
+
+    assert attributes["better_before_start"] is None
+    assert attributes["better_before_start_price"] is None

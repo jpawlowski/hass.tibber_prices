@@ -218,6 +218,10 @@ def _merge_adjacent_periods_from_summaries(period1: dict, period2: dict) -> dict
     _apply_relaxation_of_larger_part(merged, period1, period2)
     _sum_interval_counts(merged, period1, period2)
 
+    # The day fields describe the day the merged period starts on
+    earlier = min(period1, period2, key=lambda period: as_utc(period["start"]))
+    merged.update({key: value for key, value in earlier.items() if key.startswith("day_")})
+
     # Mark as merged (for debugging) - downstream consumers can detect that
     # price_median / price_coefficient_variation_percent are approximate.
     merged["merged_from"] = {

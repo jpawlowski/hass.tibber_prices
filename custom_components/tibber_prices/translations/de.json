@@ -4913,6 +4913,9 @@
             "name": "Durchschnittspreis des Tages"
           },
           "better_before_start": {
+            "name": "Zeitpunkt des besseren Preises vor dem Start"
+          },
+          "better_before_start_price": {
             "name": "Besserer Preis vor dem Start"
           },
           "icon_color": {
@@ -5047,6 +5050,9 @@
             "name": "Durchschnittspreis des Tages"
           },
           "better_before_start": {
+            "name": "Zeitpunkt des besseren Preises vor dem Start"
+          },
+          "better_before_start_price": {
             "name": "Besserer Preis vor dem Start"
           },
           "icon_color": {

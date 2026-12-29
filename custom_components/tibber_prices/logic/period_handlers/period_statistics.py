@@ -207,6 +207,39 @@ def add_extreme_before_start(
             period["better_before_start"] = found
 
 
+def calculate_day_context(start_time: datetime, price_context: dict[str, Any]) -> dict[str, float | None]:
+    """
+    Return the price range, average and volatility of the day a period starts on.
+
+    Prices are in base currency; the attribute layer converts them to the display unit.
+
+    Args:
+        start_time: Start of the period.
+        price_context: Dict with avg_prices and intervals_by_day.
+
+    Returns:
+        The `day_*` fields of a period summary, empty when the day has no prices.
+
+    """
+    day = start_time.date()
+    day_prices = [float(p["total"]) for p in price_context.get("intervals_by_day", {}).get(day, [])]
+    if not day_prices:
+        return {}
+    day_min = min(day_prices)
+    day_max = max(day_prices)
+    day_span = day_max - day_min
+    day_avg = price_context.get("avg_prices", {}).get(day, sum(day_prices) / len(day_prices))
+    return {
+        # Relative to the absolute average, so days with a negative one keep a meaningful value;
+        # an average of zero has no truthful percentage.
+        "day_volatility_percent": round(day_span / abs(day_avg) * 100, 1) if day_avg != 0 else None,
+        "day_price_min": round(day_min, 4),
+        "day_price_max": round(day_max, 4),
+        "day_price_span": round(day_span, 4),
+        "day_price_avg": round(day_avg, 4),
+    }
+
+
 def build_period_summary_dict(
     period_data: TibberPricesPeriodData,
     stats: TibberPricesPeriodStatistics,
@@ -268,30 +301,7 @@ def build_period_summary_dict(
 
     # Add day volatility and price statistics (for understanding midnight classification changes)
     if price_context:
-        period_start_date = period_data.start_time.date()
-        intervals_by_day = price_context.get("intervals_by_day", {})
-        avg_prices = price_context.get("avg_prices", {})
-
-        day_intervals = intervals_by_day.get(period_start_date, [])
-        if day_intervals:
-            # Calculate day price statistics (in EUR major units from API)
-            day_prices = [float(p["total"]) for p in day_intervals]
-            day_min = min(day_prices)
-            day_max = max(day_prices)
-            day_span = day_max - day_min
-            day_avg = avg_prices.get(period_start_date, sum(day_prices) / len(day_prices))
-
-            # Calculate volatility percentage relative to the day's absolute average.
-            # Negative-average days remain meaningful, while true zero-average days
-            # cannot produce a truthful percentage and therefore return None.
-            day_volatility_pct = round((day_span / abs(day_avg) * 100), 1) if day_avg != 0 else None
-
-            # Base currency like the other price fields; the attribute layer converts to the display unit
-            summary["day_volatility_percent"] = day_volatility_pct
-            summary["day_price_min"] = round(day_min, 4)
-            summary["day_price_max"] = round(day_max, 4)
-            summary["day_price_span"] = round(day_span, 4)
-            summary["day_price_avg"] = round(day_avg, 4)
+        summary.update(calculate_day_context(period_data.start_time, price_context))
 
     return summary
 

@@ -14,14 +14,17 @@ from custom_components.tibber_prices.logic.period_handlers import (
     TibberPricesPeriodConfig,
     calculate_periods_with_relaxation,
 )
+from custom_components.tibber_prices.logic.period_handlers.period_overlap import merge_adjacent_periods
 from custom_components.tibber_prices.logic.period_handlers.period_statistics import (
     build_period_summary_dict,
     find_extreme_before_start,
 )
+from custom_components.tibber_prices.logic.period_handlers.shape_extension import extend_periods_for_shape
 from custom_components.tibber_prices.logic.period_handlers.types import (
     EXTREME_BEFORE_START_LOOKBACK_HOURS,
     TibberPricesPeriodData,
     TibberPricesPeriodStatistics,
+    TibberPricesThresholdConfig,
 )
 
 
@@ -246,5 +249,75 @@ def test_the_hint_belongs_to_the_final_period(reverse_sort: bool) -> None:
                 prices, period["start"], own_extreme, reverse_sort=reverse_sort, time=time
             )
             assert period.get("better_before_start") == expected
+            day = [p["total"] for p in prices if p["startsAt"].date() == period["start"].date()]
+            assert period["day_price_min"] == min(day)
+            assert period["day_price_max"] == max(day)
+            assert period["day_price_avg"] == pytest.approx(statistics.fmean(day), abs=0.0001)
             hints += expected is not None
     assert hints
+
+
+_MIDNIGHT = datetime(2026, 11, 22, tzinfo=ZoneInfo("Europe/Berlin"))
+_DAY_FIELDS = {
+    "day_volatility_percent": 80.0,
+    "day_price_min": 0.1,
+    "day_price_max": 0.3,
+    "day_price_span": 0.2,
+    "day_price_avg": 0.25,
+}
+
+
+@pytest.mark.unit
+def test_a_period_extended_to_the_day_before_shows_that_day() -> None:
+    """The day fields describe the day the period starts on after the extension, not before it."""
+    prices = [
+        {"startsAt": start, "total": price, "level": "VERY_CHEAP", "rating_level": "LOW", "difference": -20.0}
+        for start, price in [(_MIDNIGHT - timedelta(minutes=15), 0.1), (_MIDNIGHT, 0.5)]
+    ]
+    evening, morning = (_MIDNIGHT - timedelta(days=1)).date(), _MIDNIGHT.date()
+    period = {
+        "start": _MIDNIGHT,
+        "end": _MIDNIGHT + timedelta(minutes=15),
+        "price_min": 0.5,
+        "price_max": 0.5,
+        "price_mean": 0.5,
+        "period_interval_count": 1,
+        "day_price_avg": 0.6,
+    }
+
+    [extended] = extend_periods_for_shape(
+        [period],
+        prices,
+        {
+            "ref_prices": {evening: 0.1, morning: 0.5},
+            "avg_prices": {evening: 0.25, morning: 0.6},
+            "intervals_by_day": {evening: [{"total": 0.1}, {"total": 0.3}], morning: [{"total": 0.5}, {"total": 0.7}]},
+        },
+        reverse_sort=False,
+        max_extension_intervals=4,
+        thresholds=TibberPricesThresholdConfig(
+            threshold_low=-10.0,
+            threshold_high=10.0,
+            threshold_volatility_moderate=15.0,
+            threshold_volatility_high=30.0,
+            threshold_volatility_very_high=50.0,
+            reverse_sort=False,
+        ),
+        time=TibberPricesTimeService(reference_time=_MIDNIGHT),
+    )
+
+    assert extended["start"] == _MIDNIGHT - timedelta(minutes=15)
+    assert {key: extended[key] for key in _DAY_FIELDS} == _DAY_FIELDS
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("earlier_first", [True, False])
+def test_merged_summaries_show_the_day_of_the_earlier_start(earlier_first: bool) -> None:
+    """Whichever part comes first in the call, the merged period describes the day it starts on."""
+    earlier = {"start": _MIDNIGHT - timedelta(hours=1), "end": _MIDNIGHT, **_DAY_FIELDS}
+    later = {"start": _MIDNIGHT, "end": _MIDNIGHT + timedelta(hours=1), **dict.fromkeys(_DAY_FIELDS, 9.9)}
+    parts = (earlier, later) if earlier_first else (later, earlier)
+
+    merged = merge_adjacent_periods(*parts)
+
+    assert {key: merged[key] for key in _DAY_FIELDS} == _DAY_FIELDS

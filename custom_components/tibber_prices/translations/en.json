@@ -4913,6 +4913,9 @@
             "name": "Average price of the day"
           },
           "better_before_start": {
+            "name": "Time of the better price before the start"
+          },
+          "better_before_start_price": {
             "name": "Better price before the start"
           },
           "icon_color": {
@@ -5047,6 +5050,9 @@
             "name": "Average price of the day"
           },
           "better_before_start": {
+            "name": "Time of the better price before the start"
+          },
+          "better_before_start_price": {
             "name": "Better price before the start"
           },
           "icon_color": {

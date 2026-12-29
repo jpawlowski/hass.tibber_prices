@@ -4913,6 +4913,9 @@
             "name": "Genomsnittspris för dagen"
           },
           "better_before_start": {
+            "name": "Tidpunkt för det bättre priset före start"
+          },
+          "better_before_start_price": {
             "name": "Bättre pris före start"
           },
           "icon_color": {
@@ -5047,6 +5050,9 @@
             "name": "Genomsnittspris för dagen"
           },
           "better_before_start": {
+            "name": "Tidpunkt för det bättre priset före start"
+          },
+          "better_before_start_price": {
             "name": "Bättre pris före start"
           },
           "icon_color": {

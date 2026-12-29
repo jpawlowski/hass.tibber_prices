@@ -795,6 +795,13 @@
       "Genomsnittspris för dagen"
     ],
     "better_before_start": [
+      "Time of the better price before the start",
+      "Zeitpunkt des besseren Preises vor dem Start",
+      "Tidspunkt for den bedre prisen før start",
+      "Tijdstip van de betere prijs vóór de start",
+      "Tidpunkt för det bättre priset före start"
+    ],
+    "better_before_start_price": [
       "Better price before the start",
       "Besserer Preis vor dem Start",
       "Bedre pris før start",
