@@ -77,10 +77,10 @@ stateDiagram-v2
 | `next_Nh_avg` | Average price in the future window | `18.5` |
 | `second_half_Nh_avg` | Average price in later half of window | `16.2` |
 | `threshold_rising_percent` | Active rising threshold after volatility adjustment | `3.0` |
-| `threshold_rising_strongly_percent` | Active strongly-rising threshold after volatility adjustment | `4.8` |
+| `threshold_rising_strongly_percent` | Active strongly-rising threshold after volatility adjustment | `9.0` |
 | `threshold_falling_percent` | Active falling threshold after volatility adjustment | `-3.0` |
-| `threshold_falling_strongly_percent` | Active strongly-falling threshold after volatility adjustment | `-4.8` |
-| `volatility_factor` | Applied multiplier (0.6 = low, 1.0 = moderate, 1.4 = high volatility) | `0.8` |
+| `threshold_falling_strongly_percent` | Active strongly-falling threshold after volatility adjustment | `-9.0` |
+| `volatility_factor` | Applied multiplier (0.6 = low, 1.0 = moderate, 1.4 = high volatility) | `1.0` |
 
 **Tip:** The `trend_value` attribute (`-2` to `+2`) is ideal for automations — use numeric comparisons instead of matching translated state strings.
 
@@ -186,10 +186,10 @@ A change from `rising` to `strongly_rising` (same direction) is **not** reported
 | `price_at_change` | Price at the change point | `13.8` |
 | `price_avg_after_change` | Average price of the 3 hours after the change | `18.1` |
 | `threshold_rising_percent` | Active rising threshold after volatility adjustment | `3.0` |
-| `threshold_rising_strongly_percent` | Active strongly-rising threshold after volatility adjustment | `4.8` |
+| `threshold_rising_strongly_percent` | Active strongly-rising threshold after volatility adjustment | `9.0` |
 | `threshold_falling_percent` | Active falling threshold after volatility adjustment | `-3.0` |
-| `threshold_falling_strongly_percent` | Active strongly-falling threshold after volatility adjustment | `-4.8` |
-| `volatility_factor` | Applied multiplier (0.6 = low, 1.0 = moderate, 1.4 = high volatility) | `0.8` |
+| `threshold_falling_strongly_percent` | Active strongly-falling threshold after volatility adjustment | `-9.0` |
+| `volatility_factor` | Applied multiplier (0.6 = low, 1.0 = moderate, 1.4 = high volatility) | `1.0` |
 
 :::info How the detection works — one trend timeline
 For every interval from 24 hours back to the end of the known prices, the integration fits a trend line through 1.5 hours on either side and classifies its direction. Then it groups those directions into a timeline:

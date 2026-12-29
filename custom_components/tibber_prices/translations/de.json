@@ -379,7 +379,7 @@
       },
       "price_trend": {
         "title": "📈 Preistrend-Schwellenwerte",
-        "description": "**Konfiguriere Schwellenwerte für Preistrend-Sensoren.** Diese Sensoren vergleichen den aktuellen Preis mit dem Durchschnitt der nächsten N Stunden, um festzustellen, ob die Preise steigen, fallen oder stabil sind.\n\n**5-Stufen-Skala:** Nutzt stark_fallend (-2), fallend (-1), stabil (0), steigend (+1), stark_steigend (+2) für Automations-Vergleiche über das trend_value Attribut.{entity_warning}",
+        "description": "**Konfiguriere Schwellenwerte für Preistrend-Sensoren.** Die Preisausblick-Sensoren zeigen, ob der Durchschnitt der nächsten N Stunden über, unter oder nahe an dem aktuellen Preis liegt. Die Preisverlauf-Sensoren und der aktuelle Preistrend nutzen dieselben Schwellen für ihre eigenen Vergleiche.\n\n**5-Stufen-Skala:** Nutzt strongly_falling (stark fallend, -2), falling (fallend, -1), stable (stabil, 0), rising (steigend, +1) und strongly_rising (stark steigend, +2) für Automations-Vergleiche über das trend_value Attribut.{entity_warning}",
         "data": {
           "price_trend_threshold_rising": "Steigend-Schwelle",
           "price_trend_threshold_strongly_rising": "Stark steigend-Schwelle",
@@ -390,13 +390,13 @@
           "price_trend_min_price_change_strongly": "Mind. Preisänderung (Starker Trend)"
         },
         "data_description": {
-          "price_trend_threshold_rising": "Prozentwert, um wie viel der Durchschnitt der nächsten N Stunden über dem aktuellen Preis liegen muss, damit der Trend als 'steigend' gilt. Beispiel: 3 bedeutet Durchschnitt ist mindestens 3% höher → Preise werden steigen. Typische Werte: 3-10%. Standard: 3%",
-          "price_trend_threshold_strongly_rising": "Prozentwert für 'stark steigend'-Trend. Muss höher sein als die steigend-Schwelle. Beispiel: 9 bedeutet Durchschnitt ist mindestens 9% höher → Preise werden deutlich steigen. Typische Werte: 6-20%. Standard: 9%",
-          "price_trend_threshold_falling": "Prozentwert (negativ), um wie viel der Durchschnitt der nächsten N Stunden unter dem aktuellen Preis liegen muss, damit der Trend als 'fallend' gilt. Beispiel: -3 bedeutet Durchschnitt ist mindestens 3% niedriger → Preise werden fallen. Typische Werte: -3 bis -10%. Standard: -3%",
-          "price_trend_threshold_strongly_falling": "Prozentwert (negativ) für 'stark fallend'-Trend. Muss niedriger (negativer) sein als die fallend-Schwelle. Beispiel: -9 bedeutet Durchschnitt ist mindestens 9% niedriger → Preise werden deutlich fallen. Typische Werte: -6 bis -20%. Standard: -9%",
+          "price_trend_threshold_rising": "Prozentwert, um wie viel der Durchschnitt der nächsten N Stunden über dem aktuellen Preis liegen muss, damit der Trend als 'steigend' gilt. Beispiel: 3 bedeutet, der kommende Durchschnitt ist mindestens 3% höher als der aktuelle Preis. Typische Werte: 2-10%. Standard: 3%",
+          "price_trend_threshold_strongly_rising": "Prozentwert für 'stark steigend'-Trend. Muss höher sein als die steigend-Schwelle. Beispiel: 9 bedeutet, der kommende Durchschnitt ist mindestens 9% höher als der aktuelle Preis. Typische Werte: 6-20%. Standard: 9%",
+          "price_trend_threshold_falling": "Prozentwert (negativ), um wie viel der Durchschnitt der nächsten N Stunden unter dem aktuellen Preis liegen muss, damit der Trend als 'fallend' gilt. Beispiel: -3 bedeutet, der kommende Durchschnitt ist mindestens 3% niedriger als der aktuelle Preis. Typische Werte: -2 bis -10%. Standard: -3%",
+          "price_trend_threshold_strongly_falling": "Prozentwert (negativ) für 'stark fallend'-Trend. Muss niedriger (negativer) sein als die fallend-Schwelle. Beispiel: -9 bedeutet, der kommende Durchschnitt ist mindestens 9% niedriger als der aktuelle Preis. Typische Werte: -6 bis -20%. Standard: -9%",
           "price_trend_change_confirmation": "Anzahl aufeinanderfolgender 15-Minuten-Intervalle, die eine neue Trendrichtung bestätigen müssen, bevor ein Trendwechsel gemeldet wird. Höhere Werte bedeuten mehr Stabilität und weniger Fehlsignale, niedrigere Werte bedeuten schnellere Erkennung. Bereich: 2 (30 min) bis 6 (90 min). Standard: 3 (45 min)",
-          "price_trend_min_price_change": "Mindest-Preisdifferenz (in ct/øre), die für einen 'steigend'- oder 'fallend'-Trend erforderlich ist. Verhindert, dass minimale Preisänderungen bei niedrigem Preisniveau Trends auslösen. Auf 0 setzen zum Deaktivieren (reiner Prozentmodus). Standard: 0,5",
-          "price_trend_min_price_change_strongly": "Mindest-Preisdifferenz (in ct/øre), die für einen 'stark steigend'- oder 'stark fallend'-Trend erforderlich ist. Sollte höher als das reguläre Trend-Minimum sein. Auf 0 setzen zum Deaktivieren. Standard: 1,5"
+          "price_trend_min_price_change": "Mindest-Preisdifferenz (in der hier gezeigten Einheit), die für einen 'steigend'- oder 'fallend'-Trend erforderlich ist. Verhindert, dass minimale Preisänderungen bei niedrigem Preisniveau Trends auslösen. Auf 0 setzen zum Deaktivieren (reiner Prozentmodus). Standard: 0,5 ct/øre (0,005 € oder kr)",
+          "price_trend_min_price_change_strongly": "Mindest-Preisdifferenz (in der hier gezeigten Einheit), die für einen 'stark steigend'- oder 'stark fallend'-Trend erforderlich ist. Sollte höher als das reguläre Trend-Minimum sein. Auf 0 setzen zum Deaktivieren. Standard: 1,5 ct/øre (0,015 € oder kr)"
         },
         "submit": "↩ Speichern & Zurück"
       },

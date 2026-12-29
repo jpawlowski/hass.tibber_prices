@@ -8,7 +8,7 @@ sidebar_label: 📈 Price Trend
 
 ---
 
-Price trend sensors compare the upcoming price average to the current price and report whether prices are rising, falling, or stable. These thresholds define how much of a change is required before the trend sensor changes state.
+The Price Outlook sensors report whether the average price of the coming hours is above, below, or close to the current price. These thresholds define how large the difference must be before a sensor leaves `stable`. The Price Trajectory and Current Price Trend sensors use the same thresholds for their own comparisons.
 
 See **[Trend Sensors](sensors-trends.md)** for a full explanation of all trend sensors, how volatility-adaption works, and automation examples.
 
@@ -21,17 +21,17 @@ See **[Trend Sensors](sensors-trends.md)** for a full explanation of all trend s
 | **Falling** | -3% | Future average this much below current → `falling` |
 | **Strongly falling** | -9% | Future average far below current → `strongly_falling` |
 
-Prices within the rising/falling range are reported as `stable`.
+A difference between the falling and rising thresholds is reported as `stable`.
 
 ## Volatility-adaptive thresholds
 
-On high-volatility days, the thresholds automatically widen to prevent the trend sensor from flickering constantly due to natural price variation. The effective threshold is scaled based on the day's [volatility level](config-volatility.md):
+The thresholds adapt to how much prices vary in the hours a sensor looks at. They widen when prices swing a lot, so the sensor doesn't flicker, and narrow when prices are calm, so it still notices small changes. The [volatility levels](config-volatility.md) decide the scaling:
 
-- **Low volatility**: Thresholds used as-is
-- **Moderate volatility**: Thresholds slightly widened
-- **High / Very High volatility**: Thresholds significantly widened
+- **Low volatility**: Thresholds multiplied by 0.6 (more sensitive)
+- **Moderate volatility**: Thresholds used as they are
+- **High / Very High volatility**: Thresholds multiplied by 1.4 (less sensitive)
 
-This means the same `rising` threshold (3%) may correspond to a 5% effective threshold on a volatile day. The scaling is automatic — you only need to configure the baseline values here.
+This means the same `rising` threshold (3%) takes effect at 1.8% when prices are calm and at 4.2% when they swing a lot. The scaling is automatic — you only need to configure the baseline values here.
 
 ## Adjusting for your market
 

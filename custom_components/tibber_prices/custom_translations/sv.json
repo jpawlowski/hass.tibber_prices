@@ -266,7 +266,7 @@
     "price_outlook_4h": {
       "description": "Prisöversikt för nästa 4 timmar",
       "long_description": "Jämför ditt nuvarande pris med genomsnittet av alla intervaller under de nästa 4 timmarna (16 intervaller). 'stigande' = nuvarande pris under 4h-fönstergenomsnittet; 'fallande' = fönstergenomsnittet är billigare än nu. Stigande/fallande vid ±3%, kraftigt vid ±9%.",
-      "usage_tips": "Värmepump/batteri: 'stigande' = ladda nu, du är på en relativ lågpunkt. Kombinera med price_trajectory_4h för att se vilken halva av fönstret som är billigast."
+      "usage_tips": "Värmepump/batteri: 'stigande' = ladda nu, ditt nuvarande pris ligger under genomsnittet för de nästa 4 timmarna. Kombinera med price_trajectory_4h för att se vilken halva av fönstret som är billigast."
     },
     "price_outlook_5h": {
       "description": "Prisöversikt för nästa 5 timmar",
@@ -281,12 +281,12 @@
     "price_outlook_8h": {
       "description": "Prisöversikt för nästa 8 timmar",
       "long_description": "Jämför ditt nuvarande pris med genomsnittet av alla intervaller under de nästa 8 timmarna (32 intervaller). 'stigande' = nuvarande pris under 8h-fönstergenomsnittet; 'fallande' = fönstergenomsnittet är billigare än nu. Stigande/fallande vid ±3%, kraftigt vid ±9%.",
-      "usage_tips": "Nattplanering: 'stigande' = ikväll/imorgon blir dyrare i genomsnitt, använd el nu. 'fallande' = nattpriserna blir billigare, värt att vänta."
+      "usage_tips": "Nattplanering: 'stigande' = ikväll/imorgon blir dyrare i genomsnitt, använd el nu. 'fallande' = nattpriserna blir billigare i genomsnitt, värt att vänta."
     },
     "price_outlook_12h": {
       "description": "Prisöversikt för nästa 12 timmar",
       "long_description": "Jämför ditt nuvarande pris med genomsnittet av alla intervaller under de nästa 12 timmarna (48 intervaller). 'stigande' = nuvarande pris under 12h-fönstergenomsnittet; 'fallande' = fönstergenomsnittet är billigare än nu. Stigande/fallande vid ±3%, kraftigt vid ±9%.",
-      "usage_tips": "Strategiska beslut: 'stigande' = du är på en lågpunkt relativt till nästa 12h, bra tid för strömkrävande uppgifter. 'fallande' = avsevärt bättre genomsnittspriser kommer."
+      "usage_tips": "Strategiska beslut: 'stigande' = ditt nuvarande pris ligger under genomsnittet för de nästa 12 timmarna, bra tid för strömkrävande uppgifter. 'fallande' = avsevärt bättre genomsnittspriser kommer."
     },
     "price_trajectory_2h": {
       "description": "Prisutveckling inom nästa 2-timmars fönster",
@@ -505,7 +505,7 @@
     "subscription_status": {
       "description": "Status för ditt Tibber-abonnemang",
       "long_description": "Visar om ditt Tibber-abonnemang för närvarande är aktivt, har avslutats eller väntar på aktivering. En status 'Aktiv' betyder att du aktivt tar emot elektricitet genom Tibber.",
-      "usage_tips": "Använd detta för att övervaka din abonnemangsstatus. Ställ in varningar om statusen ändras från 'Aktiv' för att säkerställa oavbruten service."
+      "usage_tips": "Använd detta för att övervaka din abonnemangsstatus. Ställ in varningar om statusen ändras från 'running' (Aktiv) för att säkerställa oavbruten service."
     },
     "day_pattern_yesterday": {
       "description": "Detekterat prismönster för gårdagens elpriser",
@@ -525,12 +525,12 @@
     "current_price_phase": {
       "description": "Om elpriserna för närvarande stiger, faller eller är stabila – inom dagens intra-dag prisform",
       "long_description": "Visar riktningen på priserörelsen just nu genom att identifiera det aktiva monotona segmentet i dagens priskurva. Dagens priser delas upp i på varandra följande stigande, fallande eller flata sträckor (faser). Denna sensor visar vilken fas som är aktiv just nu. Attribut inkluderar fasens start- och sluttid, prisintervall (min/max/medel), position bland dagens faser (segment_index och segment_count) samt den fullständiga listan över alla dagens faser (all_segments). Uppdateras var 15:e minut.",
-      "usage_tips": "Använd i automationer: 'Om current_price_phase = fallande, vänta med flexibla laster tills priserna når botten'. Kombinera med Dagens Prismönster för att se både den övergripande dagformen och din aktuella position i den. Kontrollera segment_index och segment_count för att förstå hur långt in i rörelsen du är. Använd all_segments i mallar eller dashboards för att visa hela dagsförloppet."
+      "usage_tips": "Använd i automationer: 'Om current_price_phase = falling, vänta med flexibla laster tills priserna når botten'. Kombinera med Dagens Prismönster för att se både den övergripande dagformen och din aktuella position i den. Kontrollera segment_index och segment_count för att förstå hur långt in i rörelsen du är. Använd all_segments i mallar eller dashboards för att visa hela dagsförloppet."
     },
     "next_price_phase": {
       "description": "Nästa intra-dag prisfas – vad som kommer efter den aktuella prisbevegelsen",
       "long_description": "Visar det monotona prissegment som följer efter den för närvarande aktiva fasen. Attributet start visar exakt när nästa fas börjar, vilket gör det enkelt att schemalägga automationer. När den aktuella fasen är den sista för dagen (t.ex. den sista kvällsminskningen), visar sensorn morgondagens första fas och lägger till attributet is_tomorrow; så länge morgondagens priser saknas är tillståndet 'Okänt'. Attribut: start (när den börjar), end, prisintervall (min/max/medel), segment_index, segment_count. Uppdateras var 15:e minut.",
-      "usage_tips": "Använd i automationer: 'Om next_price_phase = stigande och next_price_phase.start är inom 1 timme, starta tvättmaskinen nu'. Eller kombinera med current_price_phase: 'Om current_price_phase = fallande och next_price_phase = platt, närmar vi oss dagens lågpunkt – bra tid för flexibla laster'. Attributet start är särskilt värdefull: utlös automationer precis när nästa fas börjar."
+      "usage_tips": "Använd i automationer: 'Om next_price_phase = rising och next_price_phase.start är inom 1 timme, starta tvättmaskinen nu'. Eller kombinera med current_price_phase: 'Om current_price_phase = falling och next_price_phase = flat, närmar vi oss dagens lågpunkt – bra tid för flexibla laster'. Attributet start är särskilt värdefull: utlös automationer precis när nästa fas börjar."
     },
     "current_price_phase_end_time": {
       "description": "När den aktuella prisfasen slutar",

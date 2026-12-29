@@ -261,12 +261,12 @@
     "price_outlook_3h": {
       "description": "Preisausblick für die nächsten 3 Stunden",
       "long_description": "Vergleicht deinen aktuellen Preis mit dem Durchschnitt aller Intervalle der nächsten 3 Stunden (12 Intervalle). 'steigend' = aktueller Preis liegt unter dem 3h-Fenster-Durchschnitt; 'fallend' = Fenster-Durchschnitt ist günstiger als jetzt. Steigend/fallend ab ±3%, stark ab ±9% (konfigurierbar, volatilitätsadaptiv).",
-      "usage_tips": "Eco-Programme: 'steigend' = Eco-Zyklus jetzt starten, Preise steigen im Fenster-Durchschnitt. 'fallend' = warten, günstigeres Fenster kommt. Kombiniere mit avg-Sensor: starte wenn Ausblick 'steigend' oder 'stabil' UND avg < dein Limit."
+      "usage_tips": "Eco-Programme: 'steigend' = Eco-Zyklus jetzt starten, der Fenster-Durchschnitt liegt höher als jetzt. 'fallend' = warten, günstigeres Fenster kommt. Kombiniere mit avg-Sensor: starte, wenn price_outlook_3h = rising (steigend) oder stable (stabil) UND avg < dein Limit."
     },
     "price_outlook_4h": {
       "description": "Preisausblick für die nächsten 4 Stunden",
       "long_description": "Vergleicht deinen aktuellen Preis mit dem Durchschnitt aller Intervalle der nächsten 4 Stunden (16 Intervalle). 'steigend' = aktueller Preis liegt unter dem 4h-Fenster-Durchschnitt; 'fallend' = Fenster-Durchschnitt ist günstiger als jetzt. Steigend/fallend ab ±3%, stark ab ±9% (konfigurierbar, volatilitätsadaptiv).",
-      "usage_tips": "Wärmepumpe/Batterie: 'steigend' = jetzt laden, du bist an einem relativen Tiefpunkt. 'fallend' = warten auf besseres Fenster im Durchschnitt. Kombiniere mit price_trajectory_4h, um zu sehen, welche Hälfte des Fensters günstiger ist."
+      "usage_tips": "Wärmepumpe/Batterie: 'steigend' = jetzt laden, dein aktueller Preis liegt unter dem Durchschnitt der nächsten 4 Stunden. 'fallend' = warten auf besseres Fenster im Durchschnitt. Kombiniere mit price_trajectory_4h, um zu sehen, welche Hälfte des Fensters günstiger ist."
     },
     "price_outlook_5h": {
       "description": "Preisausblick für die nächsten 5 Stunden",
@@ -286,7 +286,7 @@
     "price_outlook_12h": {
       "description": "Preisausblick für die nächsten 12 Stunden",
       "long_description": "Vergleicht deinen aktuellen Preis mit dem Durchschnitt aller Intervalle der nächsten 12 Stunden (48 Intervalle). 'steigend' = aktueller Preis liegt unter dem 12h-Fenster-Durchschnitt; 'fallend' = Fenster-Durchschnitt ist günstiger als jetzt. Steigend/fallend ab ±3%, stark ab ±9% (konfigurierbar, volatilitätsadaptiv).",
-      "usage_tips": "Strategische Entscheidungen: 'steigend' = du bist an einem Tiefpunkt relativ zu den nächsten 12h, guter Zeitpunkt für stromintensive Aufgaben. 'fallend' = deutlich bessere Preise kommen im Schnitt, warte wenn möglich."
+      "usage_tips": "Strategische Entscheidungen: 'steigend' = dein aktueller Preis liegt unter dem Durchschnitt der nächsten 12 Stunden, guter Zeitpunkt für stromintensive Aufgaben. 'fallend' = deutlich bessere Preise kommen im Schnitt, warte wenn möglich."
     },
     "price_trajectory_2h": {
       "description": "Preisverlauf innerhalb des nächsten 2-Stunden-Fensters",
@@ -505,7 +505,7 @@
     "subscription_status": {
       "description": "Status deines Tibber-Abonnements",
       "long_description": "Zeigt, ob dein Tibber-Abonnement derzeit aktiv ist, beendet wurde oder auf Aktivierung wartet. Ein Status 'Aktiv' bedeutet, dass du aktiv Strom über Tibber beziehst.",
-      "usage_tips": "Nutze dies zur Überwachung deines Abonnementstatus. Richte Benachrichtigungen ein, wenn sich der Status von 'Aktiv' ändert, um einen unterbrechungsfreien Service sicherzustellen."
+      "usage_tips": "Nutze dies zur Überwachung deines Abonnementstatus. Richte Benachrichtigungen ein, wenn sich der Status von 'running' (Aktiv) ändert, um einen unterbrechungsfreien Service sicherzustellen."
     },
     "day_pattern_yesterday": {
       "description": "Erkanntes Preismuster der gestrigen Strompreise",
@@ -525,12 +525,12 @@
     "current_price_phase": {
       "description": "Ob die Strompreise aktuell steigen, fallen oder stabil sind – innerhalb der tageszeitlichen Preisform",
       "long_description": "Zeigt die Preisbewegungsrichtung zum aktuellen Zeitpunkt, indem das aktive monotone Segment der heutigen Preiskurve ermittelt wird. Der Tagesverlauf wird in aufeinanderfolgende steigende, fallende oder flache Abschnitte (Phasen) unterteilt. Dieser Sensor zeigt, in welcher Phase du dich gerade befindest. Attribute: Startzeit und Endzeit der Phase, Preisspanne (min/max/mean), Position im Tagesverlauf (segment_index und segment_count) sowie die vollständige Liste aller heutigen Phasen (all_segments). Aktualisierung alle 15 Minuten.",
-      "usage_tips": "Nutzen in Automationen: 'Wenn current_price_phase = fallend, flexible Lasten verschieben, bis der Preis seinen Tiefpunkt erreicht hat'. Kombiniere mit dem Sensor Heutiges Preismuster, um sowohl die Gesamtform des Tages als auch deine aktuelle Position darin zu sehen. Prüfe segment_index und segment_count: z. B. segment_index=0 und Phase=fallend bedeutet, die Preise fallen seit Mitternacht. Nutze all_segments in Templates oder Dashboards, um den vollständigen Tagesverlauf anzuzeigen."
+      "usage_tips": "Nutzen in Automationen: 'Wenn current_price_phase = falling, flexible Lasten verschieben, bis der Preis seinen Tiefpunkt erreicht hat'. Kombiniere mit dem Sensor Heutiges Preismuster, um sowohl die Gesamtform des Tages als auch deine aktuelle Position darin zu sehen. Prüfe segment_index und segment_count: z. B. segment_index=0 und Phase=falling bedeutet, die Preise fallen seit Mitternacht. Nutze all_segments in Templates oder Dashboards, um den vollständigen Tagesverlauf anzuzeigen."
     },
     "next_price_phase": {
       "description": "Die nächste tageszeitliche Preisphase – was nach der aktuellen Preisbewegung kommt",
       "long_description": "Zeigt die monotone Preisphase, die nach der aktuell aktiven Phase folgt. Das Attribut start zeigt genau, wann die nächste Phase beginnt – ideal für zeitgenaue Automationen. Wenn die aktuelle Phase die letzte des Tages ist (z. B. der abendliche Abwärtstrend), zeigt der Sensor die erste Phase von morgen und ergänzt das Attribut is_tomorrow; solange die Preise für morgen fehlen, ist der Zustand 'Unbekannt'. Attribute: start (wann sie beginnt), end, Preisspanne (min/max/mean), segment_index, segment_count. Aktualisierung alle 15 Minuten.",
-      "usage_tips": "Nutzen in Automationen: 'Wenn next_price_phase = steigend und next_price_phase.start in weniger als 1 Stunde, Waschmaschine jetzt starten'. Oder kombiniere mit current_price_phase: 'Wenn current_price_phase = fallend und next_price_phase = flach, nähern wir uns dem Tagestiefpunkt – guter Zeitpunkt für flexible Lasten'. Das Attribut start ist besonders wertvoll: Automationen können exakt dann ausgelöst werden, wenn die nächste Phase beginnt."
+      "usage_tips": "Nutzen in Automationen: 'Wenn next_price_phase = rising und next_price_phase.start in weniger als 1 Stunde, Waschmaschine jetzt starten'. Oder kombiniere mit current_price_phase: 'Wenn current_price_phase = falling und next_price_phase = flat, nähern wir uns dem Tagestiefpunkt – guter Zeitpunkt für flexible Lasten'. Das Attribut start ist besonders wertvoll: Automationen können exakt dann ausgelöst werden, wenn die nächste Phase beginnt."
     },
     "current_price_phase_end_time": {
       "description": "Wann die aktuelle Preisphase endet",
