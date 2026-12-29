@@ -6047,7 +6047,7 @@
         },
         "smooth_outliers": {
           "name": "Smooth Outliers",
-          "description": "Smooth price outliers before searching. Outlier intervals are temporarily replaced by the average of their neighbors, so a single spike or dip does not dominate the result. The response always shows the original (unsmoothed) prices. Default: enabled."
+          "description": "Judge a single odd 15-minute interval, a price spike or dip, by the prices around it instead of its own while searching. Useful only if one such interval should not decide the result: the search then no longer finds the best result at real prices, and a cheapest one can cost more. The response always shows the real prices. Default: off."
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",
@@ -6175,7 +6175,7 @@
         },
         "smooth_outliers": {
           "name": "Smooth Outliers",
-          "description": "Smooth price outliers before searching. Outlier intervals are temporarily replaced by the average of their neighbors, so a single spike or dip does not dominate the result. The response always shows the original (unsmoothed) prices. Default: enabled."
+          "description": "Judge a single odd 15-minute interval, a price spike or dip, by the prices around it instead of its own while searching. Useful only if one such interval should not decide the result: the search then no longer finds the best result at real prices, and a cheapest one can cost more. The response always shows the real prices. Default: off."
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",
@@ -6303,7 +6303,7 @@
         },
         "smooth_outliers": {
           "name": "Smooth Outliers",
-          "description": "Smooth price outliers before searching. Outlier intervals are temporarily replaced by the average of their neighbors, so a single spike or dip does not dominate the result. The response always shows the original (unsmoothed) prices. Default: enabled."
+          "description": "Judge a single odd 15-minute interval, a price spike or dip, by the prices around it instead of its own while searching. Useful only if one such interval should not decide the result: the search then no longer finds the best result at real prices, and a cheapest one can cost more. The response always shows the real prices. Default: off."
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",
@@ -6431,7 +6431,7 @@
         },
         "smooth_outliers": {
           "name": "Smooth Outliers",
-          "description": "Smooth price outliers before searching. Outlier intervals are temporarily replaced by the average of their neighbors, so a single spike or dip does not dominate the result. The response always shows the original (unsmoothed) prices. Default: enabled."
+          "description": "Judge a single odd 15-minute interval, a price spike or dip, by the prices around it instead of its own while searching. Useful only if one such interval should not decide the result: the search then no longer finds the best result at real prices, and a cheapest one can cost more. The response always shows the real prices. Default: off."
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",
@@ -6555,7 +6555,7 @@
         },
         "smooth_outliers": {
           "name": "Smooth Outliers",
-          "description": "Smooth price outliers before searching. Outlier intervals are temporarily replaced by the average of their neighbors, so a single spike or dip does not dominate the result. The response always shows the original (unsmoothed) prices. Default: enabled."
+          "description": "Judge a single odd 15-minute interval, a price spike or dip, by the prices around it instead of its own while searching. Useful only if one such interval should not decide the result: the search then no longer finds the best result at real prices, and a cheapest one can cost more. The response always shows the real prices. Default: off."
         },
         "allow_relaxation": {
           "name": "Allow relaxation",
@@ -6707,7 +6707,7 @@
         },
         "smooth_outliers": {
           "name": "Smooth Outliers",
-          "description": "Smooth price outliers before searching. Outlier intervals are temporarily replaced by the average of their neighbors, so a single spike or dip does not dominate the result. The response always shows the original (unsmoothed) prices. Default: enabled."
+          "description": "Judge a single odd 15-minute interval, a price spike or dip, by the prices around it instead of its own while searching. Useful only if one such interval should not decide the result: the search then no longer finds the best result at real prices, and a cheapest one can cost more. The response always shows the real prices. Default: off."
         },
         "min_distance_from_avg": {
           "name": "Min. Distance from Average",

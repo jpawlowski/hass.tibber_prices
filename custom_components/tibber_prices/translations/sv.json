@@ -6047,7 +6047,7 @@
         },
         "smooth_outliers": {
           "name": "Jämna utliggare",
-          "description": "Jämna prisutliggare före sökning. Utliggarintervall ersätts tillfälligt med genomsnittet av sina grannar, så att en enskild topp eller dipp inte dominerar resultatet. Svaret visar alltid de ursprungliga (outjämnade) priserna. Standard: aktiverat."
+          "description": "Bedöm ett enstaka avvikande 15-minutersintervall, en pristopp eller prisdipp, efter priserna runt omkring i stället för dess eget pris under sökningen. Bara användbart om ett sådant intervall inte ska avgöra resultatet: sökningen hittar då inte längre det bästa resultatet efter verkliga priser, och det billigaste kan bli dyrare. Svaret visar alltid de verkliga priserna. Standard: av."
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från genomsnitt",
@@ -6175,7 +6175,7 @@
         },
         "smooth_outliers": {
           "name": "Jämna utliggare",
-          "description": "Jämna prisutliggare före sökning. Utliggarintervall ersätts tillfälligt med genomsnittet av sina grannar, så att en enskild topp eller dipp inte dominerar resultatet. Svaret visar alltid de ursprungliga (outjämnade) priserna. Standard: aktiverat."
+          "description": "Bedöm ett enstaka avvikande 15-minutersintervall, en pristopp eller prisdipp, efter priserna runt omkring i stället för dess eget pris under sökningen. Bara användbart om ett sådant intervall inte ska avgöra resultatet: sökningen hittar då inte längre det bästa resultatet efter verkliga priser, och det billigaste kan bli dyrare. Svaret visar alltid de verkliga priserna. Standard: av."
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från genomsnitt",
@@ -6303,7 +6303,7 @@
         },
         "smooth_outliers": {
           "name": "Jämna utliggare",
-          "description": "Jämna prisutliggare före sökning. Utliggarintervall ersätts tillfälligt med genomsnittet av sina grannar, så att en enskild topp eller dipp inte dominerar resultatet. Svaret visar alltid de ursprungliga (outjämnade) priserna. Standard: aktiverat."
+          "description": "Bedöm ett enstaka avvikande 15-minutersintervall, en pristopp eller prisdipp, efter priserna runt omkring i stället för dess eget pris under sökningen. Bara användbart om ett sådant intervall inte ska avgöra resultatet: sökningen hittar då inte längre det bästa resultatet efter verkliga priser, och det billigaste kan bli dyrare. Svaret visar alltid de verkliga priserna. Standard: av."
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från genomsnitt",
@@ -6431,7 +6431,7 @@
         },
         "smooth_outliers": {
           "name": "Jämna utliggare",
-          "description": "Jämna prisutliggare före sökning. Utliggarintervall ersätts tillfälligt med genomsnittet av sina grannar, så att en enskild topp eller dipp inte dominerar resultatet. Svaret visar alltid de ursprungliga (outjämnade) priserna. Standard: aktiverat."
+          "description": "Bedöm ett enstaka avvikande 15-minutersintervall, en pristopp eller prisdipp, efter priserna runt omkring i stället för dess eget pris under sökningen. Bara användbart om ett sådant intervall inte ska avgöra resultatet: sökningen hittar då inte längre det bästa resultatet efter verkliga priser, och det billigaste kan bli dyrare. Svaret visar alltid de verkliga priserna. Standard: av."
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från genomsnitt",
@@ -6555,7 +6555,7 @@
         },
         "smooth_outliers": {
           "name": "Jämna utliggare",
-          "description": "Jämna prisutliggare före sökning. Utliggarintervall ersätts tillfälligt med genomsnittet av sina grannar, så att en enskild topp eller dipp inte dominerar resultatet. Svaret visar alltid de ursprungliga (outjämnade) priserna. Standard: aktiverat."
+          "description": "Bedöm ett enstaka avvikande 15-minutersintervall, en pristopp eller prisdipp, efter priserna runt omkring i stället för dess eget pris under sökningen. Bara användbart om ett sådant intervall inte ska avgöra resultatet: sökningen hittar då inte längre det bästa resultatet efter verkliga priser, och det billigaste kan bli dyrare. Svaret visar alltid de verkliga priserna. Standard: av."
         },
         "allow_relaxation": {
           "name": "Tillåt avslappning",
@@ -6707,7 +6707,7 @@
         },
         "smooth_outliers": {
           "name": "Jämna ut avvikare",
-          "description": "Jämna ut prisavvikare före sökningen. Avvikande intervall ersätts tillfälligt med medelvärdet av sina grannar, så att en enstaka topp eller dal inte dominerar resultatet. Svaret visar alltid de ursprungliga (ojämnade) priserna. Standard: aktiverat."
+          "description": "Bedöm ett enstaka avvikande 15-minutersintervall, en pristopp eller prisdipp, efter priserna runt omkring i stället för dess eget pris under sökningen. Bara användbart om ett sådant intervall inte ska avgöra resultatet: sökningen hittar då inte längre det bästa resultatet efter verkliga priser, och det billigaste kan bli dyrare. Svaret visar alltid de verkliga priserna. Standard: av."
         },
         "min_distance_from_avg": {
           "name": "Min. avstånd från medel",

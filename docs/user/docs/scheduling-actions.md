@@ -149,7 +149,7 @@ These parameters are available across all scheduling actions:
 | `include_current_interval` | Include the partially elapsed 15-minute interval at the start of the search? Applies wherever you specify a start: `remaining_today`, `next_24h`, `next_48h`, the default (no scope), `search_start`, `search_start_time`, and `search_start_offset_minutes`. Has no effect for `today` or `tomorrow` (those always cover the full calendar day). See [Interval alignment](#interval-alignment). | `true` |
 | `min_price_level` | Only consider intervals at or above this Tibber level | — |
 | `max_price_level` | Only consider intervals at or below this Tibber level | — |
-| `smooth_outliers` | Smooth price outliers before searching (see [below](#outlier-smoothing)) | `true` |
+| `smooth_outliers` | Do not let a single price spike or dip decide the result (see [below](#outlier-smoothing)) | `false` |
 | `min_distance_from_avg` | Require result to differ from average by X% (see [below](#minimum-distance-from-average)) | — |
 | `allow_relaxation` | Progressively loosen filters to guarantee a result (see [below](#relaxation)) | `true` |
 | `duration_flexibility_minutes` | Max minutes the duration may be shortened during relaxation (see [below](#relaxation)) | Auto |
@@ -219,19 +219,23 @@ The number of entries in `power_profile` must exactly match the number of 15-min
 
 ### Outlier Smoothing
 
-Enabled by default. A single extreme price spike (or dip) can pull the "cheapest" window away from a genuinely good period. With `smooth_outliers: true`, outlier intervals are temporarily replaced by the average of their neighbors before the search runs. **The response always shows original (unsmoothed) prices** — smoothing only affects _which_ window is selected.
+Off by default: every search goes by the real prices and returns the best result there is.
 
-An outlier is a single quarter hour that stands out from the three before and the three after it, up to the highest and lowest price of the day, which are never smoothed. The selected window can contain such a spike, and its real average price can then be higher than that of another window. Without smoothing, the search goes by the real prices alone.
+With `smooth_outliers: true`, a single odd 15-minute interval — a price spike or a dip — is judged by the prices around it instead of its own while the search runs. It has to stand out from the three intervals before and the three after it; the highest and lowest price of the day are never smoothed. **The response always shows the real prices**; smoothing only affects _which_ intervals are chosen.
 
-Set `smooth_outliers: false` to disable:
+**That never finds a cheaper result, and it can find a dearer one.** The search may choose a window with a spike in it because it does not see the spike, and `find_cheapest_hours` or `plan_charging` may leave out a single very cheap interval, unless it is the lowest price of the day. The option can still be useful when one odd interval should not decide where a window lies, for example to keep it in the generally cheap part of the night rather than next to one short dip:
 
 ```yaml
 service: tibber_prices.find_cheapest_block
 data:
   duration: "02:00:00"
   search_scope: next_24h
-  smooth_outliers: false
+  smooth_outliers: true
 ```
+
+:::note Changed in version 1.2.0
+Smoothing used to be on by default. Results can therefore differ from earlier versions; set `smooth_outliers: true` to get the old behavior.
+:::
 
 ### Minimum Distance from Average
 

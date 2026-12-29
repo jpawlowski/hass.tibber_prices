@@ -6047,7 +6047,7 @@
         },
         "smooth_outliers": {
           "name": "Uitschieters gladstrijken",
-          "description": "Prijsuitschieters gladstrijken vóór het zoeken. Uitschieters worden tijdelijk vervangen door het gemiddelde van hun buren, zodat een enkele piek of dip het resultaat niet domineert. Het antwoord toont altijd de originele (onafgevlakte) prijzen. Standaard: ingeschakeld."
+          "description": "Beoordeel één afwijkend interval van 15 minuten, een prijspiek of prijsdal, tijdens het zoeken naar de prijzen eromheen in plaats van naar zijn eigen prijs. Alleen nuttig als zo'n interval het resultaat niet mag bepalen: de zoekopdracht vindt dan niet meer het beste resultaat tegen de echte prijzen, en het goedkoopste kan duurder uitvallen. Het antwoord toont altijd de echte prijzen. Standaard: uit."
         },
         "min_distance_from_avg": {
           "name": "Min. afstand van gemiddelde",
@@ -6175,7 +6175,7 @@
         },
         "smooth_outliers": {
           "name": "Uitschieters gladstrijken",
-          "description": "Prijsuitschieters gladstrijken vóór het zoeken. Uitschieters worden tijdelijk vervangen door het gemiddelde van hun buren, zodat een enkele piek of dip het resultaat niet domineert. Het antwoord toont altijd de originele (onafgevlakte) prijzen. Standaard: ingeschakeld."
+          "description": "Beoordeel één afwijkend interval van 15 minuten, een prijspiek of prijsdal, tijdens het zoeken naar de prijzen eromheen in plaats van naar zijn eigen prijs. Alleen nuttig als zo'n interval het resultaat niet mag bepalen: de zoekopdracht vindt dan niet meer het beste resultaat tegen de echte prijzen, en het goedkoopste kan duurder uitvallen. Het antwoord toont altijd de echte prijzen. Standaard: uit."
         },
         "min_distance_from_avg": {
           "name": "Min. afstand van gemiddelde",
@@ -6303,7 +6303,7 @@
         },
         "smooth_outliers": {
           "name": "Uitschieters gladstrijken",
-          "description": "Prijsuitschieters gladstrijken vóór het zoeken. Uitschieters worden tijdelijk vervangen door het gemiddelde van hun buren, zodat een enkele piek of dip het resultaat niet domineert. Het antwoord toont altijd de originele (onafgevlakte) prijzen. Standaard: ingeschakeld."
+          "description": "Beoordeel één afwijkend interval van 15 minuten, een prijspiek of prijsdal, tijdens het zoeken naar de prijzen eromheen in plaats van naar zijn eigen prijs. Alleen nuttig als zo'n interval het resultaat niet mag bepalen: de zoekopdracht vindt dan niet meer het beste resultaat tegen de echte prijzen, en het goedkoopste kan duurder uitvallen. Het antwoord toont altijd de echte prijzen. Standaard: uit."
         },
         "min_distance_from_avg": {
           "name": "Min. afstand van gemiddelde",
@@ -6431,7 +6431,7 @@
         },
         "smooth_outliers": {
           "name": "Uitschieters gladstrijken",
-          "description": "Prijsuitschieters gladstrijken vóór het zoeken. Uitschieters worden tijdelijk vervangen door het gemiddelde van hun buren, zodat een enkele piek of dip het resultaat niet domineert. Het antwoord toont altijd de originele (onafgevlakte) prijzen. Standaard: ingeschakeld."
+          "description": "Beoordeel één afwijkend interval van 15 minuten, een prijspiek of prijsdal, tijdens het zoeken naar de prijzen eromheen in plaats van naar zijn eigen prijs. Alleen nuttig als zo'n interval het resultaat niet mag bepalen: de zoekopdracht vindt dan niet meer het beste resultaat tegen de echte prijzen, en het goedkoopste kan duurder uitvallen. Het antwoord toont altijd de echte prijzen. Standaard: uit."
         },
         "min_distance_from_avg": {
           "name": "Min. afstand van gemiddelde",
@@ -6555,7 +6555,7 @@
         },
         "smooth_outliers": {
           "name": "Uitschieters gladstrijken",
-          "description": "Prijsuitschieters gladstrijken vóór het zoeken. Uitschieters worden tijdelijk vervangen door het gemiddelde van hun buren, zodat een enkele piek of dip het resultaat niet domineert. Het antwoord toont altijd de originele (onafgevlakte) prijzen. Standaard: ingeschakeld."
+          "description": "Beoordeel één afwijkend interval van 15 minuten, een prijspiek of prijsdal, tijdens het zoeken naar de prijzen eromheen in plaats van naar zijn eigen prijs. Alleen nuttig als zo'n interval het resultaat niet mag bepalen: de zoekopdracht vindt dan niet meer het beste resultaat tegen de echte prijzen, en het goedkoopste kan duurder uitvallen. Het antwoord toont altijd de echte prijzen. Standaard: uit."
         },
         "allow_relaxation": {
           "name": "Versoepeling toestaan",
@@ -6707,7 +6707,7 @@
         },
         "smooth_outliers": {
           "name": "Uitschieters afvlakken",
-          "description": "Vlak prijsuitschieters af vóór het zoeken. Uitschieterintervallen worden tijdelijk vervangen door het gemiddelde van hun buren, zodat een enkele piek of dal het resultaat niet domineert. Het antwoord toont altijd de oorspronkelijke (niet-afgevlakte) prijzen. Standaard: ingeschakeld."
+          "description": "Beoordeel één afwijkend interval van 15 minuten, een prijspiek of prijsdal, tijdens het zoeken naar de prijzen eromheen in plaats van naar zijn eigen prijs. Alleen nuttig als zo'n interval het resultaat niet mag bepalen: de zoekopdracht vindt dan niet meer het beste resultaat tegen de echte prijzen, en het goedkoopste kan duurder uitvallen. Het antwoord toont altijd de echte prijzen. Standaard: uit."
         },
         "min_distance_from_avg": {
           "name": "Min. afstand tot gemiddelde",

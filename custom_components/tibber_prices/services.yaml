@@ -530,7 +530,7 @@ find_cheapest_block:
       fields:
         smooth_outliers:
           required: false
-          default: true
+          default: false
           selector:
             boolean:
         min_distance_from_avg:
@@ -717,7 +717,7 @@ find_most_expensive_block:
       fields:
         smooth_outliers:
           required: false
-          default: true
+          default: false
           selector:
             boolean:
         min_distance_from_avg:
@@ -908,7 +908,7 @@ find_cheapest_hours:
       fields:
         smooth_outliers:
           required: false
-          default: true
+          default: false
           selector:
             boolean:
         min_distance_from_avg:
@@ -1089,7 +1089,7 @@ find_most_expensive_hours:
       fields:
         smooth_outliers:
           required: false
-          default: true
+          default: false
           selector:
             boolean:
         min_distance_from_avg:
@@ -1281,7 +1281,7 @@ find_cheapest_schedule:
       fields:
         smooth_outliers:
           required: false
-          default: true
+          default: false
           selector:
             boolean:
         allow_relaxation:
@@ -1594,7 +1594,7 @@ plan_charging:
       fields:
         smooth_outliers:
           required: false
-          default: true
+          default: false
           selector:
             boolean:
         min_distance_from_avg:
