@@ -729,6 +729,15 @@ def test_minimum_segments_match_an_exhaustive_search(reverse: bool) -> None:
 
 
 @pytest.mark.unit
+def test_minimum_segments_take_the_latest_of_equal_choices() -> None:
+    """With one price all day the last hours are chosen."""
+    result = find_cheapest_n_intervals(_make_intervals([0.25] * 12), 4, 2)
+
+    assert result is not None
+    assert result["intervals"] == _make_intervals([0.25] * 12)[-4:]
+
+
+@pytest.mark.unit
 def test_minimum_segments_over_a_long_range_need_little_memory() -> None:
     """The way back through the range is stored compactly: dictionaries took 57 MiB for these 60 days."""
     intervals = _make_intervals([(index * 37 % 101) / 100 for index in range(60 * 96)])
