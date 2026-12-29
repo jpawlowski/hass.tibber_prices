@@ -282,9 +282,9 @@ def add_day_statistics_attributes(attributes: dict, current_period: dict, factor
     for field in _DAY_PRICE_FIELDS:
         if field in current_period:
             attributes[field] = round(current_period[field] * factor, precision)
-    before_start = current_period.get("cheaper_before_start")
+    before_start = current_period.get("better_before_start")
     if before_start:
-        attributes["cheaper_before_start"] = {
+        attributes["better_before_start"] = {
             "start": before_start["start"].isoformat(),
             "price": round(before_start["price"] * factor, precision),
         }
@@ -437,9 +437,9 @@ def _convert_periods_to_display_units(period_summaries: list[dict], factor: int)
             if field in converted:
                 converted[field] = round(converted[field] * factor, precision)
 
-        before_start = converted.get("cheaper_before_start")
+        before_start = converted.get("better_before_start")
         if before_start:
-            converted["cheaper_before_start"] = {
+            converted["better_before_start"] = {
                 "start": before_start["start"].isoformat(),
                 "price": round(before_start["price"] * factor, precision),
             }
@@ -481,7 +481,7 @@ def build_final_attributes_simple(
     2. Core decision attributes (level, rating_level, rating_difference_percent)
     3. Price statistics (price_mean, price_median, price_min, price_max, price_spread, volatility)
     4. Price differences (period_price_diff_from_daily_min, period_price_diff_from_daily_min_percent)
-     5. Day context (day_volatility_percent, day_price_min, day_price_max, day_price_span, day_price_avg, cheaper_before_start)
+     5. Day context (day_volatility_percent, day_price_min, day_price_max, day_price_span, day_price_avg, better_before_start)
      6. Detail information (period_interval_count, period_position, period_count_total, period_count_remaining)
      7. Relaxation information (relaxation_active, relaxation_level, relaxation_threshold_original_percent,
        relaxation_threshold_applied_percent)

@@ -245,6 +245,6 @@ def test_the_hint_belongs_to_the_final_period(reverse_sort: bool) -> None:
             expected = find_extreme_before_start(
                 prices, period["start"], own_extreme, reverse_sort=reverse_sort, time=time
             )
-            assert period.get("cheaper_before_start") == expected
+            assert period.get("better_before_start") == expected
             hints += expected is not None
     assert hints

@@ -184,7 +184,7 @@ def add_extreme_before_start(
     periods: list[dict], all_prices: list[dict], *, reverse_sort: bool, time: TimeSource
 ) -> None:
     """
-    Set `cheaper_before_start` on each period that has a more favourable interval shortly before it.
+    Set `better_before_start` on each period that has a more favourable interval shortly before it.
 
     For the final periods only: extending, bridging and merging move the start and the price range of a period.
 
@@ -204,7 +204,7 @@ def add_extreme_before_start(
             time=time,
         )
         if found:
-            period["cheaper_before_start"] = found
+            period["better_before_start"] = found
 
 
 def build_period_summary_dict(

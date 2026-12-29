@@ -4912,7 +4912,7 @@
           "day_price_avg": {
             "name": "Gjennomsnittspris for dagen"
           },
-          "cheaper_before_start": {
+          "better_before_start": {
             "name": "Bedre pris før start"
           },
           "icon_color": {
@@ -5046,7 +5046,7 @@
           "day_price_avg": {
             "name": "Gjennomsnittspris for dagen"
           },
-          "cheaper_before_start": {
+          "better_before_start": {
             "name": "Bedre pris før start"
           },
           "icon_color": {

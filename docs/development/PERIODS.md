@@ -147,7 +147,7 @@ in the currency's major unit (0.10 = 10 ct / øre / öre). Why they are not opti
 - A period may still break at midnight when the two days differ a lot. That is correct: day-ahead prices are set at
   noon for the whole next day, so a jump at midnight is real. The period attributes `day_volatility_percent`,
   `day_price_min`, `day_price_max`, `day_price_avg` and `day_price_span` let an automation judge how much a
-  classification change matters. `cheaper_before_start` names a more favourable interval in the six hours before a
+  classification change matters. `better_before_start` names a more favourable interval in the six hours before a
   period (cheaper for best, pricier for peak). It is set on the final periods, after bridging and merging.
 
 ## Outlier smoothing
