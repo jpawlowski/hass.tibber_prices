@@ -2,6 +2,8 @@
 
 from typing import TYPE_CHECKING
 
+from custom_components.tibber_prices.const import PRICE_RATING_MAPPING
+
 if TYPE_CHECKING:
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
 
@@ -37,3 +39,17 @@ def add_alternate_average_attribute(
     median_value = cached_data.get(f"{base_key}_median")
     if median_value is not None:
         attributes["price_median"] = median_value
+
+
+def add_rating_attributes(attributes: dict, rating: str) -> None:
+    """
+    Add the rating under the names every rating sensor uses.
+
+    Args:
+        attributes: Dictionary to add attributes to
+        rating: The price rating in uppercase (LOW, NORMAL, HIGH)
+
+    """
+    attributes["rating_id"] = rating
+    if rating in PRICE_RATING_MAPPING:
+        attributes["rating_value"] = PRICE_RATING_MAPPING[rating]

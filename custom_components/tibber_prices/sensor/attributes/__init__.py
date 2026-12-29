@@ -142,6 +142,7 @@ def build_sensor_attributes(
                 attributes=attributes,
                 key=key,
                 cached_data=cached_data,
+                native_value=native_value,
                 time=time,
                 config_entry=config_entry,
             )

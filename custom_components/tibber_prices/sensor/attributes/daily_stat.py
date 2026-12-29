@@ -1,6 +1,6 @@
 """Daily statistics attribute builders for Tibber Prices sensors."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.const import PRICE_RATING_MAPPING, get_display_precision, get_display_unit_factor
 
@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
 
-from .helpers import add_alternate_average_attribute
+from .helpers import add_alternate_average_attribute, add_rating_attributes
 
 
 def _add_energy_tax_from_interval(
@@ -71,6 +71,7 @@ def add_statistics_attributes(
     attributes: dict,
     key: str,
     cached_data: dict,
+    native_value: Any,
     *,
     time: TibberPricesTimeService,
     config_entry: TibberPricesConfigEntry,
@@ -82,6 +83,7 @@ def add_statistics_attributes(
         attributes: Dictionary to add attributes to
         key: The sensor entity key
         cached_data: Dictionary containing cached sensor data
+        native_value: The current native value of the sensor
         time: TibberPricesTimeService instance (required)
         config_entry: Config entry for user preferences
 
@@ -98,6 +100,8 @@ def add_statistics_attributes(
         if cached_data.get("last_rating_difference") is not None:
             attributes["diff_percent"] = cached_data["last_rating_difference"]
         if cached_data.get("last_rating_level") is not None:
+            add_rating_attributes(attributes, cached_data["last_rating_level"])
+            # The names of this sensor before rating_id and rating_value; existing automations read them.
             attributes["level_id"] = cached_data["last_rating_level"]
             attributes["level_value"] = PRICE_RATING_MAPPING.get(
                 cached_data["last_rating_level"], cached_data["last_rating_level"]
@@ -147,6 +151,8 @@ def add_statistics_attributes(
     }
     if key in daily_aggregated_sensors:
         attributes["timestamp"] = _get_day_midnight_timestamp(key, time=time)
+        if key.endswith("_price_rating") and native_value:
+            add_rating_attributes(attributes, native_value.upper())
         return
 
     # All other statistics sensors - keep default timestamp (when calculation was made)
