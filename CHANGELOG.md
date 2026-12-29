@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.1.0-beta.2...v1.1.0) (2026-12-29)
+
+
+### Maintenance
+
+* release 1.1.0 ([#446](https://github.com/jpawlowski/hass.tibber_prices/issues/446)) ([a2bdc14](https://github.com/jpawlowski/hass.tibber_prices/commit/a2bdc14f7ee9a9aa99528235a142de64d98ee8eb))
+
 ## [1.1.0-beta.2](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.1.0-beta.1...v1.1.0-beta.2) (2026-12-26)
 
 
