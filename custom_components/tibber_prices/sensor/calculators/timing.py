@@ -11,10 +11,12 @@ This module handles all timing-related calculations for period-based sensors:
 The calculator provides smart defaults:
 - Active period → show current period timing
     - No active → show next period timing
-    - No more periods → 0 for numeric values, None for timestamps
+    - No more periods → 0 for remaining minutes and progress, None for everything else
 """
 
 from typing import TYPE_CHECKING
+
+from custom_components.tibber_prices.logic.time import as_utc
 
 from .base import TibberPricesBaseCalculator  # Constants
 
@@ -64,7 +66,7 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
 
         Returns:
             - datetime for end_time/next_start_time
-            - float for remaining_minutes/next_in_minutes/progress (or 0 when not active)
+            - float for remaining_minutes/progress (0 when not active) and next_in_minutes
             - None if no relevant period data available
 
         """
@@ -76,8 +78,7 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
         period_data = periods_data.get(period_type)
 
         if not period_data or not period_data.get("periods"):
-            # No periods available - return 0 for numeric sensors, None for timestamps
-            return 0 if value_type in ("remaining_minutes", "progress", "next_in_minutes") else None
+            return 0 if value_type in ("remaining_minutes", "progress") else None
 
         period_summaries = period_data["periods"]
         time = self.coordinator.time
@@ -152,7 +153,7 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
             return None
 
         # Sort by end time descending to get the most recent one
-        past_periods.sort(key=lambda p: p["end"], reverse=True)
+        past_periods.sort(key=lambda p: as_utc(p["end"]), reverse=True)
         return past_periods[0]
 
     def _find_next_period(self, periods: list, *, current_period: dict | None = None) -> dict | None:
@@ -173,7 +174,7 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
         future_periods = [
             p for p in periods if p is not current_period and p.get("start") and time.is_in_future(p["start"])
         ]
-        return min(future_periods, key=lambda p: p["start"], default=None)
+        return min(future_periods, key=lambda p: as_utc(p["start"]), default=None)
 
     def _calc_remaining_minutes(self, period: dict) -> int:
         """
@@ -241,7 +242,7 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
         if not start or not end:
             return None
 
-        duration = (end - start).total_seconds() / 60
+        duration = (as_utc(end) - as_utc(start)).total_seconds() / 60
         return max(0, duration)
 
     def _calc_progress(self, period: dict, now: datetime) -> float:
@@ -250,10 +251,10 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
         end = period.get("end")
         if not start or not end:
             return 0
-        total_duration = (end - start).total_seconds()
+        total_duration = (as_utc(end) - as_utc(start)).total_seconds()
         if total_duration <= 0:
             return 0
-        elapsed = (now - start).total_seconds()
+        elapsed = (as_utc(now) - as_utc(start)).total_seconds()
         progress = (elapsed / total_duration) * 100
         return min(100, max(0, progress))
 
@@ -275,7 +276,7 @@ class TibberPricesTimingCalculator(TibberPricesBaseCalculator):
         if previous_period:
             previous_end = previous_period.get("end")
             if previous_end:
-                seconds_since_end = (now - previous_end).total_seconds()
+                seconds_since_end = (as_utc(now) - as_utc(previous_end)).total_seconds()
                 # Grace period: Show 100% for defined time after period ended
                 if 0 <= seconds_since_end <= PROGRESS_GRACE_PERIOD_SECONDS:
                     return 100

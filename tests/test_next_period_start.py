@@ -76,3 +76,17 @@ def test_end_time_and_duration_stay_with_the_running_period(now: datetime) -> No
 
     assert calculator.get_period_timing_value(period_type="best_price", value_type="end_time") == _at(9)
     assert calculator.get_period_timing_value(period_type="best_price", value_type="period_duration") == 120
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("period_type", ["best_price", "peak_price"])
+def test_next_period_is_unknown_without_any_period(period_type: str) -> None:
+    """Without any period nothing is about to start; only what is left of a running one is 0."""
+    calculator = _calculator(period_type, _at(12), [])
+
+    values = {
+        value_type: calculator.get_period_timing_value(period_type=period_type, value_type=value_type)
+        for value_type in ("next_in_minutes", "next_start_time", "remaining_minutes", "progress")
+    }
+
+    assert values == {"next_in_minutes": None, "next_start_time": None, "remaining_minutes": 0, "progress": 0}
