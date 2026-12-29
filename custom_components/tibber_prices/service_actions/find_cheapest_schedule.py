@@ -467,7 +467,7 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
     validate_price_level_range(min_price_level, max_price_level)
 
     # Validate that total task time + gaps fits within the search window
-    window_minutes = int((search_end - search_start).total_seconds() / 60)
+    window_minutes = int((dt_util.as_utc(search_end) - dt_util.as_utc(search_start)).total_seconds() / 60)
     total_task_minutes = sum(t["duration_minutes"] for t in tasks)
     total_gap_minutes = gap_intervals * INTERVAL_MINUTES * max(0, len(tasks) - 1)
     required_minutes = total_task_minutes + total_gap_minutes

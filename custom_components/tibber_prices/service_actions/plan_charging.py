@@ -750,7 +750,9 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
     except ValueError as error:
         raise _translate_error_key(str(error)) from error
 
-    if deadline is not None and (deadline <= search_start or deadline > search_end):
+    if deadline is not None and not (
+        dt_util.as_utc(search_start) < dt_util.as_utc(deadline) <= dt_util.as_utc(search_end)
+    ):
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="deadline_outside_search_range",

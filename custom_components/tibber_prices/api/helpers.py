@@ -300,8 +300,8 @@ def flatten_price_info(subscription: dict) -> list[dict]:
     Returns a flat list of all price intervals ordered as:
     [day_before_yesterday_prices, yesterday_prices, today_prices, tomorrow_prices]
 
-    priceInfoRange fetches 192 quarter-hourly intervals starting from the day before
-    yesterday midnight (2 days of historical data), which provides sufficient data
+    priceInfoRange fetches the quarter-hourly intervals of the two days starting from the day
+    before yesterday midnight (192, or 4 more or less around a clock change), which is enough
     for calculating trailing 24h averages for all intervals including yesterday.
 
     Args:
@@ -315,7 +315,7 @@ def flatten_price_info(subscription: dict) -> list[dict]:
     price_info_range = subscription.get("priceInfoRange") or {}
 
     # Transform priceInfoRange edges data (extract historical quarter-hourly prices)
-    # This contains 192 intervals (2 days) starting from day before yesterday midnight
+    # This contains the intervals of 2 days starting from day before yesterday midnight
     historical_prices = []
     if "edges" in price_info_range:
         edges = price_info_range["edges"]

@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 from zoneinfo import ZoneInfo
 
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -21,8 +22,10 @@ from custom_components.tibber_prices.api.queries import TibberPricesQueryType
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.interval_pool.garbage_collector import MAX_CACHE_SIZE
 from custom_components.tibber_prices.coordinator.interval_pool.manager import TibberPricesIntervalPool
+from custom_components.tibber_prices.coordinator.interval_pool.routing import get_price_intervals_for_range
 from custom_components.tibber_prices.logic import price_window
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -458,21 +461,162 @@ async def test_random_ranges_match_the_history(pool: TibberPricesIntervalPool, t
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    "now",
+    ("now", "count"),
     [
-        pytest.param("2026-10-25T11:00:00+00:00", id="on the day"),
+        pytest.param("2026-10-25T11:00:00+00:00", 388, id="fall back, on the day"),
+        pytest.param("2026-10-26T11:00:00+00:00", 388, id="fall back, one day later"),
+        pytest.param("2026-10-27T11:00:00+00:00", 388, id="fall back, two days later"),
+        pytest.param("2026-10-28T11:00:00+00:00", 384, id="fall back, three days later"),
+        pytest.param("2026-03-29T11:00:00+00:00", 380, id="spring forward, on the day"),
+        pytest.param("2026-03-30T11:00:00+00:00", 380, id="spring forward, one day later"),
+        pytest.param("2026-03-31T11:00:00+00:00", 380, id="spring forward, two days later"),
     ],
 )
-async def test_sensor_days_are_complete_around_the_fall_back_day(
-    freezer: Any, pool: TibberPricesIntervalPool, tibber: SimulatedTibber, now: str
+async def test_sensor_days_are_complete_around_a_clock_change(
+    freezer: FrozenDateTimeFactory, pool: TibberPricesIntervalPool, tibber: SimulatedTibber, now: str, count: int
 ) -> None:
-    """The sensor window holds all 100 intervals of the 25-hour day."""
+    """One request brings all intervals of the four days, each once, and the next update needs none."""
     freezer.move_to(now)
     today = dt_util.now(BERLIN).replace(hour=0, minute=0, second=0, microsecond=0)
+    expected = tibber.between(today - timedelta(days=2), today + timedelta(days=2))
+    assert len(expected) == count
+    client = TibberPricesApiClient("test-access-token", MagicMock(), "test", dt_util.now)
+
+    answer = await client.async_get_price_info(HOME_ID, USER_DATA)
+    _assert_complete(answer["price_info"], expected)
 
     intervals, _ = await pool.get_sensor_data()
+    _assert_complete(intervals, expected)
+    assert await pool.get_sensor_data() == (expected, False)
 
-    _assert_complete(intervals, tibber.between(today - timedelta(days=2), today + timedelta(days=2)))
+
+REPEATED_HOUR = [
+    pytest.param("2026-10-25T02:30:00+02:00", "2026-10-25T02:15:00+01:00", 3, id="ends earlier on the clock"),
+    pytest.param("2026-10-25T02:30:00+02:00", "2026-10-25T02:30:00+01:00", 4, id="ends at the same time on the clock"),
+    pytest.param("2026-10-25T02:00:00+01:00", "2026-10-25T02:45:00+01:00", 3, id="wholly in the second hour"),
+    pytest.param("2026-10-25T02:00:00+02:00", "2026-10-25T02:45:00+02:00", 3, id="wholly in the first hour"),
+    pytest.param("2026-10-25T01:00:00+02:00", "2026-10-25T02:30:00+01:00", 10, id="ends in the second hour"),
+    pytest.param("2026-10-25T02:30:00+02:00", "2026-10-25T04:00:00+01:00", 10, id="starts in the first hour"),
+]
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+@pytest.mark.parametrize(("start", "end", "count"), REPEATED_HOUR)
+async def test_range_in_the_repeated_hour_is_complete_and_cached(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber, start: str, end: str, count: int
+) -> None:
+    """A range is measured in real time, and the second request for it needs no API call."""
+    begin, stop = (datetime.fromisoformat(moment).astimezone(BERLIN) for moment in (start, end))
+    expected = tibber.between(begin, stop)
+    assert len(expected) == count
+
+    _assert_complete(await _request(pool, begin, stop), expected)
+    calls = tibber.range_calls
+    _assert_complete(await _request(pool, begin, stop), expected)
+    assert tibber.range_calls == calls
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+async def test_client_accepts_a_range_in_the_repeated_hour(tibber: SimulatedTibber) -> None:
+    """The client and the routing measure a range in real time too."""
+    start, end = (datetime(2026, 10, 25, 2, minute, tzinfo=BERLIN, fold=fold) for minute, fold in ((30, 0), (15, 1)))
+    client = TibberPricesApiClient("test-access-token", MagicMock(), "test", dt_util.now)
+
+    intervals = await get_price_intervals_for_range(client, HOME_ID, USER_DATA, start, end)
+
+    _assert_complete(intervals, tibber.between(start, end))
+
+
+@pytest.mark.integration
+@pytest.mark.freeze_time(NOW)
+async def test_schedule_uses_the_whole_night_the_clocks_go_back(
+    hass: HomeAssistant, tibber: SimulatedTibber, init_integration: MockConfigEntry
+) -> None:
+    """From 01:00 to 04:00 there are four hours, enough for two tasks of two hours."""
+    night = _day("2026-10-25")
+    tasks = [{"name": name, "duration": {"hours": 2}} for name in ("first", "second")]
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        "find_cheapest_schedule",
+        {
+            "entry_id": init_integration.entry_id,
+            "search_start": night.replace(hour=1),
+            "search_end": night.replace(hour=4),
+            "tasks": tasks,
+        },
+        blocking=True,
+        return_response=True,
+    )
+
+    assert response is not None
+    assert response["all_tasks_scheduled"] is True
+
+
+@pytest.mark.integration
+@pytest.mark.freeze_time(NOW)
+async def test_schedule_rejects_what_does_not_fit_the_night_the_clocks_go_forward(
+    hass: HomeAssistant, tibber: SimulatedTibber, init_integration: MockConfigEntry
+) -> None:
+    """From 01:00 to 04:00 there are only two hours, too few for a task of two and a half."""
+    night = _day("2026-03-29")
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call(
+            DOMAIN,
+            "find_cheapest_schedule",
+            {
+                "entry_id": init_integration.entry_id,
+                "search_start": night.replace(hour=1),
+                "search_end": night.replace(hour=4),
+                "tasks": [{"name": "task", "duration": {"minutes": 150}}],
+            },
+            blocking=True,
+            return_response=True,
+        )
+
+    assert raised.value.translation_key == "tasks_exceed_search_window"
+    assert raised.value.translation_placeholders == {"total_minutes": "150", "window_minutes": "120"}
+
+
+@pytest.mark.integration
+@pytest.mark.freeze_time(NOW)
+@pytest.mark.parametrize(("start", "end", "count"), REPEATED_HOUR)
+async def test_actions_answer_for_the_repeated_hour(
+    hass: HomeAssistant, tibber: SimulatedTibber, init_integration: MockConfigEntry, start: str, end: str, count: int
+) -> None:
+    """Neither rejected as ending before it starts nor treated as empty."""
+    begin, stop = datetime.fromisoformat(start), datetime.fromisoformat(end)
+    search = {"entry_id": init_integration.entry_id, "search_start": begin, "search_end": stop}
+
+    prices = await _get_price(hass, init_integration, begin, stop)
+    block = await hass.services.async_call(
+        DOMAIN, "find_cheapest_block", {**search, "duration": {"minutes": 45}}, blocking=True, return_response=True
+    )
+    hours = await hass.services.async_call(
+        DOMAIN, "find_cheapest_hours", {**search, "duration": {"minutes": 45}}, blocking=True, return_response=True
+    )
+    tasks = [{"name": "task", "duration": {"minutes": 45}}]
+    schedule = await hass.services.async_call(
+        DOMAIN, "find_cheapest_schedule", {**search, "tasks": tasks}, blocking=True, return_response=True
+    )
+    battery = {"current_soc_kwh": 0, "target_soc_kwh": 1, "must_reach_soc_kwh": 1, "max_charge_power_w": 4000}
+    plan = await hass.services.async_call(
+        DOMAIN, "plan_charging", {**search, **battery, "must_reach_by": stop}, blocking=True, return_response=True
+    )
+
+    _assert_complete(prices["price_info"], tibber.between(begin, stop))
+    assert prices["interval_count"] == count
+    assert block is not None
+    assert block["window_found"] is True
+    assert hours is not None
+    assert hours["intervals_found"] is True
+    assert schedule is not None
+    assert schedule["all_tasks_scheduled"] is True
+    assert plan is not None
+    assert plan["intervals_found"] is True
 
 
 @pytest.mark.integration

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from custom_components.tibber_prices.api.client import extract_home_timezones
 from custom_components.tibber_prices.api.exceptions import TibberPricesApiClientError
+from custom_components.tibber_prices.logic.time import as_utc
 from homeassistant.helpers.redact import partial_redact
 from homeassistant.util import dt as dt_util
 
@@ -77,7 +78,8 @@ async def get_price_intervals_for_range(
         msg = "Home ID is required"
         raise TibberPricesApiClientError(msg)
 
-    if start_time >= end_time:
+    # In UTC: times in one zone compare by wall clock, which runs twice through the repeated hour
+    if as_utc(start_time) >= as_utc(end_time):
         msg = f"Invalid time range: start_time ({start_time}) must be before end_time ({end_time})"
         raise TibberPricesApiClientError(msg)
 
@@ -93,7 +95,7 @@ async def get_price_intervals_for_range(
     )
 
     # Route based on time range
-    if end_time <= boundary:
+    if as_utc(end_time) <= as_utc(boundary):
         # Entire range is historical (before day before yesterday) → use PRICE_INFO_RANGE
         _LOGGER_DETAILS.debug("Range is fully historical, using PRICE_INFO_RANGE")
         result = await api_client.async_get_price_info_range(
@@ -104,7 +106,7 @@ async def get_price_intervals_for_range(
         )
         return result["price_info"]
 
-    if start_time >= boundary:
+    if as_utc(start_time) >= as_utc(boundary):
         # Entire range is recent (from day before yesterday onwards) → use PRICE_INFO
         _LOGGER_DETAILS.debug("Range is fully recent, using PRICE_INFO")
         result = await api_client.async_get_price_info(home_id, user_data)

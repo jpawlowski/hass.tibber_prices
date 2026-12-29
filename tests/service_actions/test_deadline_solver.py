@@ -211,3 +211,30 @@ def test_charging_efficiency_reduces_stored_but_not_grid_energy() -> None:
 
     assert result["total_grid_energy_kwh"] == 2.0
     assert result["total_stored_energy_kwh"] == pytest.approx(1.8)
+
+
+@pytest.mark.parametrize(
+    ("event", "periods"),
+    [
+        (
+            "next_peak_period",
+            {"peak_price": {"periods": [{"start": datetime(2026, 10, 25, 2, 15, tzinfo=HOME_TZ, fold=1)}]}},
+        ),
+        (
+            "next_best_period_end",
+            {"best_price": {"periods": [{"end": datetime(2026, 10, 25, 2, 15, tzinfo=HOME_TZ, fold=1)}]}},
+        ),
+    ],
+)
+def test_event_in_the_second_repeated_hour_is_still_ahead(event: str, periods: dict[str, object]) -> None:
+    """At the first 02:45 the second 02:15 is half an hour ahead, although the clock shows an earlier time."""
+    deadline, source = resolve_deadline(
+        coordinator_data={"pricePeriods": periods},
+        now=datetime(2026, 10, 25, 2, 45, tzinfo=HOME_TZ),
+        home_tz=HOME_TZ,
+        must_reach_by_event=event,
+    )
+
+    assert deadline is not None
+    assert deadline.isoformat() == "2026-10-25T02:15:00+01:00"
+    assert source == event
