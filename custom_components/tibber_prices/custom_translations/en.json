@@ -261,7 +261,7 @@
     "price_outlook_3h": {
       "description": "Price outlook for the next 3 hours",
       "long_description": "Compares your current price with the average of all intervals in the next 3 hours (12 intervals). 'rising' = current price is below the 3h window average; 'falling' = window average is cheaper than now. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Eco programs: 'rising' = start the eco cycle now, prices go up from here on average. 'falling' = wait, cheaper overall window coming. Combine with avg sensor for price cap: start when outlook is 'rising' or 'stable' AND avg < your limit."
+      "usage_tips": "Eco programs: 'rising' = start the eco cycle now, the average ahead is higher than now. 'falling' = wait, cheaper overall window coming. Combine with avg sensor for price cap: start when outlook is 'rising' or 'stable' AND avg < your limit."
     },
     "price_outlook_4h": {
       "description": "Price outlook for the next 4 hours",
@@ -281,7 +281,7 @@
     "price_outlook_8h": {
       "description": "Price outlook for the next 8 hours",
       "long_description": "Compares your current price with the average of all intervals in the next 8 hours (32 intervals). 'rising' = current price is below the 8h window average; 'falling' = window average is cheaper than now. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Night planning: 'rising' = tonight/tomorrow will be more expensive on average, use power now. 'falling' = night prices will be cheaper, worth waiting. 'stable' = start when convenient. Works year-round without manual threshold adjustments."
+      "usage_tips": "Night planning: 'rising' = tonight/tomorrow will be more expensive on average, use power now. 'falling' = night prices will be cheaper on average, worth waiting. 'stable' = start when convenient. Works year-round without manual threshold adjustments."
     },
     "price_outlook_12h": {
       "description": "Price outlook for the next 12 hours",

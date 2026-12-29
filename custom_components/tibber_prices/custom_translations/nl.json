@@ -281,7 +281,7 @@
     "price_outlook_8h": {
       "description": "Prijsvooruitzicht voor de volgende 8 uur",
       "long_description": "Vergelijkt je huidige prijs met het gemiddelde van alle intervallen in de volgende 8 uur (32 intervallen). 'stijgend' = huidige prijs is onder het 8u-venstergemiddelde; 'dalend' = venstergemiddelde is goedkoper dan nu. Stijgend/dalend bij ±3%, sterk bij ±9%.",
-      "usage_tips": "Nachtplanning: 'stijgend' = vanavond/morgen wordt gemiddeld duurder, gebruik stroom nu. 'dalend' = nachtprijzen worden goedkoper, wachten loont."
+      "usage_tips": "Nachtplanning: 'stijgend' = vanavond/morgen wordt gemiddeld duurder, gebruik stroom nu. 'dalend' = nachtprijzen worden gemiddeld goedkoper, wachten loont."
     },
     "price_outlook_12h": {
       "description": "Prijsvooruitzicht voor de komende 12 uur",

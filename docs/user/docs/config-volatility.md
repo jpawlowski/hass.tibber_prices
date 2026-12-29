@@ -32,5 +32,5 @@ The defaults work well for most European electricity markets. You may want to ad
 - **Your market routinely hits 50%+ CV**: Raise the Very High threshold to 70%+ to distinguish truly exceptional days
 
 :::tip Volatility affects Trend thresholds too
-The [Price Trend](config-price-trend.md) thresholds automatically widen on high-volatility days to prevent constant state changes. Changes here indirectly affect trend sensitivity.
+The [Price Trend](config-price-trend.md) thresholds automatically widen when volatility is high, to prevent constant state changes, and narrow when it is low. Changes here indirectly affect trend sensitivity.
 :::

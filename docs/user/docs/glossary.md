@@ -101,7 +101,7 @@ Quick reference for terms used throughout the documentation.
 : Directional price movement indicator. Simple trends compare current price to future averages (1h–12h). Current trend represents the ongoing price direction using a 3-hour outlook. Uses a 5-level scale: strongly_falling, falling, stable, rising, strongly_rising.
 
 **Trend Hysteresis**
-: Stability mechanism for trend change prediction. Requires 2 consecutive intervals confirming a different trend before reporting a change. Prevents false alarms from single-interval price spikes.
+: Stability mechanism for trend change prediction. Requires 3 consecutive intervals (configurable: 2–6) confirming a different trend before reporting a change. Prevents false alarms from single-interval price spikes.
 
 ## V
 
