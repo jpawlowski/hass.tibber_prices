@@ -32,10 +32,11 @@ BERLIN = ZoneInfo("Europe/Berlin")
 HOME_ID = "home-1"
 USER_DATA: dict[str, Any] = {"viewer": {"homes": [{"id": HOME_ID, "timeZone": "Europe/Berlin"}]}}
 NOW = "2026-12-06T11:00:00+00:00"
-QUARTER_HOURLY_SINCE = datetime(2025, 10, 1, tzinfo=BERLIN)
+# Before this moment Tibber's prices changed once an hour, and the four quarter hours of an hour cost the same
+PRICES_PER_QUARTER_HOUR_SINCE = datetime(2025, 10, 1, tzinfo=BERLIN)
 SENSOR_DAYS = 4 * 96
-# Tibber pages long answers; the size only has to be smaller than the ranges tested.
-PAGE_SIZE = 2000
+# The most intervals Tibber sends in one answer, whatever a query asks for
+PAGE_SIZE = 672
 
 
 def _day(value: str) -> datetime:
@@ -44,7 +45,12 @@ def _day(value: str) -> datetime:
 
 
 class SimulatedTibber:
-    """Tibber's price history below the real client: hourly before 2025-10-01, quarter-hourly since."""
+    """
+    Tibber's price history below the real client, as measured on the real API in December 2026.
+
+    An answer holds at most PAGE_SIZE intervals. ``after`` is rounded down to the full hour and inclusive, so a
+    page that continues at the end cursor of the one before repeats up to four intervals.
+    """
 
     def __init__(self, first: str = "2025-07-01", end: str = "2026-12-08") -> None:
         """Create prices for every interval from ``first`` up to midnight of ``end``."""
@@ -54,24 +60,34 @@ class SimulatedTibber:
         self.recent_calls = 0
         self.fail_on_range_call: int | None = None
         self.extra_intervals = 0
+        self.repeat_first_page = False
         self.viewer: dict[str, Any] = {}
         start, last = _day(first).astimezone(UTC), _day(end).astimezone(UTC)
+        total = 0.0
         while start < last:
+            if start >= PRICES_PER_QUARTER_HOUR_SINCE or start.minute == 0:
+                total = round(0.2 + len(self.nodes) % 97 / 1000, 4)
             self._starts.append(start)
             self.nodes.append(
                 {
                     "startsAt": start.astimezone(BERLIN).isoformat(),
-                    "total": round(0.2 + len(self.nodes) % 97 / 1000, 4),
+                    "total": total,
                     "energy": 0.1,
                     "tax": 0.1,
                     "level": "NORMAL",
                 }
             )
-            start += timedelta(minutes=15 if start >= QUARTER_HOURLY_SINCE else 60)
+            start += timedelta(minutes=15)
 
     def between(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
         """Return the intervals starting in [start, end)."""
         return self.nodes[self._position(start) : self._position(end)]
+
+    def remove(self, start: datetime, end: datetime) -> None:
+        """Forget the prices of [start, end), as if Tibber did not have them."""
+        first, after = self._position(start), self._position(end)
+        self._starts = self._starts[:first] + self._starts[after:]
+        self.nodes = self.nodes[:first] + self.nodes[after:]
 
     def _position(self, moment: datetime) -> int:
         return bisect_left(self._starts, moment.astimezone(UTC))
@@ -90,29 +106,31 @@ class SimulatedTibber:
         assert data is not None
         match = re.search(r'priceInfoRange\(resolution:QUARTER_HOURLY, first:(\d+), after: "([^"]+)"\)', data["query"])
         assert match is not None
-        first = self._position(datetime.fromisoformat(base64.b64decode(match[2]).decode()))
+        cursor = datetime.fromisoformat(base64.b64decode(match[2]).decode())
+        first = self._position(cursor.replace(minute=0, second=0, microsecond=0))
         subscription: dict[str, Any] = {}
         if query_type is TibberPricesQueryType.PRICE_INFO_RANGE:
             self.range_calls += 1
             if self.range_calls == self.fail_on_range_call:
                 msg = "Connection lost"
                 raise TibberPricesApiClientCommunicationError(msg)
+            if self.repeat_first_page:
+                first = self._first_page = getattr(self, "_first_page", first)
             wanted = int(match[1]) + self.extra_intervals
             nodes = self.nodes[first : first + min(wanted, PAGE_SIZE)]
         else:
             self.recent_calls += 1
-            nodes = self.nodes[first : first + int(match[1])]
+            nodes = self.nodes[first : first + min(int(match[1]), PAGE_SIZE)]
             today = dt_util.now(BERLIN).replace(hour=0, minute=0, second=0, microsecond=0)
             subscription["priceInfo"] = {
                 "today": self.between(today, today + timedelta(days=1)),
                 "tomorrow": self.between(today + timedelta(days=1), today + timedelta(days=2)),
             }
-        end = self._starts[first + len(nodes)] if first + len(nodes) < len(self._starts) else None
         subscription["priceInfoRange"] = {
             "pageInfo": {
                 "count": len(nodes),
-                "hasNextPage": end is not None,
-                "endCursor": base64.b64encode(end.isoformat().encode()).decode() if end else None,
+                "hasNextPage": first + len(nodes) < len(self.nodes),
+                "endCursor": base64.b64encode(nodes[-1]["startsAt"].encode()).decode() if nodes else None,
             },
             "edges": [{"node": dict(node)} for node in nodes],
         }
@@ -261,14 +279,14 @@ async def test_answer_reaching_into_the_next_gap_does_not_hide_the_rest(
     "cached",
     [
         pytest.param(None, id="nothing cached inside the range"),
-        pytest.param("2025-09-28", id="hourly day cached"),
-        pytest.param("2025-10-03", id="quarter-hourly day cached"),
+        pytest.param("2025-09-28", id="day before the change cached"),
+        pytest.param("2025-10-03", id="day after the change cached"),
     ],
 )
 async def test_range_across_the_resolution_change_is_complete(
     pool: TibberPricesIntervalPool, tibber: SimulatedTibber, cached: str | None
 ) -> None:
-    """Hourly prices before 2025-10-01 and quarter-hourly ones after it come back together."""
+    """Tibber sends quarter hours on both sides of 2025-10-01, and all of them come back."""
     await pool.get_sensor_data()
     for day in [cached] if cached else []:
         await _request(pool, _day(day), _day(day) + timedelta(days=1))
@@ -617,6 +635,117 @@ async def test_actions_answer_for_the_repeated_hour(
     assert schedule["all_tasks_scheduled"] is True
     assert plan is not None
     assert plan["intervals_found"] is True
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+@pytest.mark.parametrize(("days", "pages"), [(7, 1), (8, 2), (30, 5)])
+@pytest.mark.parametrize("minutes", [0, 15, 507])
+async def test_pages_join_without_a_gap_or_a_request_too_many(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber, days: int, pages: int, minutes: int
+) -> None:
+    """Every page continues where the one before ended, also when the range begins within an hour."""
+    start = _day("2026-06-01") + timedelta(minutes=minutes)
+    end = start + timedelta(days=days)
+
+    intervals = await _request(pool, start, end)
+
+    _assert_complete(intervals, tibber.between(start, end))
+    assert tibber.range_calls in (pages, pages + (minutes % 60 > 0))
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+@pytest.mark.parametrize(
+    ("hole", "reported"),
+    [
+        pytest.param(("2026-11-10", "2026-11-11"), True, id="in the middle"),
+        pytest.param(("2026-11-20", "2026-12-01"), True, id="up to the end"),
+        pytest.param(("2025-07-01", "2026-11-10"), False, id="before the contract began"),
+        pytest.param(("2025-07-01", "2026-12-08"), False, id="no prices at all"),
+    ],
+)
+async def test_missing_prices_are_left_out_and_reported(
+    pool: TibberPricesIntervalPool,
+    tibber: SimulatedTibber,
+    caplog: pytest.LogCaptureFixture,
+    hole: tuple[str, str],
+    reported: bool,
+) -> None:
+    """What Tibber has is returned; a hole in it is logged, the time before the first price is not."""
+    tibber.remove(*(_day(day) for day in hole))
+    start, end = _day("2026-11-01"), _day("2026-12-01")
+
+    intervals = await _request(pool, start, end)
+
+    _assert_complete(intervals, tibber.between(start, end))
+    assert ("Tibber has no prices for 1 part(s)" in caplog.text) is reported
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+async def test_prices_still_to_come_are_not_reported(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Tomorrow is not a hole before Tibber publishes it."""
+    tibber.remove(_day("2026-12-07"), _day("2026-12-08"))
+    start, end = _day("2026-11-01"), _day("2026-12-08")
+
+    _assert_complete(await _request(pool, start, end), tibber.between(start, end))
+    assert "Tibber has no prices" not in caplog.text
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+async def test_page_that_repeats_itself_ends_the_request(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An answer that never gets further is asked for twice, not forever."""
+    tibber.repeat_first_page = True
+    start = _day("2026-11-01")
+
+    intervals = await _request(pool, start, _day("2026-12-01"))
+
+    _assert_complete(intervals, tibber.between(start, start + timedelta(days=7)))
+    assert tibber.range_calls == 2
+    assert "Tibber has no prices for 1 part(s)" in caplog.text
+
+
+@pytest.mark.integration
+@pytest.mark.freeze_time(NOW)
+@pytest.mark.parametrize(
+    "cheap", [pytest.param("2025-09-10T03:00", id="September 2025"), pytest.param("2025-09-30T23:00", id="change")]
+)
+async def test_searches_find_the_cheapest_two_hours_before_october_2025(
+    hass: HomeAssistant, tibber: SimulatedTibber, init_integration: MockConfigEntry, cheap: str
+) -> None:
+    """Time and cost are right for prices that changed once an hour, and across the change."""
+    begin = datetime.fromisoformat(cheap).replace(tzinfo=BERLIN)
+    window = {node["startsAt"] for node in tibber.between(begin, begin + timedelta(hours=2))}
+    tibber.nodes = [{**node, "total": 0.05 if node["startsAt"] in window else 0.30} for node in tibber.nodes]
+    search = {
+        "entry_id": init_integration.entry_id,
+        "search_start": begin - timedelta(days=9),
+        "search_end": begin + timedelta(days=9),
+    }
+    two_hours = {"duration": {"hours": 2}}
+
+    async def call(action: str, data: dict[str, Any]) -> Any:
+        return await hass.services.async_call(DOMAIN, action, {**search, **data}, blocking=True, return_response=True)
+
+    block = (await call("find_cheapest_block", two_hours))["window"]
+    hours = (await call("find_cheapest_hours", two_hours))["schedule"]
+    task = (await call("find_cheapest_schedule", {"tasks": [{"name": "task", **two_hours}]}))["tasks"][0]
+    battery = {"current_soc_kwh": 0, "target_soc_kwh": 8, "max_charge_power_w": 4000}
+    plan = (await call("plan_charging", battery))["charging"]
+
+    for found in (block, hours["segments"][0], task, plan["schedule"]["segments"][0]):
+        assert found["start"] == begin.isoformat()
+        assert len(found["intervals"]) == 8
+    assert block["estimated_total_cost"] == pytest.approx(2 * 5)
+    assert hours["estimated_total_cost"] == pytest.approx(2 * 5)
+    assert plan["total_duration_minutes"] == 120
+    assert plan["total_cost"] == pytest.approx(8 * 5)
 
 
 @pytest.mark.integration

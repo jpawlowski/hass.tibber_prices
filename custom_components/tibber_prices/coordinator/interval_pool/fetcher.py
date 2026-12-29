@@ -20,16 +20,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 _LOGGER_DETAILS = logging.getLogger(__name__ + ".details")
 
-# Resolution change in the home's local time (hourly before, quarter-hourly after)
-RESOLUTION_CHANGE_LOCAL = datetime(2025, 10, 1)
-
-# Interval lengths in minutes
-INTERVAL_HOURLY = 60
-INTERVAL_QUARTER_HOURLY = 15
-
-# Minimum gap sizes in seconds
-MIN_GAP_HOURLY = 3600  # 1 hour
-MIN_GAP_QUARTER_HOURLY = 900  # 15 minutes
+INTERVAL_MINUTES = 15
 
 # Tolerance for time comparisons (±1 minute for floating point/timezone issues)
 TIME_TOLERANCE_MINUTES = 1
@@ -38,11 +29,6 @@ TIME_TOLERANCE_MINUTES = 1
 def _as_aware(value: datetime) -> datetime:
     """Return value timezone-aware; a naive datetime is read as UTC."""
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
-
-
-def _is_quarter_hourly(start: datetime) -> bool:
-    """Return True if the interval starting then, in the home's local time, is a quarter hour long."""
-    return start.replace(tzinfo=None) >= RESOLUTION_CHANGE_LOCAL
 
 
 class TibberPricesIntervalPoolFetcher:
@@ -89,14 +75,8 @@ class TibberPricesIntervalPoolFetcher:
         2. Treating each cached interval as a discrete timestamp
         3. Gaps are time ranges between consecutive cached timestamps
 
-        Handles both resolutions:
-        - Pre-2025-10-01: Hourly intervals (:00:00 only)
-        - Post-2025-10-01: Quarter-hourly intervals (:00:00, :15:00, :30:00, :45:00)
-        - DST transitions (23h/25h days)
-
-        The API requires an interval count (first: X parameter).
-        For historical data (pre-2025-10-01), Tibber only stored hourly prices.
-        The API returns whatever intervals exist for the requested period.
+        Compares real time, so days with 23 or 25 hours have no gap. Tibber sends quarter hours for
+        every date, also for the time before 2025-10-01, when prices changed once an hour.
 
         Args:
             cached_intervals: List of cached intervals (may be empty).
@@ -146,16 +126,14 @@ class TibberPricesIntervalPoolFetcher:
         # the 15:00 interval, yet no interval begins in between. Reporting that as
         # missing would request a range the API cannot fill, so the gap would survive
         # every fetch and the same range would be requested again on every call.
-        min_leading_gap_seconds = MIN_GAP_QUARTER_HOURLY if _is_quarter_hourly(first_cached_dt) else MIN_GAP_HOURLY
         time_diff_before_first = (first_cached_dt - start_time_dt).total_seconds()
-        if time_diff_before_first >= min_leading_gap_seconds:
+        if time_diff_before_first >= INTERVAL_MINUTES * 60:
             missing_ranges.append((start_time_iso, sorted_intervals[0]["startsAt"]))
             self._log_details.debug(
-                "Missing range before first cached interval: %s to %s (%.1f seconds, need >= %d)",
+                "Missing range before first cached interval: %s to %s (%.1f seconds)",
                 start_time_iso,
                 sorted_intervals[0]["startsAt"],
                 time_diff_before_first,
-                min_leading_gap_seconds,
             )
 
         # Check gaps between consecutive cached intervals
@@ -169,22 +147,18 @@ class TibberPricesIntervalPoolFetcher:
             # Calculate time difference in minutes
             time_diff_minutes = (next_dt - current_dt).total_seconds() / 60
 
-            # Determine expected interval length based on date
-            expected_interval_minutes = INTERVAL_QUARTER_HOURLY if _is_quarter_hourly(current_dt) else INTERVAL_HOURLY
-
             # Only create gap if intervals are NOT consecutive
-            if time_diff_minutes > expected_interval_minutes + TIME_TOLERANCE_MINUTES:
+            if time_diff_minutes > INTERVAL_MINUTES + TIME_TOLERANCE_MINUTES:
                 # Gap exists - missing intervals between them
                 # Missing range starts AFTER current interval ends
-                current_interval_end = current_dt + timedelta(minutes=expected_interval_minutes)
+                current_interval_end = current_dt + timedelta(minutes=INTERVAL_MINUTES)
                 missing_ranges.append((current_interval_end.isoformat(), next_start))
                 self._log_details.debug(
-                    "Missing range between cached intervals: %s (ends at %s) to %s (%.1f min, expected %d min)",
+                    "Missing range between cached intervals: %s (ends at %s) to %s (%.1f min)",
                     current_start,
                     current_interval_end.isoformat(),
                     next_start,
                     time_diff_minutes,
-                    expected_interval_minutes,
                 )
 
         # Check gap after last cached interval
@@ -194,8 +168,7 @@ class TibberPricesIntervalPoolFetcher:
         last_cached_dt = parsed_intervals[-1][0]
 
         # Calculate when the last interval ENDS
-        interval_minutes = INTERVAL_QUARTER_HOURLY if _is_quarter_hourly(last_cached_dt) else INTERVAL_HOURLY
-        last_interval_end_dt = last_cached_dt + timedelta(minutes=interval_minutes)
+        last_interval_end_dt = last_cached_dt + timedelta(minutes=INTERVAL_MINUTES)
 
         # An interval begins where the last one ends, so any time left before the end of the range is a gap
         if last_interval_end_dt < end_time_dt:

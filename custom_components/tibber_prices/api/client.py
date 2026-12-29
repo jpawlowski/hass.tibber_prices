@@ -3,7 +3,7 @@
 import asyncio
 import base64
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, datetime, timedelta
 import logging
 import math
 import socket
@@ -23,6 +23,8 @@ from .redaction import partial_redact, redact_data
 
 _LOGGER = logging.getLogger(__name__)
 _LOGGER_API_DETAILS = logging.getLogger(__name__ + ".details")
+
+_INTERVAL = timedelta(minutes=15)
 
 
 def extract_home_timezones(user_data: dict[str, Any]) -> dict[str, str]:
@@ -232,7 +234,7 @@ class TibberPricesApiClient:
         cursor = self._encode_cursor(start)
 
         # The two days up to today's midnight: 192 intervals, or four more or less around a clock change
-        interval_count = self._calculate_interval_count(start, start + timedelta(days=2), start.tzinfo)
+        interval_count = self._calculate_interval_count(start, start + timedelta(days=2))
 
         # Simple single-home query (no alias needed)
         query = f"""
@@ -335,142 +337,66 @@ class TibberPricesApiClient:
             end_time.tzinfo,
         )
 
-        # Calculate cursor and interval count
-        start_cursor = self._encode_cursor(start_time)
-        home_timezone = extract_home_timezones(user_data).get(home_id)
-        interval_count = self._calculate_interval_count(
-            start_time, end_time, ZoneInfo(home_timezone) if home_timezone else start_time.tzinfo
-        )
-
-        _LOGGER_API_DETAILS.debug(
-            "Calculated cursor for range: start_time=%s, cursor_time=%s, encoded=%s",
-            start_time,
-            start_time,
-            start_cursor,
-        )
-
-        # Fetch all intervals with automatic paging
-        price_info = await self._fetch_price_info_with_paging(
-            home_id=home_id,
-            start_cursor=start_cursor,
-            interval_count=interval_count,
-        )
+        price_info = await self._fetch_price_info_with_paging(home_id, start_time, end_time)
 
         return {
             "home_id": home_id,
             "price_info": price_info,
         }
 
-    def _calculate_interval_count(self, start_time: datetime, end_time: datetime, home_tz: tzinfo | None) -> int:
-        """
-        Return how many intervals start in a range: hourly before 2025-10-01 in the home's time, quarter-hourly since.
-
-        Rounds up, so a bound off the interval grid asks for one interval too many rather than one too few.
-        """
-        start, end = start_time.astimezone(UTC), end_time.astimezone(UTC)
-        resolution_change = min(max(datetime(2025, 10, 1, tzinfo=home_tz).astimezone(UTC), start), end)
-        hourly = math.ceil((resolution_change - start) / timedelta(hours=1))
-        quarter_hourly = math.ceil((end - resolution_change) / timedelta(minutes=15))
-        _LOGGER_API_DETAILS.debug("Expecting %d hourly and %d quarter-hourly intervals", hourly, quarter_hourly)
-        return hourly + quarter_hourly
+    @staticmethod
+    def _calculate_interval_count(start_time: datetime, end_time: datetime) -> int:
+        """Return how many quarter hours a range has in real time, a part of one counted as a whole."""
+        return math.ceil((end_time.astimezone(UTC) - start_time.astimezone(UTC)) / _INTERVAL)
 
     async def _fetch_price_info_with_paging(
-        self,
-        home_id: str,
-        start_cursor: str,
-        interval_count: int,
+        self, home_id: str, start_time: datetime, end_time: datetime
     ) -> list[dict[str, Any]]:
         """
-        Fetch price info with automatic pagination if API limits batch size.
+        Fetch the intervals that start in [start_time, end_time), page by page.
 
-        GraphQL Cursor Pagination:
-        - endCursor points to the last returned element (inclusive)
-        - Use 'after: endCursor' to get elements AFTER that cursor
-        - If count < requested, more pages available
-
-        Args:
-            home_id: Home ID to fetch price data for.
-            start_cursor: Base64-encoded start cursor.
-            interval_count: Total number of intervals to fetch.
+        Tibber sends at most 672 intervals per page. It rounds the time a page begins after down to the full
+        hour and includes it, so pages can overlap and their counts say nothing about how far they reach. Each
+        page therefore continues where the last interval received ends, until the end of the range is reached or
+        a page brings nothing later. What is missing then, Tibber does not have.
 
         Returns:
-            List of all price interval dicts across all pages.
+            Each interval once, in chronological order.
 
         """
-        price_info = []
-        remaining_intervals = interval_count
-        cursor = start_cursor
+        intervals: dict[datetime, dict[str, Any]] = {}
+        position = start_time
         page = 0
-
-        while remaining_intervals > 0:
+        while position.astimezone(UTC) < end_time.astimezone(UTC):
             page += 1
-
-            # Fetch one page
             page_data = await self._fetch_single_page(
                 home_id=home_id,
-                cursor=cursor,
-                requested_count=remaining_intervals,
+                cursor=self._encode_cursor(position),
+                requested_count=self._calculate_interval_count(
+                    position.replace(minute=0, second=0, microsecond=0), end_time
+                ),
                 page=page,
             )
-
-            if not page_data:
+            if not page_data or not page_data["intervals"]:
                 break
 
-            # Extract intervals and pagination info
-            page_intervals = page_data["intervals"]
-            returned_count = page_data["count"]
-            end_cursor = page_data["end_cursor"]
-            has_next_page = page_data.get("has_next_page", False)
-
-            price_info.extend(page_intervals)
-
+            starts = {datetime.fromisoformat(interval["startsAt"]): interval for interval in page_data["intervals"]}
+            intervals.update(starts)
+            reached = max(starts) + _INTERVAL
             _LOGGER_API_DETAILS.debug(
-                "Page %d: Received %d intervals for home %s (total so far: %d/%d, endCursor=%s, hasNextPage=%s)",
+                "Page %d: received %d intervals for home %s, up to %s of %s (hasNextPage=%s)",
                 page,
-                returned_count,
+                len(starts),
                 partial_redact(home_id),
-                len(price_info),
-                interval_count,
-                end_cursor,
-                has_next_page,
+                reached,
+                end_time,
+                page_data["has_next_page"],
             )
-
-            # Update remaining count
-            remaining_intervals -= returned_count
-
-            # Check if we need more pages
-            # Continue if: (1) we still need more intervals AND (2) API has more data
-            if remaining_intervals > 0 and end_cursor:
-                cursor = end_cursor
-                _LOGGER_API_DETAILS.debug(
-                    "Still need %d more intervals - fetching next page with cursor %s",
-                    remaining_intervals,
-                    cursor,
-                )
-            else:
-                # Done: Either we have all intervals we need, or API has no more data
-                if remaining_intervals > 0:
-                    _LOGGER.warning(
-                        "API has no more data - received %d out of %d requested intervals (missing %d)",
-                        len(price_info),
-                        interval_count,
-                        remaining_intervals,
-                    )
-                else:
-                    _LOGGER.debug(
-                        "Pagination complete - received all %d requested intervals",
-                        interval_count,
-                    )
+            if reached <= position:
                 break
+            position = reached
 
-        _LOGGER_API_DETAILS.debug(
-            "Fetched %d total historical intervals for home %s across %d page(s)",
-            len(price_info),
-            partial_redact(home_id),
-            page,
-        )
-
-        return price_info
+        return [intervals[start] for start in sorted(intervals) if start_time <= start < end_time]
 
     async def _fetch_single_page(
         self,
@@ -489,7 +415,7 @@ class TibberPricesApiClient:
             page: Page number (for logging).
 
         Returns:
-            Dict with "intervals", "count", and "end_cursor" keys, or None if no data.
+            Dict with "intervals" and "has_next_page" keys, or None if no data.
 
         """
         query = f"""
@@ -499,10 +425,7 @@ class TibberPricesApiClient:
                     currentSubscription {{
                         priceInfoRange(resolution:QUARTER_HOURLY, first:{requested_count}, after: "{cursor}") {{
                             pageInfo{{
-                                count
                                 hasNextPage
-                                startCursor
-                                endCursor
                             }}
                             edges{{
                                 cursor
@@ -554,8 +477,6 @@ class TibberPricesApiClient:
 
         return {
             "intervals": intervals,
-            "count": page_info.get("count", len(intervals)),
-            "end_cursor": page_info.get("endCursor"),
             "has_next_page": page_info.get("hasNextPage", False),
         }
 

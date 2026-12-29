@@ -94,10 +94,9 @@ class TestIndexKeysInRange:
     """The index selects on its own keys, independent of interval length."""
 
     def test_selection_spans_a_resolution_change(self) -> None:
-        """Hourly and quarter-hourly keys are both selected by one query.
+        """Keys an hour and a quarter hour apart are both selected by one query.
 
-        Generating expected timestamps needed to know where the 2025-10-01 switch
-        from hourly to quarter-hourly fell; selecting indexed keys does not.
+        Generating expected timestamps would need to know the interval length; selecting indexed keys does not.
         """
         index = TibberPricesIntervalPoolTimestampIndex()
         hourly = ["2025-09-30T22:00:00+02:00", "2025-09-30T23:00:00+02:00"]

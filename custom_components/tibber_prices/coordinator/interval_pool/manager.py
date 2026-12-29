@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Callable
 import contextlib
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 import logging
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
@@ -389,6 +389,8 @@ class TibberPricesIntervalPool:
                     self._last_fetch_error = None
 
         final_result = _merge_intervals(cached_intervals, fetched, start_time, end_time)
+        if missing_ranges and not track_degraded:
+            self._log_holes(final_result, start_time, end_time)
 
         # Track if API was called (True if any missing ranges were attempted)
         # If fetch failed but we fell back to cache, treat as "no API call succeeded"
@@ -403,6 +405,29 @@ class TibberPricesIntervalPool:
         )
 
         return final_result, api_called
+
+    def _log_holes(self, intervals: list[dict[str, Any]], start_time: datetime, end_time: datetime) -> None:
+        """
+        Warn about prices missing from the answer to a service action, which reports success with what exists.
+
+        Prices before the first one, from before the contract began, and prices that are still to come are not
+        reported.
+        """
+        if not intervals:
+            return
+        first = datetime.fromisoformat(intervals[0]["startsAt"])
+        known_until = min(as_utc(end_time), as_utc(dt_util.now()))
+        if as_utc(first) >= known_until:
+            return
+        holes = self._fetcher.check_coverage(intervals, first.isoformat(), known_until.isoformat())
+        if holes:
+            self._log.warning(
+                "Tibber has no prices for %d part(s) of the requested range %s to %s, the first from %s to %s",
+                len(holes),
+                start_time.isoformat(),
+                end_time.isoformat(),
+                *holes[0],
+            )
 
     def _sensor_window(self) -> tuple[datetime, datetime, datetime]:
         """
@@ -650,7 +675,6 @@ class TibberPricesIntervalPool:
         if not cached_intervals:
             return True
 
-        resolution_change_utc = datetime(2025, 10, 1, tzinfo=UTC)
         # 1-minute tolerance for scheduling jitter / minor timestamp variations
         tolerance_s = 60
 
@@ -677,8 +701,7 @@ class TibberPricesIntervalPool:
             current_dt = datetime.fromisoformat(sorted_intervals[i]["startsAt"])
             next_dt = datetime.fromisoformat(sorted_intervals[i + 1]["startsAt"])
             diff_s = (next_dt - current_dt).total_seconds()
-            expected_s = 900 if current_dt.astimezone(UTC) >= resolution_change_utc else 3600
-            if diff_s > expected_s + tolerance_s:
+            if diff_s > 15 * 60 + tolerance_s:
                 return True  # Real gap between consecutive intervals
 
         # --- Boundary check: gap after last interval ---
@@ -687,10 +710,8 @@ class TibberPricesIntervalPool:
         end_naive_str = end_iso[:19]
         last_naive_dt = datetime.fromisoformat(last_naive_str)
         end_naive_dt = datetime.fromisoformat(end_naive_str)
-        last_dt_utc = datetime.fromisoformat(sorted_intervals[-1]["startsAt"])
-        expected_last_s = 900 if last_dt_utc.astimezone(UTC) >= resolution_change_utc else 3600
-        last_end_naive_dt = last_naive_dt + timedelta(seconds=expected_last_s)
-        return (end_naive_dt - last_end_naive_dt).total_seconds() >= expected_last_s
+        last_end_naive_dt = last_naive_dt + timedelta(minutes=15)
+        return (end_naive_dt - last_end_naive_dt).total_seconds() >= 15 * 60
 
     def _has_gaps_in_protected_range(self) -> bool:
         """
