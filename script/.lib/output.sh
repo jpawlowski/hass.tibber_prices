@@ -142,6 +142,20 @@ ha_venv_link_host() {
     ln -sfn ha-venv-host .local/ha-venv
 }
 
+# Link .venv, the name mise.toml, uv and IDEs look for, to the environment; never over a real directory.
+link_workspace_venv() {
+    if [[ -d .venv && ! -L .venv ]]; then
+        log_warning "Skipping .venv: directory already exists (not a symlink)"
+    else
+        ln -sfn .local/ha-venv .venv
+    fi
+}
+
+# Whether package-lock.json has no finished install: npm ci empties node_modules first and writes this file last.
+node_packages_missing() {
+    [[ -f package-lock.json && ! -f node_modules/.package-lock.json ]]
+}
+
 # Print where bootstrap keeps the venv here: a named volume in the dev container, the workspace everywhere else.
 ha_venv_preferred_path() {
     if ha_venv_in_container; then

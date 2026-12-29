@@ -110,12 +110,24 @@ log_step "Workflow permissions"
 change PUT "repos/$repo/actions/permissions/workflow" \
     '{"default_workflow_permissions": "read", "can_approve_pull_request_reviews": true}'
 
-log_step "Fork pull requests run workflows only after approval"
-change PUT "repos/$repo/actions/permissions/fork-pr-contributor-approval" \
-    '{"approval_policy": "all_external_contributors"}'
+if [[ $private == "true" ]]; then
+    log_info "The approval policy for fork pull requests applies to public repositories only — skipped"
+else
+    log_step "Fork pull requests run workflows only after approval"
+    change PUT "repos/$repo/actions/permissions/fork-pr-contributor-approval" \
+        '{"approval_policy": "all_external_contributors"}'
+fi
 
-existing="$(gh api "repos/$repo/rulesets")"
-for file in .github/rulesets/*.json; do
+rulesets=(.github/rulesets/*.json)
+if ! existing="$(gh api "repos/$repo/rulesets")"; then
+    # On a private repository GitHub Free answers 403 "Upgrade to GitHub Pro or make this repository public …".
+    if [[ $private != "true" ]] || ! jq -e '.message | startswith("Upgrade to ")' <<<"$existing" >/dev/null 2>&1; then
+        die "Could not read the rulesets of $repo"
+    fi
+    rulesets=()
+    log_warning "Rulesets and auto-merge on a private repository need a paid GitHub plan — the default branch stays unprotected"
+fi
+for file in "${rulesets[@]}"; do
     [[ -f $file ]] || continue
     name="$(jq -r .name "$file")"
     id="$(jq -r --arg name "$name" '.[] | select(.name == $name) | .id' <<<"$existing")"
@@ -151,6 +163,9 @@ if [[ ${renovate_active:-0} -gt 0 ]]; then
     log_success "Renovate is active on this repository"
 fi
 log_info "Still yours to do on github.com:"
+if [[ $private == "true" ]]; then
+    log_step "Once $repo is public, run script/setup/github again for the settings left out while it is private"
+fi
 if [[ ${renovate_active:-0} -eq 0 ]]; then
     log_step "Install the Renovate app for this repository: https://github.com/apps/renovate"
     log_step "Installed already but nothing from Renovate here yet? Check that the app's repository access includes it"

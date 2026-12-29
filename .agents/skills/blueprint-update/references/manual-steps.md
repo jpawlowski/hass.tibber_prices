@@ -625,9 +625,11 @@ replace it with `Lint and test` — `script/setup/github` does that for the `mai
 **Check:** `gh api "repos/{owner}/{repo}/rulesets" --jq 'map(.name) | index("main") != null' | grep -q true`
 
 Run `script/setup/github --dry-run`, show the developer what it would change, and run it without the flag once they
-agree. It turns on Dependabot alerts and, on a public repository, secret scanning and push protection, and imports the
-`main` ruleset; `docs/development/REPOSITORY_SETUP.md` in the blueprint explains each setting and what it costs on a
-private repository. The new workflows `codeql.yml` and `secret-history-scan.yml` arrive through the sync only with a
+agree. It changes security, merge and workflow settings and imports the `main` ruleset;
+`docs/development/REPOSITORY_SETUP.md` in the blueprint explains each setting and what it costs on a private
+repository. Run it again once a private repository is made public. On GitHub Free a private repository has no
+rulesets: leave this step open, not in `skipped`, until the repository is public or on a paid plan and the script has
+run again. The new workflows `codeql.yml` and `secret-history-scan.yml` arrive through the sync only with a
 `TEMPLATE_SYNC_TARGET_PAT`; otherwise `script/blueprint-update` lists them as new files to copy.
 
 ## `blueprint-identity` — 2026-11-01

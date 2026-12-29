@@ -656,3 +656,152 @@ def test_the_session_environment_keeps_mise_inside_this_checkout(
     )
     assert sourced.stdout == str(repository.parent)
     _wait_for(_reads(repository / ".local" / "bootstrap.status", "done"))
+
+
+def _with_npm(repo: Path, home: Path, path: str) -> str:
+    """PATH with an npm, in a checkout whose lock file names packages, and the real installer script."""
+    (repo / "package.json").write_text("{}\n", encoding="utf-8")
+    (repo / "package-lock.json").write_text("{}\n", encoding="utf-8")
+    shutil.copy(ROOT / "script" / "setup" / "node-packages", repo / "script" / "setup" / "node-packages")
+    install = 'echo "$*" >>npm.calls; mkdir -p node_modules; touch node_modules/.package-lock.json'
+    return _with_stub(home, path, "npm", install)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("leftover", [None, "nowhere"], ids=["missing", "dangling"])
+def test_a_missing_venv_link_is_restored(
+    repository: Path, tmp_path: Path, system_path: str, leftover: str | None
+) -> None:
+    """The environment itself is intact, but mise, the IDE and the commit hooks look for it at .venv."""
+    _make_venv(repository)
+    if leftover:
+        (repository / ".venv").symlink_to(leftover)
+
+    result = _run(repository, tmp_path, system_path)
+
+    assert result.stdout == ""
+    assert (repository / ".venv").readlink() == Path(".local/ha-venv")
+    assert (repository / ".venv" / "bin" / "activate").exists()
+
+
+@pytest.mark.unit
+def test_a_restored_venv_link_reaches_what_the_hook_starts(repository: Path, tmp_path: Path, system_path: str) -> None:
+    """The first `mise env` ran without the link; the background runs inherit its result unless mise is asked again."""
+    _make_venv(repository)
+    (repository / "mise.toml").touch()
+    _stub(repository, "toolchain", 'echo "${VIRTUAL_ENV:-none}" >.local/toolchain-venv')
+    mise = _with_stub(tmp_path, system_path, "mise", '[[ ! -e .venv ]] || echo "export VIRTUAL_ENV=$PWD/.venv"')
+
+    _run(repository, tmp_path, mise)
+
+    _wait_for(_reads(repository / ".local" / "toolchain-venv", str(repository / ".venv")))
+
+
+@pytest.mark.unit
+def test_a_real_venv_directory_is_left_alone(repository: Path, tmp_path: Path, system_path: str) -> None:
+    """A .venv somebody made themselves is not the hook's to replace."""
+    _make_venv(repository)
+    (repository / ".venv").mkdir()
+    (repository / ".venv" / "mine").touch()
+
+    result = _run(repository, tmp_path, system_path)
+
+    assert result.stdout == ""
+    assert not (repository / ".venv").is_symlink()
+    assert [entry.name for entry in (repository / ".venv").iterdir()] == ["mine"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("emptied", [False, True], ids=["missing", "empty-volume"])
+def test_missing_npm_packages_are_installed_in_the_background(
+    repository: Path, tmp_path: Path, system_path: str, emptied: bool
+) -> None:
+    """The commit hooks and the push gate need them, and the agent is told what to wait for."""
+    _make_venv(repository)
+    if emptied:
+        (repository / "node_modules").mkdir()
+    path = _with_npm(repository, tmp_path, system_path)
+
+    result = _run(repository, tmp_path, path)
+
+    assert ".local/node-packages.status" in result.stdout
+    _wait_for(_reads(repository / ".local" / "node-packages.status", "done"))
+    assert (repository / "npm.calls").read_text(encoding="utf-8") == "ci --silent\n"
+
+    again = _run(repository, tmp_path, path)
+    assert again.stdout == ""
+
+
+@pytest.mark.unit
+def test_a_running_npm_install_is_not_started_twice(repository: Path, tmp_path: Path, system_path: str) -> None:
+    """Two `npm ci` in one checkout delete each other's node_modules."""
+    _make_venv(repository)
+    path = _with_npm(repository, tmp_path, system_path)
+    with subprocess.Popen(["sleep", "10"]) as install:
+        try:
+            _status(repository, "node-packages", "running", install.pid)
+            result = _run(repository, tmp_path, path)
+        finally:
+            install.kill()
+
+    assert "already being installed" in result.stdout
+    assert not (repository / "npm.calls").exists()
+
+
+@pytest.mark.unit
+def test_a_failed_npm_install_is_reported_not_retried(repository: Path, tmp_path: Path, system_path: str) -> None:
+    """As with bootstrap, the agent gets the log instead of the same failure every session."""
+    _make_venv(repository)
+    path = _with_npm(repository, tmp_path, system_path)
+    _status(repository, "node-packages", "failed")
+
+    result = _run(repository, tmp_path, path)
+
+    assert "script/setup/node-packages failed" in result.stdout
+    assert not (repository / "npm.calls").exists()
+
+
+@pytest.mark.unit
+def test_missing_npm_packages_without_npm_are_reported(repository: Path, tmp_path: Path, system_path: str) -> None:
+    """The hook installs no Node.js, so it says what is missing."""
+    if shutil.which("npm", path=system_path):
+        pytest.skip("npm is installed system-wide here")
+    _make_venv(repository)
+    _with_npm(repository, tmp_path, system_path)
+
+    result = _run(repository, tmp_path, system_path)
+
+    assert "npm is not installed" in result.stdout
+    assert not (repository / ".local" / "node-packages.status").exists()
+
+
+@pytest.mark.unit
+def test_a_running_bootstrap_installs_the_npm_packages_itself(
+    repository: Path, tmp_path: Path, system_path: str
+) -> None:
+    """Bootstrap creates the venv before it reaches npm, so a venv without packages is normal meanwhile."""
+    _make_venv(repository)
+    path = _with_npm(repository, tmp_path, system_path)
+    with subprocess.Popen(["sleep", "10"]) as bootstrap:
+        try:
+            _status(repository, "bootstrap", "running", bootstrap.pid)
+            result = _run(repository, tmp_path, path)
+        finally:
+            bootstrap.kill()
+
+    assert "node-packages" not in result.stdout
+    assert not (repository / "npm.calls").exists()
+
+
+@pytest.mark.unit
+def test_a_cloud_session_that_is_set_up_restores_both(repository: Path, tmp_path: Path, system_path: str) -> None:
+    """A finished bootstrap of this boot is not run again there, so nothing else would bring them back."""
+    _make_venv(repository)
+    _status(repository, "bootstrap", "done")
+    path = _with_npm(repository, tmp_path, system_path)
+
+    result = _run(repository, tmp_path, path, CLAUDE_CODE_REMOTE="true")
+
+    assert ".local/node-packages.status" in result.stdout
+    assert (repository / ".venv" / "bin" / "activate").exists()
+    _wait_for(_reads(repository / ".local" / "node-packages.status", "done"))

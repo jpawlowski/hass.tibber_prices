@@ -78,6 +78,7 @@ script/build             # build the integration as it ships (--zip, --in-place)
 script/decisions         # write (--check: verify) the decision record index (also part of lint / lint-check)
 script/ha-version-sync   # align the pinned Home Assistant version across config files, and mise's Python with it
 script/setup/toolchain   # install the tools mise.toml pins (--install-mise: mise itself too) — run by bootstrap
+script/setup/node-packages # install the npm packages package-lock.json pins (--if-missing) — run by bootstrap
 script/setup/agent-plugins # install the haci plugins at the tag .claude/settings.json pins (--check: the 3 agents agree)
 script/haci-vendor       # copy the haci rules of the release v1 points at into .agents/instructions/ (--check)
 script/setup/github      # apply the GitHub settings and .github/rulesets/ (--dry-run first; --built-on-topic: only with the developer's yes) — see REPOSITORY_SETUP.md

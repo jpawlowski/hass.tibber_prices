@@ -23,11 +23,18 @@ esac
 if [[ $1 == api && $2 != -X ]]; then
     case "$2" in
     repos/owner/repo) echo "{\\"private\\": $PRIVATE, \\"topics\\": $TOPICS}" ;;
-    repos/owner/repo/rulesets) echo "${EXISTING:-[]}" ;;
+    repos/owner/repo/rulesets)
+        [[ -z $RULESETS_ERROR ]] || { echo "{\\"message\\": \\"$RULESETS_ERROR\\"}"; exit 1; }
+        echo "${EXISTING:-[]}"
+        ;;
     repos/owner/repo/issues*) [[ $RENOVATE == yes ]] && echo 1 || echo 0 ;;
     */contents/.github/workflows/codeql.yml) [[ $CODEQL == yes ]] || exit 1 ;;
     esac
     exit 0
+fi
+if [[ $PRIVATE == true && $* == *fork-pr-contributor-approval* ]]; then
+    echo "gh: Fork PR approval is not allowed for private repositories. (HTTP 422)" >&2
+    exit 1
 fi
 echo "$* $(cat 2>/dev/null)" >>"$CALLS"
 """
@@ -59,6 +66,7 @@ def _run(
     codeql: bool = False,
     renovate: bool = False,
     topics: str = "[]",
+    rulesets_error: str = "",
 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     calls = repo.parent / "calls"
     env = {
@@ -70,6 +78,7 @@ def _run(
         "CODEQL": "yes" if codeql else "no",
         "RENOVATE": "yes" if renovate else "no",
         "TOPICS": topics,
+        "RULESETS_ERROR": rulesets_error,
     }
     result = subprocess.run(
         ["bash", "script/setup/github", *args],
@@ -131,6 +140,50 @@ def test_private_repository_skips_the_paid_features(repository: Path) -> None:
 
     assert not any("secret_scanning" in call for call in calls)
     assert not any("default-setup" in call for call in calls)
+
+
+@pytest.mark.unit
+def test_private_repository_skips_fork_approval_and_still_gets_the_ruleset(repository: Path) -> None:
+    """GitHub refuses the fork approval setting there, which must not keep the ruleset from being created."""
+    calls, output = _setup(repository, private=True)
+
+    assert any(call.startswith("api -X POST repos/owner/repo/rulesets ") for call in calls)
+    assert "public repositories only" in output
+    assert "run script/setup/github again" in output
+
+
+@pytest.mark.unit
+def test_a_dry_run_shows_what_a_private_repository_skips(repository: Path) -> None:
+    """--dry-run does not announce a call the real run leaves out."""
+    _, output = _setup(repository, "--dry-run", private=True)
+
+    assert "public repositories only" in output
+    assert "fork-pr-contributor-approval" not in output
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("args", [(), ("--dry-run",)])
+def test_private_repository_without_rulesets_in_its_plan_skips_them(repository: Path, args: tuple[str, ...]) -> None:
+    """GitHub Free has no rulesets on a private repository; the run says so and finishes."""
+    error = "Upgrade to GitHub Pro or make this repository public to enable this feature."
+    calls, output = _setup(repository, *args, private=True, rulesets_error=error)
+
+    assert not any("rulesets" in call for call in calls)
+    assert "would POST" not in output
+    assert "stays unprotected" in output
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("private", "error"),
+    [(True, "Resource not accessible by personal access token"), (False, "Upgrade to GitHub Pro")],
+)
+def test_any_other_failure_to_read_the_rulesets_stops_the_run(repository: Path, private: bool, error: str) -> None:
+    """Only the missing plan is expected; anything else must not pass as success."""
+    result, _ = _run(repository, private=private, rulesets_error=error)
+
+    assert result.returncode != 0
+    assert "Could not read the rulesets" in result.stderr
 
 
 @pytest.mark.unit

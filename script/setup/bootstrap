@@ -91,11 +91,7 @@ log_step "Creating compatibility symlinks for tool expectations"
 mkdir -p .local
 
 # .venv → .local/ha-venv (Python/uv standard location)
-if [[ -d .venv && ! -L .venv ]]; then
-    log_warning "Skipping .venv: directory already exists (not a symlink)"
-else
-    ln -sfn .local/ha-venv .venv
-fi
+link_workspace_venv
 
 # .local/venv → ha-venv (GitHub Copilot Agent expectation)
 if [[ -d .local/venv && ! -L .local/venv ]]; then
@@ -160,19 +156,7 @@ log_success "Active Home Assistant environment: $ACTIVE ($(ha_envs_version_of "$
 
 activate_venv
 
-log_header "Installing Node.js dependencies"
-if command -v npm >/dev/null 2>&1; then
-    # node_modules is kept off the bind mount via a named Docker volume (devcontainer.json).
-    # Docker creates named volumes owned by root — fix ownership before npm ci writes into it.
-    if [[ -d node_modules && "$(stat -c %U node_modules 2>/dev/null)" == "root" ]]; then
-        log_step "Fixing node_modules ownership (Docker volume created as root)"
-        sudo -n chown "$(id -un):$(id -gn)" node_modules
-    fi
-    npm ci --silent
-else
-    log_warning "npm not found — skipping Node.js dependency installation"
-    log_info "Install Node.js to enable: prettier, markdownlint-cli2"
-fi
+"$SCRIPT_DIR/node-packages"
 
 # Only install git hooks in local development, not in CI
 # GITHUB_ACTIONS is always set to "true" in GitHub Actions environments

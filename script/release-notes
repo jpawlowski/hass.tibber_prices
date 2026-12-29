@@ -233,6 +233,9 @@ gather_git_context() {
         LAST_TAG=$(git describe --tags --abbrev=0 --exclude '*-*' 2>/dev/null || true)
     else
         LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+        if [[ -z "$PLANNED_VERSION" && "$LAST_TAG" == *-* ]]; then
+            log_warning "The planned version is unknown, so the notes start at the pre-release $LAST_TAG — for a final release they miss what the pre-releases shipped"
+        fi
     fi
     if [[ -n "$LAST_TAG" ]]; then
         RANGE="$LAST_TAG..HEAD"
@@ -270,8 +273,11 @@ find_release_pr() {
     PR_JSON=""
     PR_BODY=""
     PR_NUMBER=""
-    if gh auth status >/dev/null 2>&1; then
-        PR_JSON=$(gh pr list --label "autorelease: pending" --json number,body --limit 1 2>/dev/null || echo "[]")
+    if ! gh auth status >/dev/null 2>&1; then
+        log_warning "GitHub CLI not authenticated — skipping PR lookup"
+    elif ! PR_JSON=$(gh pr list --label "autorelease: pending" --json number,body --limit 1 2>/dev/null); then
+        log_warning "Could not list the pull requests — skipping PR lookup"
+    else
         PR_NUMBER=$(echo "$PR_JSON" | jq -r '.[0].number // empty' 2>/dev/null || true)
         if [[ -n "$PR_NUMBER" ]]; then
             PR_BODY=$(echo "$PR_JSON" | jq -r '.[0].body // empty' 2>/dev/null || true)
@@ -279,8 +285,6 @@ find_release_pr() {
         else
             log_info "No open release-please PR found"
         fi
-    else
-        log_warning "GitHub CLI not authenticated — skipping PR lookup"
     fi
 
 }
@@ -300,12 +304,8 @@ gather_skipped_commits() {
 }
 
 log_header "Gathering release context"
-# --apply-file needs only the PR; --prompt never reads it.
-PR_BODY=""
-PR_NUMBER=""
-if [[ "$MODE" != --prompt ]]; then
-    find_release_pr
-fi
+# First: the version the PR plans decides which commits the notes cover. --apply-file needs only the PR.
+find_release_pr
 if [[ "$MODE" != --apply-file ]]; then
     gather_git_context
     gather_skipped_commits
@@ -504,7 +504,7 @@ apply_notes() {
 
 require_release_pr() {
     if [[ -z "$PR_NUMBER" ]]; then
-        die "No open release-please PR found. Cannot apply."
+        die "No release-please PR to put the notes into — the lookup above says why"
     fi
 }
 
