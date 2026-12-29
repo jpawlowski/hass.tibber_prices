@@ -379,7 +379,7 @@
       },
       "price_trend": {
         "title": "📈 Preistrend-Schwellenwerte",
-        "description": "**Konfiguriere Schwellenwerte für Preistrend-Sensoren.** Die Preisausblick-Sensoren zeigen, ob der Durchschnitt der nächsten N Stunden über, unter oder nahe an dem aktuellen Preis liegt. Die Preisverlauf-Sensoren und der aktuelle Preistrend nutzen dieselben Schwellen für ihre eigenen Vergleiche.\n\n**5-Stufen-Skala:** Nutzt stark_fallend (-2), fallend (-1), stabil (0), steigend (+1), stark_steigend (+2) für Automations-Vergleiche über das trend_value Attribut.{entity_warning}",
+        "description": "**Konfiguriere Schwellenwerte für Preistrend-Sensoren.** Die Preisausblick-Sensoren zeigen, ob der Durchschnitt der nächsten N Stunden über, unter oder nahe an dem aktuellen Preis liegt. Die Preisverlauf-Sensoren und der aktuelle Preistrend nutzen dieselben Schwellen für ihre eigenen Vergleiche.\n\n**5-Stufen-Skala:** Nutzt strongly_falling (stark fallend, -2), falling (fallend, -1), stable (stabil, 0), rising (steigend, +1) und strongly_rising (stark steigend, +2) für Automations-Vergleiche über das trend_value Attribut.{entity_warning}",
         "data": {
           "price_trend_threshold_rising": "Steigend-Schwelle",
           "price_trend_threshold_strongly_rising": "Stark steigend-Schwelle",

@@ -266,7 +266,7 @@
     "price_outlook_4h": {
       "description": "Price outlook for the next 4 hours",
       "long_description": "Compares your current price with the average of all intervals in the next 4 hours (16 intervals). 'rising' = current price is below the 4h window average; 'falling' = window average is cheaper than now. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Heat pump/battery: 'rising' = charge now, you're at a relative low. 'falling' = wait for better window on average. Combine with price_trajectory_4h to see which half of the window is cheaper."
+      "usage_tips": "Heat pump/battery: 'rising' = charge now, your current price is below the average of the next 4 hours. 'falling' = wait for better window on average. Combine with price_trajectory_4h to see which half of the window is cheaper."
     },
     "price_outlook_5h": {
       "description": "Price outlook for the next 5 hours",
@@ -286,7 +286,7 @@
     "price_outlook_12h": {
       "description": "Price outlook for the next 12 hours",
       "long_description": "Compares your current price with the average of all intervals in the next 12 hours (48 intervals). 'rising' = current price is below the 12h window average; 'falling' = window average is cheaper than now. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "Strategic decisions: 'rising' = you're at a low point relative to the next 12h, good time for high-consumption tasks. 'falling' = significantly better prices coming on average, wait if possible. Best combined with avg sensor price cap for absolute limits."
+      "usage_tips": "Strategic decisions: 'rising' = your current price is below the average of the next 12 hours, good time for high-consumption tasks. 'falling' = significantly better prices coming on average, wait if possible. Best combined with avg sensor price cap for absolute limits."
     },
     "price_trajectory_2h": {
       "description": "Price direction within the next 2-hour window",

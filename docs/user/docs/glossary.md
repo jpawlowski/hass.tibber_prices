@@ -98,7 +98,7 @@ Quick reference for terms used throughout the documentation.
 : Average price over the next 24 hours from current interval.
 
 **Trend**
-: Directional price movement indicator. Simple trends compare current price to future averages (1h–12h). Current trend represents the ongoing price direction using a 3-hour outlook. Uses a 5-level scale: strongly_falling, falling, stable, rising, strongly_rising.
+: Indicator of how prices develop. The Price Outlook sensors compare the current price with the average of the next 1 to 12 hours. Current Price Trend shows the direction prices are moving in right now: the slope of a trend line through the prices from 1.5 hours ago to 1.5 hours ahead. Both use a 5-level scale: strongly_falling, falling, stable, rising, strongly_rising.
 
 **Trend Hysteresis**
 : Stability mechanism for trend change prediction. Requires 3 consecutive intervals (configurable: 2–6) confirming a different trend before reporting a change. Prevents false alarms from single-interval price spikes.
