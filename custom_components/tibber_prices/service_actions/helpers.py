@@ -880,6 +880,38 @@ def smooth_service_intervals(
     return filter_price_outliers(intervals)
 
 
+def search_attempts(
+    intervals: list[dict[str, Any]], *, smooth_outliers: bool, min_distance_from_avg: float | None
+) -> list[list[dict[str, Any]]]:
+    """
+    Return the intervals to search one after the other until a selection keeps its distance from the average.
+
+    The distance counts real prices, so a selection found with smoothed prices can miss it although another one
+    keeps it. The selection with the best real mean keeps it if any does.
+    """
+    if not smooth_outliers:
+        return [intervals]
+    smoothed = smooth_service_intervals(intervals)
+    return [smoothed] if min_distance_from_avg is None else [smoothed, intervals]
+
+
+def selection_keeps_distance(
+    selection: list[dict[str, Any]],
+    price_info: list[dict[str, Any]],
+    min_distance_from_avg: float | None,
+    *,
+    reverse: bool,
+) -> bool:
+    """Return whether the mean of the selection is far enough from the average of the range, or no distance is asked."""
+    if min_distance_from_avg is None or not selection:
+        return True
+    range_avg = calculate_search_range_avg(price_info)
+    if range_avg is None:
+        return True
+    mean = sum(float(interval["total"]) for interval in selection) / len(selection)
+    return check_min_distance_from_avg(mean, range_avg, min_distance_from_avg, reverse=reverse)
+
+
 def calculate_search_range_avg(intervals: list[dict[str, Any]]) -> float | None:
     """
     Calculate average price across all intervals in the search range.

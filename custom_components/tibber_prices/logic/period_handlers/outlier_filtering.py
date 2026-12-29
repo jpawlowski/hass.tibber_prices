@@ -22,11 +22,11 @@ from .loggers import get_logger
 _LOGGER = get_logger(__name__)
 _LOGGER_DETAILS = get_logger(__name__, details=True)
 
-# Outlier filtering constants
 # Fields filter_price_outliers() adds to a smoothed interval; read them through these names only
 SMOOTHED_FIELD = "_smoothed"
 ORIGINAL_PRICE_FIELD = "_original_price"
 
+# Outlier filtering constants
 MIN_CONTEXT_SIZE = 3  # Minimum intervals needed before/after for analysis
 VOLATILITY_THRESHOLD = 0.05  # 5% max relative std dev for zigzag detection
 SYMMETRY_THRESHOLD = 1.5  # Max std dev difference for symmetric spike

@@ -17,6 +17,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.freeze_time("2026-12-06T11:00
 
 TOMORROW = datetime(2026, 12, 7, tzinfo=ZoneInfo("Europe/Berlin"))
 SPIKE = (TOMORROW + timedelta(hours=3)).isoformat()
+SPIKE_OF_TWO_BLOCKS = (TOMORROW + timedelta(hours=5)).isoformat()
 
 
 def _price(starts_at: str) -> float:
@@ -30,12 +31,27 @@ def _price(starts_at: str) -> float:
     return prices.get((start.hour, start.minute), 0.20 if start.hour in (2, 3) else 0.40)
 
 
-@pytest.fixture
-def prices_with_a_spike(mock_api: AsyncMock) -> None:
+def _two_blocks(starts_at: str) -> float:
+    """
+    Two cheap blocks: from 04:00 to 06:00 at 0.20 with a spike at 05:00, and from 01:00 to 03:00 at 0.21.
+
+    With the spike smoothed the later block is the cheapest one, at real prices the earlier one is.
+    """
+    start = datetime.fromisoformat(starts_at)
+    prices = {(0, 15): 0.10, (3, 30): 0.45, (5, 0): 0.35}
+    return prices.get((start.hour, start.minute), {1: 0.21, 2: 0.21, 4: 0.20, 5: 0.20}.get(start.hour, 0.40))
+
+
+def _two_blocks_mirrored(starts_at: str) -> float:
+    """The same night for the most expensive hours, with a dip instead of the spike."""
+    return round(0.60 - _two_blocks(starts_at), 2)
+
+
+def _replace_prices(mock_api: AsyncMock, price: Callable[[str], float]) -> None:
     """Replace every price of the simulated API."""
     answer: Callable[..., Any] = mock_api.side_effect
 
-    async def spiked(client: Any, data: Any = None, headers: Any = None, query_type: Any = None) -> dict[str, Any]:
+    async def replaced(client: Any, data: Any = None, headers: Any = None, query_type: Any = None) -> dict[str, Any]:
         response = await answer(client, data, headers, query_type)
         if query_type is TibberPricesQueryType.USER:
             return response
@@ -43,10 +59,22 @@ def prices_with_a_spike(mock_api: AsyncMock) -> None:
         prices = subscription.get("priceInfo", {"today": [], "tomorrow": []})
         nodes = [edge["node"] for edge in subscription["priceInfoRange"]["edges"]]
         for node in [*nodes, *prices["today"], *prices["tomorrow"]]:
-            node["total"] = _price(node["startsAt"])
+            node["total"] = price(node["startsAt"])
         return response
 
-    mock_api.side_effect = spiked
+    mock_api.side_effect = replaced
+
+
+@pytest.fixture
+def prices_with_a_spike(mock_api: AsyncMock) -> None:
+    """Answer with the night of ``_price``."""
+    _replace_prices(mock_api, _price)
+
+
+@pytest.fixture
+def prices_with_two_blocks(mock_api: AsyncMock, request: pytest.FixtureRequest) -> None:
+    """Answer with the night of the price function given as parameter."""
+    _replace_prices(mock_api, request.param)
 
 
 async def _call(hass: HomeAssistant, entry: MockConfigEntry, action: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -161,3 +189,58 @@ async def test_charging_plan_reports_real_prices(hass: HomeAssistant, init_integ
     )
     cost = sum(_price(interval["starts_at"]) * 100 * interval["grid_energy_kwh"] for interval in intervals)
     assert charging["total_cost"] == pytest.approx(cost, abs=1e-3)
+
+
+@pytest.mark.parametrize("allow_relaxation", [False, True])
+@pytest.mark.parametrize(
+    ("prices_with_two_blocks", "action", "data", "found"),
+    [
+        (_two_blocks, "find_cheapest_block", {"duration": {"hours": 2}, "min_distance_from_avg": 19}, "window_found"),
+        (
+            _two_blocks,
+            "find_cheapest_hours",
+            {"duration": {"hours": 2}, "min_segment_duration": {"hours": 1}, "min_distance_from_avg": 19},
+            "intervals_found",
+        ),
+        (
+            _two_blocks,
+            "plan_charging",
+            {"current_soc_kwh": 0, "target_soc_kwh": 9, "max_charge_power_w": 4000, "min_distance_from_avg": 25},
+            "intervals_found",
+        ),
+        (
+            _two_blocks_mirrored,
+            "find_most_expensive_block",
+            {"duration": {"hours": 2}, "min_distance_from_avg": 15.5},
+            "window_found",
+        ),
+        (
+            _two_blocks_mirrored,
+            "find_most_expensive_hours",
+            {"duration": {"hours": 2}, "min_segment_duration": {"hours": 1}, "min_distance_from_avg": 15.5},
+            "intervals_found",
+        ),
+    ],
+    indirect=["prices_with_two_blocks"],
+)
+async def test_choice_that_misses_the_distance_gives_way_to_one_that_keeps_it(
+    hass: HomeAssistant,
+    prices_with_two_blocks: None,
+    init_integration: MockConfigEntry,
+    action: str,
+    data: dict[str, Any],
+    found: str,
+    allow_relaxation: bool,
+) -> None:
+    """The smoothed choice is too close to the average at real prices, another one is not: no relaxation needed."""
+    night = {"search_end": TOMORROW + timedelta(hours=6), "allow_relaxation": allow_relaxation}
+
+    response = await _call(hass, init_integration, action, {**data, **night})
+    without_distance = {key: value for key, value in data.items() if key != "min_distance_from_avg"}
+    unlimited = await _call(hass, init_integration, action, {**without_distance, **night})
+
+    assert response[found] is True
+    assert response["relaxation_applied"] is False
+    assert f"'starts_at': '{SPIKE_OF_TWO_BLOCKS}'" not in str(response)
+    # Without a distance to keep, the smoothed price still decides
+    assert f"'starts_at': '{SPIKE_OF_TWO_BLOCKS}'" in str(unlimited)
