@@ -1,8 +1,8 @@
 ---
 id: 20261206-period-outlier-smoothing-direction
-status: accepted
+status: superseded
+superseded-by: 20261229-period-outlier-neighbors-only
 supersedes: 20261123-period-outlier-smoothing
-rule: .agents/instructions/tibber.periods.instructions.md
 ---
 
 # Outlier smoothing for periods only against the period's direction

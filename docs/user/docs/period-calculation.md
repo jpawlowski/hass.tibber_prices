@@ -127,7 +127,7 @@ flowchart TD
 
 | Phase | What it does | Why it's needed |
 |-------|-------------|-----------------|
-| **1. Spike Smoothing** | Replaces isolated price spikes with trend predictions | A single 15-minute spike would split a 4-hour cheap period into two short fragments |
+| **1. Spike Smoothing** | Replaces isolated price spikes with the average of their neighbors | A single 15-minute spike would split a 4-hour cheap period into two short fragments |
 | **2. Day Patterns** | Classifies each day's price shape (valley, peak, duck curve, flat…) | Enables geometric flex bonuses — periods in a detected valley/peak zone get extra margin |
 | **3. Period Detection** | Scans all intervals through flex, distance, and level filters | Core logic: finds contiguous blocks where prices are close to the daily min (or max) |
 | **4. Duration & Quality** | Removes periods shorter than the configured minimum, calculates statistics | A 15-minute "period" isn't useful for running an appliance |
@@ -145,19 +145,20 @@ Before any period detection begins, isolated price spikes are detected and smoot
 <summary>Show example: Automatic Price Spike Smoothing</summary>
 
 ```
-Original prices: 18, 19, 35, 20, 19 ct   ← 35 ct is an isolated outlier
-Smoothed:        18, 19, 19, 20, 19 ct   ← Spike replaced with trend prediction
+Original prices: 19, 18, 19, 35,   20, 19, 18 ct   ← 35 ct is an isolated outlier
+Smoothed:        19, 18, 19, 18.8, 20, 19, 18 ct   ← Spike replaced with the average of its neighbors
 
-Result: Continuous period 00:00-01:15 instead of split periods
+Result: Continuous period 00:00-01:45 instead of split periods
 ```
 
 </details>
 
-**How it works:** The algorithm looks at 3 intervals before and after each price point, calculates an expected trend, and flags prices that deviate significantly. On flat days (low price variation), smoothing is more conservative; on volatile days, it's more aggressive. Only spikes against the period's direction are smoothed: an expensive interval inside a cheap period, or a cheap interval inside a peak. A cheaper interval in a best price period, or a more expensive one in a peak, already belongs there and is left alone. Daily minimum and maximum prices are never smoothed — they serve as reference points for period detection.
+**How it works:** The algorithm looks at 3 intervals before and after each price point, takes their average as the expected price, and flags a price that deviates significantly. Two or more spikes close together, zigzag prices, a step to a new price level and a steady rise or fall are left alone: they are real price levels. On flat days (low price variation), smoothing is more conservative; on volatile days, it's more aggressive. Only spikes against the period's direction are smoothed: an expensive interval inside a cheap period, or a cheap interval inside a peak. A cheaper interval in a best price period, or a more expensive one in a peak, already belongs there and is left alone. Daily minimum and maximum prices are never smoothed — they serve as reference points for period detection.
 
 **Important:**
 -   Original prices are always preserved in all statistics (min/max/avg show real values)
 -   Smoothing only affects which intervals are combined into periods
+-   A best price period can therefore contain an expensive quarter hour, up to just below the highest price of the day, and a peak price period a cheap one. You see it in `price_max` or `price_min` and in the mean price. To pause a device during it, also compare the current price in your automation
 -   The attribute `period_interval_smoothed_count` shows how many intervals were smoothed
 
 ### Phase 2: Day Pattern Detection
@@ -767,7 +768,7 @@ Relaxation tried all configured attempts but couldn't reach your target. Options
 3. **Check for price spikes**
    - Automatic smoothing should handle this
    - Check attribute: `period_interval_smoothed_count`
-   - If 0: Not isolated spikes, but real price levels
+   - If it is missing: no spike was smoothed in this period. What splits it are real price levels, or a spike on a rising or falling price
 
 ### Understanding Sensor Attributes
 
