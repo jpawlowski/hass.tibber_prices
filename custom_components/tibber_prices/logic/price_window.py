@@ -198,7 +198,7 @@ def _find_with_min_segment(
                 steps[selected] = _EXTENDED
             else:
                 next_inside[selected] = entered
-            # With equal costs the later selection wins, as it always has
+            # With equal costs the later selection wins
             if next_inside[selected] <= best[selected] and next_inside[selected] != unreachable:
                 next_best[selected] = next_inside[selected]
                 steps[selected] |= _SELECTED

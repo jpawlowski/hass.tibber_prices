@@ -739,7 +739,7 @@ def test_minimum_segments_take_the_latest_of_equal_choices() -> None:
 
 @pytest.mark.unit
 def test_minimum_segments_over_a_long_range_need_little_memory() -> None:
-    """The way back through the range is stored compactly: dictionaries took 57 MiB for these 60 days."""
+    """The memory for a search over 60 days stays below 5 MiB."""
     intervals = _make_intervals([(index * 37 % 101) / 100 for index in range(60 * 96)])
 
     tracemalloc.start()
