@@ -283,12 +283,14 @@ def _find_significant_extrema(
 
     A local extremum is retained only if it exceeds *min_amplitude* above/below
     both of its closest neighbours of the opposite polarity (prominence filter).
+    A *min_amplitude* of 0 or less means a constant day, which has no extrema: any
+    differences left in *smoothed* are rounding.
 
     Returns a list of ``{"idx": int, "type": "min"|"max", "price": float}``
     entries sorted by index.
     """
     n = len(smoothed)
-    if n < MIN_EXTREMA_INTERVALS:
+    if n < MIN_EXTREMA_INTERVALS or min_amplitude <= 0:
         return []
 
     # ── raw local extrema (strict local min/max) ────────────────────────────────
@@ -613,7 +615,7 @@ def _detect_segments(
         delta = price_end - price_start
         span = max(seg_prices) - min(seg_prices)
 
-        if span < (max(prices) - min(prices)) * 0.05:
+        if span <= (max(prices) - min(prices)) * 0.05:
             seg_type = SEGMENT_TYPE_FLAT
         elif delta > 0:
             seg_type = SEGMENT_TYPE_RISING
