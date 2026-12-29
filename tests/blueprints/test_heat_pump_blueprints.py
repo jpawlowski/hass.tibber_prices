@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from datetime import timedelta
+from itertools import permutations, product
 from pathlib import Path
 import shutil
 from unittest.mock import patch
@@ -14,6 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.sensor.definitions import INTERVAL_LEVEL_SENSORS
 from homeassistant.core import CoreState, HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 
@@ -178,15 +180,15 @@ async def test_smart_boost_condition(
     assert {call.data["temperature"] for call in calls} == {expected}
 
 
-@pytest.mark.parametrize(
-    "shows",
-    [
-        pytest.param(float, id="takes the target"),
-        pytest.param(round, id="rounds"),
-        pytest.param(lambda _target: 21.0, id="ignores the target"),
-        pytest.param(lambda _target: None, id="shows no target"),
-    ],
-)
+HEAT_PUMPS = [
+    pytest.param(float, id="takes the target"),
+    pytest.param(round, id="rounds"),
+    pytest.param(lambda _target: 21.0, id="ignores the target"),
+    pytest.param(lambda _target: None, id="shows no target"),
+]
+
+
+@pytest.mark.parametrize("shows", HEAT_PUMPS)
 async def test_smart_boost_tells_every_start_and_end_once(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, shows: Callable[[float], float | None]
 ) -> None:
@@ -209,6 +211,87 @@ async def test_smart_boost_tells_every_start_and_end_once(
         sent.append([*pump.messages])
 
     assert sent == [[], ["boost"], [], ["normal"], ["boost"], [], ["normal"]]
+
+
+def _boosts(period: str, level: str, trend_value: int) -> bool:
+    return period == "on" or (level == "cheap" and trend_value >= 0)
+
+
+@pytest.mark.parametrize(
+    ("shows", "gap"),
+    [
+        *(pytest.param(*pump.values, 1, id=f"{pump.id}, 1 s apart") for pump in HEAT_PUMPS),
+        pytest.param(float, 0, id="at once"),
+        pytest.param(float, 2, id="2 s apart"),
+    ],
+)
+async def test_smart_boost_whatever_changes_first(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    shows: Callable[[float], float | None],
+    gap: int,
+) -> None:
+    """From every combination of the sensors to every other, in every order: one message per real change."""
+    pump = HeatPump(hass, shows)
+    await _smart_boost(hass, tmp_path, notify_service="notify.phone")
+    sensors = (PERIOD, LEVEL, OUTLOOK)
+    combinations = list(product(("on", "off"), ("cheap", "normal"), (-1, 1)))
+
+    def write(entity_id: str, value: str | int) -> None:
+        if entity_id == OUTLOOK:
+            hass.states.async_set(entity_id, "any", {"trend_value": value})
+        else:
+            hass.states.async_set(entity_id, str(value))
+
+    async def settle() -> None:
+        for _ in range(4):
+            freezer.tick(timedelta(seconds=6))
+            async_fire_time_changed(hass)
+            for _ in range(30):
+                await asyncio.sleep(0)
+
+    wrong = []
+    for before, after in permutations(combinations, 2):
+        changes = [(sensor, new) for sensor, old, new in zip(sensors, before, after, strict=True) if old != new]
+        for order in permutations(changes):
+            for sensor, value in zip(sensors, before, strict=True):
+                write(sensor, value)
+            await settle()
+            pump.messages.clear()
+            del pump.targets[:-1]
+
+            for entity_id, value in order:
+                write(entity_id, value)
+                await _pass(hass, freezer, gap)
+            await settle()
+
+            was_boosting, boosting = _boosts(*before), _boosts(*after)
+            messages = [] if was_boosting == boosting else ["boost" if boosting else "normal"]
+            target = BOOST if boosting else NORMAL
+            if pump.messages != messages or set(pump.targets[1:]) - {target} or pump.targets[-1] != target:
+                wrong.append((before, order, pump.messages.copy(), pump.targets.copy()))
+
+    assert wrong == []
+
+
+async def test_smart_boost_survives_a_phone_and_a_heat_pump_that_fail(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The other phones still get the message, and the next quarter hour does not need it any more."""
+    pump = HeatPump(hass)
+    await _smart_boost(hass, tmp_path, notify_service="notify.broken, notify.phone")
+    await _quarter(hass, freezer, "normal", 1)
+
+    async def fail(_call: ServiceCall) -> None:
+        raise HomeAssistantError("unreachable")
+
+    hass.services.async_register("notify", "broken", fail)
+    hass.services.async_register("climate", "set_temperature", fail)
+
+    await _quarter(hass, freezer, "cheap", 1)
+
+    assert pump.messages == ["boost"]
 
 
 async def test_smart_boost_takes_back_a_target_changed_by_hand(
@@ -354,6 +437,25 @@ async def test_smart_boost_keeps_the_temperature_while_the_integration_reloads(
     assert pump.messages == []
 
 
+async def test_smart_boost_tells_a_change_it_finds_after_a_reload_of_the_integration(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The run that waits for the sensors still knows that it was boosting."""
+    pump = HeatPump(hass)
+    await _smart_boost(hass, tmp_path, notify_service="notify.phone")
+    await _quarter(hass, freezer, "normal", 1)
+    await _quarter(hass, freezer, "cheap", 1)
+    pump.messages.clear()
+
+    _sensors(hass, "unavailable", None, "unavailable")
+    await _pass(hass, freezer, 60)
+    _sensors(hass, "normal", 1, "off")
+    await _pass(hass, freezer, 40)
+
+    assert pump.targets[-1] == NORMAL
+    assert pump.messages == ["normal"]
+
+
 async def test_smart_boost_returns_to_normal_when_the_sensors_stay_away(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -404,3 +506,21 @@ async def test_price_level_tells_only_when_the_level_changes(
         sent.append(len(messages))
 
     assert sent == [0, 1, 0, 0, 0, 1]
+
+
+async def test_price_level_tells_the_other_phones_when_one_fails(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """One unreachable phone does not end the run."""
+
+    async def fail(_call: ServiceCall) -> None:
+        raise HomeAssistantError("unreachable")
+
+    hass.services.async_register("notify", "broken", fail)
+    messages = async_mock_service(hass, "notify", "phone")
+    await _setup(hass, tmp_path, "heat_pump_price_level", {"notify_service": "notify.broken, notify.phone"})
+
+    await _quarter(hass, freezer, "normal", 0)
+    await _quarter(hass, freezer, "cheap", 0)
+
+    assert len(messages) == 1

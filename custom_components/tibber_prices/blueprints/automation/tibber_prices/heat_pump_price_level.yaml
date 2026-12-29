@@ -231,6 +231,7 @@ actions:
           for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
           sequence:
             - action: "{{ repeat.item }}"
+              continue_on_error: true
               data:
                 title: "🌡️ Heat Pump Adjusted"
                 message: >
