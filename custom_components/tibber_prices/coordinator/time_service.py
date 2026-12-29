@@ -347,20 +347,6 @@ class TibberPricesTimeService:
     # Duration Calculations
     # -------------------------------------------------------------------------
 
-    def get_hours_until(self, future_time: datetime) -> float:
-        """
-        Calculate hours from reference time (now) until future_time.
-
-        Args:
-            future_time: Future datetime
-
-        Returns:
-            Hours (can be negative if in past, decimal for partial hours)
-
-        """
-        delta = future_time - self.now()
-        return delta.total_seconds() / 3600
-
     def get_local_date(self, offset_days: int = 0) -> date:
         """
         Get date for day at offset from reference date.

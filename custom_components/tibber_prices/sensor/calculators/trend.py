@@ -33,6 +33,7 @@ from custom_components.tibber_prices.coordinator.helpers import get_intervals_fo
 from custom_components.tibber_prices.entity_utils.colors import get_icon_color
 from custom_components.tibber_prices.logic.price.price_trend import calculate_price_trend
 from custom_components.tibber_prices.logic.stats import calculate_mean
+from custom_components.tibber_prices.logic.time import as_utc, shift_real_time
 from custom_components.tibber_prices.logic.trend import TibberPricesTrendThresholds, build_trend_timeline
 from custom_components.tibber_prices.sensor.helpers import aggregate_average_data
 from custom_components.tibber_prices.utils.average import calculate_next_n_hours_mean
@@ -143,11 +144,7 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
         # Find current interval index to slice correct volatility window.
         # Without this, the volatility factor in calculate_price_trend() would analyze
         # prices from the start of the day instead of the actual lookahead window.
-        current_idx = None
-        for idx, interval in enumerate(all_intervals):
-            if time.get_interval_time(interval) == current_starts_at:
-                current_idx = idx
-                break
+        current_idx = self._find_current_interval_index(all_intervals, current_starts_at)
 
         if current_idx is not None:
             volatility_window = all_intervals[current_idx : current_idx + lookahead_intervals]
@@ -349,11 +346,7 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
         all_intervals = today_prices + tomorrow_prices
         lookahead_intervals = self.coordinator.time.minutes_to_intervals(hours * 60)
 
-        current_idx = None
-        for idx, interval in enumerate(all_intervals):
-            if time.get_interval_time(interval) == current_starts_at:
-                current_idx = idx
-                break
+        current_idx = self._find_current_interval_index(all_intervals, current_starts_at)
 
         if current_idx is not None:
             volatility_window = all_intervals[current_idx : current_idx + lookahead_intervals]
@@ -468,7 +461,7 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
         total_intervals = time.minutes_to_intervals(hours * 60)
         first_half_intervals = total_intervals // 2
         interval_duration = time.get_interval_duration()
-        first_half_end = next_interval_start + (interval_duration * first_half_intervals)
+        first_half_end = shift_real_time(next_interval_start, interval_duration * first_half_intervals)
 
         # Collect prices in the first half: [next_interval_start, first_half_end)
         first_prices = []
@@ -477,7 +470,7 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
             if starts_at is None:
                 continue
 
-            if next_interval_start <= starts_at < first_half_end:
+            if time.is_time_in_period(next_interval_start, first_half_end, starts_at):
                 price = price_data.get("total")
                 if price is not None:
                     first_prices.append(float(price))
@@ -517,8 +510,8 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
         total_intervals = time.minutes_to_intervals(hours * 60)
         first_half_intervals = total_intervals // 2
         interval_duration = time.get_interval_duration()
-        later_half_start = next_interval_start + (interval_duration * first_half_intervals)
-        later_half_end = next_interval_start + (interval_duration * total_intervals)
+        later_half_start = shift_real_time(next_interval_start, interval_duration * first_half_intervals)
+        later_half_end = shift_real_time(next_interval_start, interval_duration * total_intervals)
 
         # Collect prices in the later half
         later_prices = []
@@ -527,7 +520,7 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
             if starts_at is None:
                 continue
 
-            if later_half_start <= starts_at < later_half_end:
+            if time.is_time_in_period(later_half_start, later_half_end, starts_at):
                 price = price_data.get("total")
                 if price is not None:
                     later_prices.append(float(price))
@@ -554,7 +547,7 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
         if (
             self._trend_calculation_cache is not None
             and self._trend_calculation_timestamp is not None
-            and (now - self._trend_calculation_timestamp).total_seconds() < TREND_CACHE_SECONDS
+            and (as_utc(now) - as_utc(self._trend_calculation_timestamp)).total_seconds() < TREND_CACHE_SECONDS
         ):
             return self._trend_calculation_cache
 
@@ -640,9 +633,10 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
     def _find_current_interval_index(self, all_intervals: list, current_interval_start: datetime) -> int | None:
         """Find the index of current interval in all_intervals list."""
         time = self.coordinator.time
+        current_utc = as_utc(current_interval_start)
         for idx, interval in enumerate(all_intervals):
             interval_start = time.get_interval_time(interval)
-            if interval_start and interval_start == current_interval_start:
+            if interval_start and as_utc(interval_start) == current_utc:
                 return idx
         return None
 

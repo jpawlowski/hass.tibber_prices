@@ -44,6 +44,7 @@ from custom_components.tibber_prices.logic.subscription import (
     get_subscription_phase,
     has_no_price_yet,
 )
+from custom_components.tibber_prices.logic.time import as_utc
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.redact import partial_redact
 from homeassistant.helpers.update_coordinator import UpdateFailed, UpdateFailedUnreachable
@@ -382,7 +383,7 @@ class TibberPricesPriceDataManager:
         """
         phase = self.subscription_phase
         interval = PENDING_USER_UPDATE_INTERVAL if phase == PHASE_PENDING else self._user_update_interval
-        if self._last_user_update is None or current_time - self._last_user_update >= interval:
+        if self._last_user_update is None or as_utc(current_time) - as_utc(self._last_user_update) >= interval:
             ended = phase == PHASE_ENDED
             try:
                 self._log.debug("Updating user data")
