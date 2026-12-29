@@ -770,11 +770,13 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     const available = { now: currentQuarter, hours: hours.length, day_parts: parts.length, days: daysSection };
     // In the order set in show (the editor lets the sections be dragged), each once
     const show = [...new Set(this._config.show)].filter((row) => available[row]);
-    // Nothing left to show (only tomorrow, hidden until its prices are in): like HA's own cards
-    // with nothing to show, the card leaves the dashboard until there is
-    this._setHidden(!show.length);
+    // Nothing left to show: a card of tomorrow alone, hidden until its prices are in, leaves the
+    // dashboard like HA's own cards; any other says that its prices are missing
+    const awaitsTomorrow =
+      this._sections.days.shown === "tomorrow" && this._config.show.every((section) => section === "days");
+    this._setHidden(!show.length && awaitsTomorrow);
     if (!show.length) {
-      card.innerHTML = "";
+      card.innerHTML = awaitsTomorrow ? "" : `<div class="empty">${t.no_data}</div>`;
       return;
     }
     // "Now": the hours' details first, which it opens

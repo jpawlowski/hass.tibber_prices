@@ -150,7 +150,15 @@ export function priceState(stateObj, source) {
     price_reference: reference === "median" ? prices.price_median : prices.price_mean,
   });
   const span = (entry) => pricesOf(Date.parse(entry.start), Date.parse(entry.end));
-  const days = (attributes.outlook_days || []).map((entry) => day(span(entry), entry, entry.reference));
+  const priced = (entry) => typeof entry.price_mean === "number";
+  const blocks = (entries) => (entries || []).map((entry) => block(span(entry), entry));
+  const allDays = attributes.outlook_days || [];
+  // A day without prices has no span to draw. Hours and parts without stay, as gaps in their
+  // strips, unless nothing at all is priced: the cards then say so
+  const days = allDays.map((entry) => day(span(entry), entry, entry.reference)).filter(priced);
+  let hours = blocks(attributes.outlook_hours);
+  let parts = blocks(attributes.outlook_day_parts);
+  if (![...hours, ...parts, ...days].some(priced)) hours = parts = [];
   const yesterday = attributes.outlook_yesterday;
   const state = {
     ...stateObj,
@@ -160,10 +168,10 @@ export function priceState(stateObj, source) {
       // What the price is made of means the total: the energy price alone has no parts
       energy_price: undefined,
       tax: undefined,
-      outlook_hours: (attributes.outlook_hours || []).map((entry) => block(span(entry), entry)),
-      outlook_day_parts: (attributes.outlook_day_parts || []).map((entry) => block(span(entry), entry)),
+      outlook_hours: hours,
+      outlook_day_parts: parts,
       outlook_days: days,
-      outlook_yesterday: yesterday && day(span(yesterday), yesterday, days[0]?.reference),
+      outlook_yesterday: yesterday && day(span(yesterday), yesterday, allDays[0]?.reference),
       // The total prices kept beside them, for what buying costs (see quarterSeries)
       outlook_quarters: { ...series, prices: series.energy, totals: series.prices },
     },
