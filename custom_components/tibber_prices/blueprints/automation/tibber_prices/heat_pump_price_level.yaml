@@ -2,17 +2,17 @@ blueprint:
   name: "Tibber Prices: Heat Pump — Temperature by Price Level"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v2.0.0
 
     Adjust your heat pump target temperature based on the current
-    electricity price rating. Higher target when cheap, lower when
+    electricity price level. Higher target when cheap, lower when
     expensive — the simplest real-time heat pump optimization.
 
     **What it does:**
 
-    - Reacts every 15 minutes when the price sensor updates
+    - Reacts every 15 minutes when the price level sensor updates
 
-    - Sets one of 5 target temperatures based on `rating_level`
+    - Sets one of 5 target temperatures based on the price level
       (VERY_CHEAP, CHEAP, NORMAL, EXPENSIVE, VERY_EXPENSIVE)
 
     - No helpers needed — pure sensor-based
@@ -25,8 +25,8 @@ blueprint:
 
     **See also:**
     [Heat Pump Smart Boost](https://github.com/jpawlowski/hass.tibber_prices/blob/main/custom_components/tibber_prices/blueprints/automation/tibber_prices/heat_pump_smart_boost.yaml)
-    — a more advanced variant that extends boost during V-shaped
-    price valleys using trend awareness.
+    — a more advanced variant that extends the boost beyond the best
+    price period on V-shaped price days using trend awareness.
   domain: automation
   author: jpawlowski
   homeassistant:
@@ -38,11 +38,11 @@ blueprint:
       icon: mdi:heat-pump-outline
       description: Select your heat pump and the Tibber Prices sensor.
       input:
-        price_sensor:
-          name: Current Price Sensor
+        level_sensor:
+          name: Current Price Level Sensor
           description: >
-            The `sensor.<home>_current_electricity_price` from
-            Tibber Prices. Must have `rating_level` attribute.
+            The `sensor.<home>_current_price_level` from
+            Tibber Prices.
           selector:
             entity:
               filter:
@@ -141,7 +141,7 @@ blueprint:
       icon: mdi:bell-outline
       collapsed: true
       description: >
-        Optional mobile notifications for temperature adjustments.
+        Optional mobile notifications when the price level changes.
       input:
         notify_service:
           name: Notification Service
@@ -158,11 +158,11 @@ mode: restart
 
 triggers:
   - trigger: state
-    entity_id: !input price_sensor
+    entity_id: !input level_sensor
 
 variables:
   _blueprint_variant: "heat_pump_price_level"
-  price_sensor: !input price_sensor
+  level_sensor: !input level_sensor
   heat_pump_entity: !input heat_pump_entity
   _temp_vc: !input temp_very_cheap
   _temp_c: !input temp_cheap
@@ -183,8 +183,7 @@ variables:
   temp_expensive: "{{ (_temp_e | float) + (_temp_offset | float) }}"
   temp_very_expensive: "{{ (_temp_ve | float) + (_temp_offset | float) }}"
   notify_service: !input notify_service
-  level: >
-    {{ state_attr(price_sensor, 'rating_level') | default('NORMAL') }}
+  level: "{{ states(level_sensor) }}"
 
 actions:
   # Check: Tibber Prices integration installed?
@@ -201,13 +200,13 @@ actions:
   # ════════════════════════════════════════════════════════
   - variables:
       target_temp: >
-        {% if level == 'VERY_CHEAP' %}
+        {% if level == 'very_cheap' %}
           {{ temp_very_cheap }}
-        {% elif level == 'CHEAP' %}
+        {% elif level == 'cheap' %}
           {{ temp_cheap }}
-        {% elif level == 'EXPENSIVE' %}
+        {% elif level == 'expensive' %}
           {{ temp_expensive }}
-        {% elif level == 'VERY_EXPENSIVE' %}
+        {% elif level == 'very_expensive' %}
           {{ temp_very_expensive }}
         {% else %}
           {{ temp_normal }}
@@ -221,7 +220,12 @@ actions:
 
   - if:
       - condition: template
-        value_template: "{{ notify_service | length > 0 }}"
+        # The sensor also updates its attributes every 15 minutes
+        value_template: >
+          {{ notify_service | length > 0
+             and trigger.from_state is defined and trigger.from_state
+             and trigger.from_state.state not in ['unknown', 'unavailable', level]
+             and level not in ['unknown', 'unavailable'] }}
     then:
       - repeat:
           for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
@@ -230,5 +234,5 @@ actions:
               data:
                 title: "🌡️ Heat Pump Adjusted"
                 message: >
-                  Price level: {{ level }}. Target temperature set to
+                  Price level: {{ level | upper }}. Target temperature set to
                   {{ target_temp }}°C.

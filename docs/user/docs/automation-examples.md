@@ -605,7 +605,7 @@ Use sensors for devices that run **continuously** and can **modulate** their pow
 
 ### Heat Pump: Temperature Based on Price Level
 
-The simplest real-time approach: adjust the heat pump target temperature based on the current price rating.
+The simplest real-time approach: adjust the heat pump target temperature based on the current price level.
 
 :::warning Experimental blueprint
 This blueprint is **experimental and has not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
@@ -622,30 +622,28 @@ automation:
       description: "Higher target when cheap, lower when expensive"
       mode: restart
       trigger:
-          # Triggers every 15 minutes when price updates
+          # Triggers every 15 minutes when the price level sensor updates
           - platform: state
-            entity_id: sensor.<home_name>_current_electricity_price
+            entity_id: sensor.<home_name>_current_price_level
       action:
           - variables:
-              level: >
-                  {{ state_attr('sensor.<home_name>_current_electricity_price',
-                  'rating_level') }}
+              level: "{{ states('sensor.<home_name>_current_price_level') }}"
           - choose:
-                - conditions: "{{ level in ['VERY_CHEAP'] }}"
+                - conditions: "{{ level == 'very_cheap' }}"
                   sequence:
                       - service: climate.set_temperature
                         target:
                             entity_id: climate.heat_pump
                         data:
                             temperature: 23
-                - conditions: "{{ level in ['CHEAP'] }}"
+                - conditions: "{{ level == 'cheap' }}"
                   sequence:
                       - service: climate.set_temperature
                         target:
                             entity_id: climate.heat_pump
                         data:
                             temperature: 22
-                - conditions: "{{ level in ['EXPENSIVE', 'VERY_EXPENSIVE'] }}"
+                - conditions: "{{ level in ['expensive', 'very_expensive'] }}"
                   sequence:
                       - service: climate.set_temperature
                         target:
@@ -664,7 +662,7 @@ automation:
 
 ### Heat Pump: Smart Boost with Trend Awareness
 
-A more sophisticated approach: combine the best price period with trend sensors to **boost during the full cheap window**, not just the detected period.
+A more sophisticated approach: combine the best price period with the price level and the 1h outlook to **keep boosting while prices are cheap**, not just during the detected period.
 
 :::warning Experimental blueprint
 This blueprint is **experimental and has not been validated** on real devices. Check the automation and watch its first runs before you rely on it.
@@ -672,11 +670,11 @@ This blueprint is **experimental and has not been validated** on real devices. C
 It is not installed with the integration; import it here: [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjpawlowski%2Fhass.tibber_prices%2Fblob%2Fmain%2Fcustom_components%2Ftibber_prices%2Fblueprints%2Fautomation%2Ftibber_prices%2Fheat_pump_smart_boost.yaml)
 :::
 
-**Why?** On [V-shaped price days](concepts.md#v-shaped-and-u-shaped-price-days), the Best Price Period may cover only 1–2 hours, but prices remain favorable for 4–6 hours. By checking the price level and trend, you can extend the boost.
+**Why?** On [V-shaped price days](concepts.md#v-shaped-and-u-shaped-price-days), the Best Price Period may cover only 1–2 hours, but prices remain favorable for 4–6 hours. The boost waits while prices are still falling, because waiting is cheaper. From the bottom of the valley on it stores heat until prices are no longer cheap.
 
 ```mermaid
 gantt
-    title V-Shaped Price Day — Best Price vs Full Cheap Window
+    title V-Shaped Price Day — Best Price Period vs Smart Boost
     dateFormat HH:mm
     axisFormat %H:%M
 
@@ -692,69 +690,56 @@ gantt
     Best Price Period   :crit,    bp, 10:00, 2h
 
     section This Automation
-    Boost while cheap + trend OK :active, goal, 08:00, 6h
+    Boost while cheap + not falling :active, goal, 10:00, 4h
 ```
 
 <details>
-<summary>Show YAML: Heat Pump — Extended Cheap Window Boost</summary>
+<summary>Show YAML: Heat Pump — Smart Boost</summary>
 
 ```yaml
 automation:
-    - alias: "Heat Pump - Boost During Full Cheap Window"
-      description: "Run heat pump boost during cheap period, even beyond the detected best price period"
+    - alias: "Heat Pump - Smart Boost"
+      description: "Boost during the best price period and while the price is cheap and not falling"
       mode: restart
       trigger:
-          # Start: Best price period begins
           - platform: state
-            entity_id: binary_sensor.<home_name>_best_price_period
-            to: "on"
-          # Re-evaluate: Every 15 minutes when price updates
-          - platform: state
-            entity_id: sensor.<home_name>_current_electricity_price
-      condition:
-          # Continue while EITHER is true:
-          - condition: or
-            conditions:
-                # Path 1: Inside a best price period
-                - condition: state
-                  entity_id: binary_sensor.<home_name>_best_price_period
-                  state: "on"
-                # Path 2: Price is still cheap AND trend is stable or falling
-                - condition: and
+            entity_id:
+                - binary_sensor.<home_name>_best_price_period
+                - sensor.<home_name>_current_price_level
+                - sensor.<home_name>_price_outlook_1h
+      action:
+          # The sensors update one after the other; decide once all have their new value
+          - delay:
+                seconds: 5
+          - if:
+                - condition: or
                   conditions:
-                      - condition: template
-                        value_template: >
-                            {{ state_attr('sensor.<home_name>_current_electricity_price',
-                            'rating_level') in ['VERY_CHEAP', 'CHEAP'] }}
-                      - condition: template
-                        value_template: >
-                            {{ state_attr('sensor.<home_name>_price_outlook_1h',
-                            'trend_value') | int(0) <= 0 }}
-      action:
-          - service: climate.set_temperature
-            target:
-                entity_id: climate.heat_pump
-            data:
-                temperature: 22
-
-    - alias: "Heat Pump - Return to Normal"
-      description: "Reset heat pump when cheap window ends"
-      trigger:
-          - platform: state
-            entity_id: sensor.<home_name>_current_electricity_price
-      condition:
-          # Only reset when NOT in cheap conditions
-          - condition: template
-            value_template: >
-                {{ not is_state('binary_sensor.<home_name>_best_price_period', 'on')
-                and state_attr('sensor.<home_name>_current_electricity_price',
-                'rating_level') not in ['VERY_CHEAP', 'CHEAP'] }}
-      action:
-          - service: climate.set_temperature
-            target:
-                entity_id: climate.heat_pump
-            data:
-                temperature: 20.5
+                      # Path 1: Inside a best price period
+                      - condition: state
+                        entity_id: binary_sensor.<home_name>_best_price_period
+                        state: "on"
+                      # Path 2: Price is cheap AND waiting would not make it cheaper
+                      - condition: and
+                        conditions:
+                            - condition: state
+                              entity_id: sensor.<home_name>_current_price_level
+                              state: ["very_cheap", "cheap"]
+                            - condition: template
+                              value_template: >
+                                  {{ state_attr('sensor.<home_name>_price_outlook_1h',
+                                  'trend_value') | int(0) >= 0 }}
+            then:
+                - service: climate.set_temperature
+                  target:
+                      entity_id: climate.heat_pump
+                  data:
+                      temperature: 22
+            else:
+                - service: climate.set_temperature
+                  target:
+                      entity_id: climate.heat_pump
+                  data:
+                      temperature: 20.5
 ```
 
 </details>
@@ -1288,7 +1273,7 @@ automation:
 | Washer → dryer (must be sequential) | `find_cheapest_schedule` | `sequential: true` + `gap_minutes` for guaranteed order |
 | Dishwasher + dryer (independent) | `find_cheapest_schedule` | Multiple appliances, prevent overlap |
 | EV charging by morning | `find_cheapest_hours` | Flexible, can split into segments |
-| Heat pump all day | Sensors (rating_level) | Continuous, adjusts every 15 min |
+| Heat pump all day | Sensors (current price level) | Continuous, adjusts every 15 min |
 | Home battery | Sensors (best/peak period) | Reacts to detected cheap/expensive windows |
 | Water heater boost | Sensors (best_price_period) | Simple on/off during cheap period |
 | "Should I start the dryer now?" | `find_cheapest_block` with `remaining_today` | Ad-hoc: "Is there a cheaper time left today?" |
@@ -1299,7 +1284,7 @@ automation:
 
 | What You Want | What to Check |
 |---|---|
-| **"Is it cheap right now?"** | `rating_level` attribute on price sensor (`VERY_CHEAP`, `CHEAP`) |
+| **"Is it cheap right now?"** | `sensor.<home_name>_current_price_level` state (`very_cheap`, `cheap`) |
 | **"Am I in a cheap/expensive period?"** | `binary_sensor.<home_name>_best_price_period` / `peak_price_period` state |
 | **"Will prices go up or down?"** | Price Outlook sensor state (`rising`, `falling`, `stable`) |
 | **"Is the price variation meaningful?"** | `price_volatility` attribute on volatility sensor (or `volatility` on period sensor) |

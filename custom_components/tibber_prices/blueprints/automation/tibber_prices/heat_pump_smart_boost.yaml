@@ -2,20 +2,22 @@ blueprint:
   name: "Tibber Prices: Heat Pump — Smart Boost with Trend Awareness"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v2.0.0
 
     Advanced heat pump optimization that extends the boost window
     beyond the detected Best Price Period using trend sensors.
 
     **Why?** On V-shaped price days, the Best Price Period may cover
     only 1–2 hours, but prices remain favorable for 4–6 hours. By
-    checking the price level AND the trend, you can safely boost
-    during the entire cheap valley.
+    checking the price level AND the outlook, the boost waits while
+    it is still getting cheaper and then stores heat until prices
+    are no longer cheap.
 
     **Logic:**
 
     - **Boost** when EITHER: (a) inside a Best Price Period, OR
-      (b) price is CHEAP/VERY_CHEAP AND trend is stable/falling
+      (b) price is CHEAP/VERY_CHEAP AND the 1h outlook is
+      stable/rising
 
     - **Return to normal** when NEITHER condition is true
 
@@ -51,11 +53,11 @@ blueprint:
               filter:
                 domain: binary_sensor
                 integration: tibber_prices
-        price_sensor:
-          name: Current Price Sensor
+        level_sensor:
+          name: Current Price Level Sensor
           description: >
-            The `sensor.<home>_current_electricity_price` from
-            Tibber Prices. Must have `rating_level` attribute.
+            The `sensor.<home>_current_price_level` from
+            Tibber Prices.
           selector:
             entity:
               filter:
@@ -65,9 +67,9 @@ blueprint:
           name: Price Outlook Sensor (1h)
           description: >
             The `sensor.<home>_price_outlook_1h` from Tibber Prices.
-            Must have `trend_value` attribute. `rising` means current
-            price is LOWER than the future average — so it's actually
-            a good time to boost.
+            `rising` means the current price is LOWER than the average
+            of the next hour — a good time to boost. `falling` means
+            waiting is cheaper, so the boost waits.
           selector:
             entity:
               filter:
@@ -88,7 +90,7 @@ blueprint:
       input:
         boost_temperature:
           name: Boost Temperature
-          description: Target during the extended cheap window.
+          description: Target while boosting.
           default: 22.0
           selector:
             number:
@@ -98,7 +100,7 @@ blueprint:
               unit_of_measurement: °C
         normal_temperature:
           name: Normal Temperature
-          description: Target when no cheap conditions apply.
+          description: Target when not boosting.
           default: 20.5
           selector:
             number:
@@ -147,7 +149,7 @@ blueprint:
       icon: mdi:bell-outline
       collapsed: true
       description: >
-        Optional mobile notifications for boost start/stop events.
+        Optional mobile notifications when the boost starts and ends.
       input:
         notify_service:
           name: Notification Service
@@ -160,47 +162,55 @@ blueprint:
           selector:
             text:
 
-mode: restart
+# Runs wait their turn, so that no change is missed and no message is cut off
+mode: queued
+
+trigger_variables:
+  period_sensor: !input period_sensor
+  level_sensor: !input level_sensor
+  trend_sensor: !input trend_sensor
 
 triggers:
-  # Best price period starts/stops
+  # The sensors update one after the other, so both conditions have to hold for a moment
+  - trigger: template
+    value_template: >
+      {{ is_state(period_sensor, 'on')
+             or (states(level_sensor) in ['very_cheap', 'cheap']
+                 and state_attr(trend_sensor, 'trend_value') | int(0) >= 0) }}
+    for:
+      seconds: 5
+    id: boost_start
+  - trigger: template
+    value_template: >
+      {{ states(period_sensor) == 'off'
+         and states(level_sensor) not in ['unknown', 'unavailable']
+         and not
+             (states(level_sensor) in ['very_cheap', 'cheap']
+              and state_attr(trend_sensor, 'trend_value') | int(0) >= 0) }}
+    for:
+      seconds: 5
+    id: boost_end
+  # Updates every 15 minutes, which sets the temperature again
   - trigger: state
-    entity_id: !input period_sensor
-    to: "on"
-    id: period_start
-  - trigger: state
-    entity_id: !input period_sensor
-    to: "off"
-    id: period_end
-  # Price updates every 15 minutes
-  - trigger: state
-    entity_id: !input price_sensor
-    id: price_update
+    entity_id: !input level_sensor
+    id: update
+  - trigger: homeassistant
+    event: start
+    id: update
+  - trigger: event
+    event_type: automation_reloaded
+    id: update
 
 variables:
   _blueprint_variant: "heat_pump_smart_boost"
   period_sensor: !input period_sensor
-  price_sensor: !input price_sensor
+  level_sensor: !input level_sensor
   trend_sensor: !input trend_sensor
   heat_pump_entity: !input heat_pump_entity
   _boost_temp_default: !input boost_temperature
   _boost_temp_override: !input boost_temperature_override
-  boost_temperature: >
-    {% set o = _boost_temp_override %}
-    {% if o and states(o) not in ['unknown', 'unavailable'] %}
-      {{ states(o) | float(_boost_temp_default) }}
-    {% else %}
-      {{ _boost_temp_default }}
-    {% endif %}
   _normal_temp_default: !input normal_temperature
   _normal_temp_override: !input normal_temperature_override
-  normal_temperature: >
-    {% set o = _normal_temp_override %}
-    {% if o and states(o) not in ['unknown', 'unavailable'] %}
-      {{ states(o) | float(_normal_temp_default) }}
-    {% else %}
-      {{ _normal_temp_default }}
-    {% endif %}
   notify_service: !input notify_service
 
 actions:
@@ -213,69 +223,77 @@ actions:
     then:
       - stop: "Tibber Prices integration not found"
 
+  # Sensors that are gone while Home Assistant or the integration starts say nothing about the price
+  - wait_template: >
+      {{ states(period_sensor) not in ['unknown', 'unavailable']
+         and states(level_sensor) not in ['unknown', 'unavailable'] }}
+    timeout:
+      minutes: 5
+
+  # Until every sensor has its new value; the variables below have to be evaluated after it
+  - delay:
+      seconds: 5
+
   # ════════════════════════════════════════════════════════
   # EVALUATE BOOST CONDITIONS
   # ════════════════════════════════════════════════════════
   - variables:
+      boost_temperature: >
+        {% set o = _boost_temp_override %}
+        {% if o and states(o) not in ['unknown', 'unavailable'] %}
+          {{ states(o) | float(_boost_temp_default) }}
+        {% else %}
+          {{ _boost_temp_default }}
+        {% endif %}
+      normal_temperature: >
+        {% set o = _normal_temp_override %}
+        {% if o and states(o) not in ['unknown', 'unavailable'] %}
+          {{ states(o) | float(_normal_temp_default) }}
+        {% else %}
+          {{ _normal_temp_default }}
+        {% endif %}
       in_period: >
         {{ is_state(period_sensor, 'on') }}
       is_cheap: >
-        {{ state_attr(price_sensor, 'rating_level')
-           | default('NORMAL') in ['VERY_CHEAP', 'CHEAP'] }}
-      trend_ok: >
+        {{ states(level_sensor) in ['very_cheap', 'cheap'] }}
+      not_falling: >
         {{ state_attr(trend_sensor, 'trend_value')
-           | int(0) <= 0 }}
+           | int(0) >= 0 }}
       should_boost: >
-        {{ in_period or (is_cheap and trend_ok) }}
+        {{ in_period or (is_cheap and not_falling) }}
 
-  - choose:
-      # ── BOOST ──
-      - conditions:
-          - condition: template
-            value_template: "{{ should_boost }}"
-        sequence:
-          - action: climate.set_temperature
-            target:
-              entity_id: "{{ heat_pump_entity }}"
-            data:
-              temperature: "{{ boost_temperature | float }}"
-          - if:
-              - condition: template
-                value_template: >
-                  {{ notify_service | length > 0
-                     and trigger.id == 'period_start' }}
-            then:
-              - repeat:
-                  for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
-                  sequence:
-                    - action: "{{ repeat.item }}"
-                      data:
-                        title: "🌡️ Heat Pump — Boost Active"
-                        message: >
-                          {% if in_period %}Best price period started.
-                          {% else %}Price is cheap and trend is favorable.
-                          {% endif %}
-                          Target set to {{ boost_temperature }}°C.
+  - action: climate.set_temperature
+    target:
+      entity_id: "{{ heat_pump_entity }}"
+    data:
+      temperature: >
+        {{ (boost_temperature if should_boost else normal_temperature) | float }}
 
-    # ── RETURN TO NORMAL ──
-    default:
-      - action: climate.set_temperature
-        target:
-          entity_id: "{{ heat_pump_entity }}"
-        data:
-          temperature: "{{ normal_temperature | float }}"
-      - if:
-          - condition: template
-            value_template: >
-              {{ notify_service | length > 0
-                 and trigger.id == 'period_end' }}
-        then:
-          - repeat:
-              for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
-              sequence:
-                - action: "{{ repeat.item }}"
-                  data:
-                    title: "🌡️ Heat Pump — Normal Mode"
-                    message: >
-                      Cheap window ended. Target back to
-                      {{ normal_temperature }}°C.
+  # ════════════════════════════════════════════════════════
+  # NOTIFY
+  # ════════════════════════════════════════════════════════
+  # A sensor that was not there before shows how things stand, not that they changed
+  - if:
+      - condition: template
+        value_template: >
+          {{ notify_service | length > 0
+             and trigger.id in ['boost_start', 'boost_end']
+             and trigger.from_state is not none
+             and trigger.from_state.state not in ['unknown', 'unavailable'] }}
+    then:
+      - repeat:
+          for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
+          sequence:
+            - action: "{{ repeat.item }}"
+              data:
+                title: >
+                  {% if trigger.id == 'boost_start' %}🌡️ Heat Pump — Boost Active
+                  {% else %}🌡️ Heat Pump — Normal Mode
+                  {% endif %}
+                message: >
+                  {% if trigger.id == 'boost_end' %}Boost ended.
+                  {%- elif in_period %}Best price period is active.
+                  {%- else %}Price is cheap and not falling.
+                  {%- endif %}
+                  Target set to
+                  {{ (boost_temperature if trigger.id == 'boost_start' else normal_temperature) | float }}°C.
