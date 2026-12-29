@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, time as dt_time
+from functools import partial
 import logging
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
@@ -40,6 +41,7 @@ from .helpers import (
     VALID_SEARCH_SCOPES,
     apply_must_finish_by,
     async_fetch_service_intervals,
+    async_run_search,
     build_rating_lookup,
     build_response_interval,
     calculate_search_range_avg,
@@ -821,12 +823,17 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
         unit_factor=unit_factor,
     )
 
-    planning_result, reason = _attempt_plan(
-        plan_ctx,
-        effective_energy_needed_grid_kwh=requested_energy_needed_grid_kwh,
-        max_price_level=max_price_level,
-        min_price_level=min_price_level,
-        min_distance_from_avg=min_distance_from_avg,
+    planning_result, reason = await async_run_search(
+        hass,
+        price_info,
+        partial(
+            _attempt_plan,
+            plan_ctx,
+            effective_energy_needed_grid_kwh=requested_energy_needed_grid_kwh,
+            max_price_level=max_price_level,
+            min_price_level=min_price_level,
+            min_distance_from_avg=min_distance_from_avg,
+        ),
     )
 
     relaxation_applied = False
@@ -851,12 +858,17 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
                 else 0.0,
                 requested_energy_needed_grid_kwh - (step.duration_reduction * max_interval_energy),
             )
-            attempt, reason = _attempt_plan(
-                plan_ctx,
-                effective_energy_needed_grid_kwh=reduced_energy,
-                max_price_level=step.max_price_level,
-                min_price_level=step.min_price_level,
-                min_distance_from_avg=step.min_distance_from_avg,
+            attempt, reason = await async_run_search(
+                hass,
+                price_info,
+                partial(
+                    _attempt_plan,
+                    plan_ctx,
+                    effective_energy_needed_grid_kwh=reduced_energy,
+                    max_price_level=step.max_price_level,
+                    min_price_level=step.min_price_level,
+                    min_distance_from_avg=step.min_distance_from_avg,
+                ),
             )
             if attempt is not None:
                 planning_result = attempt
@@ -924,7 +936,9 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
         total_cost_base / schedule_data["total_grid_energy_kwh"] if schedule_data["total_grid_energy_kwh"] > 0 else 0.0
     )
 
-    comparison_result = find_cheapest_n_intervals(price_info, len(scheduled_intervals), 1, reverse=True)
+    comparison_result = await async_run_search(
+        hass, price_info, partial(find_cheapest_n_intervals, price_info, len(scheduled_intervals), 1, reverse=True)
+    )
     price_comparison: dict[str, Any] = {}
     if comparison_result is not None:
         comparison_stats = calculate_window_statistics(

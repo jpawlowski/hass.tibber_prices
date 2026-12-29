@@ -20,8 +20,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 _LOGGER_DETAILS = logging.getLogger(__name__ + ".details")
 
-# Resolution change date (hourly before, quarter-hourly after)
-RESOLUTION_CHANGE_DATETIME = datetime(2025, 10, 1, tzinfo=UTC)
+# Resolution change in the home's local time (hourly before, quarter-hourly after)
+RESOLUTION_CHANGE_LOCAL = datetime(2025, 10, 1)
 
 # Interval lengths in minutes
 INTERVAL_HOURLY = 60
@@ -38,6 +38,11 @@ TIME_TOLERANCE_MINUTES = 1
 def _as_aware(value: datetime) -> datetime:
     """Return value timezone-aware; a naive datetime is read as UTC."""
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _is_quarter_hourly(start: datetime) -> bool:
+    """Return True if the interval starting then, in the home's local time, is a quarter hour long."""
+    return start.replace(tzinfo=None) >= RESOLUTION_CHANGE_LOCAL
 
 
 class TibberPricesIntervalPoolFetcher:
@@ -101,7 +106,6 @@ class TibberPricesIntervalPoolFetcher:
         Returns:
             List of (start_iso, end_iso) tuples representing missing ranges.
             Each tuple represents a continuous time span that needs fetching.
-            Ranges are automatically split at resolution change boundary.
 
         Example:
             Requested: 2025-11-13T00:00:00 to 2025-11-13T02:00:00
@@ -133,19 +137,16 @@ class TibberPricesIntervalPoolFetcher:
 
         missing_ranges = []
 
-        # Get first cached interval datetime for resolution logic
         first_cached_dt = parsed_intervals[0][0]
-        resolution_change_dt = RESOLUTION_CHANGE_DATETIME.replace(tzinfo=first_cached_dt.tzinfo)
 
         # Check gap before first cached interval.
         #
-        # The gap must span at least one whole interval to be worth fetching, the
-        # same rule the trailing gap uses. A shorter gap means the range simply
+        # The gap must span at least one whole interval to be worth fetching. A shorter gap means the range simply
         # starts partway into an interval - a start of 14:47 sits 13 minutes before
         # the 15:00 interval, yet no interval begins in between. Reporting that as
         # missing would request a range the API cannot fill, so the gap would survive
         # every fetch and the same range would be requested again on every call.
-        min_leading_gap_seconds = MIN_GAP_QUARTER_HOURLY if first_cached_dt >= resolution_change_dt else MIN_GAP_HOURLY
+        min_leading_gap_seconds = MIN_GAP_QUARTER_HOURLY if _is_quarter_hourly(first_cached_dt) else MIN_GAP_HOURLY
         time_diff_before_first = (first_cached_dt - start_time_dt).total_seconds()
         if time_diff_before_first >= min_leading_gap_seconds:
             missing_ranges.append((start_time_iso, sorted_intervals[0]["startsAt"]))
@@ -169,9 +170,7 @@ class TibberPricesIntervalPoolFetcher:
             time_diff_minutes = (next_dt - current_dt).total_seconds() / 60
 
             # Determine expected interval length based on date
-            expected_interval_minutes = (
-                INTERVAL_HOURLY if current_dt < resolution_change_dt else INTERVAL_QUARTER_HOURLY
-            )
+            expected_interval_minutes = INTERVAL_QUARTER_HOURLY if _is_quarter_hourly(current_dt) else INTERVAL_HOURLY
 
             # Only create gap if intervals are NOT consecutive
             if time_diff_minutes > expected_interval_minutes + TIME_TOLERANCE_MINUTES:
@@ -195,24 +194,18 @@ class TibberPricesIntervalPoolFetcher:
         last_cached_dt = parsed_intervals[-1][0]
 
         # Calculate when the last interval ENDS
-        interval_minutes = INTERVAL_QUARTER_HOURLY if last_cached_dt >= resolution_change_dt else INTERVAL_HOURLY
+        interval_minutes = INTERVAL_QUARTER_HOURLY if _is_quarter_hourly(last_cached_dt) else INTERVAL_HOURLY
         last_interval_end_dt = last_cached_dt + timedelta(minutes=interval_minutes)
 
-        # Only create gap if there's uncovered time AFTER the last interval ends
-        time_diff_after_last = (end_time_dt - last_interval_end_dt).total_seconds()
-
-        # Need at least one full interval of gap
-        min_gap_seconds = MIN_GAP_QUARTER_HOURLY if last_cached_dt >= resolution_change_dt else MIN_GAP_HOURLY
-        if time_diff_after_last >= min_gap_seconds:
+        # An interval begins where the last one ends, so any time left before the end of the range is a gap
+        if last_interval_end_dt < end_time_dt:
             # Missing range starts AFTER the last cached interval ends
             missing_ranges.append((last_interval_end_dt.isoformat(), end_time_iso))
             self._log_details.debug(
-                "Missing range after last cached interval: %s (ends at %s) to %s (%.1f seconds, need >= %d)",
+                "Missing range after last cached interval: %s (ends at %s) to %s",
                 sorted_intervals[-1]["startsAt"],
                 last_interval_end_dt.isoformat(),
                 end_time_iso,
-                time_diff_after_last,
-                min_gap_seconds,
             )
 
         if not missing_ranges:
@@ -221,60 +214,7 @@ class TibberPricesIntervalPoolFetcher:
                 start_time_iso,
                 end_time_iso,
             )
-            return missing_ranges
-
-        # Split ranges at resolution change boundary (2025-10-01 00:00:00)
-        # This simplifies interval count calculation in API calls:
-        # - Pre-2025-10-01: Always hourly (1 interval/hour)
-        # - Post-2025-10-01: Always quarter-hourly (4 intervals/hour)
-        return self._split_at_resolution_boundary(missing_ranges)
-
-    def _split_at_resolution_boundary(self, ranges: list[tuple[str, str]]) -> list[tuple[str, str]]:
-        """
-        Split time ranges at resolution change boundary.
-
-        Args:
-            ranges: List of (start_iso, end_iso) tuples.
-
-        Returns:
-            List of ranges split at 2025-10-01T00:00:00 boundary.
-
-        """
-        split_ranges = []
-        boundary = RESOLUTION_CHANGE_DATETIME
-        boundary_iso = boundary.isoformat()
-
-        for start_iso, end_iso in ranges:
-            start_dt = datetime.fromisoformat(start_iso)
-            end_dt = datetime.fromisoformat(end_iso)
-
-            # Normalise to UTC for a timezone-aware comparison.  The boundary is
-            # stored in UTC; naive strings (which should not appear here) are
-            # treated as UTC defensively.
-            if start_dt.tzinfo is None:
-                start_dt = start_dt.replace(tzinfo=UTC)
-            if end_dt.tzinfo is None:
-                end_dt = end_dt.replace(tzinfo=UTC)
-
-            # Check if range crosses the boundary
-            if start_dt < boundary < end_dt:
-                # Split into two ranges: before and after boundary
-                split_ranges.append((start_iso, boundary_iso))
-                split_ranges.append((boundary_iso, end_iso))
-                self._log_details.debug(
-                    "Split range at resolution boundary: (%s, %s) -> (%s, %s) + (%s, %s)",
-                    start_iso,
-                    end_iso,
-                    start_iso,
-                    boundary_iso,
-                    boundary_iso,
-                    end_iso,
-                )
-            else:
-                # Range doesn't cross boundary - keep as is
-                split_ranges.append((start_iso, end_iso))
-
-        return split_ranges
+        return missing_ranges
 
     async def fetch_missing_ranges(
         self,
@@ -287,7 +227,7 @@ class TibberPricesIntervalPoolFetcher:
         Fetch missing intervals from API.
 
         Makes API calls per missing range, but skips redundant calls when a
-        previous fetch already returned intervals covering subsequent ranges.
+        previous fetch already returned every interval of a subsequent range.
         This is common for the PRICE_INFO endpoint which returns ALL available
         intervals (~384) regardless of the requested range.
 
@@ -298,8 +238,7 @@ class TibberPricesIntervalPoolFetcher:
                                 Receives (intervals, fetch_time_iso).
 
         Returns:
-            List of interval lists (one per missing range).
-            Each sublist contains intervals from one API call.
+            List of interval lists, one per range that was fetched.
 
         Raises:
             TibberPricesApiClientError: If API calls fail.
@@ -308,14 +247,12 @@ class TibberPricesIntervalPoolFetcher:
         fetch_time_iso = dt_util.now().isoformat()
         all_fetched_intervals: list[list[dict[str, Any]]] = []
 
-        # Collect startsAt values from all fetched intervals to detect overlap
-        fetched_starts_at: set[str] = set()
+        # What earlier answers brought, to skip a range one of them already filled
+        fetched: list[dict[str, Any]] = []
 
         for idx, (missing_start_iso, missing_end_iso) in enumerate(missing_ranges, start=1):
             # Check if a previous fetch already covered this range
-            if fetched_starts_at and self._range_covered_by_fetched(
-                missing_start_iso, missing_end_iso, fetched_starts_at
-            ):
+            if fetched and not self.check_coverage(fetched, missing_start_iso, missing_end_iso):
                 self._log_details.debug(
                     "Range %s to %s already covered by previous fetch, skipping API call (%d/%d)",
                     missing_start_iso,
@@ -348,9 +285,7 @@ class TibberPricesIntervalPoolFetcher:
 
             all_fetched_intervals.append(fetched_intervals)
 
-            # Track which timestamps we've fetched for overlap detection
-            for interval in fetched_intervals:
-                fetched_starts_at.add(interval["startsAt"][:19])
+            fetched += fetched_intervals
 
             self._log_details.debug(
                 "Received %d intervals from Tibber API",
@@ -362,30 +297,3 @@ class TibberPricesIntervalPoolFetcher:
                 on_intervals_fetched(fetched_intervals, fetch_time_iso)
 
         return all_fetched_intervals
-
-    @staticmethod
-    def _range_covered_by_fetched(
-        start_iso: str,
-        end_iso: str,
-        fetched_starts_at: set[str],
-    ) -> bool:
-        """
-        Check if a missing range is already covered by previously fetched intervals.
-
-        A range is considered covered if at least one fetched interval falls within
-        [start, end). This is a conservative check — even partial overlap means the
-        API response likely included data for this range.
-
-        Args:
-            start_iso: Start of the missing range (ISO format).
-            end_iso: End of the missing range (ISO format).
-            fetched_starts_at: Set of normalized startsAt strings from previous fetches.
-
-        Returns:
-            True if the range is already covered.
-
-        """
-        start_normalized = start_iso[:19]
-        end_normalized = end_iso[:19]
-
-        return any(start_normalized <= ts < end_normalized for ts in fetched_starts_at)

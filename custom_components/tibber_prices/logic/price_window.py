@@ -8,12 +8,18 @@ Two independent algorithms:
 These are stateless pure functions with no Home Assistant dependencies.
 """
 
+from collections import deque
 from datetime import datetime, timedelta
+import math
 import statistics
 from typing import Any
 
 from custom_components.tibber_prices.logic.price.volatility import calculate_coefficient_of_variation
 from custom_components.tibber_prices.logic.time import as_utc
+
+# How _find_with_min_segment reached a selection, kept as bits of one byte
+_SELECTED = 1
+_EXTENDED = 2
 
 
 def find_cheapest_contiguous_window(
@@ -158,95 +164,70 @@ def _find_with_min_segment(
     Uses dynamic programming to find an exact selection of `count` intervals
     where every contiguous run has at least `min_segment` intervals. Real time
     gaps break segments even if the filtered list remains index-contiguous.
+
+    A segment is entered with its first `min_segment` intervals at once, so the way
+    back takes one byte per interval and number selected, whatever the segment length.
     """
     n = len(intervals)
+    sign = -1.0 if reverse else 1.0
+    costs = [sign * float(interval["total"]) for interval in intervals]
+    starts = [_parse_timestamp(interval["startsAt"]) for interval in intervals]
 
-    contiguous_with_prev = [False] * n
-    for i in range(1, n):
-        prev_start = _parse_timestamp(intervals[i - 1]["startsAt"])
-        curr_start = _parse_timestamp(intervals[i]["startsAt"])
-        contiguous_with_prev[i] = curr_start - prev_start == timedelta(minutes=15)
+    unreachable = math.inf
+    # Best cost by number selected: over all selections so far, and over those that include the latest interval
+    best = [0.0] + [unreachable] * count
+    history: deque[list[float]] = deque([best], maxlen=min_segment)
+    inside = [unreachable] * (count + 1)
+    way_back: list[bytearray] = []
+    run_length = 0
 
-    def is_better(new_cost: float, old_cost: float | None) -> bool:
-        if old_cost is None:
-            return True
-        return new_cost > old_cost if reverse else new_cost < old_cost
+    for idx, cost in enumerate(costs):
+        contiguous = idx > 0 and starts[idx] - starts[idx - 1] == timedelta(minutes=15)
+        run_length = run_length + 1 if contiguous else 1
+        before_segment = history[0] if run_length >= min_segment else None
+        segment_cost = sum(costs[idx - min_segment + 1 : idx + 1]) if before_segment is not None else 0.0
 
-    current_states: dict[tuple[int, int], float] = {(0, 0): 0.0}
-    backpointers: list[dict[tuple[int, int], tuple[tuple[int, int], bool]]] = [{} for _ in range(n + 1)]
-
-    for idx, interval in enumerate(intervals, start=1):
-        next_states: dict[tuple[int, int], float] = {}
-        next_back: dict[tuple[int, int], tuple[tuple[int, int], bool]] = {}
-        interval_cost = float(interval["total"])
-
-        for prev_state, prev_cost in current_states.items():
-            selected_count, run_len = prev_state
-            effective_run_len = run_len
-
-            if idx > 1 and not contiguous_with_prev[idx - 1] and run_len != 0:
-                if run_len < min_segment:
-                    continue
-                effective_run_len = 0
-
-            if effective_run_len in (0, min_segment):
-                skip_state = (selected_count, 0)
-                if is_better(prev_cost, next_states.get(skip_state)):
-                    next_states[skip_state] = prev_cost
-                    next_back[skip_state] = (prev_state, False)
-
-            if selected_count >= count:
-                continue
-
-            if effective_run_len == 0:
-                new_run_len = 1
-            elif effective_run_len < min_segment:
-                new_run_len = effective_run_len + 1
+        next_inside = [unreachable] * (count + 1)
+        next_best = best.copy()
+        steps = bytearray(count + 1)
+        for selected in range(min_segment, min(idx + 1, count) + 1):
+            extended = inside[selected - 1] + cost if contiguous else unreachable
+            entered = before_segment[selected - min_segment] + segment_cost if before_segment else unreachable
+            if extended <= entered:
+                next_inside[selected] = extended
+                steps[selected] = _EXTENDED
             else:
-                new_run_len = min_segment
+                next_inside[selected] = entered
+            # With equal costs the later selection wins
+            if next_inside[selected] <= best[selected] and next_inside[selected] != unreachable:
+                next_best[selected] = next_inside[selected]
+                steps[selected] |= _SELECTED
 
-            take_state = (selected_count + 1, new_run_len)
-            take_cost = prev_cost + interval_cost
-            if is_better(take_cost, next_states.get(take_state)):
-                next_states[take_state] = take_cost
-                next_back[take_state] = (prev_state, True)
+        best, inside = next_best, next_inside
+        history.append(best)
+        way_back.append(steps)
 
-        current_states = next_states
-        backpointers[idx] = next_back
-
-    best_state: tuple[int, int] | None = None
-    best_cost: float | None = None
-    for state, cost in current_states.items():
-        selected_count, run_len = state
-        if selected_count != count or run_len not in (0, min_segment):
-            continue
-        if is_better(cost, best_cost):
-            best_state = state
-            best_cost = cost
-
-    if best_state is None:
+    if best[count] == unreachable:
         return None
 
     selected_indices: list[int] = []
-    state = best_state
-    for idx in range(n, 0, -1):
-        prev_state, took_interval = backpointers[idx][state]
-        if took_interval:
-            selected_indices.append(idx - 1)
-        state = prev_state
+    idx, remaining, in_segment = n - 1, count, False
+    while remaining:
+        step = way_back[idx][remaining]
+        if not in_segment and not step & _SELECTED:
+            idx -= 1
+            continue
+        in_segment = bool(step & _EXTENDED)
+        taken = 1 if in_segment else min_segment
+        selected_indices.extend(range(idx, idx - taken, -1))
+        idx -= taken
+        remaining -= taken
 
     selected_indices.reverse()
     result_intervals = [intervals[i] for i in selected_indices]
-    segments = group_intervals_into_segments(result_intervals)
-
-    if len(result_intervals) != count:
-        return None
-    if any(seg["interval_count"] < min_segment for seg in segments):
-        return None
-
     return {
         "intervals": result_intervals,
-        "segments": segments,
+        "segments": group_intervals_into_segments(result_intervals),
     }
 
 

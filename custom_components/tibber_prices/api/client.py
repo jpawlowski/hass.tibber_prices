@@ -3,8 +3,9 @@
 import asyncio
 import base64
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 import logging
+import math
 import socket
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -331,7 +332,10 @@ class TibberPricesApiClient:
 
         # Calculate cursor and interval count
         start_cursor = self._encode_cursor(start_time)
-        interval_count = self._calculate_interval_count(start_time, end_time)
+        home_timezone = extract_home_timezones(user_data).get(home_id)
+        interval_count = self._calculate_interval_count(
+            start_time, end_time, ZoneInfo(home_timezone) if home_timezone else start_time.tzinfo
+        )
 
         _LOGGER_API_DETAILS.debug(
             "Calculated cursor for range: start_time=%s, cursor_time=%s, encoded=%s",
@@ -352,27 +356,18 @@ class TibberPricesApiClient:
             "price_info": price_info,
         }
 
-    def _calculate_interval_count(self, start_time: datetime, end_time: datetime) -> int:
-        """Calculate number of intervals needed based on date range."""
-        time_diff = end_time - start_time
-        resolution_change_date = datetime(2025, 10, 1, tzinfo=start_time.tzinfo)
+    def _calculate_interval_count(self, start_time: datetime, end_time: datetime, home_tz: tzinfo | None) -> int:
+        """
+        Return how many intervals start in a range: hourly before 2025-10-01 in the home's time, quarter-hourly since.
 
-        if start_time < resolution_change_date:
-            # Pre-resolution-change: hourly intervals only
-            interval_count = int(time_diff.total_seconds() / 3600)  # 3600s = 1h
-            _LOGGER_API_DETAILS.debug(
-                "Time range is pre-2025-10-01: expecting hourly intervals (count: %d)",
-                interval_count,
-            )
-        else:
-            # Post-resolution-change: quarter-hourly intervals
-            interval_count = int(time_diff.total_seconds() / 900)  # 900s = 15min
-            _LOGGER_API_DETAILS.debug(
-                "Time range is post-2025-10-01: expecting quarter-hourly intervals (count: %d)",
-                interval_count,
-            )
-
-        return interval_count
+        Rounds up, so a bound off the interval grid asks for one interval too many rather than one too few.
+        """
+        start, end = start_time.astimezone(UTC), end_time.astimezone(UTC)
+        resolution_change = min(max(datetime(2025, 10, 1, tzinfo=home_tz).astimezone(UTC), start), end)
+        hourly = math.ceil((resolution_change - start) / timedelta(hours=1))
+        quarter_hourly = math.ceil((end - resolution_change) / timedelta(minutes=15))
+        _LOGGER_API_DETAILS.debug("Expecting %d hourly and %d quarter-hourly intervals", hourly, quarter_hourly)
+        return hourly + quarter_hourly
 
     async def _fetch_price_info_with_paging(
         self,

@@ -3,6 +3,8 @@
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from custom_components.tibber_prices.logic.charging.deadline_solver import resolve_deadline
 from custom_components.tibber_prices.logic.charging.power_scheduler import (
     apply_segment_constraints,
@@ -129,6 +131,21 @@ def test_apply_segment_constraints_respects_protected_starts() -> None:
     assert schedule["total_grid_energy_kwh"] == 2.0
     starts = {interval["startsAt"] for interval in schedule["intervals"]}
     assert protected_start in starts
+
+
+@pytest.mark.timeout(10)
+def test_apply_segment_constraints_over_a_long_range_takes_no_minutes() -> None:
+    """Bridging gaps selects most of the range; trimming it back must not regroup it for every interval."""
+    intervals = _make_intervals([(index * 37 % 101) / 100 for index in range(60 * 96)])
+    schedule = build_power_schedule(intervals, 50, max_charge_power_w=3600, charging_efficiency=1.0)
+
+    schedule, warnings = apply_segment_constraints(
+        schedule, intervals, charging_efficiency=1.0, max_cycles_per_day=2, target_grid_energy_kwh=50
+    )
+
+    assert warnings == []
+    assert len(schedule["segments"]) <= 2
+    assert 50 <= schedule["total_grid_energy_kwh"] < 50.9
 
 
 def test_resolve_deadline_next_peak_period() -> None:

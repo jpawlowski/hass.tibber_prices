@@ -1,5 +1,6 @@
 """Power allocation helpers for the plan_charging service."""
 
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 from itertools import pairwise
 import math
@@ -218,27 +219,6 @@ def _add_interval_if_available(
     return True
 
 
-def _constraints_satisfied(
-    intervals: list[dict[str, Any]],
-    *,
-    max_cycles_per_day: int | None,
-    min_charge_duration_minutes: int | None,
-    interval_minutes: int,
-) -> bool:
-    """Check whether current interval selection satisfies active constraints."""
-    grouped_segments = group_intervals_into_segments(intervals)
-
-    if max_cycles_per_day and len(grouped_segments) > max_cycles_per_day:
-        return False
-
-    if min_charge_duration_minutes:
-        required_intervals = max(1, math.ceil(min_charge_duration_minutes / interval_minutes))
-        if any(segment["interval_count"] < required_intervals for segment in grouped_segments):
-            return False
-
-    return True
-
-
 def _extend_for_min_duration(
     selected_map: dict[str, dict[str, Any]],
     *,
@@ -369,54 +349,20 @@ def _merge_for_max_cycles(
             )
 
 
-def _collect_removable_edge_indices(
-    selected_intervals: list[dict[str, Any]],
-    *,
-    total_grid_energy: float,
-    target_grid_energy_kwh: float,
-    max_cycles_per_day: int | None,
-    min_charge_duration_minutes: int | None,
-    interval_minutes: int,
-    protected_starts: frozenset[str] | None,
-) -> list[int]:
-    """Return edge interval indices that can be removed while keeping constraints valid."""
-    removable_indices: list[int] = []
-    segments = group_intervals_into_segments(selected_intervals)
-
-    for segment in segments:
-        first_start = segment["intervals"][0]["startsAt"]
-        last_start = segment["intervals"][-1]["startsAt"]
-
-        for edge_start in (first_start, last_start):
-            if protected_starts is not None and edge_start in protected_starts:
-                continue
-
-            edge_index = next(
-                (index for index, interval in enumerate(selected_intervals) if interval["startsAt"] == edge_start),
-                None,
-            )
-            if edge_index is None or edge_index in removable_indices:
-                continue
-
-            candidate = selected_intervals[edge_index]
-            new_total = total_grid_energy - float(candidate["grid_energy_kwh"])
-            if new_total + _INTERVAL_TOLERANCE < target_grid_energy_kwh:
-                continue
-
-            new_selection = selected_intervals[:edge_index] + selected_intervals[edge_index + 1 :]
-            if not new_selection:
-                continue
-            if not _constraints_satisfied(
-                new_selection,
-                max_cycles_per_day=max_cycles_per_day,
-                min_charge_duration_minutes=min_charge_duration_minutes,
-                interval_minutes=interval_minutes,
-            ):
-                continue
-
-            removable_indices.append(edge_index)
-
-    return removable_indices
+def _removable_edges(
+    spans: list[list[int]], *, max_cycles_per_day: int | None, required_intervals: int
+) -> Iterator[tuple[int, int]]:
+    """Yield (span position, interval index) of each segment edge whose removal keeps the constraints satisfied."""
+    too_short = sum(last - first + 1 < required_intervals for first, last in spans)
+    for position, (first, last) in enumerate(spans):
+        remaining = last - first
+        if too_short - (remaining + 1 < required_intervals) or 0 < remaining < required_intervals:
+            continue
+        if max_cycles_per_day and len(spans) - (remaining == 0) > max_cycles_per_day:
+            continue
+        yield position, first
+        if remaining:
+            yield position, last
 
 
 def _trim_to_target_energy(
@@ -437,24 +383,43 @@ def _trim_to_target_energy(
     selected_intervals = sorted(selected_map.values(), key=_interval_start)
     total_grid_energy = sum(float(interval["grid_energy_kwh"]) for interval in selected_intervals)
 
-    while selected_intervals and total_grid_energy > target_grid_energy_kwh + _INTERVAL_TOLERANCE:
-        removable_indices = _collect_removable_edge_indices(
-            selected_intervals,
-            total_grid_energy=total_grid_energy,
-            target_grid_energy_kwh=target_grid_energy_kwh,
-            max_cycles_per_day=max_cycles_per_day,
-            min_charge_duration_minutes=min_charge_duration_minutes,
-            interval_minutes=interval_minutes,
-            protected_starts=protected_starts,
-        )
-        if not removable_indices:
+    required_intervals = (
+        max(1, math.ceil(min_charge_duration_minutes / interval_minutes)) if min_charge_duration_minutes else 1
+    )
+
+    # First and last index of each segment: removing an edge only moves one of them, so the selection, which can
+    # span the whole range after bridging gaps, is grouped once and not again for every interval removed
+    spans: list[list[int]] = []
+    for segment in group_intervals_into_segments(selected_intervals):
+        first = spans[-1][1] + 1 if spans else 0
+        spans.append([first, first + segment["interval_count"] - 1])
+
+    while total_grid_energy > target_grid_energy_kwh + _INTERVAL_TOLERANCE:
+        removable = [
+            (position, index)
+            for position, index in _removable_edges(
+                spans, max_cycles_per_day=max_cycles_per_day, required_intervals=required_intervals
+            )
+            if (protected_starts is None or selected_intervals[index]["startsAt"] not in protected_starts)
+            and total_grid_energy - float(selected_intervals[index]["grid_energy_kwh"]) + _INTERVAL_TOLERANCE
+            >= target_grid_energy_kwh
+        ]
+        if not removable or (len(spans) == 1 and spans[0][0] == spans[0][1]):
             break
 
-        best_index = max(removable_indices, key=lambda index: _sort_price(selected_intervals[index]))
-        total_grid_energy -= float(selected_intervals[best_index]["grid_energy_kwh"])
-        del selected_intervals[best_index]
+        position, index = max(removable, key=lambda edge: _sort_price(selected_intervals[edge[1]]))
+        total_grid_energy -= float(selected_intervals[index]["grid_energy_kwh"])
+        first, last = spans[position]
+        if first == last:
+            del spans[position]
+        elif index == first:
+            spans[position][0] += 1
+        else:
+            spans[position][1] -= 1
 
-    return {interval["startsAt"]: interval for interval in selected_intervals}
+    return {
+        interval["startsAt"]: interval for first, last in spans for interval in selected_intervals[first : last + 1]
+    }
 
 
 def apply_segment_constraints(

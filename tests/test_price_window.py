@@ -9,6 +9,11 @@ Tests the pure algorithm functions in logic/price_window.py:
 """
 
 from datetime import UTC, datetime, timedelta
+from itertools import combinations
+import random
+import tracemalloc
+
+import pytest
 
 from custom_components.tibber_prices.logic.price_window import (
     calculate_window_statistics,
@@ -693,3 +698,54 @@ class TestPriceComparison:
 
         spread = expensive_stats["price_mean"] - cheap_stats["price_mean"]
         assert abs(spread) < 0.0001
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("reverse", [False, True])
+def test_minimum_segments_match_an_exhaustive_search(reverse: bool) -> None:
+    """The selection costs what the best of all allowed selections costs, with gaps and equal prices."""
+    rng = random.Random(20261229)
+    for _ in range(150):
+        size, minimum = rng.randint(4, 11), rng.randint(2, 4)
+        count = rng.randint(minimum, size)
+        intervals = _make_intervals(
+            [rng.choice([-0.1, 0.1, 0.2, 0.3]) for _ in range(size)],
+            gap_after={index for index in range(size) if rng.random() < 0.2},
+        )
+        allowed = [
+            sum(interval["total"] for interval in chosen)
+            for chosen in combinations(intervals, count)
+            if all(segment["interval_count"] >= minimum for segment in group_intervals_into_segments(list(chosen)))
+        ]
+
+        result = find_cheapest_n_intervals(intervals, count, minimum, reverse=reverse)
+
+        assert (result is None) == (not allowed)
+        for found in [result] if result else []:
+            assert len(found["intervals"]) == count
+            assert all(segment["interval_count"] >= minimum for segment in found["segments"])
+            best = max(allowed) if reverse else min(allowed)
+            assert sum(interval["total"] for interval in found["intervals"]) == pytest.approx(best)
+
+
+@pytest.mark.unit
+def test_minimum_segments_take_the_latest_of_equal_choices() -> None:
+    """With one price all day the last hours are chosen."""
+    result = find_cheapest_n_intervals(_make_intervals([0.25] * 12), 4, 2)
+
+    assert result is not None
+    assert result["intervals"] == _make_intervals([0.25] * 12)[-4:]
+
+
+@pytest.mark.unit
+def test_minimum_segments_over_a_long_range_need_little_memory() -> None:
+    """The memory for a search over 60 days stays below 5 MiB."""
+    intervals = _make_intervals([(index * 37 % 101) / 100 for index in range(60 * 96)])
+
+    tracemalloc.start()
+    result = find_cheapest_n_intervals(intervals, 16, 4)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    assert result is not None
+    assert peak < 5 * 2**20
