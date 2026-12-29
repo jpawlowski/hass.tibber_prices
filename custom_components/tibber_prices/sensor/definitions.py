@@ -705,10 +705,10 @@ FUTURE_TREND_SENSORS = (
 # These sensors reveal turning points: is the price rising or falling WITHIN
 # the window? Complements price_outlook_Xh sensors.
 #
-# Example at a price minimum (12:00):
-# - price_outlook_4h: "strongly_falling" (Ø next 4h is below current high)
+# Example shortly before a price minimum (now 20 ct, first half 12 ct, second half 18 ct):
+# - price_outlook_4h: "strongly_falling" (Ø next 4h is below the current price)
 # - price_trajectory_4h: "rising" (second half avg > first half avg)
-# → Combined: act now, reversal is coming within the window.
+# → Combined: the first half is cheaper than now, so wait a little, but not until the second half.
 #
 # Coverage starts at 2h (minimum for meaningful first/second half split).
 # Default enabled: 2h-5h

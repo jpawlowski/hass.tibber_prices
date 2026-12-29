@@ -35,7 +35,7 @@ All outlook sensors share the **same base: your current 15-minute price**. They 
 - If 1h shows `falling` but 6h shows `rising`: near-term prices are below your current price, but looking at the full 6h window (which includes expensive evening hours), the overall average is above your current price
 - Larger windows smooth out short-term fluctuations — a 30-minute price spike affects the 1h average more than the 6h average
 
-**⚠️ At a price minimum, outlook sensors can be misleading!** If you're at the minimum and prices are about to rise, `price_outlook_3h` may still show `strongly_falling` because the cheap minimum pulls the 3h average below your current high price. Use `price_trajectory_3h` to see the direction *within* the window.
+**⚠️ `falling` says that cheaper prices are ahead, not when.** The window average is below your current price, so waiting pays off on average. At the lowest price of the window itself, an outlook sensor shows `rising` or `stable`, never `falling`. Use `price_trajectory_3h` to see which half of the window is cheaper.
 :::
 
 **States:** Each sensor has one of five states:
@@ -103,14 +103,16 @@ These sensors compare the **first half** of the future window against the **seco
 **States:** Same 5-level scale as outlook sensors (`strongly_falling` → `strongly_rising`).
 
 :::info Why trajectory sensors complement outlook sensors
-**At a price minimum** — the exact moment you should act — `price_outlook_3h` may show `strongly_falling` because the cheap minimum pulls the entire 3h average below your current high price. But `price_trajectory_3h` shows `rising` because the second half (after the minimum) is more expensive than the first half.
+The outlook tells you whether the window is cheaper or more expensive than **now**. The trajectory tells you which **half** of the window is cheaper. Together they narrow down when to start. The strong states (`strongly_falling`, `strongly_rising`) read the same way.
 
-| Combination | Interpretation |
-|-------------|----------------|
-| Outlook `falling` + Trajectory `rising` | **You're AT the minimum** — act now |
-| Outlook `falling` + Trajectory `falling` | Prices still dropping — wait |
-| Outlook `rising` + Trajectory `rising` | Strong signal to act now |
-| Outlook `rising` + Trajectory `falling` | Short spike, then cheaper — wait |
+| Combination | What the averages say | What to do |
+|-------------|-----------------------|------------|
+| Outlook `falling` + Trajectory `rising` | The first half is cheaper than now, and cheaper than the second half | **Wait a little**, but not until the end of the window |
+| Outlook `falling` + Trajectory `falling` | The second half is cheaper than now, and cheaper than the first half | **Wait for the second half** if you can |
+| Outlook `rising` + Trajectory `rising` | The second half is more expensive than now, and more expensive than the first half | **Start now or soon**, not in the second half |
+| Outlook `rising` + Trajectory `falling` | The first half is more expensive than now, and more expensive than the second half | **Start now**, or wait for the second half if it is cheaper than now: `second_half_3h_diff_from_current_percent` is then negative |
+
+These are averages: single quarter hours can be cheaper or more expensive than their half of the window. For the cheapest window itself, use the **Best Price Period** (`best_price_period`).
 :::
 
 **Key attributes:**
@@ -138,7 +140,7 @@ How it differs from the outlook sensors:
 | **Question** | "Are prices going up or down right now?" | "Is now cheaper than the coming hours?" |
 | **Calculation** | Slope of a trend line centered on now | Current price vs. average of the next N hours |
 | **Single outlier interval** | Ignored (robust Theil-Sen line) | Flips the result |
-| **At a price minimum** | Turns from falling to rising | May still say `strongly_falling` |
+| **At a price minimum** | Turns from falling to rising | Shows `rising`, or `stable` if prices barely change |
 
 The line is centered on now on purpose: a fitted line describes the slope in the middle of its window. A window that started at now would report the direction 1.5 hours later, for example "rising" while prices still fall toward a minimum.
 
@@ -172,7 +174,7 @@ This sensor tells you **when the current trend changes direction next**. It read
 
 A change from `rising` to `strongly_rising` (same direction) is **not** reported as a trend change — only actual reversals like `rising` → `stable` or `falling` → `rising`.
 
-**State:** Timestamp of the next trend change (or unavailable if no change predicted).
+**State:** Timestamp of the next trend change (or `unknown` if no change is predicted).
 
 **Key attributes:**
 
@@ -230,7 +232,7 @@ Because the line smooths over 3 hours, the start of a steep move can show up to 
 
 A **countdown timer** companion to the Next Price Trend Change sensor above. Instead of a timestamp, it shows **how many minutes** remain until the trend changes direction.
 
-**State:** Duration in minutes until the next trend change (displayed in hours via HA unit conversion). Unavailable if no change is predicted.
+**State:** Duration in minutes until the next trend change (displayed in hours via HA unit conversion). The state is `unknown` if no change is predicted.
 
 **Use cases:**
 - Dashboard countdown: "Trend changes in 1.5 h"

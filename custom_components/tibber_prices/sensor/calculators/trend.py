@@ -295,10 +295,11 @@ class TibberPricesTrendCalculator(TibberPricesBaseCalculator):
         This is for price_trajectory_Xh sensors. Answers: "Are prices rising or falling
         within the next Xh window?" — revealing turning points that price_outlook_Xh misses.
 
-        Example at a price minimum (12:00):
-        - price_outlook_4h: "strongly_falling" (Ø next 4h is below current high)
+        Example shortly before a price minimum (now 20 ct, first half 12 ct, second half 18 ct):
+        - price_outlook_4h: "strongly_falling" (Ø next 4h is below the current price)
         - price_trajectory_4h: "rising" (second half is more expensive than first half)
-        → Combined signal: act now, reversal is coming within the window.
+        → Combined signal: the first half is cheaper than now, so wait a little, but not
+          until the second half.
 
         Args:
             hours: Number of hours in the window (must be >= 2)

@@ -256,7 +256,7 @@
     "price_outlook_2h": {
       "description": "Preisausblick für die nächsten 2 Stunden",
       "long_description": "Vergleicht deinen aktuellen Preis mit dem Durchschnitt aller Intervalle der nächsten 2 Stunden (8 Intervalle). 'steigend' = aktueller Preis liegt unter dem 2h-Fenster-Durchschnitt; 'fallend' = Fenster-Durchschnitt ist günstiger als jetzt. Steigend/fallend ab ±3%, stark ab ±9% (konfigurierbar, volatilitätsadaptiv).",
-      "usage_tips": "Haushaltsgeräte: 'steigend' = jetzt starten, du hast gerade einen guten Preis. 'fallend' = bessere Preise kommen im 2h-Fenster, verschiebe wenn möglich. 'stabil' = egal, starte nach Bedarf. Kombiniere mit price_trajectory_2h um zu unterscheiden ob Preise noch fallen oder schon steigen."
+      "usage_tips": "Haushaltsgeräte: 'steigend' = jetzt starten, du hast gerade einen guten Preis. 'fallend' = bessere Preise kommen im 2h-Fenster, verschiebe wenn möglich. 'stabil' = egal, starte nach Bedarf. Kombiniere mit price_trajectory_2h, um zu sehen, welche Hälfte des Fensters günstiger ist."
     },
     "price_outlook_3h": {
       "description": "Preisausblick für die nächsten 3 Stunden",
@@ -266,7 +266,7 @@
     "price_outlook_4h": {
       "description": "Preisausblick für die nächsten 4 Stunden",
       "long_description": "Vergleicht deinen aktuellen Preis mit dem Durchschnitt aller Intervalle der nächsten 4 Stunden (16 Intervalle). 'steigend' = aktueller Preis liegt unter dem 4h-Fenster-Durchschnitt; 'fallend' = Fenster-Durchschnitt ist günstiger als jetzt. Steigend/fallend ab ±3%, stark ab ±9% (konfigurierbar, volatilitätsadaptiv).",
-      "usage_tips": "Wärmepumpe/Batterie: 'steigend' = jetzt laden, du bist an einem relativen Tiefpunkt. 'fallend' = warten auf besseres Fenster im Durchschnitt. Wichtig: 'stark fallend' an einem Preistief bedeutet das Fenster ist im Schnitt günstiger — kombiniere mit price_trajectory_4h um zu sehen ob die Preise noch fallen oder schon aufsteigen."
+      "usage_tips": "Wärmepumpe/Batterie: 'steigend' = jetzt laden, du bist an einem relativen Tiefpunkt. 'fallend' = warten auf besseres Fenster im Durchschnitt. Kombiniere mit price_trajectory_4h, um zu sehen, welche Hälfte des Fensters günstiger ist."
     },
     "price_outlook_5h": {
       "description": "Preisausblick für die nächsten 5 Stunden",
@@ -290,38 +290,38 @@
     },
     "price_trajectory_2h": {
       "description": "Preisverlauf innerhalb des nächsten 2-Stunden-Fensters",
-      "long_description": "Compares the average of the first hour (4 intervals) with the average of the second hour (4 intervals) within the next 2-hour window. 'rising' = second half more expensive than first half — prices are climbing within the window. 'falling' = second half cheaper — prices are dropping within the window. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
-      "usage_tips": "At a price minimum: price_outlook_2h may show 'falling' (window average is below current), but price_trajectory_2h shows 'rising' (second half more expensive than first) — revealing the upcoming reversal. Power combination: 'outlook: falling + trajectory: rising' = you're AT the minimum, act now."
+      "long_description": "Vergleicht den Durchschnitt der ersten Stunde (4 Intervalle) mit dem Durchschnitt der zweiten Stunde (4 Intervalle) innerhalb des nächsten 2-Stunden-Fensters. 'rising' = die zweite Hälfte ist teurer als die erste — die Preise steigen innerhalb des Fensters. 'falling' = die zweite Hälfte ist günstiger — die Preise fallen innerhalb des Fensters. Zeigt die Richtung der Preisbewegung innerhalb des Ausblick-Fensters. Steigend/fallend bei ±3 %, stark bei ±9 % (konfigurierbar, volatilitätsabhängig).",
+      "usage_tips": "Kombiniere mit price_outlook_2h: 'outlook: falling + trajectory: rising' = günstigere Preise kommen noch, vor allem in der ersten Stunde — warte ein wenig, aber nicht bis zum Ende des Fensters. 'outlook: falling + trajectory: falling' = die zweite Stunde ist im Schnitt günstiger als jetzt — warte darauf, wenn du kannst. 'outlook: rising + trajectory: rising' = die zweite Stunde ist im Schnitt teurer als jetzt — starte jetzt oder bald."
     },
     "price_trajectory_3h": {
       "description": "Preisverlauf innerhalb des nächsten 3-Stunden-Fensters",
       "long_description": "Vergleicht den Durchschnitt der ersten 1,5 Stunden mit dem Durchschnitt der zweiten 1,5 Stunden innerhalb des nächsten 3-Stunden-Fensters. 'rising' = die Preise steigen über das 3-Stunden-Fenster; 'falling' = die Preise fallen. Zeigt die Richtung der Preisbewegung unabhängig vom aktuellen Preisniveau. Steigend/fallend bei ±3 %, stark bei ±9 % (konfigurierbar, volatilitätsabhängig).",
-      "usage_tips": "Appliance timing: 'outlook: strongly_falling + trajectory: rising' = you're at or past the minimum, the window average is low but prices are already recovering — start now."
+      "usage_tips": "Haushaltsgeräte: 'outlook: falling + trajectory: rising' = günstigere Preise kommen noch, vor allem in den ersten 1,5 Stunden — warte ein wenig, aber nicht bis zum Ende des Fensters. 'outlook: stable + trajectory: rising' = der kommende Durchschnitt liegt nahe an deinem aktuellen Preis, aber die zweite Hälfte ist teurer als die erste — keine Eile, nur nicht bis zur zweiten Hälfte warten."
     },
     "price_trajectory_4h": {
       "description": "Preisverlauf innerhalb des nächsten 4-Stunden-Fensters",
       "long_description": "Vergleicht den Durchschnitt der ersten 2 Stunden mit dem Durchschnitt der zweiten 2 Stunden innerhalb des nächsten 4-Stunden-Fensters. 'rising' = die Preise steigen über das 4-Stunden-Fenster; 'falling' = die Preise fallen. Ergänzend zu price_outlook_4h: outlook beantwortet 'ist JETZT günstig gegenüber dem Fensterdurchschnitt?', trajectory beantwortet 'steigen oder fallen die Preise innerhalb des Fensters?'. Steigend/fallend bei ±3 %, stark bei ±9 % (konfigurierbar, volatilitätsabhängig).",
-      "usage_tips": "Heat pump charging: 'rising' = first half window is cheaper, charge now before prices climb. 'falling' = second half window is cheaper, wait if you can. Combine with outlook: if both rising, very strong signal to act now."
+      "usage_tips": "Laden mit der Wärmepumpe: 'rising' = die erste Hälfte des Fensters ist im Schnitt günstiger, lade also eher in den nächsten 2 Stunden als später. 'falling' = die zweite Hälfte des Fensters ist im Schnitt günstiger, warte, wenn du kannst. 'stable' = beide Hälften kosten im Schnitt etwa gleich viel — lade, wann es dir passt. Kombiniere mit price_outlook_4h: Zeigen beide 'rising', ist die zweite Hälfte auch teurer als jetzt — starte jetzt oder bald."
     },
     "price_trajectory_5h": {
       "description": "Preisverlauf innerhalb des nächsten 5-Stunden-Fensters",
       "long_description": "Vergleicht den Durchschnitt der ersten 2,5 Stunden mit dem Durchschnitt der zweiten 2,5 Stunden innerhalb des nächsten 5-Stunden-Fensters. 'rising' = die Preise steigen über das 5-Stunden-Fenster; 'falling' = die Preise fallen. Steigend/fallend bei ±3 %, stark bei ±9 % (konfigurierbar, volatilitätsabhängig).",
-      "usage_tips": "Eco/long cycles: 'outlook: rising + trajectory: rising' = clear signal to start now. 'outlook: falling + trajectory: rising' = you're near the bottom, good time to start before costs climb."
+      "usage_tips": "Eco-Programme und lange Läufe: Kombiniere mit price_outlook_5h. 'outlook: rising + trajectory: rising' = die zweite Hälfte des Fensters ist im Schnitt teurer als jetzt — starte das lange Programm jetzt oder bald. 'outlook: falling + trajectory: rising' = günstigere Preise kommen noch, vor allem in den ersten 2,5 Stunden — warte ein wenig, aber nicht bis zum Ende des Fensters. 'outlook: falling + trajectory: falling' = die zweite Hälfte ist im Schnitt günstiger als jetzt — warte darauf, wenn du kannst."
     },
     "price_trajectory_6h": {
       "description": "Preisverlauf innerhalb des nächsten 6-Stunden-Fensters",
       "long_description": "Vergleicht den Durchschnitt der ersten 3 Stunden mit dem Durchschnitt der zweiten 3 Stunden innerhalb des nächsten 6-Stunden-Fensters. 'rising' = die Preise steigen über das 6-Stunden-Fenster; 'falling' = die Preise fallen. Steigend/fallend bei ±3 %, stark bei ±9 % (konfigurierbar, volatilitätsabhängig).",
-      "usage_tips": "Evening/overnight planning: 'falling' at evening peak = overnight will be cheaper, postpone. 'rising' in the morning = current morning prices are the day's low — good time for high consumption."
+      "usage_tips": "Planung für Abend und Nacht: 'rising' = die Stunden 4 bis 6 sind im Schnitt teurer als die nächsten 3 Stunden — lege hohen Verbrauch eher in die nächsten 3 Stunden als später. 'falling', zum Beispiel zur Abendspitze = die Stunden 4 bis 6 sind im Schnitt günstiger — verschiebe, wenn du kannst. Der Sensor vergleicht nicht mit deinem aktuellen Preis; dafür gibt es price_outlook_6h. Ob sich die Optimierung lohnt, zeigen die täglichen Volatilitätssensoren."
     },
     "price_trajectory_8h": {
       "description": "Preisverlauf innerhalb des nächsten 8-Stunden-Fensters",
       "long_description": "Vergleicht den Durchschnitt der ersten 4 Stunden mit dem Durchschnitt der zweiten 4 Stunden innerhalb des nächsten 8-Stunden-Fensters. 'rising' = die Preise steigen über das 8-Stunden-Fenster; 'falling' = die Preise fallen. Steigend/fallend bei ±3 %, stark bei ±9 % (konfigurierbar, volatilitätsabhängig).",
-      "usage_tips": "Overnight charging: 'rising' during evening = first half of night is cheapest, start charging earlier. 'falling' = second half of night will be cheapest, delay start."
+      "usage_tips": "Laden über Nacht: 'rising' am Abend = die erste Nachthälfte ist am günstigsten, beginne früher mit dem Laden. 'falling' = die zweite Nachthälfte wird am günstigsten, verschiebe den Start. Nützlich für smartes Laden des E-Autos, wenn du nur die halbe Nacht brauchst."
     },
     "price_trajectory_12h": {
       "description": "Preisverlauf innerhalb des nächsten 12-Stunden-Fensters",
       "long_description": "Vergleicht den Durchschnitt der ersten 6 Stunden mit dem Durchschnitt der zweiten 6 Stunden innerhalb des nächsten 12-Stunden-Fensters. 'rising' = die Preise steigen über das 12-Stunden-Fenster; 'falling' = die Preise fallen. Steigend/fallend bei ±3 %, stark bei ±9 % (konfigurierbar, volatilitätsabhängig).",
-      "usage_tips": "Day-ahead planning: 'rising' at midnight = first half of day is cheaper, schedule morning loads. 'falling' = prices drop in the second part of the day, afternoon/evening scheduling is better."
+      "usage_tips": "Tagesplanung: 'rising' um Mitternacht = die erste Tageshälfte ist günstiger, plane Verbraucher für den Morgen ein. 'falling' = die Preise fallen in der zweiten Tageshälfte, Nachmittag oder Abend passen besser. Nützlich für große Entscheidungen: Warmwasserbereitung und Ladeplan der Hausbatterie."
     },
     "current_price_trend": {
       "description": "In welche Richtung sich die Preise gerade bewegen",
@@ -374,8 +374,8 @@
     },
     "data_lifecycle_status": {
       "description": "Aktueller Status des Preisdaten-Lebenszyklus und der Zwischenspeicherung",
-      "long_description": "Zeigt an, ob die Integration zwischengespeicherte Daten oder frische Daten von der API verwendet. Zeigt aktuellen Lebenszyklus-Status: 'cached' (verwendet gespeicherte Daten), 'fresh' (gerade von API abgerufen), 'refreshing' (wird gerade abgerufen), 'searching_tomorrow' (sucht aktiv nach Morgendaten nach 13:00 Uhr), 'turnover_pending' (innerhalb 15 Minuten vor Mitternacht, 23:45-00:00) oder 'error' (Abruf fehlgeschlagen). Enthält umfassende Attribute wie Cache-Alter, nächste API-Abfragezeit, Datenvollständigkeit und API-Aufruf-Statistiken. Zeigt außerdem 'awaiting_subscription', solange dein Tibber-Vertrag noch nicht begonnen hat (dann gibt es keine Preise, also wird nichts abgerufen), und 'subscription_ended', sobald er beendet ist (die Entitäten bleiben auf dem letzten Tag des Vertrags stehen).",
-      "usage_tips": "Verwende diesen Diagnosesensor, um Datenaktualität und API-Aufrufmuster zu verstehen. Prüfe das 'cache_age'-Attribut, um zu sehen, wie alt die aktuellen Daten sind. Überwache 'next_api_poll', um zu wissen, wann das nächste Update geplant ist. Verwende 'data_completeness', um zu sehen, ob Daten für gestern/heute/morgen verfügbar sind. Der 'api_calls_today'-Zähler hilft, die API-Nutzung zu verfolgen. Perfekt zur Fehlersuche oder zum Verständnis des Integrationsverhaltens."
+      "long_description": "Zeigt an, ob die Integration zwischengespeicherte Daten oder frische Daten von der API verwendet. Zeigt aktuellen Lebenszyklus-Status: 'cached' (verwendet gespeicherte Daten), 'fresh' (gerade von API abgerufen), 'refreshing' (wird gerade abgerufen), 'searching_tomorrow' (sucht aktiv nach Morgendaten nach 13:00 Uhr), 'turnover_pending' (innerhalb 15 Minuten vor Mitternacht, 23:45-00:00) oder 'error' (Abruf fehlgeschlagen). Attribute: `tomorrow_available` (ob die Preise für morgen da sind), `next_api_poll` (wann die nächste Abfrage der Preise für morgen geplant ist), `updates_today` (wie oft heute Preise abgerufen wurden), `last_turnover` (letzter Tageswechsel um Mitternacht) und `last_error` (nur solange ein Fehler besteht). Zeigt außerdem 'awaiting_subscription', solange dein Tibber-Vertrag noch nicht begonnen hat (dann gibt es keine Preise, also wird nichts abgerufen), und 'subscription_ended', sobald er beendet ist (die Entitäten bleiben auf dem letzten Tag des Vertrags stehen).",
+      "usage_tips": "Verwende diesen Diagnosesensor, um Datenaktualität und API-Aktivität zu verstehen. Prüfe 'tomorrow_available', um zu sehen, ob die Preise für morgen da sind. Überwache 'next_api_poll', um zu wissen, wann die nächste Abfrage der Preise für morgen geplant ist. 'updates_today' zeigt, wie oft heute Preise abgerufen wurden. Ist der Status 'error', nennt 'last_error' den Grund. Perfekt zur Fehlersuche oder zum Verständnis des Integrationsverhaltens."
     },
     "best_price_end_time": {
       "description": "Wann der aktuelle oder nächste günstige Zeitraum endet",
@@ -554,38 +554,38 @@
     },
     "next_rising_phase_start_time": {
       "description": "Wann die nächste steigende Preisphase beginnt",
-      "long_description": "Zeigt den Zeitstempel des nächsten anstehenden steigenden Preissegments über die verbleibenden Phasen von heute und die Phasen von morgen. Gibt 'nicht verfügbar' zurück, wenn in den Daten von heute oder morgen keine steigenden Phasen mehr existieren. Aktualisiert sich an Intervallgrenzen (alle 15 Minuten).",
+      "long_description": "Zeigt den Zeitstempel des nächsten anstehenden steigenden Preissegments über die verbleibenden Phasen von heute und die Phasen von morgen. Gibt 'Unbekannt' zurück, wenn in den Daten von heute oder morgen keine steigenden Phasen mehr existieren. Aktualisiert sich an Intervallgrenzen (alle 15 Minuten).",
       "usage_tips": "Nutze in_falling_price_phase und next_rising_phase_start_time, um flexible Verbraucher zu planen: Lass sie jetzt laufen, solange die Preise fallen, und beende sie vor dem nächsten Anstieg. 'Wenn in_falling_price_phase ON ist und next_rising_phase_start_time weniger als 1 Stunde entfernt ist, starte die Waschmaschine sofort'."
     },
     "next_falling_phase_start_time": {
       "description": "Wann die nächste fallende Preisphase beginnt",
-      "long_description": "Zeigt den Zeitstempel des nächsten anstehenden fallenden Preissegments über die verbleibenden Phasen von heute und die Phasen von morgen. Gibt 'nicht verfügbar' zurück, wenn in den Daten von heute oder morgen keine fallenden Phasen mehr existieren. Aktualisiert sich an Intervallgrenzen (alle 15 Minuten).",
+      "long_description": "Zeigt den Zeitstempel des nächsten anstehenden fallenden Preissegments über die verbleibenden Phasen von heute und die Phasen von morgen. Gibt 'Unbekannt' zurück, wenn in den Daten von heute oder morgen keine fallenden Phasen mehr existieren. Aktualisiert sich an Intervallgrenzen (alle 15 Minuten).",
       "usage_tips": "Nutze es, um flexible Verbraucher bis zum nächsten Preisrückgang zu verzögern. 'Wenn next_falling_phase_start_time innerhalb von 2 Stunden liegt, warte ggf., bevor du den Geschirrspüler oder die Wärmepumpe startest'."
     },
     "next_flat_phase_start_time": {
       "description": "Wann die nächste flache (stabile) Preisphase beginnt",
-      "long_description": "Zeigt den Zeitstempel des nächsten anstehenden flachen Preissegments (in dem die Preise kaum variieren) über die verbleibenden Phasen von heute und die Phasen von morgen. Gibt 'nicht verfügbar' zurück, wenn in den verfügbaren Daten keine flachen Phasen mehr existieren. Aktualisiert sich an Intervallgrenzen (alle 15 Minuten).",
+      "long_description": "Zeigt den Zeitstempel des nächsten anstehenden flachen Preissegments (in dem die Preise kaum variieren) über die verbleibenden Phasen von heute und die Phasen von morgen. Gibt 'Unbekannt' zurück, wenn in den verfügbaren Daten keine flachen Phasen mehr existieren. Aktualisiert sich an Intervallgrenzen (alle 15 Minuten).",
       "usage_tips": "Flache Phasen deuten auf Preisstabilität hin — nützlich, um Verbraucher mit über die Zeit vorhersehbaren Kosten zu planen. 'Wenn next_flat_phase_start_time innerhalb von 30 Minuten liegt und current_price_phase = rising, ist die Preisspitze fast vorbei'."
     },
     "next_rising_phase_in_minutes": {
       "description": "Minuten bis die nächste steigende Preisphase beginnt",
-      "long_description": "Zeigt, wie viele Minuten bis zum Beginn der nächsten steigenden Preisphase verbleiben. Aktualisiert sich jede Minute. Gibt 'nicht verfügbar' zurück, wenn in den Daten von heute oder morgen keine steigenden Phasen mehr existieren. Das Attribut next_in_minutes spiegelt den Sensorwert in ganzen Minuten für Automations-Templates wider.",
+      "long_description": "Zeigt, wie viele Minuten bis zum Beginn der nächsten steigenden Preisphase verbleiben. Aktualisiert sich jede Minute. Gibt 'Unbekannt' zurück, wenn in den Daten von heute oder morgen keine steigenden Phasen mehr existieren. Das Attribut next_in_minutes spiegelt den Sensorwert in ganzen Minuten für Automations-Templates wider.",
       "usage_tips": "Nutze es in Countdown-Automationen: 'Benachrichtige mich 15 Minuten vor dem nächsten Preisanstieg, damit ich flexible Verbraucher verzögern kann'. Kombiniere mit in_falling_price_phase: Wenn die Preise gerade fallen und ein Anstieg bevorsteht, handle, bevor die Preise zu klettern beginnen."
     },
     "next_falling_phase_in_minutes": {
       "description": "Minuten bis die nächste fallende Preisphase beginnt",
-      "long_description": "Zeigt, wie viele Minuten bis zum Beginn der nächsten fallenden Preisphase verbleiben. Aktualisiert sich jede Minute. Gibt 'nicht verfügbar' zurück, wenn in den Daten von heute oder morgen keine fallenden Phasen mehr existieren. Das Attribut next_in_minutes spiegelt den Sensorwert in ganzen Minuten für Automations-Templates wider.",
+      "long_description": "Zeigt, wie viele Minuten bis zum Beginn der nächsten fallenden Preisphase verbleiben. Aktualisiert sich jede Minute. Gibt 'Unbekannt' zurück, wenn in den Daten von heute oder morgen keine fallenden Phasen mehr existieren. Das Attribut next_in_minutes spiegelt den Sensorwert in ganzen Minuten für Automations-Templates wider.",
       "usage_tips": "Nutze es, um flexible Verbraucher optimal zu timen: 'Wenn next_falling_phase_in_minutes < 60, verzögere den Start der Waschmaschine, um vom kommenden Preisrückgang zu profitieren'."
     },
     "next_flat_phase_in_minutes": {
       "description": "Minuten bis die nächste flache (stabile) Preisphase beginnt",
-      "long_description": "Zeigt, wie viele Minuten bis zum Beginn der nächsten flachen Preisphase verbleiben. Aktualisiert sich jede Minute. Gibt 'nicht verfügbar' zurück, wenn in den Daten von heute oder morgen keine flachen Phasen mehr existieren. Das Attribut next_in_minutes spiegelt den Sensorwert in ganzen Minuten wider.",
+      "long_description": "Zeigt, wie viele Minuten bis zum Beginn der nächsten flachen Preisphase verbleiben. Aktualisiert sich jede Minute. Gibt 'Unbekannt' zurück, wenn in den Daten von heute oder morgen keine flachen Phasen mehr existieren. Das Attribut next_in_minutes spiegelt den Sensorwert in ganzen Minuten wider.",
       "usage_tips": "Nutze es, um eine Preisstabilisierung nach einer volatilen Phase vorauszusehen. 'Wenn next_flat_phase_in_minutes < 30 und current_price_phase = rising, wird die Preisspitze bald abflachen — erwäge, Verbraucher bis dahin zu verzögern'."
     },
     "chart_data_export": {
       "description": "Datenexport für Dashboard-Integrationen",
-      "long_description": "Dieser Sensor ruft den get_chartdata-Service mit deiner konfigurierten YAML-Konfiguration auf und stellt das Ergebnis als Entity-Attribute bereit. Der Status zeigt 'ready' wenn Daten verfügbar sind, 'error' bei Fehlern, oder 'pending' vor dem ersten Aufruf. Perfekt für Dashboard-Integrationen, die Preisdaten aus Entity-Attributen lesen.",
-      "usage_tips": "Konfiguriere die YAML-Parameter in den Integrationsoptionen entsprechend deinem get_chartdata-Service-Aufruf. Der Sensor aktualisiert automatisch bei Preisdaten-Updates (typischerweise nach Mitternacht und wenn morgige Daten eintreffen). Greife auf die Service-Response-Daten direkt über die Entity-Attribute zu - die Struktur entspricht exakt dem, was get_chartdata zurückgibt."
+      "long_description": "Dieser Sensor ruft den get_chartdata-Service auf und stellt das Ergebnis als Entity-Attribute bereit. Der Status zeigt 'ready', wenn Daten verfügbar sind, 'error' bei Fehlern oder 'pending' vor dem ersten Aufruf. Perfekt für Dashboard-Integrationen, die Preisdaten aus Entity-Attributen lesen.",
+      "usage_tips": "Keine Konfiguration nötig: Der Sensor aktualisiert sich automatisch, die Preisliste steht im Attribut `data`. Brauchst du einen anderen Zeitraum, eine andere Auflösung oder ein anderes Format, rufe den get_chartdata-Service direkt auf."
     },
     "chart_metadata": {
       "description": "Leichtgewichtige Metadaten für Diagrammkonfiguration",

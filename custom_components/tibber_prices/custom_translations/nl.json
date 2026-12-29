@@ -256,7 +256,7 @@
     "price_outlook_2h": {
       "description": "Prijsvooruitzicht voor de volgende 2 uur",
       "long_description": "Vergelijkt je huidige prijs met het gemiddelde van alle intervallen in de volgende 2 uur (8 intervallen). 'stijgend' = huidige prijs is onder het 2u-venstergemiddelde; 'dalend' = venstergemiddelde is goedkoper dan nu. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
-      "usage_tips": "Apparaten: 'stijgend' = start nu, je hebt een goede prijs t.o.v. de volgende 2u. 'dalend' = betere gemiddelde prijzen komen, stel uit indien mogelijk. Combineer met price_trajectory_2h om te onderscheiden of prijzen nog dalen of al stijgen."
+      "usage_tips": "Apparaten: 'stijgend' = start nu, je hebt een goede prijs t.o.v. de volgende 2u. 'dalend' = betere gemiddelde prijzen komen, stel uit indien mogelijk. Combineer met price_trajectory_2h om te zien welke helft van het venster goedkoper is."
     },
     "price_outlook_3h": {
       "description": "Prijsvooruitzicht voor de volgende 3 uur",
@@ -266,7 +266,7 @@
     "price_outlook_4h": {
       "description": "Prijsvooruitzicht voor de volgende 4 uur",
       "long_description": "Vergelijkt je huidige prijs met het gemiddelde van alle intervallen in de volgende 4 uur (16 intervallen). 'stijgend' = huidige prijs is onder het 4u-venstergemiddelde; 'dalend' = venstergemiddelde is goedkoper dan nu. Stijgend/dalend bij ±3%, sterk bij ±9%.",
-      "usage_tips": "Warmtepomp/batterij: 'stijgend' = laad nu, je zit op een relatief dieptepunt. Combineer met price_trajectory_4h om te zien of prijzen nog dalen of al stijgen."
+      "usage_tips": "Warmtepomp/batterij: 'stijgend' = laad nu, je zit op een relatief dieptepunt. Combineer met price_trajectory_4h om te zien welke helft van het venster goedkoper is."
     },
     "price_outlook_5h": {
       "description": "Prijsvooruitzicht voor de volgende 5 uur",
@@ -291,27 +291,27 @@
     "price_trajectory_2h": {
       "description": "Prijsrichting binnen het volgende 2-uurs venster",
       "long_description": "Vergelijkt het gemiddelde van het eerste uur (4 intervallen) met het gemiddelde van het tweede uur (4 intervallen) binnen het volgende 2-uursvenster. 'rising' = de tweede helft is duurder dan de eerste helft — de prijzen stijgen binnen het venster. 'falling' = de tweede helft is goedkoper — de prijzen dalen binnen het venster. Toont de richting van de prijsbeweging binnen het vooruitzichtvenster. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
-      "usage_tips": "At a price minimum: price_outlook_2h may show 'falling' (window average is below current), but price_trajectory_2h shows 'rising' (second half more expensive) — revealing the upcoming reversal. 'outlook: falling + trajectory: rising' = you're AT the minimum, act now."
+      "usage_tips": "Combineer met price_outlook_2h: 'outlook: falling + trajectory: rising' = goedkopere prijzen komen nog, vooral in het eerste uur — wacht even, maar niet tot het einde van het venster. 'outlook: falling + trajectory: falling' = het tweede uur is gemiddeld goedkoper dan nu — wacht daarop als dat kan. 'outlook: rising + trajectory: rising' = het tweede uur is gemiddeld duurder dan nu — start nu of binnenkort."
     },
     "price_trajectory_3h": {
       "description": "Prijsrichting binnen het volgende 3-uurs venster",
       "long_description": "Vergelijkt het gemiddelde van de eerste 1,5 uur met het gemiddelde van de laatste 1,5 uur binnen het volgende 3-uursvenster. 'rising' = de prijzen stijgen in de loop van het 3-uursvenster; 'falling' = de prijzen dalen. Toont de richting van de prijsbeweging, los van het huidige prijsniveau. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
-      "usage_tips": "Appliance timing: 'outlook: strongly_falling + trajectory: rising' = you're at or past the minimum, prices are already recovering — start now."
+      "usage_tips": "Apparaten: 'outlook: falling + trajectory: rising' = goedkopere prijzen komen nog, vooral in de eerste 1,5 uur — wacht even, maar niet tot het einde van het venster. 'outlook: stable + trajectory: rising' = het komende gemiddelde ligt dicht bij je huidige prijs, maar de tweede helft is duurder dan de eerste — geen haast, wacht alleen niet tot de tweede helft."
     },
     "price_trajectory_4h": {
       "description": "Prijsrichting binnen het volgende 4-uurs venster",
       "long_description": "Vergelijkt het gemiddelde van de eerste 2 uur met het gemiddelde van de laatste 2 uur binnen het volgende 4-uursvenster. 'rising' = de prijzen stijgen in de loop van het 4-uursvenster; 'falling' = de prijzen dalen. Vult price_outlook_4h aan: het vooruitzicht beantwoordt 'is het NU goedkoop vergeleken met het venstergemiddelde?', de trajectorie beantwoordt 'stijgen of dalen de prijzen binnen het venster?'. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
-      "usage_tips": "Laden met de warmtepomp: 'rising' = de eerste helft van het venster is goedkoper, laad nu voordat de prijzen stijgen. 'falling' = de tweede helft van het venster is goedkoper, wacht als dat kan. 'stable' = vlakke prijzen gedurende de hele 4 uur — laad wanneer het je uitkomt. Combineer met price_outlook_4h: als beide 'rising' tonen, is dat een zeer sterk signaal om nu te handelen."
+      "usage_tips": "Laden met de warmtepomp: 'rising' = de eerste helft van het venster is gemiddeld goedkoper, laad dus liever in de komende 2 uur dan later. 'falling' = de tweede helft van het venster is gemiddeld goedkoper, wacht als dat kan. 'stable' = beide helften kosten gemiddeld ongeveer evenveel — laad wanneer het je uitkomt. Combineer met price_outlook_4h: als beide 'rising' tonen, is de tweede helft ook duurder dan nu — start nu of binnenkort."
     },
     "price_trajectory_5h": {
       "description": "Prijsrichting binnen het volgende 5-uurs venster",
       "long_description": "Vergelijkt het gemiddelde van de eerste 2,5 uur met het gemiddelde van de laatste 2,5 uur binnen het volgende 5-uursvenster. 'rising' = de prijzen stijgen in de loop van het 5-uursvenster; 'falling' = de prijzen dalen. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
-      "usage_tips": "Long cycles: 'outlook: rising + trajectory: rising' = clear signal to start now. 'outlook: falling + trajectory: rising' = you're near the bottom, good time to start."
+      "usage_tips": "Eco-programma's en lange cycli: combineer met price_outlook_5h. 'outlook: rising + trajectory: rising' = de tweede helft van het venster is gemiddeld duurder dan nu — start het lange programma nu of binnenkort. 'outlook: falling + trajectory: rising' = goedkopere prijzen komen nog, vooral in de eerste 2,5 uur — wacht even, maar niet tot het einde van het venster. 'outlook: falling + trajectory: falling' = de tweede helft is gemiddeld goedkoper dan nu — wacht daarop als dat kan."
     },
     "price_trajectory_6h": {
       "description": "Prijsrichting binnen het volgende 6-uurs venster",
       "long_description": "Vergelijkt het gemiddelde van de eerste 3 uur met het gemiddelde van de laatste 3 uur binnen het volgende 6-uursvenster. 'rising' = de prijzen stijgen in de loop van het 6-uursvenster; 'falling' = de prijzen dalen. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
-      "usage_tips": "Evening/overnight planning: 'falling' at evening peak = overnight will be cheaper, postpone. 'rising' in the morning = current morning prices are the low."
+      "usage_tips": "Planning voor avond en nacht: 'rising' = uur 4 tot en met 6 is gemiddeld duurder dan de komende 3 uur — plan hoog verbruik liever in de komende 3 uur dan later. 'falling', bijvoorbeeld tijdens de avondpiek = uur 4 tot en met 6 is gemiddeld goedkoper — stel uit als dat kan. De sensor vergelijkt niet met je huidige prijs; gebruik daarvoor price_outlook_6h. De dagelijkse volatiliteitssensoren tonen of optimaliseren de moeite waard is."
     },
     "price_trajectory_8h": {
       "description": "Prijsrichting binnen het volgende 8-uurs venster",
@@ -374,8 +374,8 @@
     },
     "data_lifecycle_status": {
       "description": "Huidige status van prijsgegevenslevenscyclus en caching",
-      "long_description": "Toont of de integratie gebruikmaakt van gecachte gegevens of verse gegevens van de API. Toont huidige levenscyclusstatus: 'cached' (gebruikt opgeslagen gegevens), 'fresh' (net opgehaald van API), 'refreshing' (momenteel aan het ophalen), 'searching_tomorrow' (actief aan het zoeken naar morgengegevens na 13:00), 'turnover_pending' (binnen 15 minuten voor middernacht, 23:45-00:00), of 'error' (ophalen mislukt). Bevat uitgebreide attributen zoals cache-leeftijd, volgende API-poll-tijd, gegevensvolledigheid en API-aanroepstatistieken. Toont ook 'awaiting_subscription' zolang je Tibber-contract nog niet is gestart (er bestaan dan geen prijzen, dus er wordt niets opgehaald) en 'subscription_ended' zodra het is beëindigd (de entiteiten blijven op de laatste dag van het contract staan).",
-      "usage_tips": "Gebruik deze diagnostische sensor om gegevensfrisheid en API-aanroeppatronen te begrijpen. Controleer het 'cache_age'-attribuut om te zien hoe oud de huidige gegevens zijn. Monitor 'next_api_poll' om te weten wanneer de volgende update is gepland. Gebruik 'data_completeness' om te zien of gisteren/vandaag/morgen gegevens beschikbaar zijn. De 'api_calls_today'-teller helpt API-gebruik bij te houden. Perfect voor probleemoplossing of begrip van integratiegedrag."
+      "long_description": "Toont of de integratie gebruikmaakt van gecachte gegevens of verse gegevens van de API. Toont huidige levenscyclusstatus: 'cached' (gebruikt opgeslagen gegevens), 'fresh' (net opgehaald van API), 'refreshing' (momenteel aan het ophalen), 'searching_tomorrow' (actief aan het zoeken naar morgengegevens na 13:00), 'turnover_pending' (binnen 15 minuten voor middernacht, 23:45-00:00), of 'error' (ophalen mislukt). Attributen: `tomorrow_available` (of de prijzen van morgen er zijn), `next_api_poll` (wanneer de volgende opvraging van de prijzen van morgen is gepland), `updates_today` (hoe vaak vandaag prijzen zijn opgehaald), `last_turnover` (laatste dagwisseling om middernacht) en `last_error` (alleen zolang er een fout is). Toont ook 'awaiting_subscription' zolang je Tibber-contract nog niet is gestart (er bestaan dan geen prijzen, dus er wordt niets opgehaald) en 'subscription_ended' zodra het is beëindigd (de entiteiten blijven op de laatste dag van het contract staan).",
+      "usage_tips": "Gebruik deze diagnostische sensor om gegevensfrisheid en API-activiteit te begrijpen. Controleer 'tomorrow_available' om te zien of de prijzen van morgen er zijn. Monitor 'next_api_poll' om te weten wanneer de volgende opvraging van de prijzen van morgen is gepland. 'updates_today' toont hoe vaak vandaag prijzen zijn opgehaald. Als de status 'error' is, noemt 'last_error' de reden. Perfect voor probleemoplossing of begrip van integratiegedrag."
     },
     "best_price_end_time": {
       "description": "Wanneer de huidige of volgende goedkope periode eindigt",
@@ -413,9 +413,9 @@
       "usage_tips": "Gebruik dit om 'Dure periode eindigt over 1 uur' (wanneer actief) of 'Volgende dure periode eindigt om 18:00' (wanneer inactief) te tonen. Combineer met automatiseringen om apparaten na de prijspiek weer te starten."
     },
     "peak_price_period_duration": {
-      "description": "Totale duur van huidige of volgende dure periode in minuten",
-      "long_description": "Toont de totale duur van de dure periode in minuten. Tijdens een actieve periode toont dit de volledige lengte van de huidige periode. Wanneer geen periode actief is, toont dit de duur van de volgende komende periode. Voorbeeld: '60 minuten' voor een 1-uur periode.",
-      "usage_tips": "Gebruik om energiebesparende maatregelen te plannen: 'Als duration > 120, verlaag verwarmingstemperatuur agressiever (lange dure periode)'. Helpt bij het inschatten hoeveel energieverbruik moet worden verminderd."
+      "description": "Lengte van huidige/volgende dure periode",
+      "long_description": "Totale duur van huidige of volgende dure periode. De state wordt weergegeven in uren (bijv. 1,5 u) voor gemakkelijk aflezen in de UI, terwijl het attribuut `period_duration_minutes` dezelfde waarde in minuten levert (bijv. 90) voor automatiseringen. Deze waarde vertegenwoordigt de **volledige geplande duur** van de periode en is constant gedurende de gehele periode, zelfs als de resterende tijd (remaining_minutes) afneemt.",
+      "usage_tips": "Combineer met remaining_minutes om te berekenen wanneer langlopende apparaten moeten worden gestopt: Periode is `period_duration_minutes - remaining_minutes` minuten geleden gestart. Dit attribuut ondersteunt energiebesparingsstrategieën door te helpen bij het plannen van hoog-verbruiksactiviteiten buiten dure periodes."
     },
     "peak_price_remaining_minutes": {
       "description": "Resterende tijd in huidige dure periode",
@@ -554,38 +554,38 @@
     },
     "next_rising_phase_start_time": {
       "description": "Wanneer de volgende stijgende prijsfase begint",
-      "long_description": "Toont de tijdstempel van het volgende komende stijgende prijssegment over de resterende fasen van vandaag en de fasen van morgen. Geeft niet-beschikbaar terug als er geen stijgende fasen meer zijn in de gegevens van vandaag of morgen. Werkt bij op intervalgrenzen (elke 15 minuten).",
+      "long_description": "Toont de tijdstempel van het volgende komende stijgende prijssegment over de resterende fasen van vandaag en de fasen van morgen. Geeft 'Onbekend' terug als er geen stijgende fasen meer zijn in de gegevens van vandaag of morgen. Werkt bij op intervalgrenzen (elke 15 minuten).",
       "usage_tips": "Gebruik in_falling_price_phase en next_rising_phase_start_time om flexibele verbruikers te plannen: laat ze nu draaien terwijl de prijzen dalen en rond af voordat de volgende stijging begint. 'Als in_falling_price_phase ON is en next_rising_phase_start_time minder dan 1 uur weg is, start de wasmachine direct'."
     },
     "next_falling_phase_start_time": {
       "description": "Wanneer de volgende dalende prijsfase begint",
-      "long_description": "Toont de tijdstempel van het volgende komende dalende prijssegment over de resterende fasen van vandaag en de fasen van morgen. Geeft niet-beschikbaar terug als er geen dalende fasen meer zijn in de gegevens van vandaag of morgen. Werkt bij op intervalgrenzen (elke 15 minuten).",
+      "long_description": "Toont de tijdstempel van het volgende komende dalende prijssegment over de resterende fasen van vandaag en de fasen van morgen. Geeft 'Onbekend' terug als er geen dalende fasen meer zijn in de gegevens van vandaag of morgen. Werkt bij op intervalgrenzen (elke 15 minuten).",
       "usage_tips": "Gebruik het om flexibele verbruikers uit te stellen tot de volgende prijsdaling begint. 'Als next_falling_phase_start_time binnen 2 uur is, overweeg dan te wachten voordat je de vaatwasser of warmtepomp start'."
     },
     "next_flat_phase_start_time": {
       "description": "Wanneer de volgende vlakke (stabiele) prijsfase begint",
-      "long_description": "Toont de tijdstempel van het volgende komende vlakke prijssegment (waar de prijzen weinig variatie tonen) over de resterende fasen van vandaag en de fasen van morgen. Geeft niet-beschikbaar terug als er geen vlakke fasen meer zijn in de beschikbare gegevens. Werkt bij op intervalgrenzen (elke 15 minuten).",
+      "long_description": "Toont de tijdstempel van het volgende komende vlakke prijssegment (waar de prijzen weinig variatie tonen) over de resterende fasen van vandaag en de fasen van morgen. Geeft 'Onbekend' terug als er geen vlakke fasen meer zijn in de beschikbare gegevens. Werkt bij op intervalgrenzen (elke 15 minuten).",
       "usage_tips": "Vlakke fasen wijzen op prijsstabiliteit — handig voor het plannen van verbruikers die in de tijd voorspelbare kosten nodig hebben. 'Als next_flat_phase_start_time binnen 30 minuten is en current_price_phase = rising, is de prijspiek bijna voorbij'."
     },
     "next_rising_phase_in_minutes": {
       "description": "Minuten tot de volgende stijgende prijsfase begint",
-      "long_description": "Toont hoeveel minuten tot de volgende stijgende prijsfase begint. Werkt elke minuut bij. Geeft niet-beschikbaar terug als er geen stijgende fasen meer zijn in de gegevens van vandaag of morgen. Het attribuut next_in_minutes weerspiegelt de sensorwaarde in hele minuten voor automatiseringssjablonen.",
+      "long_description": "Toont hoeveel minuten tot de volgende stijgende prijsfase begint. Werkt elke minuut bij. Geeft 'Onbekend' terug als er geen stijgende fasen meer zijn in de gegevens van vandaag of morgen. Het attribuut next_in_minutes weerspiegelt de sensorwaarde in hele minuten voor automatiseringssjablonen.",
       "usage_tips": "Gebruik in aftelautomatiseringen: 'Waarschuw me 15 minuten voor de volgende prijsstijging zodat ik flexibele verbruikers kan uitstellen'. Combineer met in_falling_price_phase: als de prijzen nu dalen en een stijging ophanden is, handel dan voordat de prijzen beginnen te klimmen."
     },
     "next_falling_phase_in_minutes": {
       "description": "Minuten tot de volgende dalende prijsfase begint",
-      "long_description": "Toont hoeveel minuten tot de volgende dalende prijsfase begint. Werkt elke minuut bij. Geeft niet-beschikbaar terug als er geen dalende fasen meer zijn in de gegevens van vandaag of morgen. Het attribuut next_in_minutes weerspiegelt de sensorwaarde in hele minuten voor automatiseringssjablonen.",
+      "long_description": "Toont hoeveel minuten tot de volgende dalende prijsfase begint. Werkt elke minuut bij. Geeft 'Onbekend' terug als er geen dalende fasen meer zijn in de gegevens van vandaag of morgen. Het attribuut next_in_minutes weerspiegelt de sensorwaarde in hele minuten voor automatiseringssjablonen.",
       "usage_tips": "Gebruik het om flexibele verbruikers optimaal te timen: 'Als next_falling_phase_in_minutes < 60, stel de start van de wasmachine uit om te profiteren van de komende prijsdaling'."
     },
     "next_flat_phase_in_minutes": {
       "description": "Minuten tot de volgende vlakke (stabiele) prijsfase begint",
-      "long_description": "Toont hoeveel minuten tot de volgende vlakke prijsfase begint. Werkt elke minuut bij. Geeft niet-beschikbaar terug als er geen vlakke fasen meer zijn in de gegevens van vandaag of morgen. Het attribuut next_in_minutes weerspiegelt de sensorwaarde in hele minuten.",
+      "long_description": "Toont hoeveel minuten tot de volgende vlakke prijsfase begint. Werkt elke minuut bij. Geeft 'Onbekend' terug als er geen vlakke fasen meer zijn in de gegevens van vandaag of morgen. Het attribuut next_in_minutes weerspiegelt de sensorwaarde in hele minuten.",
       "usage_tips": "Gebruik het om prijsstabilisatie na een volatiele fase te anticiperen. 'Als next_flat_phase_in_minutes < 30 en current_price_phase = rising, zal de prijspiek binnenkort afvlakken — overweeg verbruikers tot dan uit te stellen'."
     },
     "chart_data_export": {
       "description": "Data-export voor dashboard-integraties",
-      "long_description": "Deze sensor roept de get_chartdata-service aan met jouw geconfigureerde YAML-configuratie en stelt het resultaat beschikbaar als entiteitsattributen. De status toont 'ready' wanneer data beschikbaar is, 'error' bij fouten, of 'pending' voor de eerste aanroep. Perfekt voor dashboard-integraties die prijsgegevens uit entiteitsattributen moeten lezen.",
-      "usage_tips": "Configureer de YAML-parameters in de integratie-opties om overeen te komen met jouw get_chartdata-service-aanroep. De sensor wordt automatisch bijgewerkt wanneer prijsgegevens worden bijgewerkt (typisch na middernacht en wanneer gegevens van morgen binnenkomen). Krijg toegang tot de service-responsgegevens direct vanuit de entiteitsattributen - de structuur komt exact overeen met wat get_chartdata retourneert."
+      "long_description": "Deze sensor roept de get_chartdata-service aan en stelt het resultaat beschikbaar als entiteitsattributen. De status toont 'ready' wanneer data beschikbaar is, 'error' bij fouten, of 'pending' voor de eerste aanroep. Perfect voor dashboard-integraties die prijsgegevens uit entiteitsattributen moeten lezen.",
+      "usage_tips": "Geen configuratie nodig: de sensor wordt automatisch bijgewerkt en de prijslijst staat in het attribuut `data`. Heb je een andere periode, resolutie of indeling nodig, roep dan de get_chartdata-service rechtstreeks aan."
     },
     "chart_metadata": {
       "description": "Lichtgewicht metadata voor diagramconfiguratie",
