@@ -159,7 +159,8 @@ period in two:
   them predicts in their middle; the interval itself takes no part in any check;
 - the confidence band is adaptive between `CONFIDENCE_LEVEL_MIN` and `CONFIDENCE_LEVEL_MAX` standard deviations,
   driven by the day's CV (`DAILY_CV_LOW`, `DAILY_CV_HIGH`): wider on flat days, narrower on volatile ones;
-- `SYMMETRY_THRESHOLD` keeps asymmetric moves (a real shift, a morning ramp) unsmoothed;
+- `SYMMETRY_THRESHOLD` keeps asymmetric moves (a real shift, a morning ramp) unsmoothed. It scales with the noise of the
+  neighbors, so in a flat phase with random noise it also keeps roughly one spike in ten, whatever the spike's size;
 - `VOLATILITY_THRESHOLD` rejects zigzag: the standard deviation of the neighbors may be at most 5 % of their mean;
 - a deviation below `MIN_SPIKE_DEVIATION` (0.005 in base currency, the noise floor of the trend sensors) is never a
   spike; among equal prices the band has no width;
