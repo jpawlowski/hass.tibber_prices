@@ -295,10 +295,14 @@ def missing_hook(directory):
             "the hook files with script/setup/bootstrap, or where there is none with prek uninstall --all and "
             "prek install --git-dir \"$(git rev-parse --git-common-dir)\""
         )
-    hook = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "--git-path", "hooks/pre-push"], capture_output=True, text=True
+    # core.hooksPath can name a machine's directory: its hook has to exist, and so does the one it passes on to.
+    paths = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--git-path", "hooks/pre-push", "--git-common-dir"],
+        capture_output=True,
+        text=True,
     )
-    if not (root / hook.stdout.strip()).is_file():
+    run_by_git, common_dir = paths.stdout.splitlines()
+    if not all((root / hook).is_file() for hook in (run_by_git, Path(common_dir) / "hooks" / "pre-push")):
         return (
             "git's pre-push hook is not installed; run script/setup/bootstrap (a plain prek install can register "
             "the hooks in git's config, which this guard does not count)"

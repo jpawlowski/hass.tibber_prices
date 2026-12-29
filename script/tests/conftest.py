@@ -1,12 +1,29 @@
 """Fixtures shared by the tests of the scripts under script/."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 
 import pytest
+
+ROOT = Path(__file__).parents[2]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def isolated_git_config(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Hide the global and system git configuration, whose hooks path or signing would change what the tests see.
+
+    A test that passes its own env to a script sets GIT_CONFIG_NOSYSTEM and a HOME of its own there.
+    """
+    config = tmp_path_factory.mktemp("git") / "config"
+    # Some tests list this checkout's files, and a dev container can mount it with another owner.
+    config.write_text(f'[safe]\n\tdirectory = "{ROOT}"\n', encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("GIT_CONFIG_GLOBAL", str(config))
+        patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+        yield
 
 
 @pytest.fixture(scope="session")

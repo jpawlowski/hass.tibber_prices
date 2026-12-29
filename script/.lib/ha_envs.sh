@@ -148,7 +148,14 @@ ha_envs_install() {
         _download "$base/homeassistant/package_constraints.txt" "$tmp/homeassistant/package_constraints.txt" || exit 1
         _download "$base/requirements.txt" "$tmp/requirements.txt" || exit 1
         _download "$base/requirements_all.txt" "$tmp/requirements_all.txt" || exit 1
-        uv pip install --requirement "$tmp/requirements_all.txt" || exit 1
+        if ! uv pip install --requirement "$tmp/requirements_all.txt"; then
+            # Not checked beforehand: a build in uv's cache installs without it.
+            if ! command -v autoconf >/dev/null 2>&1; then
+                log_error "autoconf is not installed, and DTLSSocket, which Home Assistant requires, is built with it"
+                log_info "Install it with your package manager (macOS: brew install autoconf), then run this again"
+            fi
+            exit 1
+        fi
 
         log_header "Installing Home Assistant $version test dependencies"
         _download "$base/requirements_test_pre_commit.txt" "$tmp/requirements_test_pre_commit.txt" || exit 1

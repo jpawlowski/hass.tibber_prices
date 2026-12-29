@@ -56,7 +56,14 @@ def repository(tmp_path: Path) -> Path:
 
 def _environment(home: Path, path: str, **env: str) -> dict[str, str]:
     """A clean environment: the caller's, a CI runner's or a dev container's markers would change what the hook sees."""
-    return {"HOME": str(home), "PATH": path, "MISE_DATA_DIR": str(home / "mise"), "LANG": "C.UTF-8", **env}
+    return {
+        "HOME": str(home),
+        "PATH": path,
+        "MISE_DATA_DIR": str(home / "mise"),
+        "LANG": "C.UTF-8",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        **env,
+    }
 
 
 def _run(

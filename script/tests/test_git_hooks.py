@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
 
 import pytest
@@ -109,4 +110,94 @@ def test_a_custom_hooks_path_fails_instead_of_installing_ignored_files(repo: Pat
     subprocess.run(["git", "config", "core.hooksPath", "elsewhere"], cwd=repo, check=True)
 
     assert _install(repo, PREK_STUB_HELP="--git-dir <GIT_DIR>").returncode == 1
+    assert _calls(repo) == []
+
+
+PASS_ON = '"$(git rev-parse --git-common-dir)/hooks/{name}" "$@" || exit 1'
+ALL_TYPES = ["pre-commit", "commit-msg", "pre-push"]
+
+
+def _machine_hooks_path(tmp_path: Path, run: str = PASS_ON, types: list[str] = ALL_TYPES) -> dict[str, str]:
+    """A global configuration whose hooks directory executes run for the given types and nothing for the others.
+
+    Its failing post-checkout has no say in whether the three installed types are passed on.
+    """
+    hooks = tmp_path / "machine hooks"
+    hooks.mkdir()
+    for name in ALL_TYPES:
+        body = run.replace("{name}", name) if name in types else "exit 0"
+        (hooks / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        (hooks / name).chmod(0o755)
+    (hooks / "post-checkout").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    (hooks / "post-checkout").chmod(0o755)
+    config = tmp_path / "global.gitconfig"
+    config.write_text(f'[core]\n\thooksPath = "{hooks}"\n', encoding="utf-8")
+    return {"GIT_CONFIG_GLOBAL": str(config), "PREK_STUB_HELP": "--git-dir <GIT_DIR>"}
+
+
+@pytest.mark.unit
+def test_a_machine_hooks_path_that_passes_hooks_on_installs_them(repo: Path, tmp_path: Path) -> None:
+    """The files land in the git directory, so a framework hook there is found and overwritten as well."""
+    env = _machine_hooks_path(tmp_path)
+    (repo / ".git" / "hooks" / "pre-push").write_text(FRAMEWORK_HOOK, encoding="utf-8")
+
+    assert _install(repo, **env).returncode == 0
+    assert _calls(repo) == ["install --overwrite --git-dir .git"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("run", "types"),
+    [
+        pytest.param(PASS_ON, [], id="runs-none"),
+        pytest.param(PASS_ON, ["pre-commit", "pre-push"], id="leaves-one-out"),
+        pytest.param(PASS_ON.replace("exit 1", "exit 0"), ALL_TYPES, id="drops-the-failure"),
+        pytest.param(PASS_ON.replace("common-dir", "dir"), ALL_TYPES, id="not-in-a-linked-worktree"),
+        pytest.param(f"cat >/dev/null\n{PASS_ON}", ALL_TYPES, id="swallows-the-pushed-refs"),
+    ],
+)
+def test_a_machine_hooks_path_that_weakens_a_hook_fails(repo: Path, tmp_path: Path, run: str, types: list[str]) -> None:
+    """A hook that does not run everywhere, or cannot stop git, is not installed however present its file is."""
+    result = _install(repo, **_machine_hooks_path(tmp_path, run, types))
+
+    assert result.returncode == 1
+    assert "does not run this repository's own hooks" in result.stderr
+    assert _calls(repo) == []
+
+
+@pytest.mark.unit
+def test_a_repository_hooks_path_fails_beside_a_machine_one_that_passes_hooks_on(repo: Path, tmp_path: Path) -> None:
+    """The repository's own value wins over the machine's, so what the machine's directory does is no evidence."""
+    env = _machine_hooks_path(tmp_path)
+    subprocess.run(["git", "config", "core.hooksPath", "elsewhere"], cwd=repo, check=True)
+
+    assert _install(repo, **env).returncode == 1
+    assert _calls(repo) == []
+
+
+@pytest.mark.unit
+def test_the_check_leaves_hooks_a_template_links_to_alone(repo: Path, tmp_path: Path) -> None:
+    """Git copies a template's symlinks into a new repository, where writing a hook would change the linked file."""
+    own_hook = tmp_path / "own-pre-commit"
+    own_hook.write_text("#!/bin/sh\necho mine\n", encoding="utf-8")
+    template = tmp_path / "template"
+    (template / "hooks").mkdir(parents=True)
+    (template / "hooks" / "pre-commit").symlink_to(own_hook)
+
+    assert _install(repo, GIT_TEMPLATE_DIR=str(template), **_machine_hooks_path(tmp_path)).returncode == 0
+    assert own_hook.read_text(encoding="utf-8") == "#!/bin/sh\necho mine\n"
+
+
+@pytest.mark.unit
+def test_a_git_that_cannot_check_the_hooks_path_says_so(repo: Path, tmp_path: Path) -> None:
+    """The directory may well pass hooks on, so the message blames the git version and not the directory."""
+    git = shutil.which("git")
+    stub = tmp_path / "bin" / "git"
+    stub.write_text(f'#!/usr/bin/env bash\n[[ $1 == hook ]] && exit 129\nexec "{git}" "$@"\n', encoding="utf-8")
+    stub.chmod(0o755)
+
+    result = _install(repo, **_machine_hooks_path(tmp_path))
+
+    assert result.returncode == 1
+    assert "this git is too old" in result.stderr
     assert _calls(repo) == []
