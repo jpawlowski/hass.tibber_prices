@@ -154,6 +154,45 @@ def test_blocks_uninstalled_pre_push_hook(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    ("machine_hook", "repository_hook", "decision"),
+    [
+        (True, True, "ALLOW"),
+        (True, False, "BLOCK git's pre-push hook is not installed"),
+        (False, True, "BLOCK git's pre-push hook is not installed"),
+    ],
+)
+def test_a_machine_hooks_path_needs_its_own_hook_and_the_repositorys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, machine_hook: bool, repository_hook: bool, decision: str
+) -> None:
+    """Git runs the hook in the machine's directory, and that one can only pass on to a hook the repository has."""
+    repository = tmp_path / "repository"
+    _initialize_repository(repository, hook_installed=repository_hook)
+    hooks = tmp_path / "machine hooks"
+    hooks.mkdir()
+    if machine_hook:
+        (hooks / "pre-push").write_text("#!/bin/sh\n", encoding="utf-8")
+    config = tmp_path / "global.gitconfig"
+    config.write_text(f'[core]\n\thooksPath = "{hooks}"\n', encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+
+    assert _explain("git push", repository).startswith(decision)
+
+
+@pytest.mark.unit
+def test_finds_the_hook_from_a_linked_worktree(repository: Path, tmp_path: Path) -> None:
+    """Hook files live in the common git directory, which every linked worktree shares."""
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
+    subprocess.run(["git", "add", "."], cwd=repository, check=True)
+    subprocess.run(["git", *identity, "commit", "--quiet", "-m", "Initial"], cwd=repository, check=True)
+    subprocess.run(
+        ["git", "worktree", "add", "--quiet", "--detach", str(tmp_path / "linked")], cwd=repository, check=True
+    )
+
+    assert _explain("git push", tmp_path / "linked") == "ALLOW"
+
+
+@pytest.mark.unit
 def test_checks_the_repository_a_cd_moves_into(tmp_path: Path) -> None:
     """The installation check follows `cd` to the repository that actually pushes."""
     _initialize_repository(tmp_path / "repository", hook_installed=False)

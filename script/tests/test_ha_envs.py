@@ -152,7 +152,7 @@ def test_a_failed_build_keeps_the_previous_version(workdir: Path) -> None:
     assert _versions(workdir) == ["2026.12.0b1"]
 
 
-def _install(workdir: Path, *, download: str = "-", uv: str = "-") -> subprocess.CompletedProcess[str]:
+def _install(workdir: Path, *, download: str = "-", uv: str = "-", **env: str) -> subprocess.CompletedProcess[str]:
     """Build 2026.11.2 with the real install; the _download and uv stubs record calls and fail on a name ending."""
     script = f"""
 source {LIB / "ha_envs.sh"}
@@ -161,7 +161,7 @@ _download() {{ [[ $1 == *"{download}" ]] && return 1; echo "download $1" >>"$PWD
 uv() {{ [[ "$*" == *"{uv}" ]] && return 1; echo "uv $*" >>"$PWD/calls"; }}
 ha_envs_build 2026.11.2
 """
-    return _bash(workdir, script)
+    return _bash(workdir, script, **env)
 
 
 @pytest.mark.unit
@@ -178,6 +178,29 @@ def test_a_failed_install_step_fails_the_build(workdir: Path, failing: dict[str,
     assert "Could not build the Home Assistant 2026.11.2 environment" in result.stdout + result.stderr
     assert not (_root(workdir) / "versions" / "2026.11.2").exists()
     assert "homeassistant==2026.11.2" not in (workdir / "calls").read_text(encoding="utf-8")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("installed", [False, True])
+def test_a_failed_requirements_install_names_a_missing_autoconf(
+    workdir: Path, system_path: str, *, installed: bool
+) -> None:
+    """The build error scrolls by among hundreds of lines; with autoconf there, the cause is another one."""
+    tools = workdir / "tools"
+    tools.mkdir()
+    # Without /usr/bin, where a Linux machine has an autoconf of its own.
+    for name in ["cat", "cut", "date", "dirname", "grep", "head", "id", "mkdir", "mktemp", "rm", "sed", "touch", "tr"]:
+        tool = shutil.which(name, path="/usr/bin:/bin")
+        assert tool is not None
+        (tools / name).symlink_to(tool)
+    if installed:
+        (tools / "autoconf").write_text("#!/bin/sh\n", encoding="utf-8")
+        (tools / "autoconf").chmod(0o755)
+
+    result = _install(workdir, uv="/requirements_all.txt", PATH=f"{system_path.split(':', maxsplit=1)[0]}:{tools}")
+
+    assert result.returncode == 1
+    assert ("autoconf is not installed" in result.stdout + result.stderr) is not installed
 
 
 @pytest.mark.unit

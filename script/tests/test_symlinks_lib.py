@@ -19,7 +19,7 @@ def _report(repo: Path, system_path: str) -> str:
         cwd=repo,
         capture_output=True,
         text=True,
-        env={"HOME": str(repo), "PATH": system_path},
+        env={"HOME": str(repo), "PATH": system_path, "GIT_CONFIG_NOSYSTEM": "1"},
         check=True,
         timeout=30,
     )
@@ -77,7 +77,10 @@ def test_the_repair_restores_a_path_with_a_space_and_an_umlaut(
 
     repair = _report(repository, system_path).split("first): ", 1)[1]
     subprocess.run(
-        ["bash", "-c", repair], cwd=repository, env={"HOME": str(repository), "PATH": system_path}, check=True
+        ["bash", "-c", repair],
+        cwd=repository,
+        env={"HOME": str(repository), "PATH": system_path, "GIT_CONFIG_NOSYSTEM": "1"},
+        check=True,
     )
 
     assert (repository / name).is_symlink()
@@ -96,7 +99,10 @@ def test_the_repair_leaves_a_file_the_name_would_match_as_a_pattern(
 
     repair = _report(repository, system_path).split("first): ", 1)[1]
     subprocess.run(
-        ["bash", "-c", repair], cwd=repository, env={"HOME": str(repository), "PATH": system_path}, check=True
+        ["bash", "-c", repair],
+        cwd=repository,
+        env={"HOME": str(repository), "PATH": system_path, "GIT_CONFIG_NOSYSTEM": "1"},
+        check=True,
     )
 
     assert (repository / "notes[1]").is_symlink()
