@@ -1,11 +1,19 @@
 """Regression tests for period summary day statistics."""
 
 from datetime import datetime, timedelta
+import math
+import random
+import statistics
+from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
+from custom_components.tibber_prices.logic.period_handlers import (
+    TibberPricesPeriodConfig,
+    calculate_periods_with_relaxation,
+)
 from custom_components.tibber_prices.logic.period_handlers.period_statistics import (
     build_period_summary_dict,
     find_extreme_before_start,
@@ -162,3 +170,81 @@ def test_day_price_avg_is_part_of_the_summary() -> None:
         },
     )
     assert summary["day_price_avg"] == 0.2
+
+
+@pytest.mark.unit
+def test_lookback_counts_real_hours_when_the_clocks_change() -> None:
+    """Six hours before a start are six real hours, also in the night the clocks go back."""
+    tz = ZoneInfo("Europe/Berlin")
+    start = datetime(2026, 10, 25, 5, 0, tzinfo=tz)
+    seven_hours_before = {"startsAt": "2026-10-24T23:00:00+02:00", "total": 0.05}
+    six_hours_before = {"startsAt": "2026-10-25T00:00:00+02:00", "total": 0.10}
+
+    found = find_extreme_before_start(
+        [seven_hours_before, six_hours_before], start, 0.22, reverse_sort=False, time=_TIME
+    )
+
+    assert found == {"start": datetime(2026, 10, 25, 0, 0, tzinfo=tz), "price": 0.10}
+
+
+def _random_three_days(rng: random.Random) -> list[dict]:
+    """Quarter-hour prices from 21 to 23 November 2026 with a daily wave and noise."""
+    first = datetime(2026, 11, 21, tzinfo=ZoneInfo("Europe/Berlin"))
+    level, phase, prices = 0.3, rng.random(), []
+    for i in range(3 * 96):
+        level += rng.gauss(0, 0.006)
+        prices.append(round(max(0.01, level + 0.1 * math.sin((i / 96 + phase) * 2 * math.pi)), 4))
+    result = []
+    for i, price in enumerate(prices):
+        average = statistics.fmean(prices[max(0, i - 96) : i + 1])
+        ratio = price / average
+        result.append(
+            {
+                "startsAt": first + timedelta(minutes=15 * i),
+                "total": price,
+                "level": "VERY_CHEAP" if ratio < 0.6 else "CHEAP" if ratio < 0.9 else "NORMAL",
+                "rating_level": "LOW" if ratio < 0.9 else "HIGH" if ratio > 1.1 else "NORMAL",
+                "difference": (ratio - 1) * 100,
+                "trailing_avg_24h": average,
+            }
+        )
+    return result
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("reverse_sort", [False, True], ids=["best", "peak"])
+def test_the_hint_belongs_to_the_final_period(reverse_sort: bool) -> None:
+    """Extending, bridging midnight and merging move a period; the hint must fit where it ends up."""
+    rng = random.Random(1)
+    time = TibberPricesTimeService(reference_time=datetime(2026, 11, 22, 12, 0, tzinfo=ZoneInfo("Europe/Berlin")))
+    config = TibberPricesPeriodConfig(
+        reverse_sort=reverse_sort,
+        flex=0.15,
+        min_distance_from_avg=5.0,
+        min_period_length=60,
+        gap_count=2,
+        extend_to_extreme=True,
+        max_extension_intervals=4,
+    )
+    hints = 0
+    for _ in range(30):
+        prices = _random_three_days(rng)
+        periods = calculate_periods_with_relaxation(
+            prices,
+            config=config,
+            enable_relaxation=True,
+            min_periods=2,
+            max_relaxation_attempts=8,
+            should_show_callback=lambda _: True,
+            time=time,
+            config_entry=Mock(options={}),
+        )["periods"]
+        for period in periods:
+            inside = [p["total"] for p in prices if period["start"] <= p["startsAt"] < period["end"]]
+            own_extreme = max(inside) if reverse_sort else min(inside)
+            expected = find_extreme_before_start(
+                prices, period["start"], own_extreme, reverse_sort=reverse_sort, time=time
+            )
+            assert period.get("cheaper_before_start") == expected
+            hints += expected is not None
+    assert hints

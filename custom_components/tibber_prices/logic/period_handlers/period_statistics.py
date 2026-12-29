@@ -16,6 +16,7 @@ from custom_components.tibber_prices.logic.price.volatility import (
     calculate_volatility_level,
 )
 from custom_components.tibber_prices.logic.stats import calculate_median
+from custom_components.tibber_prices.logic.time import as_utc
 
 from .types import (
     EXTREME_BEFORE_START_LOOKBACK_HOURS,
@@ -163,11 +164,12 @@ def find_extreme_before_start(
         `{"start": datetime, "price": float}` in base currency, or None.
 
     """
-    window_start = start_time - timedelta(hours=EXTREME_BEFORE_START_LOOKBACK_HOURS)
+    start_utc = as_utc(start_time)
+    window_start_utc = start_utc - timedelta(hours=EXTREME_BEFORE_START_LOOKBACK_HOURS)
     best: tuple[datetime, float] | None = None
     for price_data in all_prices:
         starts_at = time.get_interval_time(price_data)
-        if starts_at is None or "total" not in price_data or not window_start <= starts_at < start_time:
+        if starts_at is None or "total" not in price_data or not window_start_utc <= as_utc(starts_at) < start_utc:
             continue
         price = round(float(price_data["total"]), 4)
         if best is None or (price > best[1] if reverse_sort else price < best[1]):
@@ -176,6 +178,33 @@ def find_extreme_before_start(
         return None
     beats_period = best[1] > period_price if reverse_sort else best[1] < period_price
     return {"start": best[0], "price": best[1]} if beats_period else None
+
+
+def add_extreme_before_start(
+    periods: list[dict], all_prices: list[dict], *, reverse_sort: bool, time: TimeSource
+) -> None:
+    """
+    Set `cheaper_before_start` on each period that has a more favourable interval shortly before it.
+
+    For the final periods only: extending, bridging and merging move the start and the price range of a period.
+
+    Args:
+        periods: Final period summaries (mutated in-place).
+        all_prices: Price data with `total`.
+        reverse_sort: True for peak price.
+        time: TimeSource instance.
+
+    """
+    for period in periods:
+        found = find_extreme_before_start(
+            all_prices,
+            period["start"],
+            period["price_max"] if reverse_sort else period["price_min"],
+            reverse_sort=reverse_sort,
+            time=time,
+        )
+        if found:
+            period["cheaper_before_start"] = found
 
 
 def build_period_summary_dict(
@@ -485,16 +514,6 @@ def extract_period_summaries(
         summary = build_period_summary_dict(
             period_data, stats, reverse_sort=thresholds.reverse_sort, price_context=price_context
         )
-
-        before_start = find_extreme_before_start(
-            all_prices,
-            start_time,
-            price_stats["price_max"] if thresholds.reverse_sort else price_stats["price_min"],
-            reverse_sort=thresholds.reverse_sort,
-            time=time,
-        )
-        if before_start:
-            summary["cheaper_before_start"] = before_start
 
         # Add optional interval flag counts (smoothing, level gaps, geometric extension)
         _add_interval_flag_counts(summary, period, geo_extension_status=geo_extension_status)
