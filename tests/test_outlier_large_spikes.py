@@ -140,6 +140,52 @@ def test_daily_extreme_is_kept(extreme: float) -> None:
     assert PATTERN_START + 3 not in _smoothed(_embedded(pattern))
 
 
+@pytest.mark.parametrize("reverse_sort", [None, False, True])
+@pytest.mark.parametrize("sign", [1, -1], ids=["minimum", "maximum"])
+@pytest.mark.parametrize("extreme", [-5.0, -0.5, 0.0])
+def test_daily_extreme_at_or_below_zero_is_kept(extreme: float, sign: int, *, reverse_sort: bool | None) -> None:
+    """A negative or zero price that is the minimum or the maximum of its day is never smoothed."""
+    prices = [extreme + sign * offset for offset in (30.0, 15.0, 15.2, 14.9, 0.0, 15.1, 14.8, 15.0, 25.0)]
+
+    assert 4 not in _smoothed(prices, reverse_sort=reverse_sort)
+
+
+@pytest.mark.parametrize(
+    ("reverse_sort", "phase", "rest", "expected"),
+    [
+        pytest.param(False, 5.0, 40.0, [("10:00", "13:00")], id="best-price-keeps-its-minimum"),
+        pytest.param(True, 55.0, 30.0, [("10:00", "11:30"), ("11:45", "13:00")], id="peak-price-ends-at-it"),
+    ],
+)
+def test_negative_daily_minimum_in_a_phase(
+    *, reverse_sort: bool, phase: float, rest: float, expected: list[tuple[str, str]]
+) -> None:
+    """A quarter hour at -5 ct, the minimum of the day, counts at its own price."""
+    config = TibberPricesPeriodConfig(
+        reverse_sort=reverse_sort, flex=0.30, min_distance_from_avg=5.0, min_period_length=60
+    )
+
+    result = calculate_periods(
+        _day(phase, -5.0, rest), config=config, time=TibberPricesTimeService(DAY + timedelta(hours=9))
+    )
+
+    assert [(p["start"].strftime("%H:%M"), p["end"].strftime("%H:%M")) for p in result["periods"]] == expected
+    assert not any("period_interval_smoothed_count" in period for period in result["periods"])
+    if not reverse_sort:
+        assert result["periods"][0]["price_min"] == pytest.approx(-0.05)
+
+
+@pytest.mark.parametrize("base", [20.0, 100.0, 0.0], ids=["eur", "nok-sek", "free"])
+@pytest.mark.parametrize(
+    ("deviation", "smoothed"), [(0.01, False), (0.4, False), (-0.4, False), (0.6, True), (-0.6, True)]
+)
+def test_tiny_deviation_on_flat_prices_is_no_spike(base: float, deviation: float, *, smoothed: bool) -> None:
+    """Among equal prices, a difference below half a cent or øre is noise."""
+    prices = [base - 10, base + 40, *[base] * 5, base + deviation, *[base] * 5]
+
+    assert (7 in _smoothed(prices)) is smoothed
+
+
 def test_flat_prices_around_zero() -> None:
     """A spike between free quarter hours is smoothed to zero."""
     pattern = [0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0]

@@ -161,6 +161,8 @@ period in two:
   driven by the day's CV (`DAILY_CV_LOW`, `DAILY_CV_HIGH`): wider on flat days, narrower on volatile ones;
 - `SYMMETRY_THRESHOLD` keeps asymmetric moves (a real shift, a morning ramp) unsmoothed;
 - `VOLATILITY_THRESHOLD` rejects zigzag: the standard deviation of the neighbors may be at most 5 % of their mean;
+- a deviation below `MIN_SPIKE_DEVIATION` (0.005 in base currency, the noise floor of the trend sensors) is never a
+  spike; among equal prices the band has no width;
 - a neighbor closer to the candidate than to the expected price rejects a cluster, whatever its size;
 - the end of the data has no exception, apart from the last `MIN_CONTEXT_SIZE` intervals, which lack neighbors;
 - only against the period's direction: dips for peak price, spikes for best price; a spike in the period's own

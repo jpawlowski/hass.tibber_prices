@@ -20,7 +20,7 @@ clusters instead. The predicted price left out the position of the mean and miss
 
 - The expected price is their mean. A linear regression over symmetric neighbors predicts exactly that in the middle.
 - The candidate lies outside an adaptive confidence band (`CONFIDENCE_LEVEL_MIN` … `CONFIDENCE_LEVEL_MAX`, from the
-  day's CV) around it.
+  day's CV) around it, and by at least `MIN_SPIKE_DEVIATION`.
 - The neighbors are stable: `CONTEXT_STABILITY_RATIO` (15 %, never flex), `SYMMETRY_THRESHOLD` against shifts, and a
   standard deviation of at most `VOLATILITY_THRESHOLD` (5 %) of their mean against zigzag.
 - No neighbor is closer to the candidate than to the expected price. That rejects clusters of any size, which the 5 %

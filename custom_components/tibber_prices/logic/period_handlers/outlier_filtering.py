@@ -17,6 +17,7 @@ looks like a volatile neighborhood and rejects itself.
 
 from datetime import datetime
 
+from custom_components.tibber_prices.logic.const import DEFAULT_PRICE_TREND_MIN_PRICE_CHANGE
 from custom_components.tibber_prices.logic.price.volatility import calculate_coefficient_of_variation
 
 from .loggers import get_logger
@@ -31,6 +32,9 @@ ORIGINAL_PRICE_FIELD = "_original_price"
 # Outlier filtering constants
 MIN_CONTEXT_SIZE = 3  # Intervals needed before/after for analysis
 VOLATILITY_THRESHOLD = 0.05  # 5% max relative std dev of the neighbors (zigzag)
+# Noise floor of the trend sensors, half a cent or øre: among equal prices the confidence band has no
+# width. No larger value for NOK and SEK is needed, their prices vary by more øre and widen the band.
+MIN_SPIKE_DEVIATION = DEFAULT_PRICE_TREND_MIN_PRICE_CHANGE
 SYMMETRY_THRESHOLD = 1.5  # Max std dev difference for symmetric spike
 EXTREMES_PROTECTION_TOLERANCE = 0.001  # Protect prices within 0.1% of daily min/max from smoothing
 # Stable context: the averages before and after a spike may differ by at most this share
@@ -310,9 +314,9 @@ def _is_daily_extreme(
     daily_min, daily_max = daily_extremes[date_key]
 
     # Check if price is within tolerance of daily min or max
-    # Using relative tolerance: |price - extreme| <= extreme * tolerance
-    min_threshold = daily_min * (1 + tolerance)
-    max_threshold = daily_max * (1 - tolerance)
+    # Using relative tolerance: |price - extreme| <= |extreme| * tolerance
+    min_threshold = daily_min + abs(daily_min) * tolerance
+    max_threshold = daily_max - abs(daily_max) * tolerance
 
     return price <= min_threshold or price >= max_threshold
 
@@ -410,8 +414,8 @@ def filter_price_outliers(intervals: list[dict], *, reverse_sort: bool | None = 
         confidence_level = _get_adaptive_confidence_level(current, daily_cv)
         tolerance = stats["std_dev"] * confidence_level
 
-        # Not a spike if within tolerance
-        if residual <= tolerance:
+        # Not a spike if within tolerance, or too small to matter
+        if residual <= tolerance or residual < MIN_SPIKE_DEVIATION:
             result.append(current)
             continue
 
