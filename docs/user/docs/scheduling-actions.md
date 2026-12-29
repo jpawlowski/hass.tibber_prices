@@ -137,6 +137,10 @@ Prices exist as fixed 15-minute intervals starting at :00, :15, :30 and :45. Sea
 
 One edge worth knowing: if a range snaps shut — say `14:47 → 14:50` with `include_current_interval: false`, where the start moves to `15:00` and passes the end — no complete interval fits, and the action reports `no_data_in_range` rather than raising an error.
 
+### Prices before October 2025
+
+Tibber's prices are hourly before 1 October 2025. A search in that time counts each hour as four 15-minute intervals with the price of the hour, so durations, energy and costs stay right.
+
 ---
 
 ## Common Parameters

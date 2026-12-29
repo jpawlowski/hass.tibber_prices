@@ -379,7 +379,7 @@ async def test_block_handler_preserves_service_search_data(monkeypatch: pytest.M
     monkeypatch.setattr(block_module, "validate_search_params", _validate_search_params)
     monkeypatch.setattr(block_module, "apply_must_finish_by", _apply_must_finish_by)
     monkeypatch.setattr(block_module, "resolve_search_range", _resolve_search_range)
-    monkeypatch.setattr(block_module, "async_fetch_service_intervals", _fetch_intervals)
+    monkeypatch.setattr(block_module, "async_fetch_search_intervals", _fetch_intervals)
 
     call = SimpleNamespace(
         hass=object(),
@@ -575,7 +575,7 @@ async def test_hours_handler_preserves_service_search_data(monkeypatch: pytest.M
     monkeypatch.setattr(hours_module, "validate_search_params", _validate_search_params)
     monkeypatch.setattr(hours_module, "apply_must_finish_by", _apply_must_finish_by)
     monkeypatch.setattr(hours_module, "resolve_search_range", _resolve_search_range)
-    monkeypatch.setattr(hours_module, "async_fetch_service_intervals", _fetch_intervals)
+    monkeypatch.setattr(hours_module, "async_fetch_search_intervals", _fetch_intervals)
 
     call = SimpleNamespace(
         hass=object(),

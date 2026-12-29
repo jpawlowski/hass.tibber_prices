@@ -18,10 +18,10 @@ from custom_components.tibber_prices.const import (
     DEFAULT_TOMORROW_ARRIVAL_HOUR,
 )
 from custom_components.tibber_prices.entity_utils.device import home_display_name
+from custom_components.tibber_prices.logic.const import QUARTER_HOURLY_SINCE
 from custom_components.tibber_prices.time_travel import (
     MODE_DAYS,
     MODE_YEARLY,
-    QUARTER_HOURLY_SINCE,
     RETENTION_WARNING_DAYS,
     build_time_shift,
     max_selectable_days,

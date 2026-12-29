@@ -53,6 +53,7 @@ from .const import (
     DEFAULT_REALISTIC_TOMORROW,
     DEFAULT_TOMORROW_ARRIVAL_HOUR,
 )
+from .logic.const import QUARTER_HOURLY_SINCE
 from .utils.log_adapter import TibberPricesLogAdapter
 
 if TYPE_CHECKING:
@@ -69,10 +70,6 @@ OffsetMode = Literal["days", "yearly"]
 
 MODE_DAYS: OffsetMode = "days"
 MODE_YEARLY: OffsetMode = "yearly"
-
-# Tibber switched from hourly to quarter-hourly prices on this date. Everything
-# before it is unusable for this integration's 15-minute logic.
-QUARTER_HOURLY_SINCE = date(2025, 10, 1)
 
 # Slider bounds for the day offset (one year + one week, matching the range
 # get_intervals_for_day_offsets() accepts).

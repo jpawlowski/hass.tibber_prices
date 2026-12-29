@@ -40,7 +40,7 @@ from .helpers import (
     PRICE_LEVEL_ORDER,
     VALID_SEARCH_SCOPES,
     apply_must_finish_by,
-    async_fetch_service_intervals,
+    async_fetch_search_intervals,
     async_run_search,
     build_rating_lookup,
     build_response_interval,
@@ -758,7 +758,7 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
             translation_key="deadline_outside_search_range",
         )
 
-    price_info, fetch_ok = await async_fetch_service_intervals(
+    price_info, fetch_ok = await async_fetch_search_intervals(
         coordinator,
         start_time=search_start,
         end_time=search_end,

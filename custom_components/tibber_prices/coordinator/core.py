@@ -26,6 +26,7 @@ from custom_components.tibber_prices.api import (
 )
 from custom_components.tibber_prices.api.client import extract_home_timezones
 from custom_components.tibber_prices.const import DOMAIN
+from custom_components.tibber_prices.logic.const import QUARTER_HOURLY_SINCE
 from custom_components.tibber_prices.logic.subscription import (
     PHASE_ACTIVE,
     PHASE_PENDING,
@@ -35,7 +36,6 @@ from custom_components.tibber_prices.logic.subscription import (
     get_subscription_start,
 )
 from custom_components.tibber_prices.time_travel import (
-    QUARTER_HOURLY_SINCE,
     TimeShift,
     build_log_prefix,
     get_time_shift,

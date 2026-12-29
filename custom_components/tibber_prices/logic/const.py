@@ -1,5 +1,10 @@
 """Constants the pure computation needs, free of Home Assistant."""
 
+from datetime import date
+
+# Tibber switched from hourly to quarter-hourly prices on this date, at midnight in the home's time
+QUARTER_HOURLY_SINCE = date(2025, 10, 1)
+
 CONF_VOLATILITY_THRESHOLD_MODERATE = "volatility_threshold_moderate"
 CONF_VOLATILITY_THRESHOLD_HIGH = "volatility_threshold_high"
 CONF_VOLATILITY_THRESHOLD_VERY_HIGH = "volatility_threshold_very_high"

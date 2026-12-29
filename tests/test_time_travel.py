@@ -28,10 +28,10 @@ from custom_components.tibber_prices.const import (
 from custom_components.tibber_prices.coordinator.helpers import get_intervals_for_day_offsets, get_tomorrow_status
 from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
 from custom_components.tibber_prices.entity_utils.device import entity_unique_id
+from custom_components.tibber_prices.logic.const import QUARTER_HOURLY_SINCE
 from custom_components.tibber_prices.time_travel import (
     MODE_DAYS,
     MODE_YEARLY,
-    QUARTER_HOURLY_SINCE,
     SUBENTRY_TYPE_TIME_TRAVEL,
     TimeShift,
     build_time_shift,

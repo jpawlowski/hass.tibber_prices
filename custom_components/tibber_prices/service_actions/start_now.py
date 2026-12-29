@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from custom_components.tibber_prices.logic.charging.power_scheduler import energy_for_power
 from custom_components.tibber_prices.logic.price_window import calculate_window_statistics
 
-from .helpers import INTERVAL_MINUTES, async_fetch_service_intervals, floor_to_quarter_hour
+from .helpers import INTERVAL_MINUTES, async_fetch_search_intervals, floor_to_quarter_hour
 
 if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
@@ -49,7 +49,7 @@ async def async_start_now_intervals(
 
     covered = _within(price_info)
     if len(covered) != interval_count:
-        fetched, _ = await async_fetch_service_intervals(
+        fetched, _ = await async_fetch_search_intervals(
             coordinator,
             start_time=first,
             end_time=end_utc.astimezone(now.tzinfo),

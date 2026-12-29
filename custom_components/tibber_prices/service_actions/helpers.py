@@ -30,7 +30,9 @@ from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientTransientError,
 )
 from custom_components.tibber_prices.const import DOMAIN
+from custom_components.tibber_prices.logic.const import QUARTER_HOURLY_SINCE
 from custom_components.tibber_prices.logic.period_handlers.outlier_filtering import filter_price_outliers
+from custom_components.tibber_prices.logic.price.resolution import split_hourly_prices
 from custom_components.tibber_prices.logic.time import shift_real_time
 from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -501,6 +503,31 @@ async def async_fetch_service_intervals(
         )
         return [], False
     return intervals, True
+
+
+async def async_fetch_search_intervals(
+    coordinator: TibberPricesDataUpdateCoordinator,
+    *,
+    start_time: datetime,
+    end_time: datetime,
+    service_label: str,
+) -> tuple[list[dict[str, Any]], bool]:
+    """
+    Fetch the quarter hours of a range for a search, as async_fetch_service_intervals does.
+
+    Searches count in quarter hours, so an hourly price from before the change to quarter-hourly prices is split.
+    The hour a range begins in is fetched as a whole then, because its price starts before the range.
+    """
+    fetch_start = start_time
+    if start_time.date() < QUARTER_HOURLY_SINCE and dt_util.as_utc(start_time) < dt_util.as_utc(end_time):
+        fetch_start = start_time.replace(minute=0, second=0, microsecond=0)
+    intervals, fetch_ok = await async_fetch_service_intervals(
+        coordinator,
+        start_time=fetch_start,
+        end_time=end_time,
+        service_label=service_label,
+    )
+    return split_hourly_prices(intervals, start_time, end_time), fetch_ok
 
 
 async def async_run_search[T](hass: HomeAssistant, price_info: list[dict[str, Any]], search: Callable[[], T]) -> T:
