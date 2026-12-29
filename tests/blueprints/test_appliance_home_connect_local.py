@@ -94,7 +94,15 @@ class Appliance:
 
     async def press(self, button: str) -> None:
         """Tap a button of the preview notification."""
-        self.hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_{button}_{self.device_id}"})
+        await self.press_action(f"TP_{button}_{self.device_id}")
+
+    async def press_numbered(self, button: str, phone: int) -> None:
+        """Tap a button that names the phone it was shown on."""
+        await self.press_action(f"TP_{button}_{self.device_id}:{phone}")
+
+    async def press_action(self, action: str) -> None:
+        """Tap a button by its action."""
+        self.hass.bus.async_fire("mobile_app_notification_action", {"action": action})
         await self.hass.async_block_till_done()
 
     async def close_door_and_enable_remote_start(self) -> None:
@@ -197,6 +205,13 @@ async def _setup(
             "device_tracker", "mobile_app", "main", device_id=phone_id, suggested_object_id="main"
         )
         hass.states.async_set(entity.entity_id, phone_tracker)
+    # People: name -> (state, the trackers assigned to the person).
+    for name, (state, trackers) in dict(inputs.pop("people", {})).items():
+        hass.states.async_set(
+            f"person.{name.lower()}",
+            state,
+            {"friendly_name": name, "device_trackers": [f"device_tracker.{tracker}" for tracker in trackers]},
+        )
     finished_phones = inputs.pop("finished_phones", [])
     inputs["notify_devices_finished"] = [names[name] for name in finished_phones]
     # A phone that only gets the later messages is not in the first list.
@@ -1318,6 +1333,140 @@ async def test_nobody_else_to_take_over_when_the_others_are_away(
     titles = [button["title"] for button in appliance.messages[-1].data["data"]["actions"]]
     assert titles == ["Snooze 15 min", "Snooze 30 min", "Snooze 1 h"]
     assert appliance.others["Kid"] == []
+
+
+async def _washed_dishes(appliance: Appliance) -> None:
+    """Run a program to its end and wait for the first reminder."""
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.wait(61 * 60)
+
+
+@pytest.mark.parametrize(
+    ("person", "phone", "mac", "notified"),
+    [
+        pytest.param("not_home", "not_home", "home", False, id="the computer stays at home"),
+        pytest.param("home", "home", "not_home", True, id="the computer reports late"),
+        pytest.param("unknown", "home", "home", True, id="unknown person, devices at home"),
+        pytest.param("unknown", "not_home", "not_home", False, id="unknown person, devices away"),
+    ],
+)
+async def test_the_person_decides_for_all_their_devices(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    person: str,
+    phone: str,
+    mac: str,
+    notified: bool,
+) -> None:
+    """A computer that stays at home does not stand in for its owner."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker=phone,
+        extra_phones={"Mac": mac},
+        people={"Julian": (person, ["main", "mac"])},
+    )
+    await appliance.set(REMOTE, "on")
+    await _washed_dishes(appliance)
+
+    assert bool(appliance.messages) is notified
+    assert bool(appliance.others["Mac"]) is notified
+
+
+async def test_a_device_of_nobody_is_judged_by_its_own_tracker(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """An absent person says nothing about a phone that is not assigned to them."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="not_home",
+        extra_phones={"Tablet": "home"},
+        people={"Julian": ("not_home", ["main"])},
+    )
+    await appliance.set(REMOTE, "on")
+
+    assert appliance.messages == []
+    assert appliance.others["Tablet"]
+
+
+async def test_two_devices_of_one_person_have_nobody_to_take_over(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Both get the reminder, with the buttons of a single phone."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="home",
+        extra_phones={"Mac": "home"},
+        people={"Julian": ("home", ["main", "mac"])},
+    )
+    await _washed_dishes(appliance)
+
+    for messages in (appliance.messages, appliance.others["Mac"]):
+        assert messages[-1].data["title"] == "Dishes are waiting"
+        titles = [button["title"] for button in messages[-1].data["data"]["actions"]]
+        assert titles == ["Snooze 15 min", "Snooze 30 min", "Snooze 1 h"]
+
+
+async def test_whoever_takes_over_is_reminded_on_all_their_devices(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The others read the name of the person, and the own phone gets no note about its owner."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="home",
+        extra_phones={"Mac": "home", "Kid": "home"},
+        people={"Julian": ("home", ["main", "mac"]), "Kim": ("home", ["kid"])},
+    )
+    await _washed_dishes(appliance)
+    titles = [button["title"] for button in appliance.messages[-1].data["data"]["actions"]]
+    assert titles == ["Snooze 15 min", "I'll take care of it", "Snooze 1 h"]
+
+    phone_count, mac_count = len(appliance.messages), len(appliance.others["Mac"])
+    await appliance.press_numbered("TAKE", 2)
+    assert appliance.others["Kid"][-1].data["message"] == "Julian is taking care of it."
+    assert (len(appliance.messages), len(appliance.others["Mac"])) == (phone_count, mac_count)
+
+    kid_count = len(appliance.others["Kid"])
+    await appliance.wait(61 * 60)
+    assert len(appliance.messages) > phone_count
+    assert len(appliance.others["Mac"]) > mac_count
+    assert len(appliance.others["Kid"]) == kid_count
+
+
+async def test_a_changed_preview_reaches_all_devices_of_whoever_changed_it(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A tap on the computer updates the own phone and clears the preview of the others."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="home",
+        extra_phones={"Mac": "home", "Kid": "home"},
+        people={"Julian": ("home", ["main", "mac"]), "Kim": ("home", ["kid"])},
+    )
+    await appliance.set(REMOTE, "on")
+    await appliance.press_numbered("LATER", 2)
+
+    assert len(appliance.messages) == 2
+    assert appliance.messages[-1].data["message"] == appliance.others["Mac"][-1].data["message"]
+    assert appliance.messages[-1].data["message"] != "clear_notification"
+    assert appliance.others["Kid"][-1].data["message"] == "clear_notification"
 
 
 async def test_the_first_to_change_the_preview_gets_the_next_ones_and_everybody_the_start(

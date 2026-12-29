@@ -1432,3 +1432,13 @@ async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None
             assert set(strings) == (set(local[language]) | extra) - missing, (name, language)
             shared = {key: value for key, value in local[language].items() if key not in missing}
             assert {key: strings[key] for key in shared} == shared, (name, language)
+
+
+async def test_every_appliance_blueprint_finds_the_people_at_home_the_same_way() -> None:
+    """The Home Connect Local tests cover this logic for all of them."""
+    variables = {name: load_yaml_dict(str(BLUEPRINTS / f"appliance_{name}.yaml")) for name in FAMILY}
+
+    for name in ("people", "home_phones", "home_plan", "home_later", "reminder_phones", "plan_phones", "owner_phones"):
+        found = {blueprint: _find_variable(config, name) for blueprint, config in variables.items()}
+        assert found["home_connect_local"], name
+        assert len(set(found.values())) == 1, name
