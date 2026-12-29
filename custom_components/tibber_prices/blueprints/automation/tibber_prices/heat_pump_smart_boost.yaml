@@ -2,20 +2,22 @@ blueprint:
   name: "Tibber Prices: Heat Pump — Smart Boost with Trend Awareness"
   description: >
     **Companion blueprint for
-    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v1.0.0
+    [Tibber Prices](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass.tibber_prices&category=integration)** · Blueprint v2.0.0
 
     Advanced heat pump optimization that extends the boost window
     beyond the detected Best Price Period using trend sensors.
 
     **Why?** On V-shaped price days, the Best Price Period may cover
     only 1–2 hours, but prices remain favorable for 4–6 hours. By
-    checking the price level AND the trend, you can safely boost
-    during the entire cheap valley.
+    checking the price level AND the outlook, the boost waits while
+    it is still getting cheaper and then stores heat until prices
+    are no longer cheap.
 
     **Logic:**
 
     - **Boost** when EITHER: (a) inside a Best Price Period, OR
-      (b) price is CHEAP/VERY_CHEAP AND trend is stable/falling
+      (b) price is CHEAP/VERY_CHEAP AND the 1h outlook is
+      stable/rising
 
     - **Return to normal** when NEITHER condition is true
 
@@ -51,11 +53,11 @@ blueprint:
               filter:
                 domain: binary_sensor
                 integration: tibber_prices
-        price_sensor:
-          name: Current Price Sensor
+        level_sensor:
+          name: Current Price Level Sensor
           description: >
-            The `sensor.<home>_current_electricity_price` from
-            Tibber Prices. Must have `rating_level` attribute.
+            The `sensor.<home>_current_price_level` from
+            Tibber Prices.
           selector:
             entity:
               filter:
@@ -65,9 +67,9 @@ blueprint:
           name: Price Outlook Sensor (1h)
           description: >
             The `sensor.<home>_price_outlook_1h` from Tibber Prices.
-            Must have `trend_value` attribute. `rising` means current
-            price is LOWER than the future average — so it's actually
-            a good time to boost.
+            `rising` means the current price is LOWER than the average
+            of the next hour — a good time to boost. `falling` means
+            waiting is cheaper, so the boost waits.
           selector:
             entity:
               filter:
@@ -88,7 +90,7 @@ blueprint:
       input:
         boost_temperature:
           name: Boost Temperature
-          description: Target during the extended cheap window.
+          description: Target while boosting.
           default: 22.0
           selector:
             number:
@@ -98,7 +100,7 @@ blueprint:
               unit_of_measurement: °C
         normal_temperature:
           name: Normal Temperature
-          description: Target when no cheap conditions apply.
+          description: Target when not boosting.
           default: 20.5
           selector:
             number:
@@ -160,7 +162,8 @@ blueprint:
           selector:
             text:
 
-mode: restart
+# Several sensors change at the same moment; restarting would cancel the run that sends the notification.
+mode: queued
 
 triggers:
   # Best price period starts/stops
@@ -172,15 +175,17 @@ triggers:
     entity_id: !input period_sensor
     to: "off"
     id: period_end
-  # Price updates every 15 minutes
+  # Level and outlook update every 15 minutes, one after the other
   - trigger: state
-    entity_id: !input price_sensor
+    entity_id:
+      - !input level_sensor
+      - !input trend_sensor
     id: price_update
 
 variables:
   _blueprint_variant: "heat_pump_smart_boost"
   period_sensor: !input period_sensor
-  price_sensor: !input price_sensor
+  level_sensor: !input level_sensor
   trend_sensor: !input trend_sensor
   heat_pump_entity: !input heat_pump_entity
   _boost_temp_default: !input boost_temperature
@@ -220,13 +225,12 @@ actions:
       in_period: >
         {{ is_state(period_sensor, 'on') }}
       is_cheap: >
-        {{ state_attr(price_sensor, 'rating_level')
-           | default('NORMAL') in ['VERY_CHEAP', 'CHEAP'] }}
-      trend_ok: >
+        {{ states(level_sensor) in ['very_cheap', 'cheap'] }}
+      not_falling: >
         {{ state_attr(trend_sensor, 'trend_value')
-           | int(0) <= 0 }}
+           | int(0) >= 0 }}
       should_boost: >
-        {{ in_period or (is_cheap and trend_ok) }}
+        {{ in_period or (is_cheap and not_falling) }}
 
   - choose:
       # ── BOOST ──
