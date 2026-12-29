@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.2.0-beta.1](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.1.0...v1.2.0-beta.1) (2026-12-29)
+
+
+### 🎉 What's new
+
+* **binary-sensor:** show a better price just before a period and the day's average ([#460](https://github.com/jpawlowski/hass.tibber_prices/issues/460)) ([f32ef61](https://github.com/jpawlowski/hass.tibber_prices/commit/f32ef61f11aa1fbb20f6d91d950dda26f2d0ab36))
+* **blueprints:** treat all devices of one person as one in the appliance blueprints ([#453](https://github.com/jpawlowski/hass.tibber_prices/issues/453)) ([2871166](https://github.com/jpawlowski/hass.tibber_prices/commit/2871166dd2327388df86712ce0e9ddd1922f5d4a))
+* **sensor:** give every price rating sensor the attributes rating_id and rating_value ([#466](https://github.com/jpawlowski/hass.tibber_prices/issues/466)) ([e59d039](https://github.com/jpawlowski/hass.tibber_prices/commit/e59d039ab487c438e29b13e214483df7f4f32db7))
+
+
+### 🐛 Fixed
+
+* **api:** fetch long and older price ranges from Tibber completely ([#471](https://github.com/jpawlowski/hass.tibber_prices/issues/471)) ([f30471c](https://github.com/jpawlowski/hass.tibber_prices/commit/f30471c1195fb3bd352b143fc9c7e2c63a4d23f9))
+* **blueprints:** let the heat pump blueprints read the price level and boost while cheap ([#457](https://github.com/jpawlowski/hass.tibber_prices/issues/457)) ([b099216](https://github.com/jpawlowski/hass.tibber_prices/commit/b099216c77a33cf367b8d0a246338063c3af8632))
+* **blueprints:** stop the smart boost from reporting a start or end that never was ([#462](https://github.com/jpawlowski/hass.tibber_prices/issues/462)) ([6d3a708](https://github.com/jpawlowski/hass.tibber_prices/commit/6d3a708e3ad9063fa62f55a5846c445843dde16b))
+* **cards:** keep the forecast card drawn when energy prices are missing ([#452](https://github.com/jpawlowski/hass.tibber_prices/issues/452)) ([dcbebd1](https://github.com/jpawlowski/hass.tibber_prices/commit/dcbebd13056d3d6f645f0c95791a227e9e8cd056))
+* **coordinator:** fill the last hour of the days after the clocks go back ([#463](https://github.com/jpawlowski/hass.tibber_prices/issues/463)) ([78f98bd](https://github.com/jpawlowski/hass.tibber_prices/commit/78f98bdcc19535631b4a839489aa2539138c8edc))
+* **coordinator:** return every interval of a long price range ([#459](https://github.com/jpawlowski/hass.tibber_prices/issues/459)) ([535d892](https://github.com/jpawlowski/hass.tibber_prices/commit/535d8924d396a17477987674378186b5844b776e))
+* **coordinator:** smooth large price spikes that cut a period in two ([#465](https://github.com/jpawlowski/hass.tibber_prices/issues/465)) ([471ceab](https://github.com/jpawlowski/hass.tibber_prices/commit/471ceab5a83dd74d2c6e172b03c7452ad1eacabf))
+* **sensor:** calculate trends and ages in real time when the clocks change ([#470](https://github.com/jpawlowski/hass.tibber_prices/issues/470)) ([135824e](https://github.com/jpawlowski/hass.tibber_prices/commit/135824e34a51f6eb5e978d7dc7a0581d6014ea2a))
+* **sensor:** report a day with a constant price as one flat phase ([#451](https://github.com/jpawlowski/hass.tibber_prices/issues/451)) ([9c2e8b7](https://github.com/jpawlowski/hass.tibber_prices/commit/9c2e8b703a57e7da6c8d31b9c3e5cb7279647a47))
+* **sensor:** report the period right after the running one as next start ([#449](https://github.com/jpawlowski/hass.tibber_prices/issues/449)) ([a3d6a23](https://github.com/jpawlowski/hass.tibber_prices/commit/a3d6a23ee08dc222cd4cf95bd97624c3008dd030))
+* **sensor:** report the timing sensors' minute attributes in minutes ([#450](https://github.com/jpawlowski/hass.tibber_prices/issues/450)) ([3309f65](https://github.com/jpawlowski/hass.tibber_prices/commit/3309f65ef915667bf9450cefb4337a6803919608))
+* **sensor:** show unknown instead of 0 minutes when no period is coming ([#464](https://github.com/jpawlowski/hass.tibber_prices/issues/464)) ([c0084a1](https://github.com/jpawlowski/hass.tibber_prices/commit/c0084a17e39ce34e0212b988881e235fc5016ad0))
+* **service-actions:** measure the distance of a block by its power profile ([#468](https://github.com/jpawlowski/hass.tibber_prices/issues/468)) ([de65c2e](https://github.com/jpawlowski/hass.tibber_prices/commit/de65c2ea18456900cfdd313a9fececc07a31a1ff))
+* **service-actions:** report the real price of a smoothed outlier ([#461](https://github.com/jpawlowski/hass.tibber_prices/issues/461)) ([eb0f4f2](https://github.com/jpawlowski/hass.tibber_prices/commit/eb0f4f2c94e7bd240e6c436c361abdd48bd0858f))
+* **service-actions:** search by real prices unless smoothing is asked for ([#469](https://github.com/jpawlowski/hass.tibber_prices/issues/469)) ([496dcdb](https://github.com/jpawlowski/hass.tibber_prices/commit/496dcdbc3ced31bf97ce25eca7b3a02ba74266a0))
+* **translations:** correct help texts that contradict what the sensors do ([#455](https://github.com/jpawlowski/hass.tibber_prices/issues/455)) ([5470144](https://github.com/jpawlowski/hass.tibber_prices/commit/54701442cd8cb5f5d8d52ed808bb40c424719069))
+* **translations:** use real state values in tips and describe the trend thresholds correctly ([#458](https://github.com/jpawlowski/hass.tibber_prices/issues/458)) ([71d8b02](https://github.com/jpawlowski/hass.tibber_prices/commit/71d8b02e6668cfedc3fc05bb3825219da70a32b7))
+
+
+### Maintenance
+
+* release 1.2.0-beta.1 ([#472](https://github.com/jpawlowski/hass.tibber_prices/issues/472)) ([189cc7e](https://github.com/jpawlowski/hass.tibber_prices/commit/189cc7e3706a20a21706d6bf004aba7042c1086d))
+
 ## [1.1.0](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.1.0-beta.2...v1.1.0) (2026-12-29)
 
 
