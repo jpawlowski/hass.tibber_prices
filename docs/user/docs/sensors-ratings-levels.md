@@ -15,7 +15,7 @@ The integration provides **two** classification systems for electricity prices. 
 | **Basis** | Trailing 24h average | Daily min/max range |
 | **Best for** | Automations (simple thresholds) | Dashboard displays (fine granularity) |
 | **Configurable** | Yes (thresholds) | Gap tolerance only |
-| **Automation attribute** | `rating_level` (always lowercase English) | `level` (always uppercase English) |
+| **State in automations** | `low`, `normal`, `high` (in every language) | `very_cheap` … `very_expensive` (in every language) |
 
 **Which to use?**
 
@@ -83,27 +83,31 @@ stateDiagram-v2
 
 ### Key Attributes
 
-| Attribute | Description | Example |
-|-----------|-------------|---------|
-| `rating_level` | Language-independent rating (always lowercase) | `low` |
-| `difference` | Percentage difference from trailing average | `-12.5` |
-| `trailing_avg_24h` | The reference average used for classification | `22.3` |
+The names differ between the sensors:
+
+| Attribute | Sensors | Description | Example |
+|-----------|---------|-------------|---------|
+| `diff_percent` | Current Price Rating | Percentage difference from trailing average | `-12.5` |
+| `level_id` | Current Price Rating | The rating in uppercase | `LOW` |
+| `level_value` | Current Price Rating | The rating as a number: -1 (LOW), 0 (NORMAL), 1 (HIGH) | `-1` |
+| `rating_id` | Next, previous and hour ratings | The rating in uppercase | `LOW` |
+| `rating_value` | Next, previous and hour ratings | The rating as a number: -1 (LOW), 0 (NORMAL), 1 (HIGH) | `-1` |
 
 ### Usage in Automations
 
-**Best Practice:** Always use the `rating_level` attribute (lowercase English) instead of the sensor state (which is translated to your HA language):
+**Best Practice:** Compare the sensor state. It is always lowercase English; only what Home Assistant shows on screen is translated to your language:
 
 <details>
 <summary>Show YAML: Usage in Automations</summary>
 
 ```yaml
-# ✅ Correct — language-independent
+# ✅ Correct — works in every language
 condition:
-    - condition: template
-      value_template: >
-          {{ state_attr('sensor.<home_name>_current_price_rating', 'rating_level') == 'low' }}
+    - condition: state
+      entity_id: sensor.<home_name>_current_price_rating
+      state: "low"
 
-# ❌ Avoid — breaks when HA language changes
+# ❌ Avoid — the text shown on screen never matches the state
 condition:
     - condition: state
       entity_id: sensor.<home_name>_current_price_rating
