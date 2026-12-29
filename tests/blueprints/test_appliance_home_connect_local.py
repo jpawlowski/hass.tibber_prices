@@ -1412,6 +1412,44 @@ async def test_no_reminder_for_an_appliance_that_is_off(
     assert [call.data["message"] for call in appliance.messages[count:]] == said
 
 
+async def test_a_dishwasher_that_switches_itself_off_still_reminds(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """It goes inactive minutes after its program, with the door closed and the dishes inside."""
+    appliance = await _washed(hass, tmp_path, freezer, "dishwasher")
+    await appliance.wait(2 * 60)
+    await appliance.set(OPERATION, "inactive")
+
+    await appliance.wait(59 * 60)
+
+    assert "in the dishwasher for 1 h" in appliance.messages[-1].data["message"]
+    await appliance.set(DOOR, "on")
+    assert _memory(hass)[5] == 0
+
+
+@pytest.mark.parametrize("state", ["run", "delayedstart"])
+async def test_a_dishwasher_running_again_ends_the_old_reminder(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, state: str
+) -> None:
+    """Started at the appliance without tapping Emptied, it washes the next load."""
+    appliance = await _setup(
+        hass, tmp_path, freezer, appliance_type="dishwasher", memory_helper=MEMORY, door_means="ignore"
+    )
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(45 * 60)
+    await appliance.set(OPERATION, "finished")
+    await appliance.set(OPERATION, "inactive")
+    await appliance.wait(30 * 60)
+    count = len(appliance.messages)
+
+    await appliance.set(OPERATION, state)
+    await appliance.wait(31 * 60)
+
+    assert not [call for call in appliance.messages[count:] if "in the dishwasher for" in call.data["message"]]
+    assert _memory(hass)[5] == 0
+
+
 async def test_reminders_end_without_the_gone_trigger(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
