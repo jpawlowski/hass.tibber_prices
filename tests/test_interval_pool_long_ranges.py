@@ -4,6 +4,7 @@ import asyncio
 import base64
 from bisect import bisect_left
 from datetime import UTC, datetime, timedelta
+import random
 import re
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -327,6 +328,129 @@ async def test_failing_call_in_a_long_request_raises(
     assert pool.last_fetch_degraded is False
     assert pool.last_fetch_error is None
     assert await pool.get_sensor_data() == (before, False)
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+async def test_range_ending_within_an_interval_includes_it(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber
+) -> None:
+    """The interval the end falls into belongs to the range, also where everything before it is cached."""
+    start = _day("2026-11-10")
+    await _request(pool, start, start + timedelta(hours=8))
+    end = start + timedelta(hours=8, minutes=2)
+
+    _assert_complete(await _request(pool, start, end), tibber.between(start, end))
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+async def test_first_and_second_call_agree_on_a_revised_price(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber
+) -> None:
+    """An answer that brings a cached moment again with another price does not change it, now or later."""
+    start, end = _day("2026-11-10"), _day("2026-11-12")
+    middle = start + timedelta(hours=26)
+    before = await _request(pool, middle, middle + timedelta(hours=4))
+    expected = [{**node, "total": 0.9} for node in tibber.between(start, end)]
+    position = expected.index({**before[0], "total": 0.9})
+    expected[position : position + len(before)] = before
+    tibber.nodes = [{**node, "total": 0.9} for node in tibber.nodes]
+    tibber.extra_intervals = 8
+
+    first = await _request(pool, start, end)
+    second = await _request(pool, start, end)
+
+    _assert_complete(first, expected)
+    _assert_complete(second, expected)
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+@pytest.mark.parametrize("day", ["2026-03-29", "2026-10-25"])
+@pytest.mark.parametrize("hours", [(0, 2), (1, 3), (2, 3), (2, 4), (3, 5)])
+async def test_clock_change_with_part_of_the_night_cached(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber, day: str, hours: tuple[int, int]
+) -> None:
+    """Cached and fetched intervals of the night join without a gap or a duplicate."""
+    midnight = _day(day).astimezone(UTC)
+    await _request(pool, *(midnight + timedelta(hours=hour) for hour in hours))
+    start, end = _day(day) - timedelta(days=1), _day(day) + timedelta(days=2)
+
+    for _ in range(2):
+        _assert_complete(await _request(pool, start, end), tibber.between(start, end))
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+@pytest.mark.parametrize("end", ["2026-10-25T02:30:00+02:00", "2026-10-25T02:30:00+01:00"])
+async def test_range_ending_in_the_repeated_hour_ends_there(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber, end: str
+) -> None:
+    """The offset decides at which 02:30 the range ends, with the whole night cached or not."""
+    start, stop = _day("2026-10-24"), datetime.fromisoformat(end).astimezone(BERLIN)
+
+    _assert_complete(await _request(pool, start, stop), tibber.between(start, stop))
+    await _request(pool, start, _day("2026-10-26"))
+    _assert_complete(await _request(pool, start, stop), tibber.between(start, stop))
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+async def test_changing_an_answer_does_not_change_the_cache(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber
+) -> None:
+    """Callers work on their own copies, of fetched and of cached intervals alike."""
+    start, end = _day("2026-10-24"), _day("2026-10-27")
+
+    for _ in range(3):
+        answer = await _request(pool, start, end)
+        _assert_complete(answer, tibber.between(start, end))
+        for interval in answer:
+            interval["total"] = -1
+            interval["startsAt"] = None
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+async def test_sensor_update_failing_halfway_keeps_what_it_has(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber
+) -> None:
+    """The cached days and the gap filled before the outage are served, and the next update closes the rest."""
+    await pool.get_sensor_data()
+    await _request(pool, _day("2026-11-28"), _day("2026-11-29"))
+    start, end = _day("2026-11-26"), _day("2026-12-08")
+    tibber.fail_on_range_call = tibber.range_calls + 2
+
+    partial, api_called = await pool.get_intervals(start, end, track_degraded=True)
+
+    recent = _day("2026-12-04")
+    _assert_complete(partial, tibber.between(start, _day("2026-11-29")) + tibber.between(recent, end))
+    assert api_called is False
+    assert pool.last_fetch_degraded is True
+    assert len((await pool.get_sensor_data())[0]) == SENSOR_DAYS
+
+    complete, _ = await pool.get_intervals(start, end, track_degraded=True)
+
+    _assert_complete(complete, tibber.between(start, end))
+    assert pool.last_fetch_degraded is False
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
+async def test_random_ranges_match_the_history(pool: TibberPricesIntervalPool, tibber: SimulatedTibber) -> None:
+    """Any sequence of ranges on one pool returns what a plain list of all prices holds."""
+    rng = random.Random(20261229)
+    around = [_day(day) for day in ("2025-10-01", "2025-10-26", "2026-03-29", "2026-10-25", "2026-12-04")]
+    await pool.get_sensor_data()
+
+    for _ in range(150):
+        start = rng.choice(around).astimezone(UTC) + timedelta(minutes=rng.randint(-14 * 1440, 1440))
+        end = start + timedelta(minutes=rng.choice([rng.randint(1, 300), rng.randint(1, 20 * 1440)]))
+        end = min(end, _day("2026-12-08").astimezone(UTC))
+        answer = await _request(pool, start.astimezone(BERLIN), end.astimezone(BERLIN))
+        _assert_complete(answer, tibber.between(start, end))
+        assert _cached_total(pool) <= MAX_CACHE_SIZE
 
 
 @pytest.mark.unit

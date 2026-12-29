@@ -58,10 +58,11 @@ def _merge_intervals(
     """
     Return the intervals of both that start in [start_time, end_time), each moment once and in order.
 
-    A fetched interval replaces the cached one of the same moment, and is copied so the cache keeps its own.
+    The cached interval wins over a fetched one of the same moment, because the cache keeps it as well
+    (_touch_intervals) and the next call returns it.
     """
-    by_moment = {datetime.fromisoformat(interval["startsAt"]): interval for interval in cached}
-    by_moment.update({datetime.fromisoformat(interval["startsAt"]): dict(interval) for interval in fetched})
+    by_moment = {datetime.fromisoformat(interval["startsAt"]): dict(interval) for interval in fetched}
+    by_moment.update({datetime.fromisoformat(interval["startsAt"]): interval for interval in cached})
     return [by_moment[moment] for moment in sorted(by_moment) if start_time <= moment < end_time]
 
 

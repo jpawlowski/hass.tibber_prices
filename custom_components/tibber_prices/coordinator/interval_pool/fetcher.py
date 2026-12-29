@@ -141,8 +141,7 @@ class TibberPricesIntervalPoolFetcher:
 
         # Check gap before first cached interval.
         #
-        # The gap must span at least one whole interval to be worth fetching, the
-        # same rule the trailing gap uses. A shorter gap means the range simply
+        # The gap must span at least one whole interval to be worth fetching. A shorter gap means the range simply
         # starts partway into an interval - a start of 14:47 sits 13 minutes before
         # the 15:00 interval, yet no interval begins in between. Reporting that as
         # missing would request a range the API cannot fill, so the gap would survive
@@ -198,21 +197,15 @@ class TibberPricesIntervalPoolFetcher:
         interval_minutes = INTERVAL_QUARTER_HOURLY if _is_quarter_hourly(last_cached_dt) else INTERVAL_HOURLY
         last_interval_end_dt = last_cached_dt + timedelta(minutes=interval_minutes)
 
-        # Only create gap if there's uncovered time AFTER the last interval ends
-        time_diff_after_last = (end_time_dt - last_interval_end_dt).total_seconds()
-
-        # Need at least one full interval of gap
-        min_gap_seconds = MIN_GAP_QUARTER_HOURLY if _is_quarter_hourly(last_cached_dt) else MIN_GAP_HOURLY
-        if time_diff_after_last >= min_gap_seconds:
+        # An interval begins where the last one ends, so any time left before the end of the range is a gap
+        if last_interval_end_dt < end_time_dt:
             # Missing range starts AFTER the last cached interval ends
             missing_ranges.append((last_interval_end_dt.isoformat(), end_time_iso))
             self._log_details.debug(
-                "Missing range after last cached interval: %s (ends at %s) to %s (%.1f seconds, need >= %d)",
+                "Missing range after last cached interval: %s (ends at %s) to %s",
                 sorted_intervals[-1]["startsAt"],
                 last_interval_end_dt.isoformat(),
                 end_time_iso,
-                time_diff_after_last,
-                min_gap_seconds,
             )
 
         if not missing_ranges:
