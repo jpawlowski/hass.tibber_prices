@@ -1,15 +1,19 @@
 """The heat pump blueprints in a real Home Assistant."""
 
+import asyncio
+from datetime import timedelta
 from pathlib import Path
 import shutil
 
+from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.sensor.definitions import INTERVAL_LEVEL_SENSORS
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_call_later
 from homeassistant.setup import async_setup_component
 
 BLUEPRINTS = Path(__file__).parents[2] / "custom_components/tibber_prices/blueprints/automation/tibber_prices"
@@ -35,7 +39,10 @@ async def _setup(hass: HomeAssistant, tmp_path: Path, blueprint: str, inputs: di
     target.mkdir(parents=True)
     shutil.copy(BLUEPRINTS / f"{blueprint}.yaml", target)
 
-    calls = async_mock_service(hass, "climate", "set_temperature")
+    # A test that needs a heat pump that answers has registered it already.
+    calls = []
+    if not hass.services.has_service("climate", "set_temperature"):
+        calls = async_mock_service(hass, "climate", "set_temperature")
     use_blueprint = {
         "path": f"tibber_prices/{blueprint}.yaml",
         "input": {"level_sensor": LEVEL, "heat_pump_entity": HEAT_PUMP, **inputs},
@@ -45,20 +52,79 @@ async def _setup(hass: HomeAssistant, tmp_path: Path, blueprint: str, inputs: di
     return calls
 
 
-async def _smart_boost(hass: HomeAssistant, tmp_path: Path, *, period: str = "off") -> list[ServiceCall]:
+async def _smart_boost(
+    hass: HomeAssistant, tmp_path: Path, *, period: str = "off", **inputs: object
+) -> list[ServiceCall]:
     hass.states.async_set(PERIOD, period)
-    return await _setup(hass, tmp_path, "heat_pump_smart_boost", {"period_sensor": PERIOD, "trend_sensor": OUTLOOK})
+    sensors = {"period_sensor": PERIOD, "trend_sensor": OUTLOOK}
+    return await _setup(hass, tmp_path, "heat_pump_smart_boost", {**sensors, **inputs})
 
 
-async def _quarter(hass: HomeAssistant, level: str, trend_value: int | None) -> None:
-    """Start a quarter hour: every sensor writes its own state, the outlook after the level."""
-    hass.states.async_set(LEVEL, level)
-    await hass.async_block_till_done()
-    hass.states.async_set(OUTLOOK, "any", {} if trend_value is None else {"trend_value": trend_value})
-    await hass.async_block_till_done()
+async def _pass(hass: HomeAssistant, freezer: FrozenDateTimeFactory, seconds: int) -> None:
+    """Let time pass; async_block_till_done() would wait for an automation that waits for the clock."""
+    for _ in range(seconds):
+        for _ in range(30):
+            await asyncio.sleep(0)
+        freezer.tick(timedelta(seconds=1))
+        async_fire_time_changed(hass)
+    for _ in range(30):
+        await asyncio.sleep(0)
 
 
-async def test_smart_boost_waits_for_the_bottom_and_rides_the_rise(hass: HomeAssistant, tmp_path: Path) -> None:
+async def _quarter(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    level: str,
+    trend_value: int | None,
+    *,
+    period: str | None = None,
+) -> None:
+    """Start a quarter hour: every sensor writes its own state, one after the other."""
+    states: list[tuple[str, str, dict[str, object]]] = [
+        (LEVEL, level, {"quarter": str(freezer())}),
+        (OUTLOOK, "any", {} if trend_value is None else {"trend_value": trend_value}),
+    ]
+    if period:
+        states.append((PERIOD, period, {}))
+    for entity_id, state, attributes in states:
+        hass.states.async_set(entity_id, state, attributes)
+        for _ in range(30):
+            await asyncio.sleep(0)
+    await _pass(hass, freezer, 30)
+
+
+class HeatPump:
+    """A heat pump that takes over the target it is set to, rounded to whole degrees."""
+
+    def __init__(self, hass: HomeAssistant, *, answers_after: int | None = 0) -> None:
+        """Register the service; with answers_after=None the heat pump keeps its target."""
+        self.hass = hass
+        self.targets: list[float] = []
+        self.answers_after = answers_after
+        self.messages: list[str] = []
+        self.report(NORMAL)
+        hass.services.async_register("climate", "set_temperature", self._set)
+        hass.services.async_register("notify", "phone", self._notify)
+
+    def report(self, temperature: float | None) -> None:
+        """Show a target temperature."""
+        self.hass.states.async_set(HEAT_PUMP, "heat", {"temperature": temperature})
+
+    async def _set(self, call: ServiceCall) -> None:
+        target = call.data["temperature"]
+        self.targets.append(target)
+        if self.answers_after == 0:
+            self.report(round(target))
+        elif self.answers_after:
+            async_call_later(self.hass, self.answers_after, callback(lambda _now: self.report(round(target))))
+
+    async def _notify(self, call: ServiceCall) -> None:
+        self.messages.append("boost" if "Boost" in call.data["title"] else "normal")
+
+
+async def test_smart_boost_waits_for_the_bottom_and_rides_the_rise(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
     """Without a best price period the boost runs from the bottom of a V until prices are no longer cheap."""
     calls = await _smart_boost(hass, tmp_path)
 
@@ -72,10 +138,11 @@ async def test_smart_boost_waits_for_the_bottom_and_rides_the_rise(hass: HomeAss
         ("cheap", 2),
         ("normal", 2),
     ):
-        await _quarter(hass, level, trend_value)
-        temperatures.append(calls[-1].data["temperature"])
+        calls.clear()
+        await _quarter(hass, freezer, level, trend_value)
+        temperatures.append({call.data["temperature"] for call in calls})
 
-    assert temperatures == [NORMAL, NORMAL, NORMAL, BOOST, BOOST, BOOST, NORMAL]
+    assert temperatures == [{NORMAL}, {NORMAL}, {NORMAL}, {BOOST}, {BOOST}, {BOOST}, {NORMAL}]
 
 
 @pytest.mark.parametrize(
@@ -90,17 +157,158 @@ async def test_smart_boost_waits_for_the_bottom_and_rides_the_rise(hass: HomeAss
     ],
 )
 async def test_smart_boost_condition(
-    hass: HomeAssistant, tmp_path: Path, level: str, trend_value: int | None, period: str, expected: float
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    level: str,
+    trend_value: int | None,
+    period: str,
+    expected: float,
 ) -> None:
     """A best price period always boosts, outside it the price has to be cheap and must not fall."""
     calls = await _smart_boost(hass, tmp_path, period=period)
 
-    await _quarter(hass, level, trend_value)
+    await _quarter(hass, freezer, level, trend_value)
 
-    assert calls[-1].data["temperature"] == expected
+    assert {call.data["temperature"] for call in calls} == {expected}
 
 
-async def test_price_level_sets_a_temperature_for_every_level(hass: HomeAssistant, tmp_path: Path) -> None:
+async def test_smart_boost_tells_every_start_and_end_once(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A message for each change, whether the period or the price brought it, and none while nothing changes."""
+    pump = HeatPump(hass)
+    await _smart_boost(hass, tmp_path, notify_service="notify.phone")
+
+    sent = []
+    for period, level, trend_value in (
+        ("off", "normal", 0),
+        ("on", "cheap", -1),
+        ("off", "cheap", 1),
+        ("off", "normal", 1),
+        ("off", "cheap", 1),
+        ("off", "cheap", 2),
+        ("off", "cheap", -1),
+    ):
+        pump.messages.clear()
+        await _quarter(hass, freezer, level, trend_value, period=period)
+        sent.append([*pump.messages])
+
+    assert sent == [[], ["boost"], [], ["normal"], ["boost"], [], ["normal"]]
+
+
+@pytest.mark.parametrize(
+    ("answers_after", "expected"),
+    [pytest.param(60, ["boost"], id="late"), pytest.param(None, [], id="never")],
+)
+async def test_smart_boost_tells_what_the_heat_pump_took_over(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    answers_after: int | None,
+    expected: list[str],
+) -> None:
+    """A heat pump that shows the new target late is reported once, one that refuses it not every quarter hour."""
+    pump = HeatPump(hass, answers_after=answers_after)
+    await _smart_boost(hass, tmp_path, notify_service="notify.phone")
+
+    for _ in range(2):
+        await _quarter(hass, freezer, "cheap", 1)
+        await _pass(hass, freezer, 870)
+
+    assert set(pump.targets) == {BOOST}
+    assert pump.messages == expected
+
+
+async def test_smart_boost_with_equal_temperatures_says_nothing(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Without a difference between boost and normal there is no change to report."""
+    pump = HeatPump(hass)
+    await _smart_boost(hass, tmp_path, notify_service="notify.phone", boost_temperature=NORMAL)
+
+    await _quarter(hass, freezer, "cheap", 1)
+    await _quarter(hass, freezer, "normal", 1)
+
+    assert set(pump.targets) == {NORMAL}
+    assert pump.messages == []
+
+
+async def test_smart_boost_without_a_target_temperature_still_sets_it(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """An unavailable heat pump gets no message, but the message follows once it is back."""
+    pump = HeatPump(hass, answers_after=None)
+    await _smart_boost(hass, tmp_path, notify_service="notify.phone")
+
+    hass.states.async_set(HEAT_PUMP, "unavailable")
+    await _quarter(hass, freezer, "cheap", 1)
+    assert set(pump.targets) == {BOOST}
+    assert pump.messages == []
+
+    pump.report(NORMAL)
+    pump.answers_after = 0
+    await _quarter(hass, freezer, "cheap", 1)
+    assert pump.messages == ["boost"]
+
+
+async def test_smart_boost_takes_back_a_target_changed_by_hand(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The next quarter hour sets the target again."""
+    pump = HeatPump(hass)
+    await _smart_boost(hass, tmp_path)
+    await _quarter(hass, freezer, "cheap", 1)
+    pump.targets.clear()
+
+    pump.report(18)
+    await _quarter(hass, freezer, "cheap", 1)
+
+    assert set(pump.targets) == {BOOST}
+
+
+async def test_smart_boost_finishes_a_message_when_a_sensor_changes_meanwhile(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A change while the first phone is slow neither loses the message to the second one nor the change."""
+    pump = HeatPump(hass)
+
+    async def slow_phone(_call: ServiceCall) -> None:
+        if hass.states.get(LEVEL).state == "cheap":
+            hass.states.async_set(LEVEL, "normal")
+        for _ in range(20):
+            await asyncio.sleep(0)
+
+    hass.services.async_register("notify", "slow", slow_phone)
+    await _smart_boost(hass, tmp_path, notify_service="notify.slow, notify.phone")
+
+    await _quarter(hass, freezer, "cheap", 1)
+
+    assert pump.messages == ["boost", "normal"]
+    assert pump.targets[-1] == NORMAL
+
+
+async def test_smart_boost_uses_the_helper_as_it_is_when_it_acts(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A helper changed just after the sensors counts already."""
+    helper = "input_number.boost"
+    hass.states.async_set(helper, "22")
+    calls = await _smart_boost(hass, tmp_path, boost_temperature_override=helper)
+
+    hass.states.async_set(OUTLOOK, "any", {"trend_value": 1})
+    hass.states.async_set(LEVEL, "cheap")
+    for _ in range(30):
+        await asyncio.sleep(0)
+    hass.states.async_set(helper, "24")
+    await _pass(hass, freezer, 30)
+
+    assert {call.data["temperature"] for call in calls} == {24.0}
+
+
+async def test_price_level_sets_a_temperature_for_every_level(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
     """Every state the price level sensor can have leads to its own temperature."""
     calls = await _setup(hass, tmp_path, "heat_pump_price_level", {})
     levels = INTERVAL_LEVEL_SENSORS[0].options
@@ -108,7 +316,7 @@ async def test_price_level_sets_a_temperature_for_every_level(hass: HomeAssistan
 
     temperatures = {}
     for level in levels:
-        await _quarter(hass, level, 0)
+        await _quarter(hass, freezer, level, 0)
         temperatures[level] = calls[-1].data["temperature"]
 
     assert temperatures == {
@@ -118,3 +326,19 @@ async def test_price_level_sets_a_temperature_for_every_level(hass: HomeAssistan
         "expensive": 19.0,
         "very_expensive": 18.0,
     }
+
+
+async def test_price_level_tells_only_when_the_level_changes(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The level sensor updates every quarter hour, a message about the same level again is noise."""
+    messages = async_mock_service(hass, "notify", "phone")
+    await _setup(hass, tmp_path, "heat_pump_price_level", {"notify_service": "notify.phone"})
+
+    sent = []
+    for level in ("normal", "cheap", "cheap", "unavailable", "cheap", "expensive"):
+        messages.clear()
+        await _quarter(hass, freezer, level, 0)
+        sent.append(len(messages))
+
+    assert sent == [0, 1, 0, 0, 0, 1]

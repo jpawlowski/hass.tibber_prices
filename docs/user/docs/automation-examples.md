@@ -708,6 +708,9 @@ automation:
                 - sensor.<home_name>_current_price_level
                 - sensor.<home_name>_price_outlook_1h
       action:
+          # The sensors update one after the other; decide once all have their new value
+          - delay:
+                seconds: 5
           - if:
                 - condition: or
                   conditions:

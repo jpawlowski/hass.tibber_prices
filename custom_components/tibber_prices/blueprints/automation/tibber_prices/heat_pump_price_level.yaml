@@ -141,7 +141,7 @@ blueprint:
       icon: mdi:bell-outline
       collapsed: true
       description: >
-        Optional mobile notifications for temperature adjustments.
+        Optional mobile notifications when the price level changes.
       input:
         notify_service:
           name: Notification Service
@@ -220,7 +220,12 @@ actions:
 
   - if:
       - condition: template
-        value_template: "{{ notify_service | length > 0 }}"
+        # The sensor also updates its attributes every 15 minutes
+        value_template: >
+          {{ notify_service | length > 0
+             and trigger.from_state is defined and trigger.from_state
+             and trigger.from_state.state not in ['unknown', 'unavailable', level]
+             and level not in ['unknown', 'unavailable'] }}
     then:
       - repeat:
           for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
