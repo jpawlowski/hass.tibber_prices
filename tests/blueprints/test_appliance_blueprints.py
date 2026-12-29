@@ -672,6 +672,22 @@ async def test_no_reminder_while_the_door_stands_open(
     assert home.message == "clear_notification"
 
 
+async def test_home_connect_alt_dishwasher_that_switches_itself_off_still_reminds(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Inactive with the door closed means the dishes are still inside."""
+    home = await _night(hass, tmp_path, freezer, memory_helper=MEMORY)
+    hass.states.async_set(DOOR, "off")
+    await home.set(REMOTE, "on")
+    await home.set(OPERATION, f"{ALT}Run")
+    await home.set(OPERATION, f"{ALT}Finished")
+    await home.set(OPERATION, f"{ALT}Inactive")
+
+    await home.wait(3601)
+
+    assert "in the dishwasher for 1 h" in home.message
+
+
 async def test_home_connect_alt_reads_a_finish_time_as_the_duration(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:

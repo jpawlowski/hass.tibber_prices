@@ -396,7 +396,9 @@ blueprint:
           name: Unload reminders
           description: >
             A notification when the load has been waiting, then more often.
-            Opening the door, as set below, or switching the appliance off ends the reminders.
+            Opening the door, as set below, ends the reminders. So does switching off
+            a washing machine or a dryer. A dishwasher switches itself off, so there
+            the next program ends them instead.
           default: true
           selector:
             boolean:
@@ -429,7 +431,8 @@ blueprint:
             **Automatic** takes it as emptied for a washing machine and a dryer,
             and only as opened for a dishwasher, which is often opened to let
             the steam out. **Ignored** keeps the reminders going until you tap
-            **Emptied** on one of them or switch the appliance off.
+            **Emptied** on one of them, switch a washing machine or a dryer off, or
+            run the dishwasher again.
           default: auto
           selector:
             select:
@@ -1721,11 +1724,13 @@ actions:
                 sequence:
                   - variables:
                       m_due: "{{ as_timestamp(now()) + 60 }}"
-              - alias: Switched off but still connected
+              # A dishwasher switches itself off with the dishes inside; only its next program shows they are out.
+              - alias: Emptied, as the operation state shows
                 conditions:
                   - condition: template
                     value_template: >-
-                      {{ (states(operation_state_sensor).split('.') | last | lower) == 'inactive' }}
+                      {{ (states(operation_state_sensor).split('.') | last | lower)
+                         in (['run', 'delayedstart'] if appliance_type == 'dishwasher' else ['inactive']) }}
                 sequence: *end_reminders
               # Everybody is away: the reminder waits, and the hide time has not started.
               - alias: Nobody to tell
