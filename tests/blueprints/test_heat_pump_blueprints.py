@@ -113,19 +113,21 @@ class HeatPump:
         self.targets: list[float] = []
         self.messages: list[str] = []
         self.report(NORMAL)
-        hass.services.async_register("climate", "set_temperature", self._set)
-        hass.services.async_register("notify", "phone", self._notify)
+        hass.services.async_register("climate", "set_temperature", self.set_temperature)
+        hass.services.async_register("notify", "phone", self.notify)
 
     def report(self, temperature: float | None) -> None:
         """Show a target temperature."""
         self.hass.states.async_set(HEAT_PUMP, "heat", {"temperature": temperature})
 
-    async def _set(self, call: ServiceCall) -> None:
+    async def set_temperature(self, call: ServiceCall) -> None:
+        """Take a target temperature."""
         target = call.data["temperature"]
         self.targets.append(target)
         self.report(self.shows(target))
 
-    async def _notify(self, call: ServiceCall) -> None:
+    async def notify(self, call: ServiceCall) -> None:
+        """Take a message."""
         assert "  " not in call.data["message"]
         self.messages.append("boost" if "Boost" in call.data["title"] else "normal")
 
@@ -454,6 +456,87 @@ async def test_smart_boost_tells_a_change_it_finds_after_a_reload_of_the_integra
 
     assert pump.targets[-1] == NORMAL
     assert pump.messages == ["normal"]
+
+
+@pytest.mark.parametrize("gone_after", [1, 3, 4])
+async def test_smart_boost_goes_on_when_a_reload_begins_right_after_a_quarter_hour(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, gone_after: int
+) -> None:
+    """Sensors that go while the run waits for them to settle are waited for again."""
+    pump = HeatPump(hass)
+    await _smart_boost(hass, tmp_path, notify_service="notify.phone")
+    await _quarter(hass, freezer, "normal", 1)
+    await _quarter(hass, freezer, "cheap", 1)
+    pump.targets.clear()
+    pump.messages.clear()
+
+    hass.states.async_set(LEVEL, "cheap", {"quarter": "next"})
+    await _pass(hass, freezer, gone_after)
+    _sensors(hass, "unavailable", None, "unavailable")
+    await _pass(hass, freezer, 10)
+    _sensors(hass, "cheap", 1, "off")
+    await _pass(hass, freezer, 40)
+
+    assert set(pump.targets) == {BOOST}
+    assert pump.messages == []
+
+
+async def test_smart_boost_waits_five_minutes_in_all_for_sensors_that_come_and_go(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Sensors that never stay long enough do not keep the boost on for good."""
+    pump = HeatPump(hass)
+    await _smart_boost(hass, tmp_path)
+    await _quarter(hass, freezer, "cheap", 1)
+    pump.targets.clear()
+
+    for _ in range(28):
+        _sensors(hass, "unavailable", None, "unavailable")
+        await _pass(hass, freezer, 8)
+        _sensors(hass, "cheap", 1, "off")
+        await _pass(hass, freezer, 2)
+    assert pump.targets == []
+
+    _sensors(hass, "unavailable", None, "unavailable")
+    await _pass(hass, freezer, 40)
+
+    assert pump.targets[-1] == NORMAL
+
+
+@pytest.mark.parametrize("hanging", ["climate.set_temperature", "notify.phone"])
+async def test_smart_boost_gets_past_a_call_that_never_returns(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, hanging: str
+) -> None:
+    """The call holds up neither the other one nor the next quarter hour, and the log names the heat pump."""
+    pump = HeatPump(hass)
+    log = async_mock_service(hass, "system_log", "write")
+    await _smart_boost(hass, tmp_path, notify_service="notify.phone")
+    await _quarter(hass, freezer, "normal", 1)
+    pump.targets.clear()
+
+    async def hang(_call: ServiceCall) -> None:
+        await asyncio.Event().wait()
+
+    hass.services.async_register(*hanging.split("."), hang)
+    await _quarter(hass, freezer, "cheap", 1)
+    assert pump.targets == ([] if hanging.startswith("climate") else [BOOST])
+    assert pump.messages == (["boost"] if hanging.startswith("climate") else [])
+    assert log == []
+
+    hass.services.async_register("climate", "set_temperature", pump.set_temperature)
+    hass.services.async_register("notify", "phone", pump.notify)
+    pump.messages.clear()
+    freezer.tick(timedelta(minutes=14))
+    async_fire_time_changed(hass)
+    await _quarter(hass, freezer, "normal", 1)
+
+    assert pump.targets[-1] == NORMAL
+    assert pump.messages == ["normal"]
+    assert [call.data["level"] for call in log] == ["warning"]
+    assert HEAT_PUMP in log[0].data["message"]
+
+    await _quarter(hass, freezer, "normal", 1)
+    assert len(log) == 1
 
 
 async def test_smart_boost_returns_to_normal_when_the_sensors_stay_away(
