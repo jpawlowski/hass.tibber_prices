@@ -497,6 +497,7 @@ blueprint:
           description: >
             Phones with the Home Assistant app that get the plan, and also the
             finished message and the reminders unless you pick other phones below.
+            Tablets and computers with the app work too, also several of one person.
           default: []
           selector:
             device:
@@ -517,9 +518,12 @@ blueprint:
         only_home:
           name: Only phones whose owner is home
           description: >
-            A phone is skipped while its device tracker in the Home Assistant
-            app says its owner is away. A phone without a tracker always gets
-            the notifications. Removing a notification still reaches every phone.
+            A phone is skipped while its owner is away. The owner is the person
+            its device tracker is assigned to in Home Assistant, or else the
+            only person who has the same label as the device. Phones, tablets and
+            computers of one person count as one. Without a person, the device's
+            own tracker decides, and a device without a tracker always gets the
+            notifications. Removing a notification still reaches every phone.
           default: true
           selector:
             boolean:
@@ -934,40 +938,41 @@ variables:
   # The notifications of the plan go to the first phones, the later ones to the second.
   plan_ids: ['preview', 'start', 'send', 'earlier', 'later', 'now', 'reset']
   phones_later: "{{ notify_devices_finished or notify_devices }}"
-  home_plan: >-
-    {%- if only_home -%}
-    {%- set ns = namespace(out=[]) -%}
-    {%- for phone in notify_devices -%}
-    {%- set seen = namespace(states=[]) -%}
-    {%- for entity in device_entities(phone) if entity.startswith('device_tracker.') -%}
-    {%- set seen.states = seen.states + [states(entity)] -%}
+  # Phone -> the person its device tracker is assigned to, else the only person who shares a label with it, else itself.
+  people: >-
+    {%- set ns = namespace(out={}) -%}
+    {%- for phone in (notify_devices + phones_later) | unique -%}
+    {%- set trackers = device_entities(phone) | select('search', '^device_tracker[.]') | list -%}
+    {%- set owner = namespace(id=phone) -%}
+    {%- for person in states.person
+          if owner.id == phone and person.attributes.get('device_trackers', []) | select('in', trackers) | list -%}
+    {%- set owner.id = person.entity_id -%}
     {%- endfor -%}
-    {%- if 'home' in seen.states
-          or not (seen.states | reject('in', ['unknown', 'unavailable']) | list) -%}
+    {%- set labelled = namespace(people=[]) -%}
+    {%- for label in labels(phone) -%}
+    {%- set holders = states.person | map(attribute='entity_id') | select('in', label_entities(label)) | list -%}
+    {%- set labelled.people = labelled.people + (holders if holders | count == 1 else []) -%}
+    {%- endfor -%}
+    {%- if owner.id == phone and labelled.people | unique | list | count == 1 -%}
+    {%- set owner.id = labelled.people[0] -%}
+    {%- endif -%}
+    {%- set ns.out = dict(ns.out, **{phone: owner.id}) -%}
+    {%- endfor -%}
+    {{ ns.out }}
+  # The person decides, and the phone's own tracker while the person is unknown.
+  home_phones: >-
+    {%- set ns = namespace(out=[]) -%}
+    {%- for phone, owner in people.items() -%}
+    {%- set known = ([states(owner)] if owner != phone else []) | reject('in', ['unknown', 'unavailable']) | list
+          or device_entities(phone) | select('search', '^device_tracker[.]') | map('states')
+             | reject('in', ['unknown', 'unavailable']) | list -%}
+    {%- if not only_home or not known or 'home' in known -%}
     {%- set ns.out = ns.out + [phone] -%}
     {%- endif -%}
     {%- endfor -%}
     {{ ns.out }}
-    {%- else -%}
-    {{ notify_devices }}
-    {%- endif -%}
-  home_later: >-
-    {%- if only_home -%}
-    {%- set ns = namespace(out=[]) -%}
-    {%- for phone in phones_later -%}
-    {%- set seen = namespace(states=[]) -%}
-    {%- for entity in device_entities(phone) if entity.startswith('device_tracker.') -%}
-    {%- set seen.states = seen.states + [states(entity)] -%}
-    {%- endfor -%}
-    {%- if 'home' in seen.states
-          or not (seen.states | reject('in', ['unknown', 'unavailable']) | list) -%}
-    {%- set ns.out = ns.out + [phone] -%}
-    {%- endif -%}
-    {%- endfor -%}
-    {{ ns.out }}
-    {%- else -%}
-    {{ phones_later }}
-    {%- endif -%}
+  home_plan: "{{ notify_devices | select('in', home_phones) | list }}"
+  home_later: "{{ phones_later | select('in', home_phones) | list }}"
   preview_buttons: !input preview_buttons
   language: !input language
   min_delay_seconds: 60
@@ -1401,15 +1406,17 @@ actions:
       m_owner: "{{ memory[11] }}"
       m_claimed: "{{ memory[12] }}"
       m_dropped: "{{ memory[13] }}"
-      # Whoever took the load over gets the reminders, for three hours while at home.
+      # Whoever took the load over gets the reminders on all their phones, for three hours while at home.
       reminder_phones: >-
-        {% set owner = phones_later[m_owner | int - 1]
+        {% set owner = people[phones_later[m_owner | int - 1]]
              if 0 < m_owner <= phones_later | length and as_timestamp(now()) - m_claimed < 10800 and m_finished > 0 else none %}
-        {{ [owner] if owner and owner in home_later else home_later }}
+        {% set own = people.items() | selectattr('1', 'eq', owner) | map(attribute='0') | list %}
+        {{ home_later | select('in', own) | list or home_later }}
       plan_phones: >-
-        {% set owner = notify_devices[m_owner | int - 1]
+        {% set owner = people[notify_devices[m_owner | int - 1]]
              if 0 < m_owner <= notify_devices | length and as_timestamp(now()) - m_claimed < 10800 and m_finished == 0 else none %}
-        {{ [owner] if owner and owner in home_plan else home_plan }}
+        {% set own = people.items() | selectattr('1', 'eq', owner) | map(attribute='0') | list %}
+        {{ home_plan | select('in', own) | list or home_plan }}
       # m_wet: end of the last wash, or while one runs its start, negated.
       # A washer's drum dries for about half a day after its program.
       # Half a second on m_wet marks that the door hint is shown.
@@ -1611,7 +1618,8 @@ actions:
                 {% set last = {'action': 'TP_EMPTIED_' ~ appliance_device, 'title': t.emptied_button}
                      if door_meaning == 'ignore'
                      else {'action': 'TP_SNOOZE60_' ~ appliance_device, 'title': t.snooze60} %}
-                {% set take = [{'action': 'TP_TAKE_' ~ appliance_device, 'title': t.take_button}] if reminder_phones | length > 1 else [] %}
+                {% set reminded = people.items() | selectattr('0', 'in', reminder_phones) | map(attribute='1') | unique | list %}
+                {% set take = [{'action': 'TP_TAKE_' ~ appliance_device, 'title': t.take_button}] if reminded | length > 1 else [] %}
                 {{ [{'action': 'TP_SNOOZE15_' ~ appliance_device, 'title': t.snooze15}]
                    + (take or [{'action': 'TP_SNOOZE30_' ~ appliance_device, 'title': t.snooze30}])
                    + [last]
@@ -1875,9 +1883,12 @@ actions:
               m_owner: "{{ trigger.event.data.action.split(':')[-1] | int }}"
               m_claimed: "{{ as_timestamp(now()) }}"
               owner_device: "{{ phones_later[m_owner - 1] }}"
-              owner_name: "{{ device_attr(owner_device, 'name_by_user') or device_attr(owner_device, 'name') }}"
+              owner_phones: "{{ people.items() | selectattr('1', 'eq', people[owner_device]) | map(attribute='0') | list }}"
+              owner_name: >-
+                {{ (state_attr(people[owner_device], 'friendly_name') if people[owner_device] != owner_device else none)
+                   or device_attr(owner_device, 'name_by_user') or device_attr(owner_device, 'name') }}
           - repeat:
-              for_each: "{{ phones_later | reject('eq', owner_device) | list }}"
+              for_each: "{{ phones_later | reject('in', owner_phones) | list }}"
               sequence:
                 - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                   continue_on_error: true
@@ -2033,9 +2044,10 @@ actions:
               m_claimed: "{{ as_timestamp(now()) if tapped > 0 else (0 if trigger.id == 'preview' else m_claimed) }}"
           - variables:
               plan_phones: >-
-                {% set owner = notify_devices[m_owner | int - 1]
+                {% set owner = people[notify_devices[m_owner | int - 1]]
                      if 0 < m_owner <= notify_devices | length and as_timestamp(now()) - m_claimed < 10800 else none %}
-                {{ [owner] if owner and owner in home_plan else home_plan }}
+                {% set own = people.items() | selectattr('1', 'eq', owner) | map(attribute='0') | list %}
+                {{ home_plan | select('in', own) | list or home_plan }}
           # The first preview is no use to the others once somebody works on the plan.
           # A phone outside this plan would keep what an earlier load left on it.
           - repeat:

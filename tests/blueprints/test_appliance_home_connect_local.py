@@ -14,7 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er, label_registry as lr
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml_dict
@@ -94,7 +94,15 @@ class Appliance:
 
     async def press(self, button: str) -> None:
         """Tap a button of the preview notification."""
-        self.hass.bus.async_fire("mobile_app_notification_action", {"action": f"TP_{button}_{self.device_id}"})
+        await self.press_action(f"TP_{button}_{self.device_id}")
+
+    async def press_numbered(self, button: str, phone: int) -> None:
+        """Tap a button that names the phone it was shown on."""
+        await self.press_action(f"TP_{button}_{self.device_id}:{phone}")
+
+    async def press_action(self, action: str) -> None:
+        """Tap a button by its action."""
+        self.hass.bus.async_fire("mobile_app_notification_action", {"action": action})
         await self.hass.async_block_till_done()
 
     async def close_door_and_enable_remote_start(self) -> None:
@@ -197,6 +205,22 @@ async def _setup(
             "device_tracker", "mobile_app", "main", device_id=phone_id, suggested_object_id="main"
         )
         hass.states.async_set(entity.entity_id, phone_tracker)
+    # Labels: name of a phone or a person -> the labels it carries, before a state takes the entity ID of a person.
+    for name, labels in dict(inputs.pop("labels", {})).items():
+        registry = lr.async_get(hass)
+        ids = {(registry.async_get_label_by_name(label) or registry.async_create(label)).label_id for label in labels}
+        if name in names:
+            dr.async_get(hass).async_update_device(names[name], labels=ids)
+        else:
+            entity = er.async_get(hass).async_get_or_create("person", "person", name, suggested_object_id=name.lower())
+            er.async_get(hass).async_update_entity(entity.entity_id, labels=ids)
+    # People: name -> (state, the trackers assigned to the person).
+    for name, (state, trackers) in dict(inputs.pop("people", {})).items():
+        hass.states.async_set(
+            f"person.{name.lower()}",
+            state,
+            {"friendly_name": name, "device_trackers": [f"device_tracker.{tracker}" for tracker in trackers]},
+        )
     finished_phones = inputs.pop("finished_phones", [])
     inputs["notify_devices_finished"] = [names[name] for name in finished_phones]
     # A phone that only gets the later messages is not in the first list.
@@ -1318,6 +1342,241 @@ async def test_nobody_else_to_take_over_when_the_others_are_away(
     titles = [button["title"] for button in appliance.messages[-1].data["data"]["actions"]]
     assert titles == ["Snooze 15 min", "Snooze 30 min", "Snooze 1 h"]
     assert appliance.others["Kid"] == []
+
+
+async def _washed_dishes(appliance: Appliance) -> None:
+    """Run a program to its end and wait for the first reminder."""
+    await appliance.set(DOOR, "off")
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.wait(61 * 60)
+
+
+@pytest.mark.parametrize(
+    ("person", "phone", "mac", "notified"),
+    [
+        pytest.param("not_home", "not_home", "home", False, id="the computer stays at home"),
+        pytest.param("home", "home", "not_home", True, id="the computer reports late"),
+        pytest.param("unknown", "home", "home", True, id="unknown person, devices at home"),
+        pytest.param("unknown", "not_home", "not_home", False, id="unknown person, devices away"),
+    ],
+)
+async def test_the_person_decides_for_all_their_devices(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    person: str,
+    phone: str,
+    mac: str,
+    notified: bool,
+) -> None:
+    """A computer that stays at home does not stand in for its owner."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker=phone,
+        extra_phones={"Mac": mac},
+        people={"Julian": (person, ["main", "mac"])},
+    )
+    await appliance.set(REMOTE, "on")
+    await _washed_dishes(appliance)
+
+    assert bool(appliance.messages) is notified
+    assert bool(appliance.others["Mac"]) is notified
+
+
+async def test_a_device_of_nobody_is_judged_by_its_own_tracker(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """An absent person says nothing about a phone that is not assigned to them."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="not_home",
+        extra_phones={"Tablet": "home"},
+        people={"Julian": ("not_home", ["main"])},
+    )
+    await appliance.set(REMOTE, "on")
+
+    assert appliance.messages == []
+    assert appliance.others["Tablet"]
+
+
+async def test_two_devices_of_one_person_have_nobody_to_take_over(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Both get the reminder, with the buttons of a single phone."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="home",
+        extra_phones={"Mac": "home"},
+        people={"Julian": ("home", ["main", "mac"])},
+    )
+    await _washed_dishes(appliance)
+
+    for messages in (appliance.messages, appliance.others["Mac"]):
+        assert messages[-1].data["title"] == "Dishes are waiting"
+        titles = [button["title"] for button in messages[-1].data["data"]["actions"]]
+        assert titles == ["Snooze 15 min", "Snooze 30 min", "Snooze 1 h"]
+
+
+@pytest.mark.parametrize(
+    ("julian", "mac", "labels", "notified"),
+    [
+        pytest.param("not_home", "home", {"Julian": ["J"], "Mac": ["J"]}, False, id="away with their person"),
+        pytest.param("home", "not_home", {"Julian": ["J"], "Mac": ["J"]}, True, id="at home with their person"),
+        pytest.param("not_home", None, {"Julian": ["J"], "Mac": ["J"]}, False, id="no tracker"),
+        pytest.param("unknown", "home", {"Julian": ["J"], "Mac": ["J"]}, True, id="unknown person"),
+        pytest.param("not_home", "home", {"Julian": ["J"], "Mac": ["K"]}, True, id="label of nobody"),
+        pytest.param("not_home", "home", {"Julian": ["J"], "Kim": ["J"], "Mac": ["J"]}, True, id="label of two people"),
+        pytest.param(
+            "not_home", "home", {"Julian": ["J"], "Kim": ["K"], "Mac": ["J", "K"]}, True, id="labels of two people"
+        ),
+        pytest.param(
+            "not_home",
+            "home",
+            {"Julian": ["J", "all"], "Kim": ["K", "all"], "Mac": ["J", "all"]},
+            False,
+            id="a shared label beside the own one",
+        ),
+        pytest.param(
+            "not_home", "home", {"Julian": ["J", "K"], "Mac": ["J", "K"]}, False, id="two labels of the same person"
+        ),
+        pytest.param(
+            "not_home", "home", {"Julian": ["J"], "Gone": ["J"], "Mac": ["J"]}, False, id="label of a disabled person"
+        ),
+        pytest.param(
+            "not_home", "home", {"Julian": ["J"], "Phone": ["J"], "Mac": ["J"]}, False, id="label on the phone too"
+        ),
+    ],
+)
+async def test_a_label_gives_a_device_without_an_assigned_tracker_to_a_person(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    julian: str,
+    mac: str | None,
+    labels: dict[str, list[str]],
+    notified: bool,
+) -> None:
+    """The only person with the same label decides, as for their phone; anything unclear leaves it on its own."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="not_home",
+        extra_phones={"Mac": mac, "Kid": "home"},
+        people={"Julian": (julian, ["main"]), "Kim": ("not_home", [])},
+        labels=labels,
+    )
+    # Other entities may carry the label as well.
+    er.async_get(hass).async_update_entity(
+        "device_tracker.kid", labels={label.label_id for label in lr.async_get(hass).async_list_labels()}
+    )
+    await appliance.set(REMOTE, "on")
+
+    assert appliance.others["Kid"]
+    assert bool(appliance.others["Mac"]) is notified
+
+
+async def test_an_assigned_tracker_counts_before_a_label(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A device assigned to one person stays theirs, whoever else has its label."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="home",
+        extra_phones={"Mac": "home"},
+        people={"Julian": ("not_home", ["mac"]), "Kim": ("home", ["main"])},
+        labels={"Kim": ["K"], "Mac": ["K"]},
+    )
+    await appliance.set(REMOTE, "on")
+
+    assert appliance.messages
+    assert appliance.others["Mac"] == []
+
+
+async def test_a_labelled_device_and_the_phone_have_nobody_to_take_over(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The phone and the labelled computer count as one person."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="home",
+        extra_phones={"Mac": None},
+        people={"Julian": ("home", ["main"])},
+        labels={"Julian": ["J"], "Mac": ["J"]},
+    )
+    await _washed_dishes(appliance)
+
+    for messages in (appliance.messages, appliance.others["Mac"]):
+        titles = [button["title"] for button in messages[-1].data["data"]["actions"]]
+        assert titles == ["Snooze 15 min", "Snooze 30 min", "Snooze 1 h"]
+
+
+async def test_whoever_takes_over_is_reminded_on_all_their_devices(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The others read the name of the person, and the own phone gets no note about its owner."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="home",
+        extra_phones={"Mac": "home", "Kid": "home"},
+        people={"Julian": ("home", ["main", "mac"]), "Kim": ("home", ["kid"])},
+    )
+    await _washed_dishes(appliance)
+    titles = [button["title"] for button in appliance.messages[-1].data["data"]["actions"]]
+    assert titles == ["Snooze 15 min", "I'll take care of it", "Snooze 1 h"]
+
+    phone_count, mac_count = len(appliance.messages), len(appliance.others["Mac"])
+    await appliance.press_numbered("TAKE", 2)
+    assert appliance.others["Kid"][-1].data["message"] == "Julian is taking care of it."
+    assert (len(appliance.messages), len(appliance.others["Mac"])) == (phone_count, mac_count)
+
+    kid_count = len(appliance.others["Kid"])
+    await appliance.wait(61 * 60)
+    assert len(appliance.messages) > phone_count
+    assert len(appliance.others["Mac"]) > mac_count
+    assert len(appliance.others["Kid"]) == kid_count
+
+
+async def test_a_changed_preview_reaches_all_devices_of_whoever_changed_it(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """A tap on the computer updates the own phone and clears the preview of the others."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        phone_tracker="home",
+        extra_phones={"Mac": "home", "Kid": "home"},
+        people={"Julian": ("home", ["main", "mac"]), "Kim": ("home", ["kid"])},
+    )
+    await appliance.set(REMOTE, "on")
+    await appliance.press_numbered("LATER", 2)
+
+    assert len(appliance.messages) == 2
+    assert appliance.messages[-1].data["message"] == appliance.others["Mac"][-1].data["message"]
+    assert appliance.messages[-1].data["message"] != "clear_notification"
+    assert appliance.others["Kid"][-1].data["message"] == "clear_notification"
 
 
 async def test_the_first_to_change_the_preview_gets_the_next_ones_and_everybody_the_start(
