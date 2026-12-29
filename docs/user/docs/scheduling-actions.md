@@ -219,11 +219,15 @@ The number of entries in `power_profile` must exactly match the number of 15-min
 
 ### Outlier Smoothing
 
-Off by default: every search goes by the real prices and returns the best result there is.
+Off by default: every search goes by the real prices. How close the result comes to the best possible one depends on the action:
+
+- **`find_cheapest_block`, `find_cheapest_hours`** and their most expensive counterparts return the best result there is for your settings.
+- **`find_cheapest_schedule`** places the tasks one after the other, each in the best window that is left. Another combination can be cheaper in total.
+- **`plan_charging`** takes the cheapest intervals first and then adapts them to limits such as `min_charge_duration_minutes` or `max_cycles_per_day`. With such a limit, another plan can be cheaper.
 
 With `smooth_outliers: true`, a single odd 15-minute interval — a price spike or a dip — is judged by the prices around it instead of its own while the search runs. It has to stand out from the three intervals before and the three after it; the highest and lowest price of the day are never smoothed. **The response always shows the real prices**; smoothing only affects _which_ intervals are chosen.
 
-**That never finds a cheaper result, and it can find a dearer one.** The search may choose a window with a spike in it because it does not see the spike, and `find_cheapest_hours` or `plan_charging` may leave out a single very cheap interval, unless it is the lowest price of the day. The option can still be useful when one odd interval should not decide where a window lies, for example to keep it in the generally cheap part of the night rather than next to one short dip:
+**Do not use it to save money: it usually finds the same result or a dearer one.** With the block and hours actions the result is never cheaper than without it. With `find_cheapest_schedule`, and with `plan_charging` under one of the limits above, it can turn out cheaper, but only by chance. The search may choose a window with a spike in it because it does not see the spike, and `find_cheapest_hours` or `plan_charging` may leave out a single very cheap interval, unless it is the lowest price of the day. The option can still be useful when one odd interval should not decide where a window lies, for example to keep it in the generally cheap part of the night rather than next to one short dip:
 
 ```yaml
 service: tibber_prices.find_cheapest_block
