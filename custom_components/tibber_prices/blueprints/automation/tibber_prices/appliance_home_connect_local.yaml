@@ -541,11 +541,11 @@ blueprint:
           name: Only phones whose owner is home
           description: >
             A phone is skipped while its owner is away. The owner is the person
-            its device tracker is assigned to in Home Assistant, and phones,
-            tablets and computers of one person count as one. Without a person,
-            the device's own tracker decides, and a device without a tracker
-            always gets the notifications. Removing a notification still reaches
-            every phone.
+            its device tracker is assigned to in Home Assistant, or else the
+            only person who has the same label as the device. Phones, tablets and
+            computers of one person count as one. Without a person, the device's
+            own tracker decides, and a device without a tracker always gets the
+            notifications. Removing a notification still reaches every phone.
           default: true
           selector:
             boolean:
@@ -978,7 +978,7 @@ variables:
   # The notifications of the plan go to the first phones, the later ones to the second.
   plan_ids: ['preview', 'start', 'send', 'earlier', 'later', 'now', 'reset']
   phones_later: "{{ notify_devices_finished or notify_devices }}"
-  # Phone -> the person its device tracker is assigned to; a phone without one stands for itself.
+  # Phone -> the person its device tracker is assigned to, else the only person who shares a label with it, else itself.
   people: >-
     {%- set ns = namespace(out={}) -%}
     {%- for phone in (notify_devices + phones_later) | unique -%}
@@ -988,6 +988,14 @@ variables:
           if owner.id == phone and person.attributes.get('device_trackers', []) | select('in', trackers) | list -%}
     {%- set owner.id = person.entity_id -%}
     {%- endfor -%}
+    {%- set labelled = namespace(people=[]) -%}
+    {%- for label in labels(phone) -%}
+    {%- set holders = states.person | map(attribute='entity_id') | select('in', label_entities(label)) | list -%}
+    {%- set labelled.people = labelled.people + (holders if holders | count == 1 else []) -%}
+    {%- endfor -%}
+    {%- if owner.id == phone and labelled.people | unique | list | count == 1 -%}
+    {%- set owner.id = labelled.people[0] -%}
+    {%- endif -%}
     {%- set ns.out = dict(ns.out, **{phone: owner.id}) -%}
     {%- endfor -%}
     {{ ns.out }}
