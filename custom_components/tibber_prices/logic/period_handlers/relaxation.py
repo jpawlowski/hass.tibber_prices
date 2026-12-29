@@ -17,6 +17,7 @@ from .core import calculate_periods
 from .loggers import get_logger
 from .period_building import filter_superseded_periods
 from .period_overlap import recalculate_period_metadata, resolve_period_overlaps, touches_any_period
+from .period_statistics import add_extreme_before_start
 from .types import (
     INDENT_L0,
     INDENT_L1,
@@ -857,6 +858,7 @@ def calculate_periods_with_relaxation(
         time=time,
         reverse_sort=config.reverse_sort,
     )
+    add_extreme_before_start(all_periods, all_prices, reverse_sort=config.reverse_sort, time=time)
 
     # Build final result
     final_result = baseline_result.copy()

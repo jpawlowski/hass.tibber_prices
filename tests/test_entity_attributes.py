@@ -103,6 +103,8 @@ def _period() -> dict:
         "day_price_min": 0.2,
         "day_price_max": 0.35,
         "day_price_span": 0.15,
+        "day_price_avg": 0.27,
+        "better_before_start": {"start": NOW - timedelta(hours=1), "price": 0.19},
         "period_interval_count": 8,
         "period_position": 1,
         "period_count_total": 1,

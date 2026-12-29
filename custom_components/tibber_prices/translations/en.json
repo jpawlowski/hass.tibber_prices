@@ -4909,6 +4909,15 @@
           "day_price_span": {
             "name": "Price span of the day"
           },
+          "day_price_avg": {
+            "name": "Average price of the day"
+          },
+          "better_before_start": {
+            "name": "Time of the better price before the start"
+          },
+          "better_before_start_price": {
+            "name": "Better price before the start"
+          },
           "icon_color": {
             "name": "Icon color"
           },
@@ -5036,6 +5045,15 @@
           },
           "day_price_span": {
             "name": "Price span of the day"
+          },
+          "day_price_avg": {
+            "name": "Average price of the day"
+          },
+          "better_before_start": {
+            "name": "Time of the better price before the start"
+          },
+          "better_before_start_price": {
+            "name": "Better price before the start"
           },
           "icon_color": {
             "name": "Icon color"

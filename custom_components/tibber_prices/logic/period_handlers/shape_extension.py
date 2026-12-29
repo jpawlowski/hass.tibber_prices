@@ -35,6 +35,7 @@ from custom_components.tibber_prices.logic.time import as_utc
 from .period_overlap import check_merge_quality_gate, merge_adjacent_periods
 from .period_statistics import (
     calculate_aggregated_rating_difference,
+    calculate_day_context,
     calculate_period_price_diff,
     calculate_period_price_statistics,
 )
@@ -418,6 +419,8 @@ def _extend_period_edges(
         "period_interval_count": new_interval_count,
         # Extension metadata
         "extension_intervals_added": total_added,
+        # The extension can move the start to the day before
+        **calculate_day_context(new_start, price_context),
     }
 
     # Refresh period price diff (replaces old value from base period)

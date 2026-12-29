@@ -238,7 +238,7 @@ def add_decision_attributes(attributes: dict, current_period: dict) -> None:
 
 
 # Day context prices of a period (base currency in the period summary)
-_DAY_PRICE_FIELDS = ("day_price_min", "day_price_max", "day_price_span")
+_DAY_PRICE_FIELDS = ("day_price_min", "day_price_max", "day_price_span", "day_price_avg")
 
 
 def add_price_attributes(attributes: dict, current_period: dict, factor: int) -> None:
@@ -270,6 +270,18 @@ def add_price_attributes(attributes: dict, current_period: dict, factor: int) ->
         attributes["volatility"] = current_period["volatility"]  # Volatility is not a price, keep as-is
 
 
+def _better_before_start(period: dict, factor: int) -> dict[str, str | float | None]:
+    """Return start and price of the better interval before a period, both None without one."""
+    found = period.get("better_before_start")
+    if not found:
+        return {"better_before_start": None, "better_before_start_price": None}
+    precision = _SUBUNIT_PRECISION if factor == _SUBUNIT_FACTOR else _BASE_PRECISION
+    return {
+        "better_before_start": found["start"].isoformat(),
+        "better_before_start_price": round(found["price"] * factor, precision),
+    }
+
+
 def add_day_statistics_attributes(attributes: dict, current_period: dict, factor: int) -> None:
     """Add per-day context attributes for the current/next period.
 
@@ -282,6 +294,7 @@ def add_day_statistics_attributes(attributes: dict, current_period: dict, factor
     for field in _DAY_PRICE_FIELDS:
         if field in current_period:
             attributes[field] = round(current_period[field] * factor, precision)
+    attributes.update(_better_before_start(current_period, factor))
 
 
 def add_comparison_attributes(attributes: dict, current_period: dict, factor: int) -> None:
@@ -431,6 +444,8 @@ def _convert_periods_to_display_units(period_summaries: list[dict], factor: int)
             if field in converted:
                 converted[field] = round(converted[field] * factor, precision)
 
+        converted.update(_better_before_start(period, factor))
+
         # Convert price differences (not percentages)
         if "period_price_diff_from_daily_min" in converted:
             converted["period_price_diff_from_daily_min"] = round(
@@ -468,7 +483,8 @@ def build_final_attributes_simple(
     2. Core decision attributes (level, rating_level, rating_difference_percent)
     3. Price statistics (price_mean, price_median, price_min, price_max, price_spread, volatility)
     4. Price differences (period_price_diff_from_daily_min, period_price_diff_from_daily_min_percent)
-     5. Day context (day_volatility_percent, day_price_min, day_price_max, day_price_span)
+     5. Day context (day_volatility_percent, day_price_min, day_price_max, day_price_span, day_price_avg,
+        better_before_start, better_before_start_price)
      6. Detail information (period_interval_count, period_position, period_count_total, period_count_remaining)
      7. Relaxation information (relaxation_active, relaxation_level, relaxation_threshold_original_percent,
        relaxation_threshold_applied_percent)

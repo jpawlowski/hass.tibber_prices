@@ -787,6 +787,15 @@ price_mean: 18.5                     # Arithmetic mean price in the period
 price_median: 18.3                   # Median price in the period
 rating_level: "LOW"                  # All intervals have LOW rating
 
+# The day the period starts on:
+day_price_min: 17.9                  # Lowest price of the day
+day_price_max: 34.2                  # Highest price of the day
+day_price_avg: 25.6                  # Average price of the day
+
+# A better price shortly before the period (null without one):
+better_before_start: "2025-11-10T23:30:00+01:00"
+better_before_start_price: 17.2
+
 # Relaxation info (whether filter loosening was needed):
 relaxation_active: true              # This period needed relaxation (false and level null without it)
 relaxation_level: "price_diff_18.0%+level_any"  # Found at 18% flex, level filter removed
@@ -805,6 +814,12 @@ period_interval_flex_gap_count: 1    # Number of intervals up to 3 % beyond flex
 ```
 
 </details>
+
+**`better_before_start` / `better_before_start_price`**
+
+Periods are calculated for each calendar day, so a period can begin right after midnight although the price was better just before. These attributes name the best quarter hour in the six hours before the period: when it starts, and its price. Both are empty (`null`) unless that price beats every price inside the period.
+
+"Better" means what the period looks for: a **cheaper** price before a Best Price Period, a **more expensive** one before a Peak Price Period. The quarter hour can already be over, or belong to another period, so compare `better_before_start` with the current time before you act on it.
 
 #### What the diagnostic attributes mean
 

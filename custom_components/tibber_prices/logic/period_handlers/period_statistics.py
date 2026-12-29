@@ -1,5 +1,6 @@
 """Period statistics calculation and summary building."""
 
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -15,8 +16,10 @@ from custom_components.tibber_prices.logic.price.volatility import (
     calculate_volatility_level,
 )
 from custom_components.tibber_prices.logic.stats import calculate_median
+from custom_components.tibber_prices.logic.time import as_utc
 
 from .types import (
+    EXTREME_BEFORE_START_LOOKBACK_HOURS,
     LOW_PRICE_QUALITY_BYPASS_THRESHOLD,
     PERIOD_MAX_CV,
     TibberPricesPeriodData,
@@ -134,6 +137,109 @@ def calculate_period_price_statistics(
     }
 
 
+def find_extreme_before_start(
+    all_prices: list[dict],
+    start_time: datetime,
+    period_price: float,
+    *,
+    reverse_sort: bool,
+    time: TimeSource,
+) -> dict[str, Any] | None:
+    """
+    Find a more favourable interval shortly before a period that the period does not cover.
+
+    Periods are calculated per calendar day, so a period can begin right after midnight while the
+    best prices lay just before it. For best price this is the cheapest interval in the lookback
+    window, for peak price the most expensive one; it is returned only when it beats the period's
+    own lowest (best) or highest (peak) price.
+
+    Args:
+        all_prices: Price data with `total`, sorted or not.
+        start_time: Start of the period.
+        period_price: The period's lowest price for best price, its highest for peak price.
+        reverse_sort: True for peak price.
+        time: TimeSource instance.
+
+    Returns:
+        `{"start": datetime, "price": float}` in base currency, or None.
+
+    """
+    start_utc = as_utc(start_time)
+    window_start_utc = start_utc - timedelta(hours=EXTREME_BEFORE_START_LOOKBACK_HOURS)
+    best: tuple[datetime, float] | None = None
+    for price_data in all_prices:
+        starts_at = time.get_interval_time(price_data)
+        if starts_at is None or "total" not in price_data or not window_start_utc <= as_utc(starts_at) < start_utc:
+            continue
+        price = round(float(price_data["total"]), 4)
+        if best is None or (price > best[1] if reverse_sort else price < best[1]):
+            best = (starts_at, price)
+    if best is None:
+        return None
+    beats_period = best[1] > period_price if reverse_sort else best[1] < period_price
+    return {"start": best[0], "price": best[1]} if beats_period else None
+
+
+def add_extreme_before_start(
+    periods: list[dict], all_prices: list[dict], *, reverse_sort: bool, time: TimeSource
+) -> None:
+    """
+    Set `better_before_start` on each period that has a more favourable interval shortly before it.
+
+    For the final periods only: extending, bridging and merging move the start and the price range of a period.
+
+    Args:
+        periods: Final period summaries (mutated in-place).
+        all_prices: Price data with `total`.
+        reverse_sort: True for peak price.
+        time: TimeSource instance.
+
+    """
+    for period in periods:
+        found = find_extreme_before_start(
+            all_prices,
+            period["start"],
+            period["price_max"] if reverse_sort else period["price_min"],
+            reverse_sort=reverse_sort,
+            time=time,
+        )
+        if found:
+            period["better_before_start"] = found
+
+
+def calculate_day_context(start_time: datetime, price_context: dict[str, Any]) -> dict[str, float | None]:
+    """
+    Return the price range, average and volatility of the day a period starts on.
+
+    Prices are in base currency; the attribute layer converts them to the display unit.
+
+    Args:
+        start_time: Start of the period.
+        price_context: Dict with avg_prices and intervals_by_day.
+
+    Returns:
+        The `day_*` fields of a period summary, empty when the day has no prices.
+
+    """
+    day = start_time.date()
+    day_prices = [float(p["total"]) for p in price_context.get("intervals_by_day", {}).get(day, [])]
+    if not day_prices:
+        return {}
+    day_min = min(day_prices)
+    day_max = max(day_prices)
+    day_span = day_max - day_min
+    day_avg = price_context.get("avg_prices", {}).get(day, sum(day_prices) / len(day_prices))
+    return {
+        # Relative to the absolute average, so days with a negative one keep a meaningful value;
+        # an average of zero has no truthful percentage.
+        "day_volatility_percent": round(day_span / abs(day_avg) * 100, 1) if day_avg != 0 else None,
+        "day_price_min": round(day_min, 4),
+        "day_price_max": round(day_max, 4),
+        "day_price_span": round(day_span, 4),
+        "day_price_avg": round(day_avg, 4),
+    }
+
+
 def build_period_summary_dict(
     period_data: TibberPricesPeriodData,
     stats: TibberPricesPeriodStatistics,
@@ -195,29 +301,7 @@ def build_period_summary_dict(
 
     # Add day volatility and price statistics (for understanding midnight classification changes)
     if price_context:
-        period_start_date = period_data.start_time.date()
-        intervals_by_day = price_context.get("intervals_by_day", {})
-        avg_prices = price_context.get("avg_prices", {})
-
-        day_intervals = intervals_by_day.get(period_start_date, [])
-        if day_intervals:
-            # Calculate day price statistics (in EUR major units from API)
-            day_prices = [float(p["total"]) for p in day_intervals]
-            day_min = min(day_prices)
-            day_max = max(day_prices)
-            day_span = day_max - day_min
-            day_avg = avg_prices.get(period_start_date, sum(day_prices) / len(day_prices))
-
-            # Calculate volatility percentage relative to the day's absolute average.
-            # Negative-average days remain meaningful, while true zero-average days
-            # cannot produce a truthful percentage and therefore return None.
-            day_volatility_pct = round((day_span / abs(day_avg) * 100), 1) if day_avg != 0 else None
-
-            # Base currency like the other price fields; the attribute layer converts to the display unit
-            summary["day_volatility_percent"] = day_volatility_pct
-            summary["day_price_min"] = round(day_min, 4)
-            summary["day_price_max"] = round(day_max, 4)
-            summary["day_price_span"] = round(day_span, 4)
+        summary.update(calculate_day_context(period_data.start_time, price_context))
 
     return summary
 

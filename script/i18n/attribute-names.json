@@ -787,6 +787,27 @@
       "Prijsspreiding van de dag",
       "Prisspann för dagen"
     ],
+    "day_price_avg": [
+      "Average price of the day",
+      "Durchschnittspreis des Tages",
+      "Gjennomsnittspris for dagen",
+      "Gemiddelde prijs van de dag",
+      "Genomsnittspris för dagen"
+    ],
+    "better_before_start": [
+      "Time of the better price before the start",
+      "Zeitpunkt des besseren Preises vor dem Start",
+      "Tidspunkt for den bedre prisen før start",
+      "Tijdstip van de betere prijs vóór de start",
+      "Tidpunkt för det bättre priset före start"
+    ],
+    "better_before_start_price": [
+      "Better price before the start",
+      "Besserer Preis vor dem Start",
+      "Bedre pris før start",
+      "Betere prijs vóór de start",
+      "Bättre pris före start"
+    ],
     "data": ["Chart data", "Diagrammdaten", "Diagramdata", "Grafiekgegevens", "Diagramdata"]
   }
 }

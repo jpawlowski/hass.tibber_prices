@@ -64,6 +64,10 @@ SUMMARY_PRICE_TOLERANCE = 0.0001
 # day's span (|avg - ref|) of its reference price: that night is the day's own valley or peak.
 OVERNIGHT_EXTREME_REACH = 0.10
 
+# How far before a period's start the summary looks for a more favourable interval that the
+# period itself does not cover (a cheaper one for best price, a pricier one for peak price).
+EXTREME_BEFORE_START_LOOKBACK_HOURS = 6
+
 # Relaxation flex increment per step (decimal, e.g. 0.03 = 3% per step).
 # Hard-coded for reliability and predictability across all callers (see
 # docs/development/PERIODS.md). Keeps escalation moderate

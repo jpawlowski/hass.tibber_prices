@@ -4909,6 +4909,15 @@
           "day_price_span": {
             "name": "Prijsspreiding van de dag"
           },
+          "day_price_avg": {
+            "name": "Gemiddelde prijs van de dag"
+          },
+          "better_before_start": {
+            "name": "Tijdstip van de betere prijs vóór de start"
+          },
+          "better_before_start_price": {
+            "name": "Betere prijs vóór de start"
+          },
           "icon_color": {
             "name": "Pictogramkleur"
           },
@@ -5036,6 +5045,15 @@
           },
           "day_price_span": {
             "name": "Prijsspreiding van de dag"
+          },
+          "day_price_avg": {
+            "name": "Gemiddelde prijs van de dag"
+          },
+          "better_before_start": {
+            "name": "Tijdstip van de betere prijs vóór de start"
+          },
+          "better_before_start_price": {
+            "name": "Betere prijs vóór de start"
           },
           "icon_color": {
             "name": "Pictogramkleur"
