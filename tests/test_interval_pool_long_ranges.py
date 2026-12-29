@@ -4,8 +4,10 @@ import asyncio
 import base64
 from bisect import bisect_left
 from datetime import UTC, datetime, timedelta
+from functools import partial
 import random
 import re
+import threading
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 from zoneinfo import ZoneInfo
@@ -19,6 +21,7 @@ from custom_components.tibber_prices.api.queries import TibberPricesQueryType
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.coordinator.interval_pool.garbage_collector import MAX_CACHE_SIZE
 from custom_components.tibber_prices.coordinator.interval_pool.manager import TibberPricesIntervalPool
+from custom_components.tibber_prices.logic import price_window
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
@@ -532,6 +535,57 @@ async def test_cheapest_block_of_a_long_range_is_found(
     assert response is not None
     window: Any = response["window"]
     assert window["start"] == cheapest.isoformat()
+
+
+@pytest.mark.integration
+@pytest.mark.freeze_time(NOW)
+@pytest.mark.parametrize(("days", "in_event_loop"), [(3, True), (12, False)])
+@pytest.mark.parametrize(
+    ("action", "search", "data"),
+    [
+        ("find_cheapest_block", "find_cheapest_contiguous_window", {"duration": {"hours": 1}}),
+        ("find_cheapest_hours", "find_cheapest_n_intervals", {"duration": {"hours": 1}}),
+        ("find_cheapest_schedule", "find_cheapest_contiguous_window", {"tasks": [{"name": "a", "duration": "01:00"}]}),
+        (
+            "plan_charging",
+            "find_cheapest_n_intervals",
+            {"current_soc_kwh": 1, "target_soc_kwh": 5, "max_charge_power_w": 4000},
+        ),
+    ],
+)
+async def test_long_search_leaves_the_event_loop(
+    hass: HomeAssistant,
+    tibber: SimulatedTibber,
+    init_integration: MockConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
+    search: str,
+    data: dict[str, Any],
+    days: int,
+    in_event_loop: bool,
+) -> None:
+    """A search over more than the sensor days runs in a worker thread, a short one right away."""
+    target = f"custom_components.tibber_prices.service_actions.{action}.{search}"
+    threads: list[int] = []
+
+    def record(original: Any, *args: Any, **kwargs: Any) -> Any:
+        threads.append(threading.get_ident())
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(target, partial(record, getattr(price_window, search)))
+    end = _day("2026-12-08")
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        action,
+        {"entry_id": init_integration.entry_id, "search_start": end - timedelta(days=days), "search_end": end, **data},
+        blocking=True,
+        return_response=True,
+    )
+
+    assert response is not None
+    assert response["success"] is True
+    assert {thread == threading.get_ident() for thread in threads} == {in_event_loop}
 
 
 async def _get_price(hass: HomeAssistant, entry: MockConfigEntry, start: datetime, end: datetime) -> dict[str, Any]:

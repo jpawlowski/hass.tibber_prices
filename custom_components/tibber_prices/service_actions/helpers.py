@@ -38,6 +38,7 @@ from homeassistant.helpers import device_registry as dr, service
 from homeassistant.util import dt as dt_util
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from zoneinfo import ZoneInfo
 
     from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
@@ -48,6 +49,9 @@ _LOGGER = logging.getLogger(__name__)
 
 # Interval duration in minutes (quarter-hourly resolution)
 INTERVAL_MINUTES = 15
+
+# Four days, the range the sensors cover
+MAX_INTERVALS_IN_EVENT_LOOP = 4 * 96
 
 # Valid scopes for the search_scope shorthand parameter
 VALID_SEARCH_SCOPES = frozenset({"today", "tomorrow", "remaining_today", "next_24h", "next_48h"})
@@ -497,6 +501,18 @@ async def async_fetch_service_intervals(
         )
         return [], False
     return intervals, True
+
+
+async def async_run_search[T](hass: HomeAssistant, price_info: list[dict[str, Any]], search: Callable[[], T]) -> T:
+    """
+    Run a search over ``price_info``, in the executor when the range is longer than the sensor days.
+
+    A range has no maximum length, and a search over many days takes seconds, which would block Home Assistant.
+    ``search`` must therefore not touch Home Assistant.
+    """
+    if len(price_info) <= MAX_INTERVALS_IN_EVENT_LOOP:
+        return search()
+    return await hass.async_add_executor_job(search)
 
 
 def resolve_home_timezone(

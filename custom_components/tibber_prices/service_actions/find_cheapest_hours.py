@@ -7,6 +7,7 @@ Intervals need not be contiguous — designed for flexible loads
 """
 
 from datetime import datetime, time as dt_time, timedelta
+from functools import partial
 import logging
 import math
 from typing import TYPE_CHECKING, Any
@@ -27,6 +28,7 @@ from .helpers import (
     VALID_SEARCH_SCOPES,
     apply_must_finish_by,
     async_fetch_service_intervals,
+    async_run_search,
     build_rating_lookup,
     build_response_interval,
     calculate_search_range_avg,
@@ -417,15 +419,20 @@ async def _handle_find_hours(
 
     # --- Attempt with original parameters ---
     effective_total = total_intervals
-    result, reason = _attempt_find_hours(
+    result, reason = await async_run_search(
+        hass,
         price_info,
-        max_price_level=max_price_level,
-        min_price_level=min_price_level,
-        total_intervals=effective_total,
-        min_segment_intervals=min_segment_intervals,
-        smooth_outliers=smooth_outliers,
-        min_distance_from_avg=min_distance_from_avg,
-        reverse=reverse,
+        partial(
+            _attempt_find_hours,
+            price_info,
+            max_price_level=max_price_level,
+            min_price_level=min_price_level,
+            total_intervals=effective_total,
+            min_segment_intervals=min_segment_intervals,
+            smooth_outliers=smooth_outliers,
+            min_distance_from_avg=min_distance_from_avg,
+            reverse=reverse,
+        ),
     )
 
     relaxation_applied = False
@@ -457,15 +464,20 @@ async def _handle_find_hours(
         )
         for step in steps:
             effective_total = total_intervals - step.duration_reduction
-            result, reason = _attempt_find_hours(
+            result, reason = await async_run_search(
+                hass,
                 price_info,
-                max_price_level=step.max_price_level,
-                min_price_level=step.min_price_level,
-                total_intervals=effective_total,
-                min_segment_intervals=min_segment_intervals,
-                smooth_outliers=smooth_outliers,
-                min_distance_from_avg=step.min_distance_from_avg,
-                reverse=reverse,
+                partial(
+                    _attempt_find_hours,
+                    price_info,
+                    max_price_level=step.max_price_level,
+                    min_price_level=step.min_price_level,
+                    total_intervals=effective_total,
+                    min_segment_intervals=min_segment_intervals,
+                    smooth_outliers=smooth_outliers,
+                    min_distance_from_avg=step.min_distance_from_avg,
+                    reverse=reverse,
+                ),
             )
             if result is not None:
                 relaxation_applied = True
@@ -515,8 +527,10 @@ async def _handle_find_hours(
         return response
 
     # Find opposite-direction selection for price comparison (from full unfiltered list)
-    comparison_result = find_cheapest_n_intervals(
-        price_info, effective_total, min_segment_intervals, reverse=not reverse
+    comparison_result = await async_run_search(
+        hass,
+        price_info,
+        partial(find_cheapest_n_intervals, price_info, effective_total, min_segment_intervals, reverse=not reverse),
     )
 
     found_response = _build_found_response(

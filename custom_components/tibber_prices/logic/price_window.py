@@ -15,6 +15,12 @@ from typing import Any
 from custom_components.tibber_prices.logic.price.volatility import calculate_coefficient_of_variation
 from custom_components.tibber_prices.logic.time import as_utc
 
+# How _find_with_min_segment reached a state from a run of full length instead of its other predecessor:
+# the state after skipping an interval, after taking the first of a run, after taking one more of a full run
+_SKIP_AFTER_FULL_RUN = 1
+_FIRST_AFTER_FULL_RUN = 2
+_EXTEND_FULL_RUN = 4
+
 
 def find_cheapest_contiguous_window(
     intervals: list[dict[str, Any]],
@@ -145,6 +151,14 @@ def find_cheapest_n_intervals(
     return _find_with_min_segment(intervals, count, min_segment_intervals, reverse=reverse)
 
 
+def _set_flag(flags: bytearray, position: int, flag: int, *, on: bool) -> None:
+    """Set or clear one bit of a byte."""
+    if on:
+        flags[position] |= flag
+    else:
+        flags[position] &= ~flag
+
+
 def _find_with_min_segment(
     intervals: list[dict[str, Any]],
     count: int,
@@ -158,6 +172,9 @@ def _find_with_min_segment(
     Uses dynamic programming to find an exact selection of `count` intervals
     where every contiguous run has at least `min_segment` intervals. Real time
     gaps break segments even if the filtered list remains index-contiguous.
+
+    The way back takes one byte per interval and selected count. A state (selected count, run length) tells
+    whether its interval was taken, and its predecessor is ambiguous in three cases only, one bit each.
     """
     n = len(intervals)
 
@@ -173,11 +190,12 @@ def _find_with_min_segment(
         return new_cost > old_cost if reverse else new_cost < old_cost
 
     current_states: dict[tuple[int, int], float] = {(0, 0): 0.0}
-    backpointers: list[dict[tuple[int, int], tuple[tuple[int, int], bool]]] = [{} for _ in range(n + 1)]
+    row_length = count + 1
+    way_back = bytearray(n * row_length)
 
     for idx, interval in enumerate(intervals, start=1):
         next_states: dict[tuple[int, int], float] = {}
-        next_back: dict[tuple[int, int], tuple[tuple[int, int], bool]] = {}
+        row = (idx - 1) * row_length
         interval_cost = float(interval["total"])
 
         for prev_state, prev_cost in current_states.items():
@@ -193,7 +211,7 @@ def _find_with_min_segment(
                 skip_state = (selected_count, 0)
                 if is_better(prev_cost, next_states.get(skip_state)):
                     next_states[skip_state] = prev_cost
-                    next_back[skip_state] = (prev_state, False)
+                    _set_flag(way_back, row + selected_count, _SKIP_AFTER_FULL_RUN, on=run_len == min_segment)
 
             if selected_count >= count:
                 continue
@@ -209,10 +227,11 @@ def _find_with_min_segment(
             take_cost = prev_cost + interval_cost
             if is_better(take_cost, next_states.get(take_state)):
                 next_states[take_state] = take_cost
-                next_back[take_state] = (prev_state, True)
+                if new_run_len in (1, min_segment):
+                    flag = _FIRST_AFTER_FULL_RUN if new_run_len == 1 else _EXTEND_FULL_RUN
+                    _set_flag(way_back, row + selected_count + 1, flag, on=run_len == min_segment)
 
         current_states = next_states
-        backpointers[idx] = next_back
 
     best_state: tuple[int, int] | None = None
     best_cost: float | None = None
@@ -228,12 +247,18 @@ def _find_with_min_segment(
         return None
 
     selected_indices: list[int] = []
-    state = best_state
-    for idx in range(n, 0, -1):
-        prev_state, took_interval = backpointers[idx][state]
-        if took_interval:
-            selected_indices.append(idx - 1)
-        state = prev_state
+    selected_count, run_len = best_state
+    for idx in range(n - 1, -1, -1):
+        flags = way_back[idx * row_length + selected_count]
+        if run_len == 0:
+            run_len = min_segment if flags & _SKIP_AFTER_FULL_RUN else 0
+            continue
+        selected_indices.append(idx)
+        selected_count -= 1
+        if run_len == 1:
+            run_len = min_segment if flags & _FIRST_AFTER_FULL_RUN else 0
+        elif run_len < min_segment or not flags & _EXTEND_FULL_RUN:
+            run_len -= 1
 
     selected_indices.reverse()
     result_intervals = [intervals[i] for i in selected_indices]

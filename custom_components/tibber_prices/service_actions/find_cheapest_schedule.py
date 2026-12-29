@@ -7,6 +7,7 @@ each task claims the cheapest available contiguous window in the remaining pool.
 """
 
 from datetime import datetime, time as dt_time, timedelta
+from functools import partial
 import logging
 import math
 from typing import TYPE_CHECKING, Any
@@ -35,6 +36,7 @@ from .helpers import (
     VALID_SEARCH_SCOPES,
     apply_must_finish_by,
     async_fetch_service_intervals,
+    async_run_search,
     build_rating_lookup,
     build_response_interval,
     filter_intervals_by_price_level,
@@ -524,14 +526,19 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
         return unavailable
 
     # --- Attempt with original parameters ---
-    raw_assignments, unscheduled, filtered = _attempt_schedule(
+    raw_assignments, unscheduled, filtered = await async_run_search(
+        hass,
         price_info,
-        max_price_level=max_price_level,
-        min_price_level=min_price_level,
-        tasks=tasks,
-        gap_intervals=gap_intervals,
-        smooth_outliers=smooth_outliers,
-        sequential=sequential,
+        partial(
+            _attempt_schedule,
+            price_info,
+            max_price_level=max_price_level,
+            min_price_level=min_price_level,
+            tasks=tasks,
+            gap_intervals=gap_intervals,
+            smooth_outliers=smooth_outliers,
+            sequential=sequential,
+        ),
     )
     all_scheduled = len(unscheduled) == 0
     level_filter_active = min_price_level is not None or max_price_level is not None
@@ -551,14 +558,19 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
         level_steps = build_level_filter_steps(max_price_level, min_price_level, reverse=False)
         for lvl_max, lvl_min in level_steps:
             step_num += 1
-            a, u, f = _attempt_schedule(
+            a, u, f = await async_run_search(
+                hass,
                 price_info,
-                max_price_level=lvl_max,
-                min_price_level=lvl_min,
-                tasks=tasks,
-                gap_intervals=gap_intervals,
-                smooth_outliers=smooth_outliers,
-                sequential=sequential,
+                partial(
+                    _attempt_schedule,
+                    price_info,
+                    max_price_level=lvl_max,
+                    min_price_level=lvl_min,
+                    tasks=tasks,
+                    gap_intervals=gap_intervals,
+                    smooth_outliers=smooth_outliers,
+                    sequential=sequential,
+                ),
             )
             if len(a) > len(best_assignments):
                 best_assignments, best_unscheduled, best_filtered = a, u, f
@@ -595,14 +607,19 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
                 if not can_reduce:
                     break
                 step_num += 1
-                a, u, f = _attempt_schedule(
+                a, u, f = await async_run_search(
+                    hass,
                     price_info,
-                    max_price_level=None,
-                    min_price_level=None,
-                    tasks=reduced,
-                    gap_intervals=gap_intervals,
-                    smooth_outliers=smooth_outliers,
-                    sequential=sequential,
+                    partial(
+                        _attempt_schedule,
+                        price_info,
+                        max_price_level=None,
+                        min_price_level=None,
+                        tasks=reduced,
+                        gap_intervals=gap_intervals,
+                        smooth_outliers=smooth_outliers,
+                        sequential=sequential,
+                    ),
                 )
                 if len(a) > len(best_assignments):
                     best_assignments, best_unscheduled, best_filtered = a, u, f
@@ -663,12 +680,17 @@ async def handle_find_cheapest_schedule(call: ServiceCall) -> ServiceResponse:
                 "duration_minutes": task["duration_minutes"],
                 **stats,
                 "intervals": task_response_intervals,
-                "price_comparison": _compute_task_price_comparison(
-                    task_intervals,
+                "price_comparison": await async_run_search(
+                    hass,
                     price_info,
-                    unit_factor,
-                    include_details=include_comparison_details,
-                    power_profile=task.get("power_profile"),
+                    partial(
+                        _compute_task_price_comparison,
+                        task_intervals,
+                        price_info,
+                        unit_factor,
+                        include_details=include_comparison_details,
+                        power_profile=task.get("power_profile"),
+                    ),
                 ),
             }
         )
