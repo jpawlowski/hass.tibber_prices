@@ -62,11 +62,11 @@ stateDiagram-v2
 
 | State | Meaning | `trend_value` |
 |-------|---------|---------------|
-| `strongly_falling` | Prices will drop significantly | -2 |
-| `falling` | Prices will drop | -1 |
-| `stable` | Prices staying roughly the same | 0 |
-| `rising` | Prices will increase | +1 |
-| `strongly_rising` | Prices will increase significantly | +2 |
+| `strongly_falling` | The average ahead is much lower than the current price | -2 |
+| `falling` | The average ahead is lower than the current price | -1 |
+| `stable` | The average ahead is close to the current price | 0 |
+| `rising` | The average ahead is higher than the current price | +1 |
+| `strongly_rising` | The average ahead is much higher than the current price | +2 |
 
 **Key attributes:**
 
@@ -276,10 +276,10 @@ This applies to the **outlook sensors**. A natural intuition is to treat their s
 | `falling` | Current price **higher** than future average | **WAIT** — cheaper prices are coming |
 | `strongly_falling` | Current price **much higher** than future average | **DEFINITELY WAIT** — significant savings ahead |
 | `stable` | Current price **≈ equal** to future average | **Timing doesn't matter** — start whenever convenient |
-| `rising` | Current price **lower** than future average | **ACT NOW** — it only gets more expensive |
-| `strongly_rising` | Current price **much lower** than future average | **ACT IMMEDIATELY** — best price right now |
+| `rising` | Current price **lower** than future average | **ACT NOW** — waiting costs more on average |
+| `strongly_rising` | Current price **much lower** than future average | **ACT IMMEDIATELY** — waiting costs much more on average |
 
-**"Rising" is NOT "too late" — it means NOW is the best time because prices will be higher later.**
+**"Rising" is NOT "too late" — it means NOW is a good time, because the average price ahead is higher.** Single quarter hours can still be cheaper than now.
 :::
 
 ### Basic Automation Pattern
@@ -314,8 +314,8 @@ When short-term and long-term trends disagree, you get richer insight:
 
 | 1h Outlook | 6h Outlook | Interpretation | Recommendation |
 |----------|----------|---------------|----------------|
-| `rising` | `rising` | Prices going up across the board | **Start now** |
-| `falling` | `falling` | Prices dropping across the board | **Wait** |
+| `rising` | `rising` | Now is cheaper than the average of both windows | **Start now** |
+| `falling` | `falling` | Now is more expensive than the average of both windows | **Wait** |
 | `falling` | `rising` | Brief dip, then expensive evening | **Wait briefly**, then start during the dip |
 | `rising` | `falling` | Short spike, but cheaper hours ahead | **Wait** if you can — better prices coming |
 | `stable` | any | Short-term doesn't matter | Use the **longer window** for your decision |
@@ -324,8 +324,8 @@ When short-term and long-term trends disagree, you get richer insight:
 
 On your dashboard, trend sensors give an instant overview:
 
-- 🟢 All **falling/strongly_falling** → "Relax, prices are dropping — wait"
-- 🔴 All **rising/strongly_rising** → "Start everything you can — it only gets more expensive"
+- 🟢 All **falling/strongly_falling** → "Relax, it gets cheaper on average — wait"
+- 🔴 All **rising/strongly_rising** → "Start what you can — it gets more expensive on average"
 - 🟡 **Mixed** → Compare short-term vs. long-term sensors, or check the Best Price Period sensor
 
 ---

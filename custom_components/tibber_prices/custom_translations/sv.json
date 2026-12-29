@@ -85,17 +85,17 @@
     },
     "lowest_price_tomorrow": {
       "description": "Det lägsta elpriset för imorgon per kWh",
-      "long_description": "Visar det lägsta priset per kWh för morgondagen från ditt Tibber-abonnemang. Denna sensor blir otillgänglig tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
+      "long_description": "Visar det lägsta priset per kWh för morgondagen från ditt Tibber-abonnemang. Denna sensor visar 'Okänt' tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
       "usage_tips": "Använd detta för att planera energikrävande aktiviteter för morgondagens billigaste tid. Perfekt för förhandsplanering av uppvärmning, EV-laddning eller apparater."
     },
     "highest_price_tomorrow": {
       "description": "Det högsta elpriset för imorgon per kWh",
-      "long_description": "Visar det högsta priset per kWh för morgondagen från ditt Tibber-abonnemang. Denna sensor blir otillgänglig tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
+      "long_description": "Visar det högsta priset per kWh för morgondagen från ditt Tibber-abonnemang. Denna sensor visar 'Okänt' tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
       "usage_tips": "Använd detta för att undvika att köra apparater under morgondagens topppristider. Användbart för att planera runt dyra perioder."
     },
     "average_price_tomorrow": {
       "description": "Typiskt elpris för imorgon per kWh (konfigurerbart visningsformat)",
-      "long_description": "Visar priset per kWh för morgondagen från ditt Tibber-abonnemang. **Som standard visar statusen medianen** (motståndskraftig mot extrema prispikar). Du kan ändra detta i integrationsinstllningarna för att visa det aritmetiska medelvärdet istället. Det alternativa värdet är tillgängligt som attribut. Denna sensor blir otillgänglig tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
+      "long_description": "Visar priset per kWh för morgondagen från ditt Tibber-abonnemang. **Som standard visar statusen medianen** (motståndskraftig mot extrema prispikar). Du kan ändra detta i integrationsinstllningarna för att visa det aritmetiska medelvärdet istället. Det alternativa värdet är tillgängligt som attribut. Denna sensor visar 'Okänt' tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
       "usage_tips": "Använd detta som baslinje för att jämföra morgondagens priser och planera konsumtion. Jämför med dagens median för att se om morgondagen kommer att bli dyrare eller billigare totalt sett."
     },
     "yesterday_price_level": {
@@ -110,7 +110,7 @@
     },
     "tomorrow_price_level": {
       "description": "Aggregerad prisnivå för imorgon",
-      "long_description": "Visar den aggregerade prisnivån för alla intervall imorgon. Använder samma logik som timsensorerna för att bestämma den totala prisnivån för hela dagen. Denna sensor blir otillgänglig tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
+      "long_description": "Visar den aggregerade prisnivån för alla intervall imorgon. Använder samma logik som timsensorerna för att bestämma den totala prisnivån för hela dagen. Denna sensor visar 'Okänt' tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
       "usage_tips": "Använd detta för att förstå imorgonens prissituation. Jämför med idag för att se om imorgon blir mer eller mindre gynnsamt för energiförbrukning."
     },
     "yesterday_price_rating": {
@@ -125,7 +125,7 @@
     },
     "tomorrow_price_rating": {
       "description": "Aggregerad prisvärdering för imorgon",
-      "long_description": "Visar den aggregerade prisvärderingen (låg/normal/hög) för alla intervall imorgon, baserat på dina konfigurerade tröskelvärden. Använder samma logik som timsensorerna för att bestämma den totala värderingen för hela dagen. Denna sensor blir otillgänglig tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
+      "long_description": "Visar den aggregerade prisvärderingen (låg/normal/hög) för alla intervall imorgon, baserat på dina konfigurerade tröskelvärden. Använder samma logik som timsensorerna för att bestämma den totala värderingen för hela dagen. Denna sensor visar 'Okänt' tills morgondagens data publiceras av Tibber (vanligtvis runt 13:00-14:00 CET).",
       "usage_tips": "Använd detta för att planera imorgonens energiförbrukning baserat på dina personliga priströskelvärden. Jämför med idag för att avgöra om du ska skjuta upp förbrukning till imorgon eller använda energi idag."
     },
     "trailing_price_average": {
@@ -534,7 +534,7 @@
     },
     "current_price_phase_end_time": {
       "description": "När den aktuella prisfasen slutar",
-      "long_description": "Visar den exakta tidsstämpeln för när den aktiva stigande, fallande eller flata prisfasen slutar och övergår till nästa fas. Blir otillgänglig när det inte finns segmentdata. Uppdateras vid intervallgränser (var 15:e minut). Kombinera med current_price_phase för att veta både vilken fas du är i och när den slutar.",
+      "long_description": "Visar den exakta tidsstämpeln för när den aktiva stigande, fallande eller flata prisfasen slutar och övergår till nästa fas. Visar 'Okänt' när det inte finns segmentdata. Uppdateras vid intervallgränser (var 15:e minut). Kombinera med current_price_phase för att veta både vilken fas du är i och när den slutar.",
       "usage_tips": "Använd i automationer för att schemalägga uppgifter som måste vara klara innan priserna ändras: 'Starta tvättmaskinen om current_price_phase = falling och current_price_phase_end_time är mer än 2 timmar bort'. Eller för att varna när en billig fas snart är slut."
     },
     "current_price_phase_remaining_minutes": {
@@ -666,7 +666,7 @@
     },
     "in_rising_price_phase": {
       "description": "Om priserna för närvarande är i en stigande fas",
-      "long_description": "Slås PÅ när den aktuella prisfasen är stigande — dvs. priserna har stigit sedan den senaste fasövergången. Exakt en av in_rising_price_phase, in_falling_price_phase och in_flat_price_phase är PÅ vid varje tidpunkt. Blir otillgänglig när det inte finns segmentdata.",
+      "long_description": "Slås PÅ när den aktuella prisfasen är stigande — dvs. priserna har stigit sedan den senaste fasövergången. Exakt en av in_rising_price_phase, in_falling_price_phase och in_flat_price_phase är PÅ vid varje tidpunkt. Visar 'Okänt' när det inte finns segmentdata.",
       "usage_tips": "Använd i automationer för att skjuta upp eller undvika att köra flexibla laster: 'Om in_rising_price_phase är PÅ, skjut upp diskmaskinen'. Kombinera med next_falling_phase_start_time för att veta när priserna börjar falla igen."
     },
     "in_falling_price_phase": {

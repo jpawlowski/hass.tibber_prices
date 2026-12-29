@@ -36,7 +36,7 @@ When a contract ends, the entities keep showing the last day of the contract and
 
 ### Tomorrow's Prices Not Available
 
-Tomorrow's electricity prices are typically published by Tibber between **13:00 and 15:00 CET** (Central European Time). Before that time, all "tomorrow" sensors will show unavailable or their last known state.
+Tomorrow's electricity prices are typically published by Tibber between **13:00 and 15:00 CET** (Central European Time). Before that time, the price sensors for tomorrow show `unknown`.
 
 The integration automatically polls more frequently in the afternoon until tomorrow's prices are complete, every quarter hour of the day. If Tibber delivers only part of the day, the integration keeps asking, and **Tomorrow's Data Available** (`tomorrow_data_available`) stays off until the rest arrives. No manual action is needed.
 

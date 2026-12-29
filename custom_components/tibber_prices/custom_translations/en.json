@@ -85,17 +85,17 @@
     },
     "lowest_price_tomorrow": {
       "description": "The lowest electricity price for tomorrow per kWh",
-      "long_description": "Shows the lowest price per kWh for tomorrow from your Tibber subscription. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the lowest price per kWh for tomorrow from your Tibber subscription. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to plan energy-intensive activities for tomorrow's cheapest time. Perfect for pre-scheduling heating, EV charging, or appliances."
     },
     "highest_price_tomorrow": {
       "description": "The highest electricity price for tomorrow per kWh",
-      "long_description": "Shows the highest price per kWh for tomorrow from your Tibber subscription. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the highest price per kWh for tomorrow from your Tibber subscription. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to avoid running appliances during tomorrow's peak price times. Helpful for planning around expensive periods."
     },
     "average_price_tomorrow": {
       "description": "The typical electricity price for tomorrow per kWh (configurable display format)",
-      "long_description": "Shows the typical price per kWh for tomorrow. **By default, the state displays the median** (resistant to extreme spikes). You can change this in the integration options to show the arithmetic mean instead. The alternate value is available as attribute. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the typical price per kWh for tomorrow. **By default, the state displays the median** (resistant to extreme spikes). You can change this in the integration options to show the arithmetic mean instead. The alternate value is available as attribute. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to plan tomorrow's energy consumption. For cost calculations, use: {{ state_attr('sensor.average_price_tomorrow', 'price_mean') }}"
     },
     "yesterday_price_level": {
@@ -110,7 +110,7 @@
     },
     "tomorrow_price_level": {
       "description": "Aggregated price level for tomorrow",
-      "long_description": "Shows the aggregated price level classification for all intervals in tomorrow. Uses the same logic as hourly sensors to determine the overall price level for the entire day. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the aggregated price level classification for all intervals in tomorrow. Uses the same logic as hourly sensors to determine the overall price level for the entire day. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to understand tomorrow's overall price situation. Compare with today to see if tomorrow will be more or less favorable for energy consumption."
     },
     "yesterday_price_rating": {
@@ -125,7 +125,7 @@
     },
     "tomorrow_price_rating": {
       "description": "Aggregated price rating for tomorrow",
-      "long_description": "Shows the aggregated price rating (low/normal/high) for all intervals in tomorrow, based on your configured thresholds. Uses the same logic as hourly sensors to determine the overall rating for the entire day. This sensor becomes unavailable until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
+      "long_description": "Shows the aggregated price rating (low/normal/high) for all intervals in tomorrow, based on your configured thresholds. Uses the same logic as hourly sensors to determine the overall rating for the entire day. This sensor shows 'Unknown' until tomorrow's data is published by Tibber (typically around 13:00-14:00 CET).",
       "usage_tips": "Use this to plan tomorrow's energy consumption based on your personalized price thresholds. Compare with today to decide if you should shift consumption to tomorrow or use energy today."
     },
     "trailing_price_average": {
@@ -534,7 +534,7 @@
     },
     "current_price_phase_end_time": {
       "description": "When the current intra-day price phase ends",
-      "long_description": "Shows the exact timestamp when the currently active rising, falling, or flat price phase will end and transition to the next phase. Becomes unavailable when no segment data is available. Updates at interval boundaries (every 15 minutes). Pair with current_price_phase to know both what phase you are in and when it ends.",
+      "long_description": "Shows the exact timestamp when the currently active rising, falling, or flat price phase will end and transition to the next phase. Shows 'Unknown' when no segment data is available. Updates at interval boundaries (every 15 minutes). Pair with current_price_phase to know both what phase you are in and when it ends.",
       "usage_tips": "Use in automations to schedule tasks that must finish before prices change: 'Start washing machine if current_price_phase = falling and current_price_phase_end_time is more than 2 hours away'. Or to alert when a cheap phase is about to end."
     },
     "current_price_phase_remaining_minutes": {
@@ -666,7 +666,7 @@
     },
     "in_rising_price_phase": {
       "description": "Whether prices are currently in a rising phase",
-      "long_description": "Turns ON when the current intra-day price phase is rising — i.e. prices have been moving upward since the last phase transition. Exactly one of in_rising_price_phase, in_falling_price_phase, and in_flat_price_phase is ON at any time. Becomes unavailable when no segment data is available.",
+      "long_description": "Turns ON when the current intra-day price phase is rising — i.e. prices have been moving upward since the last phase transition. Exactly one of in_rising_price_phase, in_falling_price_phase, and in_flat_price_phase is ON at any time. Shows 'Unknown' when no segment data is available.",
       "usage_tips": "Use in automations to delay or avoid running flexible loads: 'If in_rising_price_phase is ON, postpone the dishwasher'. Pair with next_falling_phase_start_time to know when prices will start dropping again."
     },
     "in_falling_price_phase": {

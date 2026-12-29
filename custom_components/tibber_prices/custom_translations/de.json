@@ -85,17 +85,17 @@
     },
     "lowest_price_tomorrow": {
       "description": "Der niedrigste Strompreis für morgen pro kWh",
-      "long_description": "Zeigt den niedrigsten Preis pro kWh für den morgigen Tag von deinem Tibber-Abonnement an. Dieser Sensor wird nicht verfügbar, bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
+      "long_description": "Zeigt den niedrigsten Preis pro kWh für den morgigen Tag von deinem Tibber-Abonnement an. Dieser Sensor zeigt 'Unbekannt', bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
       "usage_tips": "Nutze dies zur Planung energieintensiver Aktivitäten wie das Laden von Elektrofahrzeugen oder das Aufheizen von Warmwasserspeichern für morgen. Wenn der morgige Mindestpreis deutlich niedriger ist als der heutige, kannst du den Verbrauch verschieben."
     },
     "highest_price_tomorrow": {
       "description": "Der höchste Strompreis für morgen pro kWh",
-      "long_description": "Zeigt den höchsten Preis pro kWh für den morgigen Tag von deinem Tibber-Abonnement an. Dieser Sensor wird nicht verfügbar, bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
+      "long_description": "Zeigt den höchsten Preis pro kWh für den morgigen Tag von deinem Tibber-Abonnement an. Dieser Sensor zeigt 'Unbekannt', bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
       "usage_tips": "Nutze dies, um den Betrieb von Geräten während der teuersten Stunden morgen zu vermeiden. Plane nicht-essentielle Lasten außerhalb dieser Spitzenpreiszeiten."
     },
     "average_price_tomorrow": {
       "description": "Der typische Strompreis für morgen pro kWh (konfigurierbares Anzeigeformat)",
-      "long_description": "Zeigt den typischen Preis pro kWh für morgen. **Standardmäßig zeigt der Status den Median** (resistent gegen extreme Preisspitzen). Du kannst dies in den Integrationsoptionen ändern, um stattdessen das arithmetische Mittel anzuzeigen. Der alternative Wert ist als Attribut verfügbar. Dieser Sensor wird nicht verfügbar, bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
+      "long_description": "Zeigt den typischen Preis pro kWh für morgen. **Standardmäßig zeigt der Status den Median** (resistent gegen extreme Preisspitzen). Du kannst dies in den Integrationsoptionen ändern, um stattdessen das arithmetische Mittel anzuzeigen. Der alternative Wert ist als Attribut verfügbar. Dieser Sensor zeigt 'Unbekannt', bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
       "usage_tips": "Nutze den Status-Wert für Anzeige und schnelle Vergleiche. Für Automatisierungen, die exakte Kostenberechnungen benötigen, nutze das Attribut `price_mean`: {{ state_attr('sensor.average_price_tomorrow', 'price_mean') }}"
     },
     "yesterday_price_level": {
@@ -110,7 +110,7 @@
     },
     "tomorrow_price_level": {
       "description": "Aggregiertes Preisniveau für morgen",
-      "long_description": "Zeigt das aggregierte Preisniveau für alle Intervalle von morgen. Verwendet die gleiche Logik wie die Stundensensoren, um das Gesamtpreisniveau für den ganzen Tag zu ermitteln. Dieser Sensor wird nicht verfügbar, bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
+      "long_description": "Zeigt das aggregierte Preisniveau für alle Intervalle von morgen. Verwendet die gleiche Logik wie die Stundensensoren, um das Gesamtpreisniveau für den ganzen Tag zu ermitteln. Dieser Sensor zeigt 'Unbekannt', bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
       "usage_tips": "Nutze dies, um die morgige Preissituation zu verstehen. Vergleiche mit heute, um zu sehen, ob morgen günstiger oder teurer für den Energieverbrauch wird."
     },
     "yesterday_price_rating": {
@@ -125,7 +125,7 @@
     },
     "tomorrow_price_rating": {
       "description": "Aggregierte Preisbewertung für morgen",
-      "long_description": "Zeigt die aggregierte Preisbewertung (niedrig/normal/hoch) für alle Intervalle von morgen, basierend auf deinen konfigurierten Schwellenwerten. Verwendet die gleiche Logik wie die Stundensensoren, um die Gesamtbewertung für den ganzen Tag zu ermitteln. Dieser Sensor wird nicht verfügbar, bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
+      "long_description": "Zeigt die aggregierte Preisbewertung (niedrig/normal/hoch) für alle Intervalle von morgen, basierend auf deinen konfigurierten Schwellenwerten. Verwendet die gleiche Logik wie die Stundensensoren, um die Gesamtbewertung für den ganzen Tag zu ermitteln. Dieser Sensor zeigt 'Unbekannt', bis die Preise für morgen von Tibber veröffentlicht werden (typischerweise zwischen 13:00 und 14:00 Uhr MEZ).",
       "usage_tips": "Nutze dies, um den morgigen Energieverbrauch basierend auf deinen persönlichen Preisschwellenwerten zu planen. Vergleiche mit heute, um zu entscheiden, ob du den Verbrauch auf morgen verschieben oder heute nutzen solltest."
     },
     "trailing_price_average": {
@@ -534,7 +534,7 @@
     },
     "current_price_phase_end_time": {
       "description": "Wann die aktuelle Preisphase endet",
-      "long_description": "Zeigt den genauen Zeitstempel, wann die aktuell aktive steigende, fallende oder flache Preisphase endet und in die nächste Phase übergeht. Wird nicht verfügbar, wenn keine Segmentdaten vorliegen. Aktualisiert sich an Intervallgrenzen (alle 15 Minuten). Kombiniere mit current_price_phase, um sowohl die aktuelle Phase als auch deren Ende zu kennen.",
+      "long_description": "Zeigt den genauen Zeitstempel, wann die aktuell aktive steigende, fallende oder flache Preisphase endet und in die nächste Phase übergeht. Zeigt 'Unbekannt', wenn keine Segmentdaten vorliegen. Aktualisiert sich an Intervallgrenzen (alle 15 Minuten). Kombiniere mit current_price_phase, um sowohl die aktuelle Phase als auch deren Ende zu kennen.",
       "usage_tips": "Nutze es in Automationen, um Aufgaben zu planen, die vor einer Preisänderung abgeschlossen sein müssen: 'Starte die Waschmaschine, wenn current_price_phase = falling und current_price_phase_end_time mehr als 2 Stunden entfernt ist'. Oder um zu warnen, wenn eine günstige Phase bald endet."
     },
     "current_price_phase_remaining_minutes": {
@@ -666,7 +666,7 @@
     },
     "in_rising_price_phase": {
       "description": "Ob die Preise aktuell in einer steigenden Phase sind",
-      "long_description": "Schaltet auf ON, wenn die aktuelle Preisphase steigend ist — d. h. die Preise steigen seit dem letzten Phasenwechsel. Genau eines von in_rising_price_phase, in_falling_price_phase und in_flat_price_phase ist zu jedem Zeitpunkt ON. Wird nicht verfügbar, wenn keine Segmentdaten vorliegen.",
+      "long_description": "Schaltet auf ON, wenn die aktuelle Preisphase steigend ist — d. h. die Preise steigen seit dem letzten Phasenwechsel. Genau eines von in_rising_price_phase, in_falling_price_phase und in_flat_price_phase ist zu jedem Zeitpunkt ON. Zeigt 'Unbekannt', wenn keine Segmentdaten vorliegen.",
       "usage_tips": "Nutze es in Automationen, um flexible Verbraucher zu verzögern oder zu vermeiden: 'Wenn in_rising_price_phase ON ist, verschiebe den Geschirrspüler'. Kombiniere mit next_falling_phase_start_time, um zu wissen, wann die Preise wieder zu fallen beginnen."
     },
     "in_falling_price_phase": {

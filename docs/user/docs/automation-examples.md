@@ -1024,7 +1024,7 @@ Combine short-term and long-term outlook sensors for nuanced decisions. Useful f
 
 | Short-term (1h) | Long-term (6h) | Interpretation | Action |
 |---|---|---|---|
-| `rising` | `rising` | Prices only go up from here | **Boost now** — this is the cheapest it gets |
+| `rising` | `rising` | Now is cheaper than the average of both windows | **Boost now** — waiting costs more on average |
 | `falling` | `rising` | Brief dip coming, then up | **Wait** — a dip is imminent |
 | any | `falling` | Cheaper hours ahead | **Reduce** — save energy for later |
 | `stable` | `stable` | Flat prices, no urgency | **Normal** — no benefit to shifting |
@@ -1054,7 +1054,7 @@ automation:
               t1: "{{ state_attr('sensor.<home_name>_price_outlook_1h', 'trend_value') | int(0) }}"
               t6: "{{ state_attr('sensor.<home_name>_price_outlook_6h', 'trend_value') | int(0) }}"
           - choose:
-                # Both rising → prices only go up, boost NOW
+                # Both rising → now is cheaper than the average ahead, boost NOW
                 - conditions: "{{ t1 >= 1 and t6 >= 1 }}"
                   sequence:
                       - service: climate.set_temperature
