@@ -378,9 +378,9 @@
       "usage_tips": "Bruk denne diagnosesensoren for å forstå dataferskhet og API-anropsmønstre. Sjekk 'cache_age'-attributtet for å se hvor gamle de nåværende dataene er. Overvåk 'next_api_poll' for å vite når neste oppdatering er planlagt. Bruk 'data_completeness' for å se om data for i går/i dag/i morgen er tilgjengelig. 'api_calls_today'-telleren hjelper med å spore API-bruk. Perfekt for feilsøking eller forståelse av integrasjonens oppførsel."
     },
     "best_price_end_time": {
-      "description": "Total längd för nuvarande eller nästa billigperiod (state i timmar, attribut i minuter)",
-      "long_description": "Visar hur länge billigperioden varar. State använder timmar (decimal) för en läsbar UI; attributet `period_duration_minutes` behåller avrundade minuter för automationer. Aktiv → varaktighet för aktuell period, annars nästa.",
-      "usage_tips": "UI kan visa 1,5 h medan `period_duration_minutes` = 90 för automationer."
+      "description": "När nuvarande eller nästa billigperiod slutar",
+      "long_description": "Visar sluttiden för nuvarande billigperiod när den är aktiv, eller slutet på nästa period när ingen period är aktiv. Visar alltid en användbar tidsreferens för planering. Returnerar 'Okänt' endast när inga perioder är konfigurerade.",
+      "usage_tips": "Använd detta för att visa en nedräkning som 'Billigperioden slutar om 2 timmar' (när aktiv) eller 'Nästa billigperiod slutar kl. 14:00' (när inaktiv). Home Assistant visar automatiskt relativ tid för tidsstämpelsensorer."
     },
     "best_price_period_duration": {
       "description": "Längd på nuvarande/nästa billigperiod",
@@ -398,19 +398,19 @@
       "usage_tips": "Perfekt för visuella framstegsindikatorer. Använd i automationer: 'Om progress > 0 OCH progress > 75, skicka avisering om att billigperioden snart slutar'. Värde 0 indikerar ingen aktiv period."
     },
     "best_price_next_start_time": {
-      "description": "Total längd för nuvarande eller nästa dyrperiod (state i timmar, attribut i minuter)",
-      "long_description": "Visar hur länge den dyra perioden varar. State använder timmar (decimal) för UI; attributet `period_duration_minutes` behåller avrundade minuter för automationer. Aktiv → varaktighet för aktuell period, annars nästa.",
-      "usage_tips": "UI kan visa 0,75 h medan `period_duration_minutes` = 45 för automationer."
+      "description": "När nästa billigperiod startar",
+      "long_description": "Visar när nästa kommande billigperiod startar. Under en aktiv period visar detta starten av NÄSTA period efter den nuvarande. Returnerar 'Okänt' endast när inga framtida perioder är konfigurerade.",
+      "usage_tips": "Alltid användbart för planering: 'Nästa billigperiod startar om 3 timmar' (oavsett om du är i en period nu eller inte). Kombinera med automationer: 'När nästa starttid är om 10 minuter, skicka avisering om att förbereda tvättmaskinen'."
     },
     "best_price_next_in_minutes": {
-      "description": "Tid kvar i nuvarande dyrperiod (state i timmar, attribut i minuter)",
-      "long_description": "Visar hur mycket tid som återstår. State använder timmar (decimal); attributet `remaining_minutes` behåller avrundade minuter för automationer. Returnerar 0 när ingen period är aktiv. Uppdateras varje minut.",
-      "usage_tips": "Använd `remaining_minutes` för trösklar (t.ex. > 60) medan state är lätt att läsa i timmar."
+      "description": "Tid till nästa billigperiod",
+      "long_description": "Visar hur länge till nästa billigperiod. State visas i timmar (t.ex. 2,25 h) för instrumentpaneler, medan attributet `next_in_minutes` ger minuter (t.ex. 135) för automationsvillkor. Under en aktiv period visar detta tiden till perioden EFTER den nuvarande. Returnerar 0 under korta övergångsmoment. Uppdateras varje minut.",
+      "usage_tips": "För automationer: Använd attribut `next_in_minutes` som 'Om next_in_minutes > 0 OCH next_in_minutes < 15, vänta med att starta diskmaskinen'. Värde > 0 indikerar alltid att en framtida period är planerad."
     },
     "peak_price_end_time": {
-      "description": "Tid tills nästa dyrperiod startar (state i timmar, attribut i minuter)",
-      "long_description": "Visar hur länge tills nästa dyrperiod startar. State använder timmar (decimal); attributet `next_in_minutes` behåller avrundade minuter för automationer. Under en aktiv period visar detta tiden till perioden efter den aktuella. 0 under korta övergångar. Uppdateras varje minut.",
-      "usage_tips": "Använd `next_in_minutes` i automationer (t.ex. < 10) medan state är lätt att läsa i timmar."
+      "description": "När nuvarande eller nästa dyrperiod slutar",
+      "long_description": "Visar sluttiden för nuvarande dyrperiod när den är aktiv, eller slutet på nästa period när ingen period är aktiv. Visar alltid en användbar tidsreferens för planering. Returnerar 'Okänt' endast när inga perioder är konfigurerade.",
+      "usage_tips": "Använd detta för att visa 'Dyrperioden slutar om 1 timme' (när aktiv) eller 'Nästa dyrperiod slutar kl. 18:00' (när inaktiv). Kombinera med automationer för att återuppta driften efter pristoppen."
     },
     "peak_price_period_duration": {
       "description": "Längd på nuvarande/nästa dyrperiod",
@@ -529,7 +529,7 @@
     },
     "next_price_phase": {
       "description": "Nästa intra-dag prisfas – vad som kommer efter den aktuella prisbevegelsen",
-      "long_description": "Visar det monotona prissegment som följer efter den för närvarande aktiva fasen. Attributet start visar exakt när nästa fas börjar, vilket gör det enkelt att schemalägga automationer. När den aktuella fasen är den sista för dagen (t.ex. den sista kvällsminskningen), blir denna sensor otillgänglig. Attribut: start (när den börjar), end, prisintervall (min/max/medel), segment_index, segment_count. Uppdateras var 15:e minut.",
+      "long_description": "Visar det monotona prissegment som följer efter den för närvarande aktiva fasen. Attributet start visar exakt när nästa fas börjar, vilket gör det enkelt att schemalägga automationer. När den aktuella fasen är den sista för dagen (t.ex. den sista kvällsminskningen), visar sensorn morgondagens första fas och lägger till attributet is_tomorrow; så länge morgondagens priser saknas är tillståndet 'Okänt'. Attribut: start (när den börjar), end, prisintervall (min/max/medel), segment_index, segment_count. Uppdateras var 15:e minut.",
       "usage_tips": "Använd i automationer: 'Om next_price_phase = stigande och next_price_phase.start är inom 1 timme, starta tvättmaskinen nu'. Eller kombinera med current_price_phase: 'Om current_price_phase = fallande och next_price_phase = platt, närmar vi oss dagens lågpunkt – bra tid för flexibla laster'. Attributet start är särskilt värdefull: utlös automationer precis när nästa fas börjar."
     },
     "current_price_phase_end_time": {

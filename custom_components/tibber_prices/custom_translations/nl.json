@@ -378,9 +378,9 @@
       "usage_tips": "Gebruik deze diagnostische sensor om gegevensfrisheid en API-aanroeppatronen te begrijpen. Controleer het 'cache_age'-attribuut om te zien hoe oud de huidige gegevens zijn. Monitor 'next_api_poll' om te weten wanneer de volgende update is gepland. Gebruik 'data_completeness' om te zien of gisteren/vandaag/morgen gegevens beschikbaar zijn. De 'api_calls_today'-teller helpt API-gebruik bij te houden. Perfect voor probleemoplossing of begrip van integratiegedrag."
     },
     "best_price_end_time": {
-      "description": "Totale lengte van huidige of volgende voordelige periode (state in uren, attribuut in minuten)",
-      "long_description": "Toont hoe lang de voordelige periode duurt. State gebruikt uren (float) voor een leesbare UI; attribuut `period_duration_minutes` behoudt afgeronde minuten voor automatiseringen. Actief → duur van de huidige periode, anders de volgende.",
-      "usage_tips": "UI kan 1,5 u tonen terwijl `period_duration_minutes` = 90 voor automatiseringen blijft."
+      "description": "Wanneer de huidige of volgende goedkope periode eindigt",
+      "long_description": "Toont het eindtijdstip van de huidige goedkope periode wanneer deze actief is, of het einde van de volgende periode wanneer geen periode actief is. Toont altijd een nuttige tijdsreferentie voor planning. Geeft alleen 'Onbekend' terug wanneer geen periodes zijn geconfigureerd.",
+      "usage_tips": "Gebruik dit om een aftelling te tonen zoals 'Goedkope periode eindigt over 2 uur' (wanneer actief) of 'Volgende goedkope periode eindigt om 14:00' (wanneer inactief). Home Assistant toont automatisch relatieve tijd voor tijdstempelsensoren."
     },
     "best_price_period_duration": {
       "description": "Lengte van huidige/volgende goedkope periode",
@@ -398,19 +398,19 @@
       "usage_tips": "Geweldig voor visuele voortgangsbalken. Gebruik in automatiseringen: 'Als progress > 0 EN progress > 75, stuur melding dat goedkope periode bijna eindigt'. Waarde 0 geeft aan dat geen periode actief is."
     },
     "best_price_next_start_time": {
-      "description": "Totale lengte van huidige of volgende dure periode (state in uren, attribuut in minuten)",
-      "long_description": "Toont hoe lang de dure periode duurt. State gebruikt uren (float) voor de UI; attribuut `period_duration_minutes` behoudt afgeronde minuten voor automatiseringen. Actief → duur van de huidige periode, anders de volgende.",
-      "usage_tips": "UI kan 0,75 u tonen terwijl `period_duration_minutes` = 45 voor automatiseringen blijft."
+      "description": "Wanneer de volgende goedkope periode begint",
+      "long_description": "Toont wanneer de volgende komende goedkope periode begint. Tijdens een actieve periode toont dit de start van de VOLGENDE periode na de huidige. Geeft alleen 'Onbekend' terug wanneer geen toekomstige periodes zijn geconfigureerd.",
+      "usage_tips": "Altijd nuttig om vooruit te plannen: 'Volgende goedkope periode begint over 3 uur' (of je nu in een periode zit of niet). Combineer met automatiseringen: 'Wanneer volgende starttijd over 10 minuten is, stuur een melding om de wasmachine klaar te zetten'."
     },
     "best_price_next_in_minutes": {
-      "description": "Resterende tijd in huidige dure periode (state in uren, attribuut in minuten)",
-      "long_description": "Toont hoeveel tijd er nog over is. State gebruikt uren (float); attribuut `remaining_minutes` behoudt afgeronde minuten voor automatiseringen. Geeft 0 terug wanneer er geen periode actief is. Werkt elke minuut bij.",
-      "usage_tips": "Gebruik `remaining_minutes` voor drempels (bijv. > 60) terwijl de state in uren goed leesbaar blijft."
+      "description": "Tijd tot volgende goedkope periode",
+      "long_description": "Toont hoe lang het duurt tot de volgende goedkope periode. De state wordt weergegeven in uren (bijv. 2,25 u) voor dashboards, terwijl het attribuut `next_in_minutes` minuten levert (bijv. 135) voor automatiseringsvoorwaarden. Tijdens een actieve periode toont dit de tijd tot de periode NA de huidige. Geeft 0 terug tijdens korte overgangsmomenten. Werkt elke minuut bij.",
+      "usage_tips": "Voor automatiseringen: Gebruik attribuut `next_in_minutes` zoals 'Als next_in_minutes > 0 EN next_in_minutes < 15, wacht met het starten van de vaatwasser'. Waarde > 0 geeft altijd aan dat een toekomstige periode is gepland."
     },
     "peak_price_end_time": {
-      "description": "Tijd tot volgende dure periode (state in uren, attribuut in minuten)",
-      "long_description": "Toont hoe lang het duurt tot de volgende dure periode start. State gebruikt uren (float); attribuut `next_in_minutes` behoudt afgeronde minuten voor automatiseringen. Tijdens een actieve periode is dit de tijd tot de periode na de huidige. 0 tijdens korte overgangen. Werkt elke minuut bij.",
-      "usage_tips": "Gebruik `next_in_minutes` in automatiseringen (bijv. < 10) terwijl de state in uren leesbaar blijft."
+      "description": "Wanneer de huidige of volgende dure periode eindigt",
+      "long_description": "Toont het eindtijdstip van de huidige dure periode wanneer deze actief is, of het einde van de volgende periode wanneer geen periode actief is. Toont altijd een nuttige tijdsreferentie voor planning. Geeft alleen 'Onbekend' terug wanneer geen periodes zijn geconfigureerd.",
+      "usage_tips": "Gebruik dit om 'Dure periode eindigt over 1 uur' (wanneer actief) of 'Volgende dure periode eindigt om 18:00' (wanneer inactief) te tonen. Combineer met automatiseringen om apparaten na de prijspiek weer te starten."
     },
     "peak_price_period_duration": {
       "description": "Totale duur van huidige of volgende dure periode in minuten",
@@ -529,7 +529,7 @@
     },
     "next_price_phase": {
       "description": "De volgende intra-dag prijsfase – wat er na de huidige prijsbeweging komt",
-      "long_description": "Toont het monotone prijssegment dat volgt na de momenteel actieve fase. Het attribuut start geeft precies aan wanneer de volgende fase begint, wat het eenvoudig maakt om automations nauwkeurig te plannen. Wanneer de huidige fase de laatste van de dag is (bijv. de laatste avonddaling), wordt deze sensor niet beschikbaar. Attributen: start (wanneer het begint), end, prijsbereik (min/max/gemiddelde), segment_index, segment_count. Elke 15 minuten bijgewerkt.",
+      "long_description": "Toont het monotone prijssegment dat volgt na de momenteel actieve fase. Het attribuut start geeft precies aan wanneer de volgende fase begint, wat het eenvoudig maakt om automations nauwkeurig te plannen. Wanneer de huidige fase de laatste van de dag is (bijv. de laatste avonddaling), toont de sensor de eerste fase van morgen en voegt hij het attribuut is_tomorrow toe; zolang de prijzen van morgen ontbreken, is de status 'Onbekend'. Attributen: start (wanneer het begint), end, prijsbereik (min/max/gemiddelde), segment_index, segment_count. Elke 15 minuten bijgewerkt.",
       "usage_tips": "Gebruik in automations: 'Als next_price_phase = stijgend en next_price_phase.start binnen 1 uur is, start de wasmachine nu'. Of combineer met current_price_phase: 'Als current_price_phase = dalend en next_price_phase = vlak, naderen we het dagdieptepunt – goed moment voor flexibele lasten'. Het attribuut start is bijzonder waardevol: activeer automations precies wanneer de volgende fase begint."
     },
     "current_price_phase_end_time": {

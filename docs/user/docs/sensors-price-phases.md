@@ -142,7 +142,9 @@ Shows which price phase is active right now: `rising`, `falling`, or `flat`. Alo
 
 **Entity ID:** `sensor.<home_name>_next_price_phase`
 
-Shows the phase that will follow after the current one ends. When the current phase is the last of the day, this sensor becomes unavailable. Same states and attributes as the Current Price Phase sensor.
+Shows the phase that will follow after the current one ends. During the last phase of the day, it shows the first phase of tomorrow. Until tomorrow's prices are available (typically around 13:00–14:00), there is no phase to show then and the state is `unknown`.
+
+Same states as the Current Price Phase sensor, and the same attributes except `all_segments`. While the sensor shows a phase of tomorrow, it adds `is_tomorrow: true`, and `segment_index` and `segment_count` refer to tomorrow's phases.
 
 **Use case:** Combine current and next to anticipate transitions:
 

@@ -378,9 +378,9 @@
       "usage_tips": "Bruk denne diagnosesensoren for å forstå dataferskhet og API-anropsmønstre. Sjekk 'cache_age'-attributtet for å se hvor gamle de nåværende dataene er. Overvåk 'next_api_poll' for å vite når neste oppdatering er planlagt. Bruk 'data_completeness' for å se om data for i går/i dag/i morgen er tilgjengelig. 'api_calls_today'-telleren hjelper med å spore API-bruk. Perfekt for feilsøking eller forståelse av integrasjonens oppførsel."
     },
     "best_price_end_time": {
-      "description": "Total lengde på nåværende eller neste billigperiode (state i timer, attributt i minutter)",
-      "long_description": "Viser hvor lenge billigperioden varer. State bruker timer (desimal) for lesbar UI; attributtet `period_duration_minutes` beholder avrundede minutter for automasjoner. Aktiv → varighet for gjeldende periode, ellers neste.",
-      "usage_tips": "UI kan vise 1,5 t mens `period_duration_minutes` = 90 for automasjoner."
+      "description": "Når gjeldende eller neste billigperiode slutter",
+      "long_description": "Viser sluttidspunktet for gjeldende billigperiode når den er aktiv, eller slutten på neste periode når ingen periode er aktiv. Viser alltid en nyttig tidsreferanse for planlegging. Returnerer 'Ukjent' bare når ingen perioder er konfigurert.",
+      "usage_tips": "Bruk dette til å vise en nedtelling som 'Billigperioden slutter om 2 timer' (når aktiv) eller 'Neste billigperiode slutter kl. 14:00' (når inaktiv). Home Assistant viser automatisk relativ tid for tidsstempelsensorer."
     },
     "best_price_period_duration": {
       "description": "Lengde på gjeldende/neste billigperiode",
@@ -398,9 +398,9 @@
       "usage_tips": "Flott for visuelle fremgangsindikatorer. Bruk i automatiseringer: 'Hvis progress > 0 OG progress > 75, send varsel om at billigperioden snart slutter'. Verdi 0 indikerer ingen aktiv periode."
     },
     "best_price_next_start_time": {
-      "description": "Total lengde på nåværende eller neste dyr-periode (state i timer, attributt i minutter)",
-      "long_description": "Viser hvor lenge den dyre perioden varer. State bruker timer (desimal) for UI; attributtet `period_duration_minutes` beholder avrundede minutter for automasjoner. Aktiv → varighet for gjeldende periode, ellers neste.",
-      "usage_tips": "UI kan vise 0,75 t mens `period_duration_minutes` = 45 for automasjoner."
+      "description": "Når neste billigperiode starter",
+      "long_description": "Viser når neste kommende billigperiode starter. Under en aktiv periode viser dette starten av NESTE periode etter den gjeldende. Returnerer 'Ukjent' bare når ingen fremtidige perioder er konfigurert.",
+      "usage_tips": "Alltid nyttig for planlegging: 'Neste billigperiode starter om 3 timer' (enten du er i en periode nå eller ikke). Kombiner med automasjoner: 'Når neste starttid er om 10 minutter, send varsel om å gjøre klar vaskemaskinen'."
     },
     "best_price_next_in_minutes": {
       "description": "Tid til neste billigperiode",
@@ -408,9 +408,9 @@
       "usage_tips": "For automasjoner: Bruk attributtet `next_in_minutes` som 'Hvis next_in_minutes > 0 OG next_in_minutes < 15, vent før start av oppvaskmaskin'. Verdi > 0 indikerer alltid at en fremtidig periode er planlagt."
     },
     "peak_price_end_time": {
-      "description": "Tid til neste dyr-periode (state i timer, attributt i minutter)",
-      "long_description": "Viser hvor lenge til neste dyre periode starter. State bruker timer (desimal); attributtet `next_in_minutes` beholder avrundede minutter for automasjoner. Under aktiv periode viser dette tiden til perioden etter den nåværende. 0 i korte overgangsøyeblikk. Oppdateres hvert minutt.",
-      "usage_tips": "Bruk `next_in_minutes` i automasjoner (f.eks. < 10) mens state er lett å lese i timer."
+      "description": "Når gjeldende eller neste dyrperiode slutter",
+      "long_description": "Viser sluttidspunktet for gjeldende dyrperiode når den er aktiv, eller slutten på neste periode når ingen periode er aktiv. Viser alltid en nyttig tidsreferanse for planlegging. Returnerer 'Ukjent' bare når ingen perioder er konfigurert.",
+      "usage_tips": "Bruk dette til å vise 'Dyrperioden slutter om 1 time' (når aktiv) eller 'Neste dyrperiode slutter kl. 18:00' (når inaktiv). Kombiner med automasjoner for å gjenoppta driften etter pristoppen."
     },
     "peak_price_period_duration": {
       "description": "Lengde på gjeldende/neste dyr periode",
@@ -529,7 +529,7 @@
     },
     "next_price_phase": {
       "description": "Den neste intra-dag prisfasen – hva som kommer etter den nåværende prisbevegelsen",
-      "long_description": "Viser det monotone prissegmentet som følger etter den for øyeblikket aktive fasen. Attributtet start viser nøyaktig når neste fase begynner, noe som gjør det enkelt å planlegge automasjonar. Når den nåværende fasen er den siste for dagen (f.eks. det siste kveldsfall), blir denne sensoren utilgjengelig. Attributter: start (når den begynner), end, prisområde (min/maks/gjennomsnitt), segment_index, segment_count. Oppdateres hvert 15. minutt.",
+      "long_description": "Viser det monotone prissegmentet som følger etter den for øyeblikket aktive fasen. Attributtet start viser nøyaktig når neste fase begynner, noe som gjør det enkelt å planlegge automasjonar. Når den nåværende fasen er den siste for dagen (f.eks. det siste kveldsfallet), viser sensoren den første fasen i morgen og legger til attributtet is_tomorrow; så lenge morgendagens priser mangler, er tilstanden 'Ukjent'. Attributter: start (når den begynner), end, prisområde (min/maks/gjennomsnitt), segment_index, segment_count. Oppdateres hvert 15. minutt.",
       "usage_tips": "Bruk i automasjonar: 'Hvis next_price_phase = stigende og next_price_phase.start er innen 1 time, start vaskemaskin nå'. Eller kombiner med current_price_phase: 'Hvis current_price_phase = fallende og next_price_phase = flat, nærmer vi oss daglig lavpunkt – godt tidspunkt for fleksible laster'. Attributtet start er spesielt verdifullt: utløs automasjonar nøyaktig når neste fase begynner."
     },
     "current_price_phase_end_time": {
