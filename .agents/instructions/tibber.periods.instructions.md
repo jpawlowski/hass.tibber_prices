@@ -30,14 +30,17 @@ period calculation. The design and every filter in detail: [`PERIODS.md`](../../
   Source: docs/development/decisions/20261123-period-flex-min-distance-relaxation.md
 - **Outlier smoothing uses `CONTEXT_STABILITY_RATIO`, never flex.** Tied to flex, changing or relaxing flex silently
   changed which spikes were smoothed.
-  Source: docs/development/decisions/20261206-period-outlier-smoothing-direction.md
+  Source: docs/development/decisions/20261229-period-outlier-neighbors-only.md
+- **Judge an outlier by its neighbors only, never by a window that contains it, and without an exception for the end of
+  the data.** With the candidate in the window, every large spike looks like a volatile neighborhood and rejects itself.
+  Source: docs/development/decisions/20261229-period-outlier-neighbors-only.md
 - **Pass `reverse_sort` to `filter_price_outliers()` for periods: peak price smooths only dips, best price only
   spikes.** A spike in the period's own direction already passes flex and min_distance; smoothing it can only cut the
   period in two.
-  Source: docs/development/decisions/20261206-period-outlier-smoothing-direction.md
+  Source: docs/development/decisions/20261229-period-outlier-neighbors-only.md
 - **Statistics and attributes read `_original_price`, never the smoothed `total`.** Smoothing only decides which
   intervals form a period; the prices users see must stay the real ones.
-  Source: docs/development/decisions/20261206-period-outlier-smoothing-direction.md
+  Source: docs/development/decisions/20261229-period-outlier-neighbors-only.md
 - **Gap tolerance covers flex too: an interval at most one `RELAXATION_FLEX_INCREMENT` outside flex that still meets
   min_distance is a gap, counted against `gap_count` together with level gaps.** Without it a single interval just below the threshold splits a period, and
   relaxation counts the halves as the periods it was asked for.

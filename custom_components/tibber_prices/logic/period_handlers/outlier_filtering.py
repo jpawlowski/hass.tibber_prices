@@ -6,14 +6,16 @@ that would otherwise break up continuous periods. Outliers are only smoothed for
 period formation - original prices are preserved for all statistics.
 
 Uses statistical methods:
-- Linear regression for trend-based spike detection
-- Standard deviation for confidence thresholds
+- Mean of the neighbors as the expected price, which is what a linear regression predicts in their middle
+- Standard deviation of the neighbors for confidence thresholds
 - Symmetry checking to avoid smoothing legitimate price shifts
-- Zigzag detection with relative volatility for cluster rejection
+- Volatility of the neighbors, and neighbors as far out as the candidate, for zigzag and cluster rejection
+
+Every check looks at the neighbors only. Measured with the candidate among them, a large spike
+looks like a volatile neighborhood and rejects itself.
 """
 
 from datetime import datetime
-from typing import NamedTuple
 
 from custom_components.tibber_prices.logic.price.volatility import calculate_coefficient_of_variation
 
@@ -27,12 +29,9 @@ SMOOTHED_FIELD = "_smoothed"
 ORIGINAL_PRICE_FIELD = "_original_price"
 
 # Outlier filtering constants
-MIN_CONTEXT_SIZE = 3  # Minimum intervals needed before/after for analysis
-VOLATILITY_THRESHOLD = 0.05  # 5% max relative std dev for zigzag detection
+MIN_CONTEXT_SIZE = 3  # Intervals needed before/after for analysis
+VOLATILITY_THRESHOLD = 0.05  # 5% max relative std dev of the neighbors (zigzag)
 SYMMETRY_THRESHOLD = 1.5  # Max std dev difference for symmetric spike
-RELATIVE_VOLATILITY_THRESHOLD = 2.0  # Window volatility vs context (cluster detection)
-ASYMMETRY_TAIL_WINDOW = 6  # Skip asymmetry check for last ~1.5h (6 intervals) of available data
-ZIGZAG_TAIL_WINDOW = 6  # Skip zigzag/cluster detection for last ~1.5h (6 intervals)
 EXTREMES_PROTECTION_TOLERANCE = 0.001  # Protect prices within 0.1% of daily min/max from smoothing
 # Stable context: the averages before and after a spike may differ by at most this share
 # of the price before. Fixed on purpose: flex is a share of the gap between the daily
@@ -55,42 +54,9 @@ DAILY_CV_HIGH = 30.0  # ≥30% CV = volatile day (use min confidence)
 INDENT_L0 = ""  # All logs in this module (no indentation needed)
 
 
-class TibberPricesSpikeCandidateContext(NamedTuple):
-    """Container for spike validation parameters."""
-
-    current: dict
-    context_before: list[dict]
-    context_after: list[dict]
-    remaining_intervals: int
-    stats: dict[str, float]
-    analysis_window: list[dict]
-
-
-def _should_skip_tail_check(
-    remaining_intervals: int,
-    tail_window: int,
-    check_name: str,
-    interval_label: str,
-) -> bool:
-    """Return True when remaining intervals fall inside tail window and log why."""
-    if remaining_intervals < tail_window:
-        _LOGGER_DETAILS.debug(
-            "%sSpike at %s: Skipping %s check (only %d intervals remaining)",
-            INDENT_L0,
-            interval_label,
-            check_name,
-            remaining_intervals,
-        )
-        return True
-    return False
-
-
 def _calculate_statistics(prices: list[float]) -> dict[str, float]:
     """
     Calculate statistical measures for price context.
-
-    Uses linear regression to detect trends, enabling accurate spike detection
-    even when prices are gradually rising or falling.
 
     Args:
         prices: List of price values
@@ -99,30 +65,17 @@ def _calculate_statistics(prices: list[float]) -> dict[str, float]:
         Dictionary with:
         - mean: Average price
         - std_dev: Standard deviation
-        - trend_slope: Linear regression slope (price change per interval)
 
     """
     n = len(prices)
     mean = sum(prices) / n
 
-    # Standard deviation
     variance = sum((p - mean) ** 2 for p in prices) / n
     std_dev = variance**0.5
-
-    # Linear trend (least squares regression)
-    # y = mx + b, we calculate m (slope)
-    x_values = list(range(n))  # 0, 1, 2, ...
-    x_mean = sum(x_values) / n
-
-    numerator = sum((x - x_mean) * (y - mean) for x, y in zip(x_values, prices, strict=True))
-    denominator = sum((x - x_mean) ** 2 for x in x_values)
-
-    trend_slope = numerator / denominator if denominator != 0 else 0.0
 
     return {
         "mean": mean,
         "std_dev": std_dev,
-        "trend_slope": trend_slope,
     }
 
 
@@ -149,106 +102,56 @@ def _check_symmetry(avg_before: float, avg_after: float, std_dev: float) -> bool
     return difference <= threshold
 
 
-def _detect_zigzag_pattern(window: list[dict], context_std_dev: float) -> bool:
+def _is_zigzag_or_cluster(price: float, context_prices: list[float], stats: dict[str, float]) -> bool:
     """
-    Detect zigzag pattern or clustered spikes using multiple criteria.
-
-    Enhanced detection with three checks:
-    1. Absolute volatility: Is standard deviation too high?
-    2. Direction changes: Too many up-down-up transitions?
-    3. Relative volatility: Is window more volatile than context? (catches clusters!)
-
-    The third check implicitly handles spike clusters without explicit multi-pass
-    detection.
+    Check the neighbors for a zigzag or for further spikes next to the candidate.
 
     Args:
-        window: List of price intervals to analyze
-        context_std_dev: Standard deviation of surrounding context
+        price: Price of the candidate
+        context_prices: Prices of the neighbors, without the candidate
+        stats: Statistics of the neighbors
 
     Returns:
-        True if zigzag/cluster detected (reject smoothing)
+        True if the neighbors vary too much, or if one of them is closer to the candidate than to
+        the expected price, so that the candidate is not alone (reject smoothing)
 
     """
-    prices = [x["total"] for x in window]
-
-    if len(prices) < MIN_CONTEXT_SIZE:
-        return False
-
-    avg_price = sum(prices) / len(prices)
-
-    # Check 1: Absolute volatility
-    variance = sum((p - avg_price) ** 2 for p in prices) / len(prices)
-    std_dev = variance**0.5
-
-    if std_dev / avg_price > VOLATILITY_THRESHOLD:
-        return True  # Too volatile overall
-
-    # Check 2: Direction changes
-    direction_changes = 0
-    for i in range(1, len(prices) - 1):
-        prev_trend = prices[i] - prices[i - 1]
-        next_trend = prices[i + 1] - prices[i]
-
-        # Direction change when signs differ
-        if prev_trend * next_trend < 0:
-            direction_changes += 1
-
-    max_allowed_changes = len(prices) / 3
-    if direction_changes > max_allowed_changes:
-        return True  # Too many direction changes
-
-    # Check 3: Relative volatility (NEW - catches spike clusters!)
-    # If this window is much more volatile than the surrounding context,
-    # it's likely a cluster of spikes rather than one isolated spike
-    return std_dev > RELATIVE_VOLATILITY_THRESHOLD * context_std_dev
+    if stats["std_dev"] > VOLATILITY_THRESHOLD * abs(stats["mean"]):
+        return True
+    return any(abs(neighbor - price) < abs(neighbor - stats["mean"]) for neighbor in context_prices)
 
 
 def _validate_spike_candidate(
-    candidate: TibberPricesSpikeCandidateContext,
+    current: dict, context_before: list[dict], context_after: list[dict], stats: dict[str, float]
 ) -> bool:
-    """Run stability, symmetry, and zigzag checks before smoothing."""
-    avg_before = sum(x["total"] for x in candidate.context_before) / len(candidate.context_before)
-    avg_after = sum(x["total"] for x in candidate.context_after) / len(candidate.context_after)
+    """Run stability, symmetry, and volatility checks on the neighbors before smoothing."""
+    starts_at = current.get("startsAt", "unknown interval")
+    avg_before = sum(x["total"] for x in context_before) / len(context_before)
+    avg_after = sum(x["total"] for x in context_after) / len(context_after)
 
     context_diff_pct = abs(avg_after - avg_before) / avg_before if avg_before > 0 else 0
     if context_diff_pct > CONTEXT_STABILITY_RATIO:
         _LOGGER_DETAILS.debug(
             "%sInterval %s: Context unstable (%.1f%% change) - not a spike",
             INDENT_L0,
-            candidate.current.get("startsAt", "unknown interval"),
+            starts_at,
             context_diff_pct * 100,
         )
         return False
 
-    if not _should_skip_tail_check(
-        candidate.remaining_intervals,
-        ASYMMETRY_TAIL_WINDOW,
-        "asymmetry",
-        candidate.current.get("startsAt", "unknown interval"),
-    ) and not _check_symmetry(avg_before, avg_after, candidate.stats["std_dev"]):
+    if not _check_symmetry(avg_before, avg_after, stats["std_dev"]):
         _LOGGER_DETAILS.debug(
             "%sSpike at %s rejected: Asymmetric (before=%.2f, after=%.2f ct/kWh)",
             INDENT_L0,
-            candidate.current.get("startsAt", "unknown interval"),
+            starts_at,
             avg_before * 100,
             avg_after * 100,
         )
         return False
 
-    if _should_skip_tail_check(
-        candidate.remaining_intervals,
-        ZIGZAG_TAIL_WINDOW,
-        "zigzag/cluster",
-        candidate.current.get("startsAt", "unknown interval"),
-    ):
-        return True
-
-    if _detect_zigzag_pattern(candidate.analysis_window, candidate.stats["std_dev"]):
-        _LOGGER_DETAILS.debug(
-            "%sSpike at %s rejected: Zigzag/cluster pattern detected",
-            INDENT_L0,
-            candidate.current.get("startsAt", "unknown interval"),
-        )
+    context_prices = [x["total"] for x in context_before + context_after]
+    if _is_zigzag_or_cluster(current["total"], context_prices, stats):
+        _LOGGER_DETAILS.debug("%sSpike at %s rejected: Zigzag/cluster pattern detected", INDENT_L0, starts_at)
         return False
 
     return True
@@ -419,10 +322,10 @@ def filter_price_outliers(intervals: list[dict], *, reverse_sort: bool | None = 
     Filter single-interval price spikes within stable sequences.
 
     Uses statistical methods to detect and smooth isolated spikes:
-    - Linear regression to predict expected prices (handles trends)
+    - Mean of three neighbors on each side as the expected price (on a trend, the price in their middle)
     - Standard deviation for confidence intervals (adapts to volatility)
     - Symmetry checking (avoids smoothing legitimate price shifts)
-    - Zigzag detection (rejects volatile areas and spike clusters)
+    - Volatility and distance of the neighbors (rejects zigzag and spike clusters)
 
     This runs BEFORE period formation to smooth out brief anomalies that would
     otherwise break continuous periods. Original prices are preserved for all
@@ -494,10 +397,9 @@ def filter_price_outliers(intervals: list[dict], *, reverse_sort: bool | None = 
         context_prices = [x["total"] for x in context_before + context_after]
         stats = _calculate_statistics(context_prices)
 
-        # Predict expected price at current position using linear trend
-        # Position offset: current is at index len(context_before) in the combined window
-        offset_position = len(context_before)
-        expected_price = stats["mean"] + (stats["trend_slope"] * offset_position)
+        # The candidate sits in the middle of its neighbors, where a linear regression over
+        # them predicts exactly their mean, whatever the slope
+        expected_price = stats["mean"]
 
         # Calculate how far current price deviates from expected
         residual = abs(current_price - expected_price)
@@ -525,24 +427,13 @@ def filter_price_outliers(intervals: list[dict], *, reverse_sort: bool | None = 
             continue
 
         # SPIKE CANDIDATE DETECTED - Now validate
-        remaining_intervals = len(intervals) - (i + 1)
-        analysis_window = [*context_before[-2:], current, *context_after[:2]]
-        candidate_context = TibberPricesSpikeCandidateContext(
-            current=current,
-            context_before=context_before,
-            context_after=context_after,
-            remaining_intervals=remaining_intervals,
-            stats=stats,
-            analysis_window=analysis_window,
-        )
-
-        if not _validate_spike_candidate(candidate_context):
+        if not _validate_spike_candidate(current, context_before, context_after, stats):
             result.append(current)
             continue
 
         # ALL CHECKS PASSED - Smooth the spike
         smoothed = current.copy()
-        smoothed["total"] = expected_price  # Use trend-based prediction
+        smoothed["total"] = expected_price
         smoothed[SMOOTHED_FIELD] = True
         smoothed[ORIGINAL_PRICE_FIELD] = current_price
 
