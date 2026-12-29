@@ -290,38 +290,38 @@
     },
     "price_trajectory_2h": {
       "description": "Prijsrichting binnen het volgende 2-uurs venster",
-      "long_description": "Compares the average of the first hour with the average of the second hour within the next 2-hour window. 'rising' = second half more expensive than first half. 'falling' = second half cheaper. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
+      "long_description": "Vergelijkt het gemiddelde van het eerste uur (4 intervallen) met het gemiddelde van het tweede uur (4 intervallen) binnen het volgende 2-uursvenster. 'rising' = de tweede helft is duurder dan de eerste helft — de prijzen stijgen binnen het venster. 'falling' = de tweede helft is goedkoper — de prijzen dalen binnen het venster. Toont de richting van de prijsbeweging binnen het vooruitzichtvenster. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
       "usage_tips": "At a price minimum: price_outlook_2h may show 'falling' (window average is below current), but price_trajectory_2h shows 'rising' (second half more expensive) — revealing the upcoming reversal. 'outlook: falling + trajectory: rising' = you're AT the minimum, act now."
     },
     "price_trajectory_3h": {
       "description": "Prijsrichting binnen het volgende 3-uurs venster",
-      "long_description": "Compares the average of the first 1.5 hours with the average of the second 1.5 hours within the next 3-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
+      "long_description": "Vergelijkt het gemiddelde van de eerste 1,5 uur met het gemiddelde van de laatste 1,5 uur binnen het volgende 3-uursvenster. 'rising' = de prijzen stijgen in de loop van het 3-uursvenster; 'falling' = de prijzen dalen. Toont de richting van de prijsbeweging, los van het huidige prijsniveau. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
       "usage_tips": "Appliance timing: 'outlook: strongly_falling + trajectory: rising' = you're at or past the minimum, prices are already recovering — start now."
     },
     "price_trajectory_4h": {
       "description": "Prijsrichting binnen het volgende 4-uurs venster",
-      "long_description": "Compares the average of the first 2 hours with the average of the second 2 hours within the next 4-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Complements price_outlook_4h. Rising/falling at ±3%, strongly at ±9%.",
-      "usage_tips": "Heat pump charging: 'rising' = first half is cheaper, charge now. 'falling' = second half is cheaper, wait. Combine with outlook: if both rising, very strong signal to act now."
+      "long_description": "Vergelijkt het gemiddelde van de eerste 2 uur met het gemiddelde van de laatste 2 uur binnen het volgende 4-uursvenster. 'rising' = de prijzen stijgen in de loop van het 4-uursvenster; 'falling' = de prijzen dalen. Vult price_outlook_4h aan: het vooruitzicht beantwoordt 'is het NU goedkoop vergeleken met het venstergemiddelde?', de trajectorie beantwoordt 'stijgen of dalen de prijzen binnen het venster?'. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
+      "usage_tips": "Laden met de warmtepomp: 'rising' = de eerste helft van het venster is goedkoper, laad nu voordat de prijzen stijgen. 'falling' = de tweede helft van het venster is goedkoper, wacht als dat kan. 'stable' = vlakke prijzen gedurende de hele 4 uur — laad wanneer het je uitkomt. Combineer met price_outlook_4h: als beide 'rising' tonen, is dat een zeer sterk signaal om nu te handelen."
     },
     "price_trajectory_5h": {
       "description": "Prijsrichting binnen het volgende 5-uurs venster",
-      "long_description": "Compares the average of the first 2.5 hours with the average of the second 2.5 hours within the next 5-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
+      "long_description": "Vergelijkt het gemiddelde van de eerste 2,5 uur met het gemiddelde van de laatste 2,5 uur binnen het volgende 5-uursvenster. 'rising' = de prijzen stijgen in de loop van het 5-uursvenster; 'falling' = de prijzen dalen. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
       "usage_tips": "Long cycles: 'outlook: rising + trajectory: rising' = clear signal to start now. 'outlook: falling + trajectory: rising' = you're near the bottom, good time to start."
     },
     "price_trajectory_6h": {
       "description": "Prijsrichting binnen het volgende 6-uurs venster",
-      "long_description": "Compares the average of the first 3 hours with the average of the second 3 hours within the next 6-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
+      "long_description": "Vergelijkt het gemiddelde van de eerste 3 uur met het gemiddelde van de laatste 3 uur binnen het volgende 6-uursvenster. 'rising' = de prijzen stijgen in de loop van het 6-uursvenster; 'falling' = de prijzen dalen. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
       "usage_tips": "Evening/overnight planning: 'falling' at evening peak = overnight will be cheaper, postpone. 'rising' in the morning = current morning prices are the low."
     },
     "price_trajectory_8h": {
       "description": "Prijsrichting binnen het volgende 8-uurs venster",
-      "long_description": "Compares the average of the first 4 hours with the average of the second 4 hours within the next 8-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
-      "usage_tips": "Overnight charging: 'rising' during evening = first half of night is cheapest, start charging earlier. 'falling' = second half will be cheapest, delay start."
+      "long_description": "Vergelijkt het gemiddelde van de eerste 4 uur met het gemiddelde van de laatste 4 uur binnen het volgende 8-uursvenster. 'rising' = de prijzen stijgen in de loop van het 8-uursvenster; 'falling' = de prijzen dalen. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
+      "usage_tips": "'s Nachts laden: 'rising' in de avond = de eerste helft van de nacht is het goedkoopst, begin eerder met laden. 'falling' = de tweede helft van de nacht wordt het goedkoopst, stel de start uit. Handig voor slim laden van je EV als je maar de helft van het nachtvenster nodig hebt."
     },
     "price_trajectory_12h": {
       "description": "Prijsrichting binnen het volgende 12-uurs venster",
-      "long_description": "Compares the average of the first 6 hours with the average of the second 6 hours within the next 12-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
-      "usage_tips": "Day-ahead planning: 'rising' at midnight = first half of day is cheaper, schedule morning loads. 'falling' = afternoon/evening scheduling is better."
+      "long_description": "Vergelijkt het gemiddelde van de eerste 6 uur met het gemiddelde van de laatste 6 uur binnen het volgende 12-uursvenster. 'rising' = de prijzen stijgen in de loop van het 12-uursvenster; 'falling' = de prijzen dalen. Stijgend/dalend bij ±3%, sterk bij ±9% (configureerbaar, volatiliteitsadaptief).",
+      "usage_tips": "Dagplanning: 'rising' om middernacht = de eerste helft van de dag is goedkoper, plan je verbruik in de ochtend. 'falling' = de prijzen dalen in de tweede helft van de dag, de middag of avond is dan beter. Handig voor grote beslissingen: warmwatersystemen en het laadschema van een thuisbatterij."
     },
     "current_price_trend": {
       "description": "In welke richting de prijzen nu bewegen",

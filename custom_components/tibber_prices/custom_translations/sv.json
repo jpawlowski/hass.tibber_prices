@@ -290,38 +290,38 @@
     },
     "price_trajectory_2h": {
       "description": "Prisutveckling inom nästa 2-timmars fönster",
-      "long_description": "Compares the average of the first hour with the average of the second hour within the next 2-hour window. 'rising' = second half more expensive than first half. 'falling' = second half cheaper. Rising/falling at ±3%, strongly at ±9% (configurable, volatility-adaptive).",
+      "long_description": "Jämför genomsnittet av den första timmen (4 intervaller) med genomsnittet av den andra timmen (4 intervaller) inom nästa 2-timmarsfönster. 'rising' = andra halvan är dyrare än första halvan — priserna stiger inom fönstret. 'falling' = andra halvan är billigare — priserna faller inom fönstret. Visar prisrörelsens riktning inom översiktsfönstret. Stigande/fallande vid ±3%, kraftigt vid ±9% (konfigurerbart, volatilitetsadaptivt).",
       "usage_tips": "At a price minimum: price_outlook_2h may show 'falling' (window average is below current), but price_trajectory_2h shows 'rising' (second half more expensive) — revealing the upcoming reversal. 'outlook: falling + trajectory: rising' = you're AT the minimum, act now."
     },
     "price_trajectory_3h": {
       "description": "Prisutveckling inom nästa 3-timmars fönster",
-      "long_description": "Compares the average of the first 1.5 hours with the average of the second 1.5 hours within the next 3-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
+      "long_description": "Jämför genomsnittet av de första 1,5 timmarna med genomsnittet av de sista 1,5 timmarna inom nästa 3-timmarsfönster. 'rising' = priserna stiger under 3-timmarsfönstret; 'falling' = priserna faller. Visar prisrörelsens riktning oberoende av den nuvarande prisnivån. Stigande/fallande vid ±3%, kraftigt vid ±9% (konfigurerbart, volatilitetsadaptivt).",
       "usage_tips": "Appliance timing: 'outlook: strongly_falling + trajectory: rising' = you're at or past the minimum, prices are already recovering — start now."
     },
     "price_trajectory_4h": {
       "description": "Prisutveckling inom nästa 4-timmars fönster",
-      "long_description": "Compares the average of the first 2 hours with the average of the second 2 hours within the next 4-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Complements price_outlook_4h. Rising/falling at ±3%, strongly at ±9%.",
-      "usage_tips": "Heat pump charging: 'rising' = first half is cheaper, charge now. 'falling' = second half is cheaper, wait. Combine with outlook: if both rising, very strong signal to act now."
+      "long_description": "Jämför genomsnittet av de första 2 timmarna med genomsnittet av de sista 2 timmarna inom nästa 4-timmarsfönster. 'rising' = priserna stiger under 4-timmarsfönstret; 'falling' = priserna faller. Kompletterar price_outlook_4h: översikten svarar på 'är det billigt JUST NU jämfört med fönstergenomsnittet?', utvecklingen svarar på 'stiger eller faller priserna inom fönstret?'. Stigande/fallande vid ±3%, kraftigt vid ±9% (konfigurerbart, volatilitetsadaptivt).",
+      "usage_tips": "Laddning med värmepump: 'rising' = första halvan av fönstret är billigare, ladda nu innan priserna stiger. 'falling' = andra halvan av fönstret är billigare, vänta om du kan. 'stable' = jämna priser under alla 4 timmarna — ladda när det passar dig. Kombinera med price_outlook_4h: om båda visar 'rising' är det en mycket stark signal att agera nu."
     },
     "price_trajectory_5h": {
       "description": "Prisutveckling inom nästa 5-timmars fönster",
-      "long_description": "Compares the average of the first 2.5 hours with the average of the second 2.5 hours within the next 5-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
+      "long_description": "Jämför genomsnittet av de första 2,5 timmarna med genomsnittet av de sista 2,5 timmarna inom nästa 5-timmarsfönster. 'rising' = priserna stiger under 5-timmarsfönstret; 'falling' = priserna faller. Stigande/fallande vid ±3%, kraftigt vid ±9% (konfigurerbart, volatilitetsadaptivt).",
       "usage_tips": "Long cycles: 'outlook: rising + trajectory: rising' = clear signal to start now. 'outlook: falling + trajectory: rising' = you're near the bottom, good time to start."
     },
     "price_trajectory_6h": {
       "description": "Prisutveckling inom nästa 6-timmars fönster",
-      "long_description": "Compares the average of the first 3 hours with the average of the second 3 hours within the next 6-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
+      "long_description": "Jämför genomsnittet av de första 3 timmarna med genomsnittet av de sista 3 timmarna inom nästa 6-timmarsfönster. 'rising' = priserna stiger under 6-timmarsfönstret; 'falling' = priserna faller. Stigande/fallande vid ±3%, kraftigt vid ±9% (konfigurerbart, volatilitetsadaptivt).",
       "usage_tips": "Evening/overnight planning: 'falling' at evening peak = overnight will be cheaper, postpone. 'rising' in the morning = current morning prices are the low."
     },
     "price_trajectory_8h": {
       "description": "Prisutveckling inom nästa 8-timmars fönster",
-      "long_description": "Compares the average of the first 4 hours with the average of the second 4 hours within the next 8-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
-      "usage_tips": "Overnight charging: 'rising' during evening = first half of night is cheapest, start charging earlier. 'falling' = second half will be cheapest, delay start."
+      "long_description": "Jämför genomsnittet av de första 4 timmarna med genomsnittet av de sista 4 timmarna inom nästa 8-timmarsfönster. 'rising' = priserna stiger under 8-timmarsfönstret; 'falling' = priserna faller. Stigande/fallande vid ±3%, kraftigt vid ±9% (konfigurerbart, volatilitetsadaptivt).",
+      "usage_tips": "Laddning över natten: 'rising' på kvällen = första halvan av natten är billigast, börja ladda tidigare. 'falling' = andra halvan av natten blir billigast, skjut upp starten. Användbart för smart elbilsladdning när du bara behöver halva nattfönstret."
     },
     "price_trajectory_12h": {
       "description": "Prisutveckling inom nästa 12-timmars fönster",
-      "long_description": "Compares the average of the first 6 hours with the average of the second 6 hours within the next 12-hour window. 'rising' = prices are climbing; 'falling' = prices are dropping. Rising/falling at ±3%, strongly at ±9%.",
-      "usage_tips": "Day-ahead planning: 'rising' at midnight = first half of day is cheaper, schedule morning loads. 'falling' = afternoon/evening scheduling is better."
+      "long_description": "Jämför genomsnittet av de första 6 timmarna med genomsnittet av de sista 6 timmarna inom nästa 12-timmarsfönster. 'rising' = priserna stiger under 12-timmarsfönstret; 'falling' = priserna faller. Stigande/fallande vid ±3%, kraftigt vid ±9% (konfigurerbart, volatilitetsadaptivt).",
+      "usage_tips": "Dygnsplanering: 'rising' vid midnatt = första halvan av dygnet är billigare, schemalägg förbrukningen till morgonen. 'falling' = priserna faller under andra halvan av dygnet, eftermiddag eller kväll är bättre. Användbart för stora beslut: varmvattensystem och laddschema för hemmabatteri."
     },
     "current_price_trend": {
       "description": "Åt vilket håll priserna rör sig just nu",
@@ -335,8 +335,8 @@
     },
     "next_price_trend_change_in": {
       "description": "Tid till nästa pristrendändring",
-      "long_description": "Visar hur lång tid det är kvar till nästa betydande pristrendändring inträffar. Värdet visas i timmar (t.ex. 2,25 h) för dashboards. Delar samma analys som tidstämpel-sensorn 'Nästa pristrendändring' men presenterar det som en nedtellningsvaraktighet. Uppdateras varje minut för noggranna nedtellningar. Visar 'Okänd' när ingen trendändring förväntas inom de närmaste 24 timmarna. Se ”Nästa pristrendändring” för hur trendbyten upptäcks.",
-      "usage_tips": "Dashboard-nedtellning: Visa 'Trendändring om 1,5 h' som live nedtellning. För automatiseringar: 'Om next_price_trend_change_in < 0,25 (15 min), förbered för prisriktningsändring'. Kompletterar 'Nästa pristrendändring' (tidstämpel) — använd tidstämpeln för 'NÄR' och denna sensor för 'HUR LÄNGE'."
+      "long_description": "Visar hur lång tid det är kvar till nästa betydande pristrendändring inträffar. Värdet visas i timmar (t.ex. 2,25 h) för dashboards. Delar samma analys som tidstämpel-sensorn 'Nästa pristrendändring' men presenterar det som en nedräkning. Uppdateras varje minut för noggranna nedräkningar. Visar 'Okänd' när ingen trendändring förväntas inom de närmaste 24 timmarna. Se ”Nästa pristrendändring” för hur trendbyten upptäcks.",
+      "usage_tips": "Dashboard-nedräkning: Visa 'Trendändring om 1,5 h' som live nedräkning. För automatiseringar: 'Om next_price_trend_change_in < 0,25 (15 min), förbered för prisriktningsändring'. Kompletterar 'Nästa pristrendändring' (tidstämpel) — använd tidstämpeln för 'NÄR' och denna sensor för 'HUR LÄNGE'."
     },
     "daily_rating": {
       "description": "Hur dagens priser jämförs med historiska data",
@@ -373,7 +373,7 @@
       "usage_tips": "Använd för uppgifter som sträcker sig över flera dagar. Kontrollera om prisskillnaderna är stora nog för att planera efter. De enskilda dag-sensorerna visar bidrag per dag om du behöver mer detaljer."
     },
     "data_lifecycle_status": {
-      "description": "Gjeldende tilstand for prisdatalivssyklus og hurtigbufring",
+      "description": "Aktuell status för prisdatans livscykel och cachning",
       "long_description": "Viser om integrasjonen bruker hurtigbufrede data eller ferske data fra API-et. Viser gjeldende livssyklustilstand: 'cached' (bruker lagrede data), 'fresh' (nettopp hentet fra API), 'refreshing' (henter for øyeblikket), 'searching_tomorrow' (søker aktivt etter morgendagens data etter 13:00), 'turnover_pending' (innen 15 minutter før midnatt, 23:45-00:00), eller 'error' (henting mislyktes). Inkluderer omfattende attributter som cache-alder, neste API-spørring, datafullstendighet og API-anropsstatistikk. Visar också 'awaiting_subscription' så länge ditt Tibber-avtal inte har startat än (då finns inga priser, så inget hämtas) och 'subscription_ended' när det har avslutats (entiteterna blir kvar på avtalets sista dag).",
       "usage_tips": "Bruk denne diagnosesensoren for å forstå dataferskhet og API-anropsmønstre. Sjekk 'cache_age'-attributtet for å se hvor gamle de nåværende dataene er. Overvåk 'next_api_poll' for å vite når neste oppdatering er planlagt. Bruk 'data_completeness' for å se om data for i går/i dag/i morgen er tilgjengelig. 'api_calls_today'-telleren hjelper med å spore API-bruk. Perfekt for feilsøking eller forståelse av integrasjonens oppførsel."
     },
