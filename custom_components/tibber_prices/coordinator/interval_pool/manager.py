@@ -14,6 +14,7 @@ from custom_components.tibber_prices.api.exceptions import (
     TibberPricesApiClientTransientError,
     TibberPricesApiClientUnreachableError,
 )
+from custom_components.tibber_prices.logic.time import as_utc
 from custom_components.tibber_prices.time_travel import build_log_prefix
 from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from homeassistant.util import dt as dt_util
@@ -290,7 +291,8 @@ class TibberPricesIntervalPool:
             msg = "User data required for timezone-aware price fetching"
             raise TibberPricesApiClientTransientError(msg)
 
-        if start_time >= end_time:
+        # In UTC: times in one zone compare by wall clock, which runs twice through the repeated hour
+        if as_utc(start_time) >= as_utc(end_time):
             msg = f"Invalid time range: start_time ({start_time}) must be before end_time ({end_time})"
             raise TibberPricesApiClientError(msg)
 
@@ -305,7 +307,11 @@ class TibberPricesIntervalPool:
         )
 
         # Get cached intervals using index
-        cached_intervals = self._get_cached_intervals(start_time_iso, end_time_iso)
+        # The index knows wall-clock times only, so a bound in the repeated hour would cut off intervals:
+        # read an hour more on both sides. Coverage check and result compare real time.
+        cached_intervals = self._get_cached_intervals(
+            (start_time - timedelta(hours=1)).isoformat(), (end_time + timedelta(hours=1)).isoformat()
+        )
 
         # Check coverage - find ranges not in cache
         missing_ranges = self._fetcher.check_coverage(cached_intervals, start_time_iso, end_time_iso)

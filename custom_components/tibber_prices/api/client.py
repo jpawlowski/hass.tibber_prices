@@ -228,7 +228,11 @@ class TibberPricesApiClient:
         home_tz = home_timezones.get(home_id)
 
         # Calculate cursor: day before yesterday midnight in home's timezone
-        cursor = self._encode_cursor(self.day_before_yesterday_midnight(home_tz))
+        start = self.day_before_yesterday_midnight(home_tz)
+        cursor = self._encode_cursor(start)
+
+        # The two days up to today's midnight: 192 intervals, or four more or less around a clock change
+        interval_count = self._calculate_interval_count(start, start + timedelta(days=2), start.tzinfo)
 
         # Simple single-home query (no alias needed)
         query = f"""
@@ -236,7 +240,7 @@ class TibberPricesApiClient:
                 home(id: "{home_id}") {{
                     id
                     currentSubscription {{
-                        priceInfoRange(resolution:QUARTER_HOURLY, first:192, after: "{cursor}") {{
+                        priceInfoRange(resolution:QUARTER_HOURLY, first:{interval_count}, after: "{cursor}") {{
                             pageInfo{{ count }}
                             edges{{node{{
                                 startsAt total energy tax level
@@ -316,7 +320,8 @@ class TibberPricesApiClient:
             msg = "Home ID is required"
             raise TibberPricesApiClientError(msg)
 
-        if start_time >= end_time:
+        # In UTC: times in one zone compare by wall clock, which runs twice through the repeated hour
+        if start_time.astimezone(UTC) >= end_time.astimezone(UTC):
             msg = f"Invalid time range: start_time ({start_time}) must be before end_time ({end_time})"
             raise TibberPricesApiClientError(msg)
 

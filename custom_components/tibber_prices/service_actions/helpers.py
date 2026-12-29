@@ -475,7 +475,7 @@ async def async_fetch_service_intervals(
         HomeAssistantError: If Tibber rejected the access token; a reauth flow is started.
 
     """
-    if start_time >= end_time:
+    if dt_util.as_utc(start_time) >= dt_util.as_utc(end_time):
         # Degenerate (empty) range - e.g. "remaining_today" with
         # include_current_interval=False during the final interval of the day, where
         # the search start is advanced onto tomorrow's midnight boundary. The pool

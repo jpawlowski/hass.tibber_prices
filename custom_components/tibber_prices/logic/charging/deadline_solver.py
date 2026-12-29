@@ -49,14 +49,14 @@ def resolve_deadline(
         periods = periods_data.get("peak_price", {}).get("periods", [])
         for period in periods:
             start = period.get("start")
-            if start and start > now:
+            if start and as_utc(start) > as_utc(now):
                 return start, "next_peak_period"
         raise ValueError("deadline_event_not_available")
 
     periods = periods_data.get("best_price", {}).get("periods", [])
     for period in periods:
         end = period.get("end")
-        if end and end > now:
+        if end and as_utc(end) > as_utc(now):
             return end, "next_best_period_end"
     raise ValueError("deadline_event_not_available")
 
