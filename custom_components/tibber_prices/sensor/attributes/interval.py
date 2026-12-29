@@ -10,7 +10,6 @@ from custom_components.tibber_prices.const import (
     DEFAULT_AVERAGE_SENSOR_DISPLAY,
     EXPENSIVE_PRICE_LEVELS,
     PRICE_LEVEL_MAPPING,
-    PRICE_RATING_MAPPING,
     format_price_unit_base,
     format_price_unit_subunit,
     get_display_precision,
@@ -41,7 +40,7 @@ if TYPE_CHECKING:
     from custom_components.tibber_prices.coordinator.time_service import TibberPricesTimeService
     from custom_components.tibber_prices.data import TibberPricesConfigEntry
 
-from .helpers import add_alternate_average_attribute
+from .helpers import add_alternate_average_attribute, add_rating_attributes
 from .metadata import get_current_interval_data
 
 QUARTER = timedelta(minutes=15)
@@ -691,9 +690,7 @@ def add_price_rating_attributes(attributes: dict, rating: str) -> None:
         rating: The price rating value (e.g., LOW, NORMAL, HIGH)
 
     """
-    if rating in PRICE_RATING_MAPPING:
-        attributes["rating_value"] = PRICE_RATING_MAPPING[rating]
-    attributes["rating_id"] = rating
+    add_rating_attributes(attributes, rating)
 
     # Add icon_color for dynamic styling
     add_icon_color_attribute(attributes, key="price_rating", state_value=rating)

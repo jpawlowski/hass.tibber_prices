@@ -83,15 +83,15 @@ stateDiagram-v2
 
 ### Key Attributes
 
-The names differ between the sensors:
-
 | Attribute | Sensors | Description | Example |
 |-----------|---------|-------------|---------|
+| `rating_id` | All rating sensors | The rating in uppercase | `LOW` |
+| `rating_value` | All rating sensors | The rating as a number: -1 (LOW), 0 (NORMAL), 1 (HIGH) | `-1` |
 | `diff_percent` | Current Price Rating | Percentage difference from trailing average | `-12.5` |
-| `level_id` | Current Price Rating | The rating in uppercase | `LOW` |
-| `level_value` | Current Price Rating | The rating as a number: -1 (LOW), 0 (NORMAL), 1 (HIGH) | `-1` |
-| `rating_id` | Next, previous and hour ratings | The rating in uppercase | `LOW` |
-| `rating_value` | Next, previous and hour ratings | The rating as a number: -1 (LOW), 0 (NORMAL), 1 (HIGH) | `-1` |
+
+Use `rating_id` and `rating_value` in new automations and templates.
+
+**Current Price Rating** (`current_interval_price_rating`) also shows the same two values as `level_id` and `level_value`, its earlier names for them. They stay so that existing automations keep working, but a later major version may remove them. On the [level sensors](#level-sensors), `level_id` and `level_value` are the right names and stay.
 
 ### Usage in Automations
 

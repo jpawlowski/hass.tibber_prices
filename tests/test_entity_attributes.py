@@ -178,6 +178,93 @@ def test_the_sample_data_exercises_the_builders(coordinator: TibberPricesDataUpd
     assert rich >= 60
 
 
+RATING_SENSORS = (
+    "current_interval_price_rating",
+    "next_interval_price_rating",
+    "previous_interval_price_rating",
+    "current_hour_price_rating",
+    "next_hour_price_rating",
+    "yesterday_price_rating",
+    "today_price_rating",
+    "tomorrow_price_rating",
+)
+RATING_VALUES = {"low": -1, "normal": 0, "high": 1}
+CLASSIFICATION_KEYS = ("rating_id", "rating_value", "level_id", "level_value")
+
+
+def _classification(coordinator: TibberPricesDataUpdateCoordinator, key: str) -> tuple[Any, dict[str, Any]]:
+    """Return a sensor's state and which of the rating and level attributes it shows."""
+    sensor = TibberPricesSensor(coordinator, next(d for d in SENSOR_DESCRIPTIONS if d.key == key))
+    sensor.hass = coordinator.hass
+    state = sensor.native_value
+    attributes = sensor.extra_state_attributes or {}
+    return state, {name: attributes[name] for name in CLASSIFICATION_KEYS if name in attributes}
+
+
+@pytest.mark.unit
+def test_the_rating_sensors_are_all_covered() -> None:
+    """A new rating sensor has to be added to the tests below."""
+    assert {d.key for d in SENSOR_DESCRIPTIONS if d.key.endswith("_price_rating")} == set(RATING_SENSORS)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("rating", RATING_VALUES)
+@pytest.mark.parametrize("key", RATING_SENSORS)
+def test_every_rating_sensor_names_its_rating_the_same_way(
+    coordinator: TibberPricesDataUpdateCoordinator, key: str, rating: str
+) -> None:
+    """Every rating sensor has rating_id and rating_value; only the current one repeats them as level_*."""
+    difference = {"low": -50.0, "normal": 0.0, "high": 50.0}[rating]
+    for interval in coordinator.data["priceInfo"]:
+        interval["rating_level"] = rating.upper()
+        interval["difference"] = difference
+
+    state, attributes = _classification(coordinator, key)
+
+    expected = {"rating_id": rating.upper(), "rating_value": RATING_VALUES[rating]}
+    if key == "current_interval_price_rating":
+        expected |= {"level_id": rating.upper(), "level_value": RATING_VALUES[rating]}
+    assert state == rating
+    assert attributes == expected
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("key", RATING_SENSORS)
+def test_a_rating_sensor_without_prices_has_no_rating_attributes(
+    coordinator: TibberPricesDataUpdateCoordinator, key: str
+) -> None:
+    """Without a rating the attributes are left out, as they were for the sensors that already had them."""
+    coordinator.data["priceInfo"] = []
+
+    assert _classification(coordinator, key) == (None, {})
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("key", "names"),
+    [
+        ("current_interval_price_level", {"level_id", "level_value"}),
+        ("next_interval_price_level", {"level_id", "level_value"}),
+        ("previous_interval_price_level", {"level_id", "level_value"}),
+        ("current_hour_price_level", {"level_id", "level_value"}),
+        ("next_hour_price_level", {"level_id", "level_value"}),
+        ("yesterday_price_level", set()),
+        ("today_price_level", set()),
+        ("tomorrow_price_level", set()),
+    ],
+)
+def test_level_sensors_have_no_rating_attributes(
+    coordinator: TibberPricesDataUpdateCoordinator, key: str, names: set[str]
+) -> None:
+    """The level sensors keep level_id and level_value where they have them, and gain nothing."""
+    state, attributes = _classification(coordinator, key)
+
+    assert set(attributes) == names
+    if names:
+        assert attributes["level_id"] == state.upper()
+        assert attributes["level_value"] == LEVELS.index(state.upper()) - 2
+
+
 @pytest.mark.unit
 def test_an_undeclared_attribute_is_logged_once_outside_the_tests(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
