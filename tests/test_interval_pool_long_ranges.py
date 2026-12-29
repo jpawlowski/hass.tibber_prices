@@ -25,6 +25,7 @@ from custom_components.tibber_prices.coordinator.interval_pool.manager import Ti
 from custom_components.tibber_prices.coordinator.interval_pool.routing import get_price_intervals_for_range
 from custom_components.tibber_prices.logic import price_window
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -530,6 +531,58 @@ async def test_client_accepts_a_range_in_the_repeated_hour(tibber: SimulatedTibb
 
 @pytest.mark.integration
 @pytest.mark.freeze_time(NOW)
+async def test_schedule_uses_the_whole_night_the_clocks_go_back(
+    hass: HomeAssistant, tibber: SimulatedTibber, init_integration: MockConfigEntry
+) -> None:
+    """From 01:00 to 04:00 there are four hours, enough for two tasks of two hours."""
+    night = _day("2026-10-25")
+    tasks = [{"name": name, "duration": {"hours": 2}} for name in ("first", "second")]
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        "find_cheapest_schedule",
+        {
+            "entry_id": init_integration.entry_id,
+            "search_start": night.replace(hour=1),
+            "search_end": night.replace(hour=4),
+            "tasks": tasks,
+        },
+        blocking=True,
+        return_response=True,
+    )
+
+    assert response is not None
+    assert response["all_tasks_scheduled"] is True
+
+
+@pytest.mark.integration
+@pytest.mark.freeze_time(NOW)
+async def test_schedule_rejects_what_does_not_fit_the_night_the_clocks_go_forward(
+    hass: HomeAssistant, tibber: SimulatedTibber, init_integration: MockConfigEntry
+) -> None:
+    """From 01:00 to 04:00 there are only two hours, too few for a task of two and a half."""
+    night = _day("2026-03-29")
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call(
+            DOMAIN,
+            "find_cheapest_schedule",
+            {
+                "entry_id": init_integration.entry_id,
+                "search_start": night.replace(hour=1),
+                "search_end": night.replace(hour=4),
+                "tasks": [{"name": "task", "duration": {"minutes": 150}}],
+            },
+            blocking=True,
+            return_response=True,
+        )
+
+    assert raised.value.translation_key == "tasks_exceed_search_window"
+    assert raised.value.translation_placeholders == {"total_minutes": "150", "window_minutes": "120"}
+
+
+@pytest.mark.integration
+@pytest.mark.freeze_time(NOW)
 @pytest.mark.parametrize(("start", "end", "count"), REPEATED_HOUR)
 async def test_actions_answer_for_the_repeated_hour(
     hass: HomeAssistant, tibber: SimulatedTibber, init_integration: MockConfigEntry, start: str, end: str, count: int
@@ -542,6 +595,13 @@ async def test_actions_answer_for_the_repeated_hour(
     block = await hass.services.async_call(
         DOMAIN, "find_cheapest_block", {**search, "duration": {"minutes": 45}}, blocking=True, return_response=True
     )
+    hours = await hass.services.async_call(
+        DOMAIN, "find_cheapest_hours", {**search, "duration": {"minutes": 45}}, blocking=True, return_response=True
+    )
+    tasks = [{"name": "task", "duration": {"minutes": 45}}]
+    schedule = await hass.services.async_call(
+        DOMAIN, "find_cheapest_schedule", {**search, "tasks": tasks}, blocking=True, return_response=True
+    )
     battery = {"current_soc_kwh": 0, "target_soc_kwh": 1, "must_reach_soc_kwh": 1, "max_charge_power_w": 4000}
     plan = await hass.services.async_call(
         DOMAIN, "plan_charging", {**search, **battery, "must_reach_by": stop}, blocking=True, return_response=True
@@ -551,6 +611,10 @@ async def test_actions_answer_for_the_repeated_hour(
     assert prices["interval_count"] == count
     assert block is not None
     assert block["window_found"] is True
+    assert hours is not None
+    assert hours["intervals_found"] is True
+    assert schedule is not None
+    assert schedule["all_tasks_scheduled"] is True
     assert plan is not None
     assert plan["intervals_found"] is True
 
