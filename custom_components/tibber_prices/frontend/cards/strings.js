@@ -96,7 +96,7 @@ export const STRINGS = {
         dearer: "{percent} more expensive than today",
         same: "About as expensive as today",
       },
-      when_hour: { today: "today from {time}", other: "{weekday} from {time}" },
+      when_hour: { today: "today from {time}", other: "{weekday} from {time}", same_day: "from {time}" },
       prose: {
         today_vs_tomorrow: "On average, today is {comparison}.",
         past_hour: "This hour is over.",
@@ -114,6 +114,8 @@ export const STRINGS = {
           "The cheapest hour starts at {cheap} ({cheapPrice} {unit}), the most expensive at {dear} ({dearPrice} {unit}).",
         partial: "Prices are known only until {time} so far.",
         later: "Waiting pays: {when}, it's {percent} cheaper.",
+        later_soon:
+          "Waiting pays: {when}, it's already {percent} cheaper, and cheapest {best} ({bestPercent}).",
         nothing_cheaper: {
           hour: "No hour still to come is clearly cheaper.",
           part: "No part of the day still to come is clearly cheaper.",
@@ -388,7 +390,7 @@ export const STRINGS = {
         dearer: "{percent} teurer als heute",
         same: "Etwa so teuer wie heute",
       },
-      when_hour: { today: "heute ab {time}", other: "{weekday} ab {time}" },
+      when_hour: { today: "heute ab {time}", other: "{weekday} ab {time}", same_day: "ab {time}" },
       prose: {
         today_vs_tomorrow: "Heute ist es im Schnitt {comparison}.",
         past_hour: "Diese Stunde ist vorbei.",
@@ -408,6 +410,8 @@ export const STRINGS = {
           "Die günstigste Stunde beginnt um {cheap} ({cheapPrice} {unit}), die teuerste um {dear} ({dearPrice} {unit}).",
         partial: "Die Preise sind bisher nur bis {time} bekannt.",
         later: "Warten lohnt sich: {when} ist es {percent} günstiger.",
+        later_soon:
+          "Warten lohnt sich: Schon {when} ist es {percent} günstiger, am günstigsten {best} ({bestPercent}).",
         nothing_cheaper: {
           hour: "Keine der kommenden Stunden ist deutlich günstiger.",
           part: "Keine der kommenden Tageszeiten ist deutlich günstiger.",
@@ -695,7 +699,7 @@ export const STRINGS = {
         dearer: "{percent} dyrere enn i dag",
         same: "Omtrent like dyrt som i dag",
       },
-      when_hour: { today: "i dag fra {time}", other: "{weekday} fra {time}" },
+      when_hour: { today: "i dag fra {time}", other: "{weekday} fra {time}", same_day: "fra {time}" },
       prose: {
         today_vs_tomorrow: "I snitt er i dag {comparison}.",
         past_hour: "Denne timen er over.",
@@ -714,6 +718,8 @@ export const STRINGS = {
           "Den billigste timen begynner kl. {cheap} ({cheapPrice} {unit}), den dyreste kl. {dear} ({dearPrice} {unit}).",
         partial: "Prisene er foreløpig bare kjent til {time}.",
         later: "Det lønner seg å vente: {when} er det {percent} billigere.",
+        later_soon:
+          "Det lønner seg å vente: allerede {when} er det {percent} billigere, og billigst {best} ({bestPercent}).",
         nothing_cheaper: {
           hour: "Ingen av de kommende timene er tydelig billigere.",
           part: "Ingen av de kommende delene av dagen er tydelig billigere.",
@@ -993,7 +999,7 @@ export const STRINGS = {
         dearer: "{percent} duurder dan vandaag",
         same: "Ongeveer even duur als vandaag",
       },
-      when_hour: { today: "vandaag vanaf {time}", other: "{weekday} vanaf {time}" },
+      when_hour: { today: "vandaag vanaf {time}", other: "{weekday} vanaf {time}", same_day: "vanaf {time}" },
       prose: {
         today_vs_tomorrow: "Gemiddeld is vandaag {comparison}.",
         past_hour: "Dit uur is voorbij.",
@@ -1011,6 +1017,8 @@ export const STRINGS = {
           "Het goedkoopste uur begint om {cheap} ({cheapPrice} {unit}), het duurste om {dear} ({dearPrice} {unit}).",
         partial: "De prijzen zijn tot nu toe alleen bekend tot {time}.",
         later: "Wachten loont: {when} is het {percent} goedkoper.",
+        later_soon:
+          "Wachten loont: al {when} is het {percent} goedkoper, en het goedkoopst {best} ({bestPercent}).",
         nothing_cheaper: {
           hour: "Geen van de komende uren is duidelijk goedkoper.",
           part: "Geen van de komende dagdelen is duidelijk goedkoper.",
@@ -1291,7 +1299,7 @@ export const STRINGS = {
         dearer: "{percent} dyrare än i dag",
         same: "Ungefär lika dyrt som i dag",
       },
-      when_hour: { today: "i dag från {time}", other: "{weekday} från {time}" },
+      when_hour: { today: "i dag från {time}", other: "{weekday} från {time}", same_day: "från {time}" },
       prose: {
         today_vs_tomorrow: "I snitt är i dag {comparison}.",
         past_hour: "Den här timmen är över.",
@@ -1310,6 +1318,8 @@ export const STRINGS = {
           "Den billigaste timmen börjar {cheap} ({cheapPrice} {unit}), den dyraste {dear} ({dearPrice} {unit}).",
         partial: "Priserna är hittills bara kända till {time}.",
         later: "Det lönar sig att vänta: {when} är det {percent} billigare.",
+        later_soon:
+          "Det lönar sig att vänta: redan {when} är det {percent} billigare, och billigast {best} ({bestPercent}).",
         nothing_cheaper: {
           hour: "Ingen av de kommande timmarna är tydligt billigare.",
           part: "Ingen av de kommande tiderna på dagen är tydligt billigare.",
