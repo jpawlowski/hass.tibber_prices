@@ -154,7 +154,7 @@ def mock_api(tibber_viewer: dict[str, Any]) -> Iterator[AsyncMock]:
         query_type: TibberPricesQueryType = TibberPricesQueryType.USER,
     ) -> dict[str, Any]:
         if query_type is TibberPricesQueryType.USER:
-            return {"viewer": tibber_viewer}
+            return {"viewer": copy.deepcopy(tibber_viewer)}
         return _price_response(query_type)
 
     with patch.object(TibberPricesApiClient, "_api_wrapper", autospec=True, side_effect=answer) as api_wrapper:

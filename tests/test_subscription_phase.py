@@ -350,6 +350,7 @@ def test_phase_change_reloads_the_entry_once() -> None:
     stub.is_time_travel = False
     stub._reload_scheduled = False  # noqa: SLF001
     stub._created_pending = True  # noqa: SLF001
+    stub._price_data_manager.home_missing = False  # noqa: SLF001
     stub.subscription_phase = PHASE_PENDING
 
     TibberPricesDataUpdateCoordinator._check_subscription_phase_change(stub)  # noqa: SLF001

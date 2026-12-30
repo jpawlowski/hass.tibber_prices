@@ -69,6 +69,12 @@ _LOGGER = logging.getLogger(__name__)
 # come with it) is looked for hourly, not once a day
 PENDING_USER_UPDATE_INTERVAL = timedelta(hours=1)
 
+# Tibber can leave out a home for a while, e.g. during maintenance. Only a home missing from every
+# answer for this long counts as removed from the account
+HOME_MISSING_GRACE = timedelta(hours=6)
+# A home that counts as removed is looked for hourly, so it soon has prices again once it is back
+MISSING_HOME_UPDATE_INTERVAL = timedelta(hours=1)
+
 
 def bounded_retry_after(error: Exception) -> float | None:
     """
@@ -142,6 +148,7 @@ class TibberPricesPriceDataManager:
         # Cached data (user data only - price data is in IntervalPool)
         self._cached_user_data: dict[str, Any] | None = None
         self._last_user_update: datetime | None = None
+        self._home_missing_since: datetime | None = None
         self._subscription_source: dict[str, Any] | None = None
         self._subscription: dict[str, Any] | None = None
         interval_pool.set_user_data_source(lambda: self._cached_user_data)
@@ -175,6 +182,11 @@ class TibberPricesPriceDataManager:
         """Return the phase (pending, active, ended) of the cached subscription."""
         return self._phase_of(self.subscription)
 
+    @property
+    def home_missing(self) -> bool:
+        """Return True if the cached account no longer has this home."""
+        return not self._check_home_exists(self.home_id)
+
     async def load_cache(self) -> None:
         """Load cached user data from storage (price data is in IntervalPool)."""
         cache_data = await cache.load_cache(self._store, self._log, time=self.time)
@@ -201,6 +213,7 @@ class TibberPricesPriceDataManager:
         user_data = await self.api.async_get_viewer_details()
         self._cached_user_data = user_data
         self._last_user_update = current_time
+        self._home_missing_since = None
         return user_data
 
     def should_fetch_tomorrow_data(
@@ -374,6 +387,9 @@ class TibberPricesPriceDataManager:
         the switch the status turns "running", often weeks before the start, and the
         prices come with it. A copy that cannot be used yet is tried again an hour later.
 
+        An account without this home is only accepted once the home was missing for
+        HOME_MISSING_GRACE. The home then counts as removed, and is looked for hourly.
+
         Returns:
             True if user data was updated, False otherwise
 
@@ -382,7 +398,12 @@ class TibberPricesPriceDataManager:
 
         """
         phase = self.subscription_phase
-        interval = PENDING_USER_UPDATE_INTERVAL if phase == PHASE_PENDING else self._user_update_interval
+        if self.home_missing:
+            interval = MISSING_HOME_UPDATE_INTERVAL
+        elif phase == PHASE_PENDING:
+            interval = PENDING_USER_UPDATE_INTERVAL
+        else:
+            interval = self._user_update_interval
         if self._last_user_update is None or as_utc(current_time) - as_utc(self._last_user_update) >= interval:
             ended = phase == PHASE_ENDED
             try:
@@ -391,6 +412,12 @@ class TibberPricesPriceDataManager:
 
                 # Validate before caching
                 valid = self._validate_user_data(user_data, self.home_id)
+                if valid:
+                    self._home_missing_since = None
+                elif self._home_counts_as_removed(user_data, current_time):
+                    self._cached_user_data = user_data
+                    self._last_user_update = current_time
+                    return True
                 if ended and (not valid or self._phase_of(find_subscription(user_data, self.home_id)) == PHASE_ENDED):
                     # Nothing new to learn: look again tomorrow, not every 15 minutes
                     self._last_user_update = current_time
@@ -643,6 +670,22 @@ class TibberPricesPriceDataManager:
         self._log.error(msg)
         raise TibberPricesApiClientError(msg)
 
+    def _home_counts_as_removed(self, user_data: dict[str, Any], current_time: datetime) -> bool:
+        """
+        Note whether an answer of Tibber lacks this home, and return True once it was missing for long enough.
+
+        An answer without a list of homes is incomplete and says nothing about the home.
+        """
+        homes = (user_data.get("viewer") or {}).get("homes")
+        if not isinstance(homes, list):
+            return False
+        if any(home.get("id") == self.home_id for home in homes):
+            self._home_missing_since = None
+            return False
+        if self._home_missing_since is None:
+            self._home_missing_since = current_time
+        return as_utc(current_time) - as_utc(self._home_missing_since) >= HOME_MISSING_GRACE
+
     def _check_home_exists(self, home_id: str) -> bool:
         """
         Check if a home ID exists in cached user data.
@@ -706,6 +749,8 @@ class TibberPricesPriceDataManager:
         home_exists = self._check_home_exists(home_id)
         if not home_exists:
             self._log.warning("Home not found in Tibber account")
+            if user_data_updated:
+                await self.store_cache()
             # Return a special marker in the result that coordinator can check
             result = transform_fn({})
             result["_home_not_found"] = True  # Special marker for coordinator
