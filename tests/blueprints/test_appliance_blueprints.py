@@ -1052,6 +1052,18 @@ async def test_a_cancelled_program_is_forgotten(
     assert float(hass.states.get(MEMORY).state.split(";")[7]) == 0
     assert home.message == "clear_notification"
 
+    # A fault instead of a start: the warning still holds once the fault is gone.
+    waiting = ready.replace("Ready", "Error").replace("ready", "error")
+    await home.set(door, "on" if door == DOOR else "open")
+    hass.states.async_set(door, "off" if door == DOOR else "closed")
+    await tick_through(hass, freezer, 80)
+    assert home.title.endswith("start not confirmed")
+
+    await home.set(OPERATION, ready)
+
+    assert float(hass.states.get(MEMORY).state.split(";")[7]) == 0
+    assert home.title.endswith("start not confirmed")
+
 
 @pytest.mark.parametrize(("blueprint", "ready"), [("home_connect_alt", f"{ALT}Ready"), ("home_connect", "ready")])
 async def test_only_finish_earlier_is_told_that_it_cannot(
