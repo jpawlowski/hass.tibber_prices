@@ -2,7 +2,7 @@
  * What every card builds on: TibberPricesCardBase, and the window a card shows another card in.
  */
 
-import { homeEntities, isPlainObject } from "./util.js";
+import { escapeHtml, homeEntities, isPlainObject } from "./util.js";
 import { HOLD_DOUBLE_TAP, cardTitle, dialogHead, trackKeyboard } from "./ui.js";
 import { stringsFor } from "./strings.js";
 import { DEFAULTS, modeVariables } from "./config.js";
@@ -49,16 +49,61 @@ const HOLD_SLOP_PX = 8;
 // URL an update left behind: the page checks for an update (a reload notice if so), and asks
 // again next time. A failure while registering is not retried: the elements defined stay
 let editorsLoaded;
+// The errors of loading the module itself, apart from those the editors raise once loaded
+const unloadable = new WeakSet();
 export function loadEditors() {
-  editorsLoaded ??= import("./editors.js").then(
-    (editors) => editors.registerEditors(),
-    (err) => {
+  editorsLoaded ??= import("./editors.js")
+    .then(
+      (editors) => editors.registerEditors(),
+      (err) => {
+        unloadable.add(err);
+        checkForUpdate();
+        throw err;
+      }
+    )
+    .catch((err) => {
+      // Tried again the next time; registering leaves out what is defined already
       editorsLoaded = undefined;
-      checkForUpdate();
       throw err;
-    }
-  );
+    });
   return editorsLoaded;
+}
+
+// The editor of a card (getConfigElement): where the editors' modules can't be loaded, in its
+// place what helps, with the message below it. Files that changed on disk, after an update and
+// until the restart, make an open page load new editors beside its old modules, which fails with a
+// message nobody can do anything with
+export async function editorElement(tag) {
+  try {
+    await loadEditors();
+  } catch (error) {
+    // Any other error is Home Assistant's to show
+    if (!unloadable.has(error)) throw error;
+    console.warn("Tibber Prices: the card editor could not be loaded", error);
+    const advice = document.createElement("tibber-prices-editor-unavailable");
+    advice.reason = error.message;
+    return advice;
+  }
+  return document.createElement(tag);
+}
+
+export class TibberPricesEditorUnavailable extends HTMLElement {
+  // Home Assistant hands every editor the card's config, which this one leaves as it is
+  setConfig() {}
+
+  set hass(hass) {
+    if (this.shadowRoot) return;
+    this.attachShadow({ mode: "open" });
+    const t = stringsFor(hass).update;
+    this.shadowRoot.innerHTML = `<style>
+      p { margin: 0 0 12px; line-height: 1.5; color: var(--primary-text-color); }
+      small { display: block; margin-top: 12px; color: var(--secondary-text-color); overflow-wrap: anywhere; }
+      button { font: inherit; padding: 8px 16px; border: 0; border-radius: 18px; cursor: pointer;
+        background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
+    </style><div role="alert"><p>${t.editor}</p><button type="button">${t.reload}</button>
+      <small>${escapeHtml(this.reason || "")}</small></div>`;
+    this.shadowRoot.querySelector("button").addEventListener("click", () => location.reload());
+  }
 }
 
 // Whether a card is the one in another card's window (it then stands alone: no other card on the

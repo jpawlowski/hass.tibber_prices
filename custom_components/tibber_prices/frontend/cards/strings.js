@@ -10,6 +10,40 @@ export const FEATURE_NAMES = {
   sv: "Prisutsikt",
 };
 
+// The cards as the card picker names and describes them
+export const CARD_TEXTS = {
+  en: {
+    forecast: ["Tibber Prices Forecast", "The coming hours and parts of the day with price level and average price, like a weather forecast."],
+    now: ["Tibber Prices Now", "The current price on the day's scale and what to make of it: as a tile, a gauge or a clock of the coming twelve hours."],
+    chart: ["Tibber Prices Chart", "The price curve of the outlook, today, tomorrow or both days, in quarter hours or hours: drag across it to read every price."],
+    energy: ["Tibber Prices with Solar & Battery", "The price chart with your solar forecast and production, the home battery and the grid from the Energy dashboard on top, to see where cheap hours and your own energy meet."],
+  },
+  de: {
+    forecast: ["Tibber-Preise: Vorschau", "Die nächsten Stunden und Tageszeiten mit Preisstufe und Durchschnitt, wie eine Wettervorhersage."],
+    now: ["Tibber-Preise: Jetzt", "Der aktuelle Preis auf der Skala des Tages und was davon zu halten ist: als Kachel, Anzeige oder Uhr der nächsten zwölf Stunden."],
+    chart: ["Tibber-Preise: Diagramm", "Die Preiskurve für Ausblick, heute, morgen oder beide Tage, in Viertelstunden oder Stunden: mit dem Finger jeden Preis ablesen."],
+    energy: ["Tibber-Preise mit Solar & Batterie", "Das Preisdiagramm mit Solarprognose und -erzeugung, Heimspeicher und Netz aus dem Energie-Dashboard darüber, um zu sehen, wo günstige Stunden und deine Energie zusammentreffen."],
+  },
+  nb: {
+    forecast: ["Tibber-priser: Utsikt", "De neste timene og delene av døgnet med prisnivå og snittpris, som et værvarsel."],
+    now: ["Tibber-priser: Nå", "Prisen nå på dagens skala og hva du kan mene om den: som flis, måler eller klokke for de neste tolv timene."],
+    chart: ["Tibber-priser: Diagram", "Priskurven for utsikten, i dag, i morgen eller begge dagene, i kvarter eller timer: dra over den for å lese hver pris."],
+    energy: ["Tibber-priser med sol og batteri", "Prisdiagrammet med solprognose og produksjon, hjemmebatteriet og nettet fra energi-dashbordet oppå, så du ser hvor billige timer møter din egen strøm."],
+  },
+  nl: {
+    forecast: ["Tibber-prijzen: Vooruitblik", "De komende uren en dagdelen met prijsniveau en gemiddelde prijs, als een weerbericht."],
+    now: ["Tibber-prijzen: Nu", "De huidige prijs op de schaal van de dag en wat je ervan moet denken: als tegel, meter of klok van de komende twaalf uur."],
+    chart: ["Tibber-prijzen: Grafiek", "De prijscurve van de vooruitblik, vandaag, morgen of beide dagen, in kwartieren of uren: veeg erover om elke prijs te lezen."],
+    energy: ["Tibber-prijzen met zon en batterij", "De prijsgrafiek met je zonneprognose en opbrengst, de thuisbatterij en het net uit het energiedashboard erbovenop, om te zien waar goedkope uren en je eigen energie samenkomen."],
+  },
+  sv: {
+    forecast: ["Tibber-priser: Utsikt", "De kommande timmarna och delarna av dygnet med prisnivå och snittpris, som en väderprognos."],
+    now: ["Tibber-priser: Nu", "Priset just nu på dagens skala och vad du ska tycka om det: som bricka, mätare eller klocka för de kommande tolv timmarna."],
+    chart: ["Tibber-priser: Diagram", "Priskurvan för utsikten, i dag, i morgon eller båda dagarna, i kvartar eller timmar: dra över den för att läsa varje pris."],
+    energy: ["Tibber-priser med sol och batteri", "Prisdiagrammet med din solprognos och produktion, hembatteriet och nätet från energipanelen ovanpå, för att se var billiga timmar och din egen energi möts."],
+  },
+};
+
 export const STRINGS = {
   en: {
     // A part of the day on a weekday, as the language says it; a night by the day it leads into
@@ -24,7 +58,7 @@ export const STRINGS = {
     part_in_sentence: {},
     action_button: { "more-info": "More info", open: "Open", run: "Run" },
     // The notice that the cards on an open page are outdated (reload.js)
-    update: { message: "Tibber Prices & Planning was updated. Reload to get the new cards.", reload: "Reload" },
+    update: { editor: "The editor could not be loaded. After an update, restart Home Assistant, then reload this page.", message: "Tibber Prices & Planning was updated. Reload to get the new cards.", reload: "Reload" },
     day_details: {
       cheapest_hour: { today: "Cheapest hour still to come today", other: "Cheapest hour" },
       cheapest_part: { today: "Cheapest part of the day still to come today", other: "Cheapest part of the day" },
@@ -249,6 +283,9 @@ export const STRINGS = {
     card_title: "Electricity prices",
     // The solar card: its curves and the switch between power and energy
     energy: {
+      no_sources: "Your Energy dashboard has no solar panels and no battery yet.",
+      set_up: "Set up the Energy dashboard",
+      example: "Example with made-up solar and battery data",
       price: "Price",
       previous: "The day before",
       forecast: "Forecast",
@@ -316,6 +353,7 @@ export const STRINGS = {
     action_button: { "more-info": "Mehr Infos", open: "Öffnen", run: "Ausführen" },
     // The notice that the cards on an open page are outdated (reload.js)
     update: {
+      editor: "Der Editor konnte nicht geladen werden. Starte Home Assistant nach einem Update neu und lade dann diese Seite neu.",
       message: "Tibber Prices & Planning wurde aktualisiert. Lade neu, um die neuen Karten zu bekommen.",
       reload: "Neu laden",
     },
@@ -554,6 +592,9 @@ export const STRINGS = {
     card_title: "Strompreise",
     // The solar card: its curves and the switch between power and energy
     energy: {
+      no_sources: "Dein Energie-Dashboard hat noch weder Solaranlage noch Batterie.",
+      set_up: "Energie-Dashboard einrichten",
+      example: "Beispiel mit ausgedachten Solar- und Batteriedaten",
       price: "Preis",
       previous: "Vortag",
       forecast: "Prognose",
@@ -619,6 +660,7 @@ export const STRINGS = {
     action_button: { "more-info": "Mer info", open: "Åpne", run: "Kjør" },
     // The notice that the cards on an open page are outdated (reload.js)
     update: {
+      editor: "Redigeringen kunne ikke lastes inn. Start Home Assistant på nytt etter en oppdatering, og last deretter inn denne siden på nytt.",
       message: "Tibber Prices & Planning er oppdatert. Last inn på nytt for å få de nye kortene.",
       reload: "Last inn på nytt",
     },
@@ -854,6 +896,9 @@ export const STRINGS = {
     card_title: "Strømpriser",
     // The solar card: its curves and the switch between power and energy
     energy: {
+      no_sources: "Energi-dashbordet ditt har verken solceller eller batteri ennå.",
+      set_up: "Sett opp energi-dashbordet",
+      example: "Eksempel med oppdiktede sol- og batteridata",
       price: "Pris",
       previous: "Dagen før",
       forecast: "Prognose",
@@ -919,6 +964,7 @@ export const STRINGS = {
     action_button: { "more-info": "Meer info", open: "Openen", run: "Uitvoeren" },
     // The notice that the cards on an open page are outdated (reload.js)
     update: {
+      editor: "De editor kon niet worden geladen. Herstart Home Assistant na een update en laad daarna deze pagina opnieuw.",
       message: "Tibber Prices & Planning is bijgewerkt. Laad opnieuw voor de nieuwe kaarten.",
       reload: "Opnieuw laden",
     },
@@ -1155,6 +1201,9 @@ export const STRINGS = {
     card_title: "Stroomprijzen",
     // The solar card: its curves and the switch between power and energy
     energy: {
+      no_sources: "Je energiedashboard heeft nog geen zonnepanelen en geen batterij.",
+      set_up: "Energiedashboard instellen",
+      example: "Voorbeeld met verzonnen zonne- en batterijgegevens",
       price: "Prijs",
       previous: "Dag ervoor",
       forecast: "Voorspelling",
@@ -1226,6 +1275,7 @@ export const STRINGS = {
     action_button: { "more-info": "Mer info", open: "Öppna", run: "Kör" },
     // The notice that the cards on an open page are outdated (reload.js)
     update: {
+      editor: "Redigeraren kunde inte läsas in. Starta om Home Assistant efter en uppdatering och ladda sedan om den här sidan.",
       message: "Tibber Prices & Planning har uppdaterats. Ladda om för att få de nya korten.",
       reload: "Ladda om",
     },
@@ -1455,6 +1505,9 @@ export const STRINGS = {
     card_title: "Elpriser",
     // The solar card: its curves and the switch between power and energy
     energy: {
+      no_sources: "Din energipanel har ännu varken solceller eller batteri.",
+      set_up: "Ställ in energipanelen",
+      example: "Exempel med påhittade sol- och batteridata",
       price: "Pris",
       previous: "Dagen före",
       forecast: "Prognos",

@@ -15,8 +15,8 @@
  * (editors.js) come after the cards and are loaded on demand only, by import() from base.js.
  */
 
-import { FEATURE_NAMES, languageStrings } from "./strings.js";
-import { TibberPricesCardWindow } from "./base.js";
+import { CARD_TEXTS, FEATURE_NAMES, languageStrings } from "./strings.js";
+import { TibberPricesCardWindow, TibberPricesEditorUnavailable } from "./base.js";
 import { TibberPricesForecastCard } from "./forecast-card.js";
 import { TibberPricesNowCard } from "./now-card.js";
 import { TibberPricesChartCard } from "./chart-card.js";
@@ -31,6 +31,14 @@ import "./ui.js";
 import "./config.js";
 import "./styles.js";
 import "./reload.js";
+
+// Read when asked: Home Assistant sets the page's language after this module has loaded, and the
+// card picker reads the names when it opens
+const named = (kind, entry) =>
+  Object.defineProperties(entry, {
+    name: { get: () => languageStrings(CARD_TEXTS)[kind][0], enumerable: true },
+    description: { get: () => languageStrings(CARD_TEXTS)[kind][1], enumerable: true },
+  });
 
 /**
  * Registering the elements. This script is loaded by the integration while Home Assistant's
@@ -52,6 +60,9 @@ function registerElements() {
   if (!customElements.get("tibber-prices-energy-card")) {
     customElements.define("tibber-prices-energy-card", TibberPricesEnergyCard);
   }
+  if (!customElements.get("tibber-prices-editor-unavailable")) {
+    customElements.define("tibber-prices-editor-unavailable", TibberPricesEditorUnavailable);
+  }
   if (!customElements.get("tibber-prices-card-window")) {
     customElements.define("tibber-prices-card-window", TibberPricesCardWindow);
   }
@@ -60,49 +71,48 @@ function registerElements() {
   }
   window.customCards = window.customCards || [];
   if (!window.customCards.some((card) => card.type === "tibber-prices-forecast-card")) {
-    window.customCards.push({
+    window.customCards.push(
+      named("forecast", {
       type: "tibber-prices-forecast-card",
-      name: "Tibber Prices Forecast",
-      description: "The coming hours and parts of the day with price level and average price, like a weather forecast.",
       preview: true,
       documentationURL: "https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards#forecast-card",
-    });
+      })
+    );
   }
   if (!window.customCards.some((card) => card.type === "tibber-prices-now-card")) {
-    window.customCards.push({
+    window.customCards.push(
+      named("now", {
       type: "tibber-prices-now-card",
-      name: "Tibber Prices Now",
-      description:
-        "The current price on the day's scale and what to make of it: as a tile, a gauge or a clock of the coming twelve hours.",
       preview: true,
       documentationURL: "https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards#now-card",
-    });
+      })
+    );
   }
   if (!window.customCards.some((card) => card.type === "tibber-prices-chart-card")) {
-    window.customCards.push({
+    window.customCards.push(
+      named("chart", {
       type: "tibber-prices-chart-card",
-      name: "Tibber Prices Chart",
-      description:
-        "The price curve of the outlook, today, tomorrow or both days, in quarter hours or hours: drag across it to read every price.",
       preview: true,
       documentationURL: "https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards#chart-card",
-    });
+      })
+    );
   }
   if (!window.customCards.some((card) => card.type === "tibber-prices-energy-card")) {
-    window.customCards.push({
+    window.customCards.push(
+      named("energy", {
       type: "tibber-prices-energy-card",
-      name: "Tibber Prices Energy",
-      description:
-        "The price curve with the solar forecast and production, the home battery and more of your Energy dashboard on top, to see where cheap hours and your energy meet.",
       preview: true,
       documentationURL: "https://jpawlowski.github.io/hass.tibber_prices/user/dashboard-cards#energy-card",
-    });
+      })
+    );
   }
   window.customCardFeatures = window.customCardFeatures || [];
   if (!window.customCardFeatures.some((feature) => feature.type === "tibber-prices-outlook-feature")) {
     window.customCardFeatures.push({
       type: "tibber-prices-outlook-feature",
-      name: languageStrings(FEATURE_NAMES),
+      get name() {
+        return languageStrings(FEATURE_NAMES);
+      },
       // Offered only for sensors that carry the outlook: the Current Electricity Price sensor
       isSupported: (hass, context) => {
         const stateObj = context && context.entity_id && hass.states[context.entity_id];
