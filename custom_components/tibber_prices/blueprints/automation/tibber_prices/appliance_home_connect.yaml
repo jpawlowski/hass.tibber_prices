@@ -1934,7 +1934,7 @@ actions:
           - *remember
           # The plan it announced no longer holds, and a restart at the appliance is not reported.
           - repeat:
-              for_each: "{{ notify_devices }}"
+              for_each: "{{ notify_devices if m_shown >= 0 else [] }}"
               sequence:
                 - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
                   continue_on_error: true
@@ -2499,6 +2499,8 @@ actions:
                                 {{ seconds if 600 <= seconds <= 86400 else 0 }}
                           - variables:
                               m_duration: "{{ real if real > 0 else m_duration }}"
+                              # Negative also keeps the warning about a start that never happened.
+                              m_shown: "{{ [m_shown, 0] | max if accepted else -1 }}"
                               m_dropped: >-
                                 {{ m_dropped | int | bitwise_or(1 if delay_type == 'start_in' else 2) if at_once
                                    else m_dropped | int if accepted else 0 }}

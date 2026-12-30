@@ -1133,6 +1133,28 @@ async def test_the_warning_about_an_unconfirmed_start_survives_remote_start_goin
     assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: start not confirmed"
 
 
+async def test_the_warning_about_an_unconfirmed_start_survives_the_end_of_a_fault(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The program never started, so the warning still holds; the next accepted plan is removed as usual."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    appliance.state_after_start = "error"
+    await appliance.start_waiting(80)
+    assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: start not confirmed"
+
+    await appliance.set(OPERATION, "ready")
+    assert appliance.messages[-1].data["title"] == "⚠️ Dishwasher: start not confirmed"
+    assert _memory(hass)[7] == 0
+
+    appliance.state_after_start = "delayedstart"
+    await appliance.set(DOOR, "on")
+    await appliance.set(DOOR, "off")
+    await appliance.wait(4)
+    assert appliance.messages[-1].data["title"].endswith("start scheduled")
+    await appliance.set(OPERATION, "ready")
+    assert appliance.messages[-1].data["message"] == "clear_notification"
+
+
 async def test_a_new_plan_removes_the_reminder_from_the_other_phones(
     hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
 ) -> None:
