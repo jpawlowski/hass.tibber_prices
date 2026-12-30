@@ -53,9 +53,11 @@ In the Netherlands, the electricity price paid to consumers includes:
 The values above are examples. Check [Rijksoverheid.nl](https://www.rijksoverheid.nl/onderwerpen/belastingplan/energiebelasting) for current energy tax rates and your energy contract for purchase/sales fees.
 :::
 
-### Saldering (Net Metering) — Until 2027
+### Saldering (Net Metering) — Until December 31, 2026
 
-The Netherlands currently uses **saldering** (net metering): solar feed-in is offset against consumption at the full consumer price. This effectively means you earn the `total` price for each kWh exported. [The Dutch government has confirmed this ends in 2027.](https://www.rijksoverheid.nl/onderwerpen/duurzame-energie/zonne-energie)
+Until the end of 2026, the Netherlands uses **saldering** (net metering): solar feed-in is offset against consumption at the full consumer price. This effectively means you earn the `total` price for each kWh exported. [Saldering ends on January 1, 2027.](https://www.rijksoverheid.nl/onderwerpen/duurzame-energie/zonne-energie)
+
+From then on, Tibber pays the **bare exchange price** of the quarter hour, without energy tax and without VAT, and charges no feed-in costs. This is what Tibber told its Dutch customers, as [reported by a community member](https://github.com/jpawlowski/hass.tibber_prices/issues/330). Other suppliers may add VAT, a bonus or a fee, so check your contract.
 
 ### Step 1: Create Input Number Helpers
 
@@ -123,7 +125,7 @@ These template sensors calculate what you **earn** per kWh when feeding solar po
 ```yaml
 template:
     - sensor:
-          # Feed-in compensation WITH saldering (current rules, until 2027)
+          # Feed-in compensation WITH saldering (until December 31, 2026)
           # With saldering, you effectively earn the full consumer price
           # plus purchase and sales fee components (use negative verkoopvergoeding
           # to offset inkoopvergoeding when your contract defines it that way).
@@ -150,9 +152,8 @@ template:
                 {% endif %}
             icon: mdi:solar-power-variant
 
-          # Feed-in compensation WITHOUT saldering (after 2027)
-          # Without saldering, you only earn the raw spot price
-          # plus purchase and sales fee components.
+          # Feed-in compensation WITHOUT saldering (from January 1, 2027)
+          # Tibber pays the bare exchange price: no energy tax, no VAT, no fees.
           - name: "Solar Feed-In Price (without Saldering)"
             unique_id: solar_feed_in_no_saldering
             unit_of_measurement: "€/kWh"
@@ -164,12 +165,9 @@ template:
                 {% set energy_raw = state_attr(price_entity, 'energy_price') %}
                 {% set price_unit = state_attr(price_entity, 'unit_of_measurement') %}
                 {% set unit_factor = 100 if price_unit == 'ct/kWh' else 1 %}
-                {% set inkoop = states('input_number.inkoopvergoeding') | float %}
-                {% set verkoop = states('input_number.verkoopvergoeding') | float %}
-                {% set btw = states('input_number.btw_percentage') | float / 100 %}
                 {% if energy_raw is not none %}
                   {% set energy = (energy_raw | float) / unit_factor %}
-                  {{ ((energy + inkoop + verkoop) * (1 + btw)) | round(4) }}
+                  {{ energy | round(4) }}
                 {% else %}
                   unavailable
                 {% endif %}
@@ -178,9 +176,18 @@ template:
 
 </details>
 
+:::note Other suppliers
+If your supplier adds a bonus, a fee or VAT to the feed-in price, replace `{{ energy | round(4) }}` in the second sensor, for example with this line for a fee and VAT:
+
+```jinja
+{{ ((energy + states('input_number.verkoopvergoeding') | float) * (1 + states('input_number.btw_percentage') | float / 100)) | round(4) }}
+```
+
+:::
+
 ### Step 3: Use in Automations
 
-Now you can use these sensors to make smarter decisions about when to export solar power vs. charge a battery:
+Now you can use these sensors to make smarter decisions about when to export solar power vs. charge a battery. The example uses the feed-in price from January 1, 2027. Until then, use `sensor.solar_feed_in_price_with_saldering`:
 
 <details>
 <summary>Show YAML: Feed-In Automation</summary>
@@ -200,8 +207,10 @@ automation:
           - condition: template
             value_template: >
                 {# Export if feed-in price is above the next 3 hours average #}
-                {% set feed_in = states('sensor.solar_feed_in_price_with_saldering') | float(0) %}
-                {% set upcoming = states('sensor.<home_name>_next_3h_average_price') | float(0) %}
+                {% set feed_in = states('sensor.solar_feed_in_price_without_saldering') | float(0) %}
+                {% set average = 'sensor.<home_name>_price_next_3h' %}
+                {% set unit_factor = 100 if state_attr(average, 'unit_of_measurement') == 'ct/kWh' else 1 %}
+                {% set upcoming = states(average) | float(0) / unit_factor %}
                 {{ feed_in > upcoming }}
       action:
           - service: switch.turn_off
@@ -235,7 +244,7 @@ entities:
     - entity: sensor.solar_feed_in_price_with_saldering
       name: "Feed-In with Saldering"
       icon: mdi:solar-power-variant
-    - entity: sensor.solar_feed_in_price_no_saldering
+    - entity: sensor.solar_feed_in_price_without_saldering
       name: "Feed-In without Saldering (2027+)"
       icon: mdi:solar-power-variant-outline
 ```
