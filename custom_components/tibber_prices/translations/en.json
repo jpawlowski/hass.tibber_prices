@@ -5667,8 +5667,11 @@
     "energy_kwh_conflicts_with_power_profile": {
       "message": "Use either energy_kwh or power_profile, not both at the same time."
     },
-    "energy_kwh_out_of_range": {
-      "message": "energy_kwh must be between {min} and {max} kWh, but is {value}."
+    "value_out_of_range": {
+      "message": "{field} from {entity_id} is {value}. It has to be between {minimum} and {maximum}."
+    },
+    "value_below_minimum": {
+      "message": "{field} from {entity_id} is {value}. It has to be at least {minimum}."
     },
     "apexcharts_two_switches": {
       "message": "A chart can switch between periods or between resolutions, not both. Set the day or the resolution to a fixed value."

@@ -68,7 +68,7 @@ async def handle_get_price(call: ServiceCall) -> ServiceResponse:
     hass: HomeAssistant = call.hass
 
     # Resolve entity references
-    data, resolved_refs = resolve_entity_references(hass, call.data, _PRICE_ENTITY_PARAMS)
+    data, resolved_refs = resolve_entity_references(hass, call.data, _PRICE_ENTITY_PARAMS, GET_PRICE_SERVICE_SCHEMA)
 
     entry_id: str = data.get("entry_id", "")
     view_device_id: str = data.get("view_id", "")

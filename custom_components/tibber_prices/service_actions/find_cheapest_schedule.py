@@ -376,10 +376,12 @@ def _resolve_schedule_entity_refs(
     call_data: dict[str, Any] | Any,
 ) -> tuple[dict[str, Any], dict[str, dict[str, str | None]]]:
     """Resolve entity references in schedule service call data (top-level + tasks)."""
-    data_dict, resolved_refs = resolve_entity_references(hass, call_data, _SCHEDULE_ENTITY_PARAMS)
+    data_dict, resolved_refs = resolve_entity_references(
+        hass, call_data, _SCHEDULE_ENTITY_PARAMS, FIND_CHEAPEST_SCHEDULE_SERVICE_SCHEMA
+    )
 
     tasks_raw: list[dict[str, Any]] = data_dict["tasks"]
-    resolved_tasks, task_resolved_refs = resolve_task_entity_references(hass, tasks_raw)
+    resolved_tasks, task_resolved_refs = resolve_task_entity_references(hass, tasks_raw, _TASK_SCHEMA)
     if resolved_tasks:
         data_dict["tasks"] = resolved_tasks
     if task_resolved_refs:

@@ -12,7 +12,12 @@ Response: JSON with chart-ready data
 
 from typing import TYPE_CHECKING, Any, Final
 
-from custom_components.tibber_prices.utils.chart_data import ATTR_ENTRY_ID, ATTR_VIEW, build_chartdata_response
+from custom_components.tibber_prices.utils.chart_data import (
+    ATTR_ENTRY_ID,
+    ATTR_VIEW,
+    CHARTDATA_SERVICE_SCHEMA,
+    build_chartdata_response,
+)
 from custom_components.tibber_prices.utils.entity_resolver import resolve_entity_references
 
 from .helpers import resolve_service_target
@@ -30,6 +35,8 @@ _CHARTDATA_ENTITY_PARAMS: dict[str, type] = {
 
 async def handle_chartdata(call: ServiceCall) -> dict[str, Any]:
     """Return price data in chart-friendly format for a get_chartdata call."""
-    data, resolved_refs = resolve_entity_references(call.hass, call.data, _CHARTDATA_ENTITY_PARAMS)
+    data, resolved_refs = resolve_entity_references(
+        call.hass, call.data, _CHARTDATA_ENTITY_PARAMS, CHARTDATA_SERVICE_SCHEMA
+    )
     target = resolve_service_target(call.hass, data.get(ATTR_ENTRY_ID, ""), data.get(ATTR_VIEW, ""))
     return build_chartdata_response(target.coordinator, data, resolved_refs)

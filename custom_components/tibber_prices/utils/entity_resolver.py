@@ -11,19 +11,23 @@ Syntax:
 
 Supported target types: int, float, datetime, timedelta, time.
 
+The schema cannot see the value behind a reference, so resolving checks it against
+the `Range` the same schema gives that field for a value written into the call.
+
 Usage in schemas:
     probatio.Required("duration"): or_entity_ref(
         probatio.All(cv.positive_time_period, probatio.Range(...))
     ),
 
 Usage in handlers:
-    data, resolved = resolve_entity_references(hass, call.data, PARAM_TYPES)
+    data, resolved = resolve_entity_references(hass, call.data, PARAM_TYPES, SCHEMA)
     # 'data' is a mutable dict with entity refs replaced by resolved values
     # 'resolved' is a dict of resolution details for the response
 
 """
 
 from datetime import datetime, time as dt_time, timedelta
+import math
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -72,6 +76,55 @@ def or_entity_ref(validator: Any) -> probatio.Any:
         ),
     """
     return probatio.Any(validator, _validate_entity_ref)
+
+
+def accepts_entity(validator: Any) -> bool:
+    """Whether a schema field was wrapped by `or_entity_ref()`."""
+    return _validate_entity_ref in getattr(validator, "validators", ())
+
+
+def _find_range(validator: Any) -> probatio.Range | None:
+    """Return the `Range` inside a field's validator, however it is wrapped."""
+    if isinstance(validator, probatio.Range):
+        return validator
+    for child in getattr(validator, "validators", ()):
+        if (found := _find_range(child)) is not None:
+            return found
+    return None
+
+
+def _describe(value: Any) -> str:
+    """Write a value or a limit for an error message."""
+    if isinstance(value, timedelta):
+        return f"{value.total_seconds() / 60:.10g} min"
+    return f"{value:.10g}"
+
+
+def _check_limits(schema: probatio.Schema, name: str, value: Any, *, field: str, entity_id: str) -> None:
+    """Refuse a value from an entity that the schema would refuse in the call."""
+    if (limits := _find_range(schema.schema.get(name))) is None:
+        return
+    # A limit without a maximum would let infinity through
+    finite = not isinstance(value, float) or math.isfinite(value)
+    try:
+        limits(value)
+    except probatio.Invalid:
+        finite = False
+    if finite:
+        return
+    placeholders = {
+        "field": field,
+        "entity_id": entity_id,
+        "value": _describe(value),
+        "minimum": _describe(limits.min),
+    }
+    if limits.max is not None:
+        placeholders["maximum"] = _describe(limits.max)
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="value_below_minimum" if limits.max is None else "value_out_of_range",
+        translation_placeholders=placeholders,
+    )
 
 
 def _resolve_raw_value(hass: HomeAssistant, ref: str) -> tuple[str, str, str | None]:
@@ -186,6 +239,9 @@ def resolve_entity_references(
     hass: HomeAssistant,
     data: dict[str, Any] | Any,
     param_types: dict[str, type],
+    schema: probatio.Schema,
+    *,
+    field_prefix: str = "",
 ) -> tuple[dict[str, Any], dict[str, dict[str, str | None]]]:
     """Resolve entity references in service call data.
 
@@ -197,6 +253,8 @@ def resolve_entity_references(
         data: Service call data (typically call.data, may be immutable).
         param_types: Map of parameter name → expected Python type.
             Only parameters listed here are checked for entity references.
+        schema: The schema of the call, whose ranges also hold for resolved values.
+        field_prefix: What error messages put before the name of a nested parameter.
 
     Returns:
         Tuple of (resolved_data_dict, resolved_info_dict).
@@ -207,7 +265,7 @@ def resolve_entity_references(
 
     Raises:
         ServiceValidationError: If entity not found, attribute missing,
-            state unavailable, or value cannot be converted.
+            state unavailable, or value cannot be converted or is out of range.
 
     """
     resolved_data = dict(data)
@@ -226,7 +284,7 @@ def resolve_entity_references(
         else:
             try:
                 converted = converter(raw_value)
-            except (ValueError, TypeError) as err:
+            except (ValueError, TypeError, OverflowError) as err:
                 raise ServiceValidationError(
                     translation_domain=DOMAIN,
                     translation_key="entity_value_conversion_failed",
@@ -237,6 +295,8 @@ def resolve_entity_references(
                         "expected_type": expected_type.__name__,
                     },
                 ) from err
+
+        _check_limits(schema, param_name, converted, field=f"{field_prefix}{param_name}", entity_id=entity_id)
 
         resolved_data[param_name] = converted
         resolved_info[param_name] = {
@@ -252,6 +312,7 @@ def resolve_entity_references(
 def resolve_task_entity_references(
     hass: HomeAssistant,
     tasks: list[dict[str, Any]],
+    schema: probatio.Schema,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, str | None]]]:
     """Resolve entity references in schedule task list.
 
@@ -260,6 +321,7 @@ def resolve_task_entity_references(
     Args:
         hass: HomeAssistant instance.
         tasks: List of task dicts from service call data.
+        schema: The schema of one task.
 
     Returns:
         Tuple of (resolved_tasks, resolved_info).
@@ -275,7 +337,9 @@ def resolve_task_entity_references(
     all_resolved: dict[str, dict[str, str | None]] = {}
 
     for i, task in enumerate(tasks):
-        resolved_task, task_resolved = resolve_entity_references(hass, task, task_param_types)
+        resolved_task, task_resolved = resolve_entity_references(
+            hass, task, task_param_types, schema, field_prefix=f"tasks[{i}]."
+        )
         resolved_tasks.append(resolved_task)
         for param_name, info in task_resolved.items():
             all_resolved[f"tasks[{i}].{param_name}"] = info
