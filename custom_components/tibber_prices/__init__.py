@@ -70,6 +70,9 @@ PLATFORMS: list[Platform] = [
     Platform.SWITCH,
 ]
 
+# Their entities restore the settings that the periods are calculated with
+SETTING_PLATFORMS: list[Platform] = [Platform.NUMBER, Platform.SWITCH]
+
 # Configuration schema for configuration.yaml
 CONFIG_SCHEMA = probatio.Schema(
     {
@@ -298,7 +301,20 @@ async def async_setup_entry(
         config_entry_id=entry.entry_id, device_info=build_device_info(coordinator)
     )
 
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Before the other platforms, or their entities would first show periods without the restored settings,
+    # which automations take for a change
+    await hass.config_entries.async_forward_entry_setups(entry, SETTING_PLATFORMS)
+    try:
+        for current in (coordinator, *(view.coordinator for view in subentry_data.values())):
+            if current.get_active_overrides():
+                await current.async_handle_config_override_update()
+        await hass.config_entries.async_forward_entry_setups(
+            entry, [platform for platform in PLATFORMS if platform not in SETTING_PLATFORMS]
+        )
+    except BaseException:
+        # Home Assistant unloads no platforms of a setup that failed, and refuses to set up a loaded one again
+        await hass.config_entries.async_unload_platforms(entry, SETTING_PLATFORMS)
+        raise
 
     return True
 

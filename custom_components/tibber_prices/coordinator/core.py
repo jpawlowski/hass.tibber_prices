@@ -45,6 +45,7 @@ from custom_components.tibber_prices.time_travel import (
 )
 from custom_components.tibber_prices.utils.log_adapter import TibberPricesLogAdapter
 from custom_components.tibber_prices.utils.price_lookup import find_price_data_for_interval
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -290,6 +291,7 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Structure: {"section_name": {"config_key": value, ...}, ...}
         # When set, these override the corresponding options from config_entry.options
         self._config_overrides: dict[str, dict[str, Any]] = {}
+        self._override_update_scheduled = False
 
         # Start timers
         self._listener_manager.schedule_quarter_hour_refresh(self._handle_quarter_hour_refresh)
@@ -567,18 +569,21 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         Remove a runtime config override value.
 
-        After removal, the value from config_entry.options will be used again.
+        After removal, the value from config_entry.options will be used again. While the entry is loaded, this
+        works out the periods again; unloading removes the overrides too, but needs no new periods.
 
         Args:
             config_key: The configuration key to remove
             config_section: The section the key belongs to
 
         """
-        if config_section in self._config_overrides:
-            self._config_overrides[config_section].pop(config_key, None)
+        if config_key in self._config_overrides.get(config_section, {}):
+            del self._config_overrides[config_section][config_key]
             # Clean up empty sections
             if not self._config_overrides[config_section]:
                 del self._config_overrides[config_section]
+            if self.config_entry.state is ConfigEntryState.LOADED:
+                self._schedule_override_update()
         self._log.debug(
             "Config override removed: %s.%s",
             config_section,
@@ -623,13 +628,28 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         return self._config_overrides.copy()
 
-    async def async_handle_config_override_update(self) -> None:
-        """
-        Handle config override change by invalidating caches and re-transforming data.
+    @callback
+    def _schedule_override_update(self) -> None:
+        """Apply the overrides once for all entities that go in the same moment, as when their device is disabled."""
+        if self._override_update_scheduled:
+            return
+        self._override_update_scheduled = True
+        self.hass.loop.call_soon(self._handle_scheduled_override_update)
 
-        This is called by number/switch entities when their values change.
-        Uses the same logic as options update to ensure consistent behavior.
-        """
+    @callback
+    def _handle_scheduled_override_update(self) -> None:
+        """Apply the overrides, unless the entry was unloaded meanwhile."""
+        self._override_update_scheduled = False
+        if self.config_entry.state is ConfigEntryState.LOADED:
+            self._apply_config_overrides()
+
+    async def async_handle_config_override_update(self) -> None:
+        """Work out the periods again with the overrides as they are now, as after a change of the options."""
+        self._apply_config_overrides()
+
+    @callback
+    def _apply_config_overrides(self) -> None:
+        """Drop what was calculated with other settings and transform the prices again."""
         self._log.debug("Config override update triggered, re-transforming data")
         self._data_transformer.invalidate_config_cache()
         self._period_calculator.invalidate_config_cache()
