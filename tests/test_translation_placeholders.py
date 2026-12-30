@@ -65,21 +65,12 @@ def test_every_locale_uses_the_same_placeholders() -> None:
     An unknown name raises at substitution time; a dropped one silently hides detail
     that the English message promises.
     """
-    per_locale: dict[str, dict[str, set[str]]] = {}
-    for path in _locale_files():
-        per_locale[path.stem] = {
-            key: set(PLACEHOLDER.findall(value))
-            for key, value in _strings(json.loads(path.read_text(encoding="utf-8")))
-            if PLACEHOLDER.search(value)
-        }
-
-    reference = per_locale["en"]
+    english = dict(_strings(json.loads((TRANSLATIONS / "en.json").read_text(encoding="utf-8"))))
     mismatches = [
-        (locale, key, sorted(names), sorted(reference[key]))
-        for locale, entries in per_locale.items()
-        if locale != "en"
-        for key, names in entries.items()
-        if key in reference and names != reference[key]
+        (path.stem, key, sorted(set(PLACEHOLDER.findall(value))), sorted(set(PLACEHOLDER.findall(english[key]))))
+        for path in _locale_files()
+        for key, value in _strings(json.loads(path.read_text(encoding="utf-8")))
+        if key in english and set(PLACEHOLDER.findall(value)) != set(PLACEHOLDER.findall(english[key]))
     ]
 
     assert not mismatches, f"placeholders differ from en.json: {mismatches}"
