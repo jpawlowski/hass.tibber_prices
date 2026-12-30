@@ -1045,10 +1045,55 @@ async def test_a_cancelled_program_is_forgotten(
     await home.set(door, "off" if door == DOOR else "closed")
     await home.wait(4)
     assert float(hass.states.get(MEMORY).state.split(";")[7]) == 1
+    assert home.title.endswith("start scheduled")
 
     await home.set(OPERATION, ready)
 
     assert float(hass.states.get(MEMORY).state.split(";")[7]) == 0
+    assert home.message == "clear_notification"
+
+
+@pytest.mark.parametrize(("blueprint", "ready"), [("home_connect_alt", f"{ALT}Ready"), ("home_connect", "ready")])
+async def test_only_finish_earlier_is_told_that_it_cannot(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, blueprint: str, ready: str
+) -> None:
+    """'No delay' starts right away because somebody asked for just that."""
+    door = DOOR if blueprint == "home_connect_alt" else CORE_DOOR
+    hass.states.async_set(CONNECTION, "on")
+    hass.states.async_set(door, "on" if door == DOOR else "open")
+    hass.states.async_set(REMOTE, "off")
+    hass.states.async_set(OPERATION, ready)
+    hass.states.async_set(PROGRAM, "Dishcare.Dishwasher.Program.Eco50")
+    inputs = {**ALT_INPUTS, "door_sensor": door, "memory_helper": MEMORY}
+    del inputs["runtime_sensor"]
+    if blueprint == "home_connect":
+        del inputs["program_entity"]
+    home = await _setup(hass, tmp_path, freezer, blueprint, inputs)
+    home.window_in = timedelta(minutes=30)
+
+    await home.set(REMOTE, "on")
+    await home.press("NOW", home.device_id)
+    assert "starts right away." in home.message
+    assert "It cannot finish earlier." not in home.message
+
+    await home.press("EARLIER", home.device_id)
+    assert "It cannot finish earlier." in home.message
+
+
+@pytest.mark.parametrize(("button", "told"), [("NOW", False), ("EARLIER", True)])
+async def test_smart_plug_tells_only_finish_earlier_that_it_cannot(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, button: str, told: bool
+) -> None:
+    """Both switch the plug on right away, but only one asked for something impossible."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer)
+    home.window_in = timedelta(minutes=30)
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+
+    await home.press(button, PLUG)
+
+    assert len(switched) == 1
+    assert "starts right away." in home.message
+    assert ("It cannot finish earlier." in home.message) is told
 
 
 async def test_smart_plug_takes_old_reminders_off_the_phones_that_get_no_plan(

@@ -2131,7 +2131,7 @@ actions:
                 {% elif reason == 'no_data' %}
                   {% set tail = t.no_data %}
                 {% elif reason == 'pinned' and start_in == 0 %}
-                  {% set tail = t.too_early %}
+                  {% set tail = t.too_early if trigger.id == 'earlier' else '' %}
                 {% elif not found %}
                   {% set tail = t.no_prices %}
                 {% elif reason == 'not_worth' %}
