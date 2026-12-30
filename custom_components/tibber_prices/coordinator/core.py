@@ -401,7 +401,8 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not self._created_pending or self._reload_scheduled or self.is_time_travel:
             return
         phase = self.subscription_phase
-        if phase == PHASE_PENDING:
+        # Without the home, its contract is unknown, which reads as active
+        if phase == PHASE_PENDING or self._price_data_manager.home_missing:
             return
         self._log.info("Subscription started (now %s), reloading", phase)
         self._reload_scheduled = True
@@ -1054,10 +1055,11 @@ class TibberPricesDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._repair_manager.clear_home_not_found_repair()
 
         # 2. Tomorrow data availability (after 18:00). Not expected before the subscription
-        # starts or after it ended.
+        # starts or after it ended, nor for a home that is gone.
         if result and "priceInfo" in result and self.subscription_phase == PHASE_ACTIVE:
             await self._repair_manager.check_tomorrow_data_availability(
-                has_tomorrow_data=helpers.get_tomorrow_status(result, time=self.time) == "full",
+                has_tomorrow_data=self._price_data_manager.home_missing
+                or helpers.get_tomorrow_status(result, time=self.time) == "full",
                 current_time=current_time,
             )
 
