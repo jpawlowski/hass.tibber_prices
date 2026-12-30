@@ -210,7 +210,7 @@
       },
       "display_settings": {
         "title": "💱 Valutavisningsinnstillinger",
-        "description": "_{step_progress}_\n\n**Konfigurer hvordan strømpriser vises - i basisvaluta (€, kr) eller underenhet (ct, øre).**\n\n---",
+        "description": "**Konfigurer hvordan strømpriser vises - i basisvaluta (€, kr) eller underenhet (ct, øre).**\n\n---",
         "data": {
           "currency_display_mode": "Visningsmodus"
         },
