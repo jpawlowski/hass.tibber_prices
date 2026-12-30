@@ -2006,6 +2006,16 @@ actions:
           - variables:
               m_sent: 0
           - *remember
+          # The plan it announced no longer holds, and a restart at the appliance is not reported.
+          - repeat:
+              for_each: "{{ notify_devices }}"
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  continue_on_error: true
+                  data:
+                    message: clear_notification
+                    data:
+                      tag: "{{ tag }}"
 
       - alias: Remote Start withdrawn before the program was sent
         conditions:
@@ -2470,7 +2480,7 @@ actions:
                 {% elif reason == 'no_data' %}
                   {% set tail = t.no_data %}
                 {% elif reason == 'pinned' and start_in == 0 %}
-                  {% set tail = t.too_early %}
+                  {% set tail = t.too_early if trigger.id == 'earlier' else '' %}
                 {% elif not found %}
                   {% set tail = t.no_prices %}
                 {% elif reason == 'not_worth' %}

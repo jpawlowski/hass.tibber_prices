@@ -577,12 +577,29 @@ async def test_no_delay_button_starts_without_option(
     await appliance.set(REMOTE, "on")
 
     await appliance.press("NOW")
+    assert "starts right away. It is set once the door is closed." in appliance.messages[-1].data["message"]
     await appliance.set(DOOR, "off")
     await appliance.wait(4)
 
     assert appliance.starts == [{"device_id": appliance.device_id}]
-    assert appliance.messages[-1].data["message"].endswith("It cannot finish earlier.")
-    assert "cheapest" not in appliance.messages[-1].data["message"]
+    assert appliance.messages[-1].data["message"].endswith("starts right away.")
+
+
+async def test_finishing_earlier_than_possible_is_named_in_the_preview(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Only the button that asked for it gets the answer, not the report of the start."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    appliance.window_in = timedelta(minutes=30)
+    await appliance.set(REMOTE, "on")
+
+    await appliance.press("EARLIER")
+    assert "It cannot finish earlier." in appliance.messages[-1].data["message"]
+    await appliance.set(DOOR, "off")
+    await appliance.wait(4)
+
+    assert appliance.starts == [{"device_id": appliance.device_id}]
+    assert appliance.messages[-1].data["message"].endswith("starts right away.")
 
 
 async def test_withdrawn_remote_start_clears_the_preview(
@@ -1030,6 +1047,48 @@ async def test_a_cancelled_program_of_the_automation_is_forgotten(
     await appliance.set(OPERATION, "ready")
 
     assert _memory(hass)[7] == 0
+
+
+async def test_starting_a_scheduled_program_by_hand_removes_the_plan_from_every_phone(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The appliance drops the delay on the way, and nothing may keep naming the old end."""
+    appliance = await _setup(
+        hass,
+        tmp_path,
+        freezer,
+        memory_helper=MEMORY,
+        extra_phones={"Partner": None, "Kid": None},
+        finished_phones=["Kid"],
+    )
+    await appliance.close_door_and_enable_remote_start()
+    phones = [appliance.messages, appliance.others["Partner"]]
+    assert [phone[-1].data["title"] for phone in phones] == ["🍽️ Dishwasher: start scheduled"] * 2
+    tag = appliance.messages[-1].data["data"]["tag"]
+
+    await appliance.set(OPERATION, "pause")
+    await appliance.set(REMOTE, "off")
+    await appliance.set(OPERATION, "ready")
+    await appliance.set(OPERATION, "run")
+    await appliance.wait(6)
+
+    assert [phone[-1].data["message"] for phone in phones] == ["clear_notification"] * 2
+    assert appliance.messages[-1].data["data"]["tag"] == tag
+    # It got no plan, and what it shows is about an earlier load.
+    assert appliance.others["Kid"] == []
+
+
+async def test_a_finished_message_stays_when_the_appliance_switches_off(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """It shares its tag with the plan, which was over before."""
+    appliance = await _setup(hass, tmp_path, freezer, memory_helper=MEMORY)
+    await appliance.close_door_and_enable_remote_start()
+    await appliance.set(OPERATION, "run")
+    await appliance.set(OPERATION, "finished")
+    await appliance.set(OPERATION, "inactive")
+
+    assert appliance.messages[-1].data["title"] == "🍽️ Dishwasher: Finished"
 
 
 async def test_the_cancel_notice_survives_remote_start_going_off(
