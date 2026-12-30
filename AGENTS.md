@@ -149,6 +149,20 @@ These are the ones an agent typically breaks _before_ it realises a skill or ins
   before the import; add no others.** The cards and the automation blueprints ship inside the integration, and
   `custom_translations/` holds the strings Home Assistant's translation schema has no place for.
 
+### Feature freeze after 1.2.0
+
+**1.2.0 is the last release with new features.** After it, new capabilities go into the announced provider-independent
+successor, and this integration is maintained:
+
+- **Still accepted here:** bug fixes, security updates, adaptations to new Home Assistant releases and to changes on
+  Tibber's side, corrections to translations and documentation, and whatever a move to the successor needs.
+- **No longer accepted here:** new entities, actions, cards or blueprints, new options or buttons on existing ones,
+  other price sources, and rebuilding what works.
+- **In doubt, ask one question:** does something fail to do what we promise? Fix it. Should it do something new? It
+  belongs in the successor. Say so and stop, instead of building it here.
+- **A bug found in the successor is fixed here only once a test reproduces it in this code.** The two code bases
+  differ, so never copy a fix over unseen.
+
 ### Device registry ownership (Home Assistant 2026.8+)
 
 Model priors are usually wrong here, and the rules apply across migrations, repairs, diagnostics, listeners and tests.
