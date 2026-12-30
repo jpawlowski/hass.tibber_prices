@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.2.0-beta.2](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.2.0-beta.1...v1.2.0-beta.2) (2026-12-30)
+
+
+### 🎉 What's new
+
+* **cards:** tell the energy card apart and say what helps when an editor cannot load ([#480](https://github.com/jpawlowski/hass.tibber_prices/issues/480)) ([4f835b6](https://github.com/jpawlowski/hass.tibber_prices/commit/4f835b6cc8bea1bcfa7e7d1932945ef665fafbb8))
+
+
+### 🐛 Fixed
+
+* **blueprints:** keep the smart boost through a reload and past a call that hangs ([#474](https://github.com/jpawlowski/hass.tibber_prices/issues/474)) ([574d661](https://github.com/jpawlowski/hass.tibber_prices/commit/574d66135a94559484358b778d5aec34d0198bd5))
+* **cards:** name the earlier time that is almost as cheap when waiting pays ([#476](https://github.com/jpawlowski/hass.tibber_prices/issues/476)) ([b1b6eee](https://github.com/jpawlowski/hass.tibber_prices/commit/b1b6eee5e36ae259445e7bb72382aaae37e720ad))
+* **coordinator:** calculate the periods with the settings restored after a restart ([aca8048](https://github.com/jpawlowski/hass.tibber_prices/commit/aca80486a72bbfce7b35ec6702b45f43250e5831))
+* **coordinator:** keep looking for a renewed contract after the old one ended ([fc7ef30](https://github.com/jpawlowski/hass.tibber_prices/commit/fc7ef300176b5fe239f5b16ab7cdf6d081952cf1))
+* **coordinator:** notice a home that is gone from the Tibber account ([ef3aa8d](https://github.com/jpawlowski/hass.tibber_prices/commit/ef3aa8d47d328c14a8721cdca44265c7178b8c45))
+* **service-actions:** hold values from entities to the limits of the action ([5d4df6e](https://github.com/jpawlowski/hass.tibber_prices/commit/5d4df6e578c0e3218df4c70dddd2daabe764e6c5))
+* **translations:** show the Norwegian text of the currency settings again ([cba8305](https://github.com/jpawlowski/hass.tibber_prices/commit/cba8305feea2d0577b89bec4b94321d1976e3a78))
+
+
+### Maintenance
+
+* release 1.2.0-beta.2 ([#482](https://github.com/jpawlowski/hass.tibber_prices/issues/482)) ([09b5fc1](https://github.com/jpawlowski/hass.tibber_prices/commit/09b5fc1ff7e9092c14a070ed74ed02882bf67112))
+
 ## [1.2.0-beta.1](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.1.0...v1.2.0-beta.1) (2026-12-29)
 
 
