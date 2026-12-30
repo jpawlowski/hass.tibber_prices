@@ -166,6 +166,17 @@ blueprint:
               step: 15
               unit_of_measurement: min
               mode: box
+        followup_helper:
+          name: Laundry usually goes into the dryer (optional)
+          description: >
+            A toggle helper you can change on a dashboard. While it is off, washers
+            are planned without the dryer. If **Drying afterwards** is 0, two hours
+            are assumed. A button under the plan offers the opposite for one load.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain: input_boolean
         loads_helper:
           name: Loads still to wash
           description: >
@@ -471,8 +482,10 @@ blueprint:
         preview_buttons:
           name: Buttons under the plan
           description: >
-            The buttons in the notification with the plan.
-          default: [earlier, later, now]
+            The buttons in the notification with the plan, in this order. **With or
+            without dryer** appears for a washer with **Drying afterwards** or its
+            helper set. Android shows the first three.
+          default: [earlier, later, now, dryer]
           selector:
             select:
               multiple: true
@@ -484,6 +497,8 @@ blueprint:
                   value: later
                 - label: No delay
                   value: now
+                - label: With or without dryer
+                  value: dryer
         notify_conditions:
           name: Conditions for finished and reminder notifications (optional)
           description: >
@@ -716,6 +731,76 @@ triggers:
     event_data:
       action: "TP_NOW_{{ appliance_switch }}:6"
   - trigger: event
+    id: without_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NODRYER_{{ appliance_switch }}"
+  - trigger: event
+    id: without_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NODRYER_{{ appliance_switch }}:1"
+  - trigger: event
+    id: without_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NODRYER_{{ appliance_switch }}:2"
+  - trigger: event
+    id: without_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NODRYER_{{ appliance_switch }}:3"
+  - trigger: event
+    id: without_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NODRYER_{{ appliance_switch }}:4"
+  - trigger: event
+    id: without_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NODRYER_{{ appliance_switch }}:5"
+  - trigger: event
+    id: without_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_NODRYER_{{ appliance_switch }}:6"
+  - trigger: event
+    id: with_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_DRYER_{{ appliance_switch }}"
+  - trigger: event
+    id: with_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_DRYER_{{ appliance_switch }}:1"
+  - trigger: event
+    id: with_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_DRYER_{{ appliance_switch }}:2"
+  - trigger: event
+    id: with_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_DRYER_{{ appliance_switch }}:3"
+  - trigger: event
+    id: with_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_DRYER_{{ appliance_switch }}:4"
+  - trigger: event
+    id: with_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_DRYER_{{ appliance_switch }}:5"
+  - trigger: event
+    id: with_dryer
+    event_type: mobile_app_notification_action
+    event_data:
+      action: "TP_DRYER_{{ appliance_switch }}:6"
+  - trigger: event
     id: emptied
     event_type: mobile_app_notification_action
     event_data:
@@ -784,6 +869,7 @@ variables:
   finish_late: !input finish_late
   latest_start: !input latest_start
   followup_minutes: !input followup_minutes
+  followup_helper: !input followup_helper
   loads_helper: !input loads_helper
   memory_helper: !input memory_helper
   power_sensor: !input power_sensor
@@ -799,7 +885,7 @@ variables:
   notify_devices_finished: !input notify_devices_finished
   only_home: !input only_home
   # The notifications of the plan go to the first phones, the later ones to the second.
-  plan_ids: ['plan', 'busy', 'start', 'earlier', 'later', 'now']
+  plan_ids: ['plan', 'busy', 'start', 'earlier', 'later', 'now', 'without_dryer', 'with_dryer']
   phones_later: "{{ notify_devices_finished or notify_devices }}"
   # Phone -> the person its device tracker is assigned to, else the only person who shares a label with it, else itself.
   people: >-
@@ -858,6 +944,8 @@ variables:
       earlier: Finish earlier
       later: Finish later
       now: No delay
+      without_dryer: This time without dryer
+      with_dryer: This time with dryer
       preview: Preview
       after_door: It is set once the door is closed.
       after_grace: "It is set in {seconds} seconds."
@@ -925,6 +1013,8 @@ variables:
       earlier: Früher fertig
       later: Später fertig
       now: Ohne Verzögerung
+      without_dryer: Diesmal ohne Trockner
+      with_dryer: Diesmal mit Trockner
       preview: Vorschau
       after_door: Eingestellt wird, sobald die Tür geschlossen ist.
       after_grace: "Eingestellt wird in {seconds} Sekunden."
@@ -991,6 +1081,8 @@ variables:
       earlier: Eerder klaar
       later: Later klaar
       now: Zonder uitstel
+      without_dryer: Deze keer zonder droger
+      with_dryer: Deze keer met droger
       preview: Voorbeeld
       after_door: Wordt ingesteld zodra de deur dicht is.
       after_grace: "Wordt over {seconds} seconden ingesteld."
@@ -1057,6 +1149,8 @@ variables:
       earlier: Ferdig tidligere
       later: Ferdig senere
       now: Uten forsinkelse
+      without_dryer: Denne gangen uten tørketrommel
+      with_dryer: Denne gangen med tørketrommel
       preview: Forhåndsvisning
       after_door: Stilles inn når døren er lukket.
       after_grace: "Stilles inn om {seconds} sekunder."
@@ -1123,6 +1217,8 @@ variables:
       earlier: Klar tidigare
       later: Klar senare
       now: Utan fördröjning
+      without_dryer: Den här gången utan torktumlare
+      with_dryer: Den här gången med torktumlare
       preview: Förhandsvisning
       after_door: Ställs in när luckan är stängd.
       after_grace: "Ställs in om {seconds} sekunder."
@@ -1225,7 +1321,9 @@ actions:
       m_due: "{{ memory[6] }}"
       m_wet: "{{ memory[7] }}"
       m_told: "{{ memory[8] }}"
-      m_owner: "{{ memory[9] }}"
+      # The choice about the dryer for this load, 1 without and 2 with, sits in the tens.
+      m_owner: "{{ memory[9] | int % 10 }}"
+      m_dry: "{{ memory[9] | int // 10 }}"
       m_claimed: "{{ memory[10] }}"
       # Whoever took the load over gets the reminders on all their phones, for three hours while at home.
       reminder_phones: >-
@@ -1290,7 +1388,7 @@ actions:
             data:
               value: >-
                 {%- set ns = namespace(out=[]) -%}
-                {%- for v in [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due, m_wet, m_told, m_owner, m_claimed]
+                {%- for v in [m_start, m_end, m_kwh, m_cost, m_base, m_finished, m_due, m_wet, m_told, (m_owner | int) + 10 * (m_dry | int), m_claimed]
                            | map('float') -%}
                 {#- The half second marks the shown door hint. -#}
                 {%- set short = v | int + (0.5 if v % 1 == 0.5 else 0) if v > 100000000 or v % 1 == 0
@@ -1367,7 +1465,7 @@ actions:
                         data: >-
                           {% set pool = notify_devices if trigger.id in plan_ids else phones_later %}
                           {% set index = pool.index(repeat.item) + 1 if repeat.item in pool else 0 %}
-                          {% set numbered = ['TP_TAKE_' ~ appliance_switch, 'TP_EARLIER_' ~ appliance_switch, 'TP_LATER_' ~ appliance_switch, 'TP_NOW_' ~ appliance_switch, 'TP_SEND_' ~ appliance_switch] %}
+                          {% set numbered = ['TP_TAKE_' ~ appliance_switch, 'TP_EARLIER_' ~ appliance_switch, 'TP_LATER_' ~ appliance_switch, 'TP_NOW_' ~ appliance_switch, 'TP_NODRYER_' ~ appliance_switch, 'TP_DRYER_' ~ appliance_switch, 'TP_SEND_' ~ appliance_switch] %}
                           {% set shown = namespace(list=[]) %}
                           {% for button in actions %}
                             {% if button.action not in numbered %}{% set shown.list = shown.list + [button] %}
@@ -1779,6 +1877,8 @@ actions:
               - earlier
               - later
               - now
+              - without_dryer
+              - with_dryer
           # Not while a program runs; the buttons only change a plan that still waits.
           - condition: template
             value_template: >-
@@ -1787,11 +1887,12 @@ actions:
           - variables:
               tapped: >-
                 {% set k = trigger.event.data.action.split(':')[-1] | int(0)
-                     if trigger.id in ['earlier', 'later', 'now'] else 0 %}
+                     if trigger.id in ['earlier', 'later', 'now', 'without_dryer', 'with_dryer'] else 0 %}
                 {{ k if 0 < k <= 6 else 0 }}
           - variables:
               m_owner: "{{ tapped if tapped > 0 else (0 if trigger.id == 'plan' else m_owner) }}"
               m_claimed: "{{ as_timestamp(now()) if tapped > 0 else (0 if trigger.id == 'plan' else m_claimed) }}"
+              m_dry: "{{ {'plan': 0, 'without_dryer': 1, 'with_dryer': 2}.get(trigger.id, m_dry) }}"
           - variables:
               plan_phones: >-
                 {% set owner = people[notify_devices[m_owner | int - 1]]
@@ -1846,6 +1947,13 @@ actions:
               loads_left: >-
                 {{ states(loads_helper) | int(0)
                    if loads_helper and appliance_type == 'washing_machine' else 0 }}
+              dry_offered: >-
+                {{ appliance_type == 'washing_machine' and latest_ts == 0
+                   and (followup_minutes | int > 0 or followup_helper != '') }}
+              # How long the dryer takes, what applies to every load and what to this one.
+              dry_length: "{{ followup_minutes | int or (120 if followup_helper else 0) }}"
+              dry_usual: "{{ dry_length if not followup_helper or not is_state(followup_helper, 'off') else 0 }}"
+              dry_minutes: "{{ [dry_usual, 0, dry_length][m_dry | int] }}"
               prices:
               span: {}
               night_plan: {}
@@ -1856,7 +1964,7 @@ actions:
           - variables:
               series: "{{ loads_left > 1 and pinned_end == 0 and night_ts - from_ts >= block_seconds }}"
               series_limit: >-
-                {% set cycle = [block_seconds, (followup_minutes | int / 15) | round(0, 'ceil') * 900] | max + 900 %}
+                {% set cycle = [block_seconds, (dry_usual | int / 15) | round(0, 'ceil') * 900] | max + 900 %}
                 {{ night_ts - (loads_left - 1) * cycle }}
           - variables:
               series_tight: "{{ series and series_limit < from_ts + block_seconds }}"
@@ -1915,7 +2023,7 @@ actions:
               - condition: template
                 value_template: >-
                   {{ pinned_end == 0 and not series and reason in ['cheapest', 'not_worth']
-                     and ((appliance_type == 'washing_machine' and followup_minutes | int > 0 and latest_ts == 0)
+                     and ((appliance_type == 'washing_machine' and dry_minutes | int > 0 and latest_ts == 0)
                           or (late_wanted and reason == 'cheapest'
                               and night_ts < as_timestamp(prices.window.start) + duration_seconds
                                   <= as_timestamp(deadline))) }}
@@ -1997,20 +2105,20 @@ actions:
           - if:
               - condition: template
                 value_template: >-
-                  {{ appliance_type == 'washing_machine' and followup_minutes | int > 0
+                  {{ appliance_type == 'washing_machine' and dry_minutes | int > 0
                      and latest_ts == 0 and reason in ['cheapest', 'late', 'not_worth']
-                     and block_seconds // 900 + 1 + (followup_minutes | int / 15) | round(0, 'ceil') <= 48 }}
+                     and block_seconds // 900 + 1 + (dry_minutes | int / 15) | round(0, 'ceil') <= 48 }}
             then:
               - variables:
                   joint: >-
                     {% set washing = block_seconds // 900 %}
-                    {% set drying = (followup_minutes | int / 15) | round(0, 'ceil') | int %}
+                    {% set drying = (dry_minutes | int / 15) | round(0, 'ceil') | int %}
                     {% set count = washing + 1 + drying %}
                     {{ dict(query,
                             duration='%02d:%02d:00' | format(count // 4, (count % 4) * 15),
                             power_profile=[(1000 / washing) | round | int] * washing + [1]
                               + [(2000 / drying) | round | int] * drying) }}
-                  tail_seconds: "{{ (1 + (followup_minutes | int / 15) | round(0, 'ceil') | int) * 900 }}"
+                  tail_seconds: "{{ (1 + (dry_minutes | int / 15) | round(0, 'ceil') | int) * 900 }}"
                   day: {}
                   night: {}
                   drying: {}
@@ -2111,7 +2219,9 @@ actions:
                      else as_timestamp(prices.window.start) if reason in ['cheapest', 'late']
                      else from_ts %}
                 {% set wait = start - as_timestamp(now()) %}
-                {{ (((wait / 60) | round(0, 'ceil')) | int) * 60 if wait > min_delay_seconds else 0 }}
+                {# A change of the drying asks for no start, so it can be taken back for two minutes. #}
+                {{ (((wait / 60) | round(0, 'ceil')) | int) * 60 if wait > min_delay_seconds
+                   else 120 if trigger.id in ['without_dryer', 'with_dryer'] else 0 }}
               now_price: >-
                 {% set now_start = prices.price_comparison.start_now if found else none %}
                 {{ (now_start.price_mean or 0.0001) if now_start else 0 }}
@@ -2140,7 +2250,8 @@ actions:
                        start=as_timestamp(prices.window.start) | timestamp_custom('%H:%M'),
                        now_price=now_price | round(digits) | string | replace('.', t.decimal),
                        saving=saving | round(digits) | string | replace('.', t.decimal)) %}
-                {% elif start_in == 0 %}
+                {% elif start_in == 0 or (reason != 'pinned'
+                      and as_timestamp(prices.window.start) - as_timestamp(now()) <= min_delay_seconds) %}
                   {% set tail = t.best_now.format(price=price, unit=prices.price_unit) %}
                 {% elif now_price != 0 %}
                   {% set tail = t.compare.format(price=price, unit=prices.price_unit,
@@ -2180,7 +2291,10 @@ actions:
                      + ([{'action': 'TP_LATER_' ~ appliance_switch, 'title': t.later}]
                     if 'later' in preview_buttons else [])
                      + ([{'action': 'TP_NOW_' ~ appliance_switch, 'title': t.now}]
-                    if 'now' in preview_buttons else []) %}
+                    if 'now' in preview_buttons else [])
+                     + ([{'action': 'TP_NODRYER_' ~ appliance_switch, 'title': t.without_dryer} if dry_minutes > 0
+                      else {'action': 'TP_DRYER_' ~ appliance_switch, 'title': t.with_dryer}]
+                    if 'dryer' in preview_buttons and dry_offered else []) %}
                 {{ change if start_in > 0 else [] }}
               level: time-sensitive
           - if:
