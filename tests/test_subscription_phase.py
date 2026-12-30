@@ -254,6 +254,7 @@ async def test_stale_pending_copy_is_replaced_once_the_contract_started() -> Non
 
 
 @pytest.mark.unit
+@pytest.mark.freeze_time(NOW)
 async def test_ended_subscription_keeps_cache_when_api_has_nothing_new() -> None:
     """Tibber stops sending a subscription after the end: keep the cache, ask again tomorrow."""
     ended = _subscription("2020-01-01T00:00:00+01:00", "2021-01-01T00:00:00+01:00", current=True)

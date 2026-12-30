@@ -398,6 +398,9 @@ class TibberPricesPriceDataManager:
 
         """
         phase = self.subscription_phase
+        if phase == PHASE_ENDED:
+            # The clock of the entities stands still on the last day of the contract, the daily check goes on
+            current_time = dt_util.now()
         if self.home_missing:
             interval = MISSING_HOME_UPDATE_INTERVAL
         elif phase == PHASE_PENDING:
