@@ -471,6 +471,181 @@ async def test_a_dryer_ignores_drying_afterwards(
     assert not any("power_profile" in search for search in home.searches)
 
 
+DRYING = "Drying afterwards is part of the plan."
+WITHOUT = "This time without dryer"
+WITH = "This time with dryer"
+DRYER_HELPER = "input_boolean.dryer"
+
+
+def _buttons(home: Home) -> list[str]:
+    return [action["title"] for action in home.messages[-1].data["data"]["actions"]]
+
+
+async def _dry_night(hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, **inputs: object) -> Home:
+    """Return a washer in the evening whose laundry may go into the dryer."""
+    home = await _night(
+        hass, tmp_path, freezer, **{"appliance_type": "washing_machine", "memory_helper": MEMORY, **inputs}
+    )
+    home.price_at = _morning_rise
+    return home
+
+
+async def test_one_load_goes_without_the_dryer(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The button plans anew at once, can be taken back, and the next load dries again."""
+    home = await _dry_night(hass, tmp_path, freezer, followup_minutes=150)
+    await home.set(REMOTE, "on")
+    assert DRYING in home.message
+    assert _buttons(home)[3] == WITHOUT
+
+    await home.press("NODRYER", home.device_id)
+    assert DRYING not in home.message
+    assert _buttons(home)[3] == WITH
+
+    await home.press("DRYER", home.device_id)
+    assert DRYING in home.message
+
+    await home.press("NODRYER", home.device_id)
+    await home.set(REMOTE, "off")
+    await home.set(REMOTE, "on")
+    assert DRYING in home.message
+
+
+async def test_the_choice_about_the_dryer_outlives_another_button_and_the_start(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """It holds until the program is sent, and is forgotten with it."""
+    home = await _dry_night(hass, tmp_path, freezer, followup_minutes=150)
+    await home.set(REMOTE, "on")
+    await home.press("NODRYER", home.device_id)
+    await home.press("EARLIER", home.device_id)
+    assert _buttons(home)[3] == WITH
+
+    # Asks for the cheapest plan again, still for this load.
+    await home.press("NODRYER", home.device_id)
+    memory = hass.states.get(MEMORY).state.split(";")
+    assert len(memory) == 14
+    assert float(memory[0]) == 0
+    assert int(memory[13]) == 4
+
+    async def start_program(call: ServiceCall) -> None:
+        hass.states.async_set(OPERATION, f"{ALT}DelayedStart")
+
+    hass.services.async_register("home_connect_alt", "start_program", start_program)
+    home.searches.clear()
+    hass.states.async_set(DOOR, "off")
+    await tick_through(hass, freezer, 40)
+
+    assert home.searches
+    assert not any(search.get("search_start", "").startswith("2026-12-15T07") for search in home.searches)
+    assert int(hass.states.get(MEMORY).state.split(";")[13]) == 0
+
+
+async def test_the_choice_about_the_dryer_survives_a_start_that_was_not_accepted(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The load is still the same one when the door is closed again."""
+    home = await _dry_night(hass, tmp_path, freezer, followup_minutes=150)
+    async_mock_service(hass, "home_connect_alt", "start_program")
+    await home.set(REMOTE, "on")
+    await home.press("NODRYER", home.device_id)
+    hass.states.async_set(DOOR, "off")
+    await tick_through(hass, freezer, 80)
+    assert home.title.endswith("start not confirmed")
+
+    async def start_program(call: ServiceCall) -> None:
+        hass.states.async_set(OPERATION, f"{ALT}DelayedStart")
+
+    hass.services.async_register("home_connect_alt", "start_program", start_program)
+    await home.set(DOOR, "on")
+    hass.states.async_set(DOOR, "off")
+    await tick_through(hass, freezer, 40)
+
+    assert home.title.endswith("start scheduled")
+    assert DRYING not in home.message
+    assert int(hass.states.get(MEMORY).state.split(";")[13]) == 0
+
+
+@pytest.mark.parametrize("failed_start", [False, True])
+async def test_an_old_choice_about_the_dryer_does_not_reach_a_later_load(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, failed_start: bool
+) -> None:
+    """After a lost connection Remote Start may be on without a new preview."""
+    home = await _dry_night(hass, tmp_path, freezer, followup_minutes=150)
+    async_mock_service(hass, "home_connect_alt", "start_program")
+    await home.set(REMOTE, "on")
+    await home.press("NODRYER", home.device_id)
+    if failed_start:
+        hass.states.async_set(DOOR, "off")
+        await tick_through(hass, freezer, 80)
+        assert home.title.endswith("start not confirmed")
+        await home.set(DOOR, "on")
+
+    async def start_program(call: ServiceCall) -> None:
+        hass.states.async_set(OPERATION, f"{ALT}DelayedStart")
+
+    hass.services.async_register("home_connect_alt", "start_program", start_program)
+    freezer.tick(timedelta(days=2))
+    hass.states.async_set(DOOR, "off")
+    await tick_through(hass, freezer, 40)
+
+    assert home.title.endswith("start scheduled")
+    assert DRYING in home.message
+
+
+@pytest.mark.parametrize(
+    ("minutes", "helper", "dries", "dryer"),
+    [
+        (150, "on", True, "02:30:00"),
+        (150, "off", False, "02:30:00"),
+        # Only the helper is set: two hours are assumed.
+        (0, "on", True, "02:00:00"),
+        (0, "off", False, "02:00:00"),
+    ],
+)
+async def test_a_helper_says_whether_laundry_usually_goes_into_the_dryer(
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    minutes: int,
+    helper: str,
+    dries: bool,
+    dryer: str,
+) -> None:
+    """The button always offers the opposite of what applies."""
+    hass.states.async_set(DRYER_HELPER, helper)
+    home = await _dry_night(hass, tmp_path, freezer, followup_minutes=minutes, followup_helper=DRYER_HELPER)
+
+    await home.set(REMOTE, "on")
+    assert (DRYING in home.message) is dries
+    assert _buttons(home)[3] == (WITHOUT if dries else WITH)
+
+    await home.press("NODRYER" if dries else "DRYER", home.device_id)
+    assert (DRYING in home.message) is not dries
+    assert dryer in [search["duration"] for search in home.searches]
+
+
+@pytest.mark.parametrize(
+    "inputs",
+    [
+        {},
+        {"appliance_type": "dryer", "followup_minutes": 150},
+        {"followup_minutes": 150, "latest_start": "3"},
+        {"followup_minutes": 150, "preview_buttons": ["earlier", "later", "now", "send"]},
+    ],
+)
+async def test_no_button_about_a_dryer_that_is_not_planned(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, inputs: dict[str, object]
+) -> None:
+    """Without a dryer behind the washer nothing changes."""
+    home = await _dry_night(hass, tmp_path, freezer, **inputs)
+
+    await home.set(REMOTE, "on")
+
+    assert not {WITH, WITHOUT} & set(_buttons(home))
+
+
 LOADS = "input_number.loads"
 
 
@@ -1090,6 +1265,47 @@ async def test_only_finish_earlier_is_told_that_it_cannot(
 
     await home.press("EARLIER", home.device_id)
     assert "It cannot finish earlier." in home.message
+
+
+async def test_smart_plug_plans_one_load_without_the_dryer(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """The choice shares a field of the memory with the phone that made it."""
+    home, switched = await _setup_plug(
+        hass, tmp_path, freezer, followup_minutes=150, night_start="22:00:00", finish_late="auto"
+    )
+    home.price_at = _morning_rise
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    assert DRYING in home.message
+    assert _buttons(home)[3] == WITHOUT
+
+    await home.press("NODRYER", f"{PLUG}:1")
+    assert DRYING not in home.message
+    assert _buttons(home)[3] == WITH
+    memory = hass.states.get(MEMORY).state.split(";")
+    assert len(memory) == 11
+    assert int(memory[9]) == 11
+
+    await home.set("input_button.plan", "2026-12-14T21:05:00+00:00")
+    assert DRYING in home.message
+    assert switched == []
+
+
+async def test_smart_plug_leaves_time_to_take_the_choice_about_the_dryer_back(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory
+) -> None:
+    """Nobody who changes the drying asks for a start, so a plan for right now still waits a moment."""
+    home, switched = await _setup_plug(hass, tmp_path, freezer, followup_minutes=150)
+    await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
+    home.window_in = timedelta()
+
+    await home.press("NODRYER", PLUG)
+    assert switched == []
+    assert "Now is the cheapest window" in home.message
+    assert _buttons(home)[3] == WITH
+
+    await home.wait(181)
+    assert len(switched) == 1
 
 
 @pytest.mark.parametrize(("button", "told"), [("NOW", False), ("EARLIER", True)])
