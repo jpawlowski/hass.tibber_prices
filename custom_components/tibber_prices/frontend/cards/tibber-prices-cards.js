@@ -16,7 +16,7 @@
  */
 
 import { CARD_TEXTS, FEATURE_NAMES, languageStrings } from "./strings.js";
-import { TibberPricesCardWindow } from "./base.js";
+import { TibberPricesCardWindow, TibberPricesEditorUnavailable } from "./base.js";
 import { TibberPricesForecastCard } from "./forecast-card.js";
 import { TibberPricesNowCard } from "./now-card.js";
 import { TibberPricesChartCard } from "./chart-card.js";
@@ -59,6 +59,9 @@ function registerElements() {
   }
   if (!customElements.get("tibber-prices-energy-card")) {
     customElements.define("tibber-prices-energy-card", TibberPricesEnergyCard);
+  }
+  if (!customElements.get("tibber-prices-editor-unavailable")) {
+    customElements.define("tibber-prices-editor-unavailable", TibberPricesEditorUnavailable);
   }
   if (!customElements.get("tibber-prices-card-window")) {
     customElements.define("tibber-prices-card-window", TibberPricesCardWindow);

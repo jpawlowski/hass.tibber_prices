@@ -10,7 +10,7 @@ import { firstHomeDevice } from "./util.js";
 import { CONTENT_PATH, GESTURE_TAP_PATH } from "./ui.js";
 import { EDITOR_STRINGS, STRINGS, languageStrings, stringsFor } from "./strings.js";
 import { DEFAULTS, EDITOR_FIELDS, NOW_DECIMALS, SECTION_HIDES, marked, validateConfig } from "./config.js";
-import { TibberPricesCardBase, loadEditors, validateWindowCards } from "./base.js";
+import { TibberPricesCardBase, editorElement, validateWindowCards } from "./base.js";
 import { TibberPricesForecastCard } from "./forecast-card.js";
 
 const NOW_STYLES = ["tile", "gauge", "clock"];
@@ -188,8 +188,7 @@ export class TibberPricesNowCard extends TibberPricesForecastCard {
   }
 
   static async getConfigElement() {
-    await loadEditors();
-    return document.createElement("tibber-prices-now-card-editor");
+    return editorElement("tibber-prices-now-card-editor");
   }
 
   static configDefaults() {
