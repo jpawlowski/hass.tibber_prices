@@ -210,4 +210,4 @@ async def test_energy_from_an_entity_is_range_checked(monkeypatch: pytest.Monkey
     with pytest.raises(ServiceValidationError) as err:
         await handle_find_cheapest_block(cast("ServiceCall", call))
 
-    assert err.value.translation_key == "energy_kwh_out_of_range"
+    assert err.value.translation_key == "value_out_of_range"

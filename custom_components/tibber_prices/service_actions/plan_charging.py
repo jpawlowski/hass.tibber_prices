@@ -630,7 +630,9 @@ def _attempt_plan(
 async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
     """Handle the plan_charging service call."""
     hass: HomeAssistant = call.hass
-    data, resolved_refs = resolve_entity_references(hass, call.data, _CHARGING_ENTITY_PARAMS)
+    data, resolved_refs = resolve_entity_references(
+        hass, call.data, _CHARGING_ENTITY_PARAMS, PLAN_CHARGING_SERVICE_SCHEMA
+    )
 
     validated = _validate_soc_inputs(data)
     capacity_kwh = validated["capacity_kwh"]
