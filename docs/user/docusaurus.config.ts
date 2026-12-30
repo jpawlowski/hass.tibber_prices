@@ -1,6 +1,7 @@
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+import type {Options as ClientRedirectsOptions} from '@docusaurus/plugin-client-redirects';
 
 const config: Config = {
   title: 'Tibber Prices & Planning',
@@ -35,6 +36,14 @@ const config: Config = {
 
   plugins: [
     'docusaurus-lunr-search',
+    [
+      '@docusaurus/plugin-client-redirects',
+      {
+        // The current docs were served under /next/ until they became the default.
+        createRedirects: (path: string) =>
+          /^\/(v\d.*|404\.html|markdown-page)?$/.test(path) ? undefined : [`/next${path}`],
+      } satisfies ClientRedirectsOptions,
+    ],
   ],
 
   i18n: {
@@ -82,11 +91,11 @@ const config: Config = {
             return `https://github.com/jpawlowski/hass.tibber_prices/tree/main/docs/user/docs/${docPath}`;
           },
           showLastUpdateTime: true,
+          lastVersion: 'current',
           versions: {
             current: {
-              label: 'Next 🚧',
-              banner: 'unreleased',
-              badge: true,
+              label: 'Latest',
+              badge: false,
             },
           },
         },

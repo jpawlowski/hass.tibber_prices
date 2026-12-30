@@ -16,7 +16,7 @@ interface EntityRefProps {
  * sensor reference table.
  *
  * Uses a relative URL so links stay within the current docs version
- * (e.g. /next/, /v0.30.0/, or the latest version).
+ * (e.g. /v0.30.0/, or the unprefixed current docs).
  *
  * Usage:
  *   <EntityRef id="average_price_today">Average Price Today</EntityRef>
