@@ -40,6 +40,13 @@ INTERVAL_HOURLY = 60
 # Debounce delay for auto-save (seconds)
 DEBOUNCE_DELAY_SECONDS = 3.0
 
+# The day-ahead auction closes at noon, so before that nobody can have prices for tomorrow.
+# An hour earlier than the sensors ask, so that a service action gets prices that come early.
+TOMORROW_PUBLISHABLE_HOUR = 12
+
+# How long an answer without tomorrow's prices counts for service actions
+TOMORROW_RETRY_INTERVAL = timedelta(minutes=5)
+
 # Maximum UTC difference (seconds) between two intervals that share the same naive
 # local timestamp to still be considered a true duplicate (not a DST fall-back pair).
 # True duplicates differ by 0 s; DST fall-back pairs differ by ~3600 s.
@@ -184,6 +191,9 @@ class TibberPricesIntervalPool:
         self._last_fetch_degraded = False
         self._last_fetch_error: str | None = None
 
+        # When Tibber last answered a request that reached past today
+        self._asked_past_today: datetime | None = None
+
         # DST fall-back extra intervals.
         # On DST fall-back nights (e.g. last Sunday October in EU), wall-clock
         # 02:00-02:45 occurs twice: once in CEST (+02:00) and once in CET (+01:00).
@@ -277,9 +287,11 @@ class TibberPricesIntervalPool:
             - intervals: List of price interval dicts in chronological order.
                         Contains ALL intervals in requested range (cached + fetched) that
                         Tibber has. Exception: with track_degraded=True, a failed fetch returns
-                        what is available as long as it covers the current interval.
-            - api_called: True if API was called to fetch missing data, False if all from cache
-                        or if the fetch failed.
+                        what is available as long as it covers the current interval. With
+                        track_degraded=False, prices for tomorrow may be up to
+                        TOMORROW_RETRY_INTERVAL late (_publishable).
+            - api_called: True if API was called to fetch missing data, False if there was nothing
+                        to ask for or if the fetch failed.
 
         Raises:
             TibberPricesApiClientError: If API calls fail or validation errors.
@@ -315,6 +327,8 @@ class TibberPricesIntervalPool:
 
         # Check coverage - find ranges not in cache
         missing_ranges = self._fetcher.check_coverage(cached_intervals, start_time_iso, end_time_iso)
+        if not track_degraded:
+            missing_ranges = self._publishable(missing_ranges)
 
         if missing_ranges:
             self._log_details.debug(
@@ -323,7 +337,7 @@ class TibberPricesIntervalPool:
             )
         else:
             self._log_details.debug(
-                "Coverage check: full coverage in cache - no API calls needed",
+                "Coverage check: nothing missing that Tibber can have - no API calls needed",
             )
 
         # Fetch missing ranges from API
@@ -381,6 +395,7 @@ class TibberPricesIntervalPool:
                     )
                     raise
             else:
+                self._note_asked(missing_ranges)
                 # Fetch succeeded - clear any previous degraded state (sensor path only).
                 # Service requests (track_degraded=False) must not clear a real sensor
                 # degradation, otherwise a successful service fetch could mask it.
@@ -405,6 +420,38 @@ class TibberPricesIntervalPool:
         )
 
         return final_result, api_called
+
+    def _end_of_today(self) -> datetime:
+        """Return the end of the home's day in real time, which Tibber's prices follow in a time-travel view too."""
+        user_data = self._user_data()
+        name = extract_home_timezones(user_data).get(self._home_id) if user_data else None
+        now = dt_util.now(ZoneInfo(name)) if name else dt_util.now()
+        return (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def _publishable(self, ranges: list[tuple[str, str]]) -> list[tuple[str, str]]:
+        """
+        Return the part of missing ranges that Tibber can have prices for, for a service action.
+
+        A search may reach days ahead, and asking for them at every call brings nothing. Tomorrow is left out as well
+        while an answer without it is fresh.
+        """
+        limit = self._end_of_today()
+        now = dt_util.now(limit.tzinfo)
+        asked = self._asked_past_today
+        if now.hour >= TOMORROW_PUBLISHABLE_HOUR and (asked is None or now - asked >= TOMORROW_RETRY_INTERVAL):
+            limit += timedelta(days=1)
+        limit_utc = as_utc(limit)
+        return [
+            (start, end if as_utc(datetime.fromisoformat(end)) <= limit_utc else limit.isoformat())
+            for start, end in ranges
+            if as_utc(datetime.fromisoformat(start)) < limit_utc
+        ]
+
+    def _note_asked(self, ranges: list[tuple[str, str]]) -> None:
+        """Remember that Tibber just answered, if the request reached past today."""
+        end_of_today = as_utc(self._end_of_today())
+        if any(as_utc(datetime.fromisoformat(end)) > end_of_today for _, end in ranges):
+            self._asked_past_today = dt_util.now()
 
     def _log_holes(self, intervals: list[dict[str, Any]], start_time: datetime, end_time: datetime) -> None:
         """

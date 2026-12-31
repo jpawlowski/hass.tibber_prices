@@ -871,3 +871,95 @@ async def _get_price(hass: HomeAssistant, entry: MockConfigEntry, start: datetim
     )
     assert response is not None
     return dict(response)
+
+
+NEXT_WEEK = "2026-12-12"
+
+
+def _calls(tibber: SimulatedTibber) -> int:
+    return tibber.range_calls + tibber.recent_calls
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time("2026-12-06T08:00:00+00:00")
+async def test_days_nobody_can_have_published_are_not_requested(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber
+) -> None:
+    """In the morning, a range over a week is answered from the prices of today."""
+    today, tomorrow = _day("2026-12-06"), _day("2026-12-07")
+    tibber.remove(tomorrow, _day("2026-12-08"))
+
+    for _ in range(3):
+        _assert_complete(await _request(pool, today, _day(NEXT_WEEK)), tibber.between(today, tomorrow))
+    assert await _request(pool, tomorrow, _day(NEXT_WEEK)) == []
+
+    assert _calls(tibber) == 1
+
+
+@pytest.mark.unit
+async def test_a_late_tomorrow_is_requested_again_after_five_minutes(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber, freezer: FrozenDateTimeFactory
+) -> None:
+    """Several plans in a row cost one request, and the sensors keep their own times."""
+    freezer.move_to("2026-12-06T13:00:00+00:00")
+    today, end = _day("2026-12-06"), _day("2026-12-08")
+    published = tibber.between(today, end)
+    known, starts = tibber.nodes, tibber._starts  # noqa: SLF001 - restored below
+    tibber.remove(_day("2026-12-07"), end)
+
+    for _ in range(3):
+        await _request(pool, today, _day(NEXT_WEEK))
+    assert _calls(tibber) == 1
+    await pool.get_sensor_data()
+    assert _calls(tibber) == 2
+
+    tibber.nodes, tibber._starts = known, starts  # noqa: SLF001
+    freezer.tick(timedelta(minutes=6))
+    _assert_complete(await _request(pool, today, _day(NEXT_WEEK)), published)
+    assert _calls(tibber) == 3
+
+    await _request(pool, today, _day(NEXT_WEEK))
+    assert _calls(tibber) == 3
+
+
+@pytest.mark.unit
+async def test_tomorrow_is_requested_from_noon(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber, freezer: FrozenDateTimeFactory
+) -> None:
+    """Prices that come earlier than usual are not missed."""
+    freezer.move_to("2026-12-06T08:00:00+00:00")
+    today, end = _day("2026-12-06"), _day("2026-12-08")
+    published = tibber.between(today, end)
+    known, starts = tibber.nodes, tibber._starts  # noqa: SLF001 - restored below
+    tibber.remove(_day("2026-12-07"), end)
+    await _request(pool, today, end)
+
+    tibber.nodes, tibber._starts = known, starts  # noqa: SLF001
+    freezer.move_to("2026-12-06T11:00:00+00:00")
+
+    _assert_complete(await _request(pool, today, end), published)
+
+
+@pytest.mark.unit
+async def test_a_failed_request_does_not_count_as_an_answer_about_tomorrow(
+    pool: TibberPricesIntervalPool, tibber: SimulatedTibber, mock_api: AsyncMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """The next action asks again at once."""
+    freezer.move_to("2026-12-06T13:00:00+00:00")
+    today, end = _day("2026-12-06"), _day("2026-12-08")
+    mock_api.side_effect = TibberPricesApiClientCommunicationError("Connection lost")
+    with pytest.raises(TibberPricesApiClientCommunicationError):
+        await _request(pool, today, end)
+
+    mock_api.side_effect = tibber.answer
+
+    _assert_complete(await _request(pool, today, end), tibber.between(today, end))
+
+
+@pytest.mark.unit
+@pytest.mark.freeze_time("2026-12-06T23:30:00+00:00")
+async def test_today_is_the_day_of_the_home(pool: TibberPricesIntervalPool, tibber: SimulatedTibber) -> None:
+    """Shortly after midnight in Berlin the new day is requested, although it is still the old one in UTC."""
+    today, end = _day("2026-12-07"), _day("2026-12-08")
+
+    _assert_complete(await _request(pool, today, _day(NEXT_WEEK)), tibber.between(today, end))
