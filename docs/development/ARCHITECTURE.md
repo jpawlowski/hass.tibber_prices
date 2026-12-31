@@ -125,7 +125,8 @@ coverage and fetches the gaps, `index.py` looks intervals up by timestamp, `garb
 outside the protected window, `storage.py` persists the pool, and `manager.py` ties it together. Prices live only
 here; [`CACHING.md`](CACHING.md) has the storage layout. The pool fetches with the API client it was built with and
 gets the user data from the price data manager; a service action asks for a range through
-`coordinator.async_get_intervals()` and never touches the client.
+`coordinator.async_get_intervals()` and never touches the client. For such a request the pool asks Tibber for nothing
+later than today before noon, or than tomorrow after it, however far the range reaches.
 
 ### Time service
 
