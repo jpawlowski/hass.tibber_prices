@@ -156,8 +156,8 @@
     {
       "description": "Renovate looks a mise conda: tool up without its channel, which Anaconda answers with a 404.",
       "matchManagers": ["mise"],
-      "matchDepNames": ["conda:ffmpeg"],
-      "overridePackageName": "conda-forge/ffmpeg"
+      "matchDepNames": ["conda:*"],
+      "overridePackageName": "{{{replace '^conda:' 'conda-forge/' depName}}}"
     },
     {
       "description": "Renovate's own engines refuse a Node major newer than this.",

@@ -20,6 +20,8 @@ fd = "10.5.2"
 betterleaks = "2.0.3"
 # Home Assistant looks for it at start. Linux takes it from the distribution, the dev container from its apt list.
 "conda:ffmpeg" = { version = "9.1.0", os = ["macos"] }
+# Home Assistant requires DTLSSocket, which is published as source only and runs autoconf in its build.
+"conda:autoconf" = { version = "2.72", os = ["macos"] }
 
 # script/setup/bootstrap creates the venv and links it here in every environment; mise puts it ahead of its own Python.
 [env]

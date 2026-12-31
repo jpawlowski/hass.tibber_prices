@@ -104,8 +104,22 @@ updates now and then stays inside those five.
 marked as pre-release only to users who turned on the repository's **Pre-release** switch, and every other release to
 everyone. The `release-asset` job marks the release as a pre-release when its version has a pre-release part.
 
-release-please plans a normal release unless told otherwise. Set the version with a footer as the **last line of the
-description** of the pull request that should trigger it — squash merging makes the description the commit body:
+`release-please-config.json` sets `"versioning": "prerelease"`, and its `prerelease` switch decides what release-please
+plans. Agents may not edit that file: give the developer the line to change.
+
+| After            | `"prerelease": false`, the default | `"prerelease": true`, during a beta series |
+| ---------------- | ---------------------------------- | ------------------------------------------ |
+| `1.1.0` + `feat` | `1.2.0`                            | `1.2.0-beta.1`                             |
+| `1.2.0-beta.1`   | `1.2.0`                            | `1.2.0-beta.2`, for a `fix` and a `feat`   |
+
+- **Start a series** by setting `prerelease` to `true` in a pull request of its own, and **end it** by setting it back
+  to `false`: the next plan is the final version. Read the title of the release pull request before merging it — a
+  version without a beta part goes to every user.
+- **Nothing releasable since the last release** — only `chore`, `docs` and the like — plans no release at all, whatever
+  the switch says. Then the pull request that changes it also carries the footer below.
+
+**`Release-As` is for the exceptions**: that case, a version the commits do not give, or a wrong plan. It is the
+**last line of the description** of a pull request — squash merging makes the description the commit body:
 
 ```text
 Release-As: 1.2.0-beta.1
@@ -113,9 +127,8 @@ Release-As: 1.2.0-beta.1
 
 - **Always the hyphen form** — `1.2.0-beta.1`, `1.2.0-rc.1`. release-please reads `1.2.0b1` as `1.2.0` and ships
   a regular release to every user.
-- **Every version of the beta series takes its own footer** — `-beta.2`, then `Release-As: 1.2.0` for the release
-  itself. Without one, release-please derives the next version from the commits again: a `fix` merged after
-  `1.2.0-beta.1` plans `1.2.1-beta.1`, not `1.2.0-beta.2`.
+- **A bigger change during a series keeps the beta number**: a breaking change after `1.2.0-beta.2` plans
+  `2.0.0-beta.2`. Set `Release-As: 2.0.0-beta.1` for a clean start.
 - **Recovering a release pull request that planned the wrong version** — it belongs to the bot, so a footer in its
   description does nothing. Open a pull request of your own whose last description line is
   `Release-As: 1.2.0-beta.2`; squash merging puts it into the commit body, and an empty commit is enough. The next
@@ -128,8 +141,10 @@ Release-As: 1.2.0-beta.1
   and add what is missing to the notes by hand, breaking changes first. `script/release-notes` takes the last final
   tag as its base when the planned version has no pre-release part; `CHANGELOG.md` and the release pull request's own
   notes still list only the delta to the last beta, so check them.
-- ❌ Do not set `prerelease: true` in `release-please-config.json`: before `1.0.0` it marks every release as a
-  pre-release, so nobody without the switch gets an update.
+- ❌ Do not leave `prerelease` at `true` after the final version: the next `fix` plans `1.2.1-beta.1`, and nobody without
+  the **Pre-release** switch gets it.
+- ❌ Do not remove `"versioning": "prerelease"`: the default strategy ignores the beta part, and a `fix` after
+  `1.2.0-beta.1` plans `1.2.1-beta.1`.
 
 How a published release reaches users, and getting the repository into the catalog in the first place, is
 `haci-marketplace`.
@@ -231,13 +246,14 @@ Also confirm:
 
 ## Troubleshooting
 
-| Symptom                                | Cause                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------ |
-| No release PR appeared                 | Only hidden types (`chore`, `docs`, …) landed — nothing to release       |
-| A change is missing from the changelog | It was committed under a hidden type, or carries `Release-Notes: skip`   |
-| Version bumped in the wrong direction  | `bump-patch-for-minor-pre-major` is on until 1.0.0 — this is intentional |
-| `script/version --check` fails         | `manifest.json` was edited by hand; let release-please own it            |
-| release-please cannot open a PR        | Repository Actions permissions — see `docs/development/RELEASE.md`       |
+| Symptom                                             | Cause                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------ |
+| No release PR appeared                              | Only hidden types (`chore`, `docs`, …) landed — nothing to release       |
+| A change is missing from the changelog              | It was committed under a hidden type, or carries `Release-Notes: skip`   |
+| A release planned as a beta, or the other way round | The `prerelease` switch in `release-please-config.json` — see _A beta_   |
+| Version bumped in the wrong direction               | `bump-patch-for-minor-pre-major` is on until 1.0.0 — this is intentional |
+| `script/version --check` fails                      | `manifest.json` was edited by hand; let release-please own it            |
+| release-please cannot open a PR                     | Repository Actions permissions — see `docs/development/RELEASE.md`       |
 
 One-time GitHub repository setup (Actions permissions, branch protection, required checks) is documented in
 [`docs/development/RELEASE.md`](../../../docs/development/RELEASE.md); it cannot be configured from the repository.
