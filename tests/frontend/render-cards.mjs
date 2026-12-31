@@ -499,6 +499,19 @@ function expect(label, holds) {
   if (!holds) failures.push(`${label}: not as expected`);
 }
 
+// What a forecast card writes, and then the details of the hour or part of the day starting at `at`
+function forecast(hass, kind, at) {
+  const element = new (registry.get("tibber-prices-forecast-card"))();
+  element.setConfig({ device_id: "home" });
+  written.length = 0;
+  element.hass = hass;
+  flush();
+  const card = written.splice(0);
+  element._openDetails(element._detailIndex.get(`${kind}|${at}`), new FakeElement());
+  flush();
+  return { card, details: written.splice(0) };
+}
+
 // What a forecast detail advises: whether waiting pays, and from when
 function advice(language, kind, prices, tapped) {
   const hass = makeHass(SERIES.normal);
@@ -510,15 +523,9 @@ function advice(language, kind, prices, tapped) {
   // The parts reach one further than the data above, to the next morning
   if (kind === "parts") list.push({ ...list[0], start: iso(at(30)), end: iso(at(36)) });
   attributes[key] = list.map((block) => ({ ...block, price_mean: prices[(Date.parse(block.start) - midnight) / HOUR] ?? 25 }));
-  const element = new (registry.get("tibber-prices-forecast-card"))();
-  element.setConfig({ device_id: "home" });
-  element.hass = hass;
-  flush();
-  written.length = 0;
-  element._openDetails(element._detailIndex.get(`${kind}|${at(tapped)}`), new FakeElement());
-  flush();
+  const { details } = forecast(hass, kind, at(tapped));
   const sentences = /(?:Waiting pays|Warten lohnt sich|Nothing cheaper|No later)[^<]*?\.(?= |<|$)/g;
-  return [...new Set(written.splice(0).flatMap((text) => text.match(sentences) || []))].join(" ");
+  return [...new Set(details.flatMap((text) => text.match(sentences) || []))].join(" ");
 }
 
 if (caseName === "normal") {
@@ -554,30 +561,20 @@ if (caseName === "normal") {
 // The time never two bare digits beside a price of two digits; in the details it is the axis below
 if (caseName === "normal") {
   attempt("times and prices", () => {
-    const element = new (registry.get("tibber-prices-forecast-card"))();
-    element.setConfig({ device_id: "home" });
-    element.hass = makeHass(SERIES.normal);
-    flush();
-    const html = (kind, at) => {
-      element._openDetails(element._detailIndex.get(`${kind}|${at}`), new FakeElement());
-      flush();
-      return written.splice(0).join("");
-    };
-    const strip = written.splice(0).join("");
-    expect("the hour strip names an hour 13:00", /class="name"[^>]*>13:00</.test(strip));
     for (const [kind, at, time] of [
       ["hours", midnight + 13 * HOUR, "13:15"],
       ["parts", midnight + 12 * HOUR, "13:00"],
     ]) {
-      const columns = html(kind, at).split('<div class="zcol').slice(1);
+      const { card, details } = forecast(makeHass(SERIES.normal), kind, at);
+      expect("the hour strip names an hour 13:00", /class="name"[^>]*>13:00</.test(card.join("")));
+      const columns = details.join("").split('<div class="zcol').slice(1);
       expect(`${kind}: ${time} in the details`, columns.some((column) => column.includes(`class="zlabel">${time}<`)));
       expect(
         `${kind}: price, bar, time from top to bottom`,
-        columns.length > 0 &&
-          columns.every((column) => {
-            const [label, graph, value] = ["zlabel", "zgraph", "zvalue"].map((name) => column.indexOf(`class="${name}"`));
-            return value >= 0 && value < graph && graph < label;
-          })
+        columns.every((column) => {
+          const [label, graph, value] = ["zlabel", "zgraph", "zvalue"].map((name) => column.indexOf(`class="${name}"`));
+          return value >= 0 && value < graph && graph < label;
+        })
       );
     }
   });

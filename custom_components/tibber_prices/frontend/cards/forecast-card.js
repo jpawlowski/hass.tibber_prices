@@ -2966,7 +2966,8 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     // hours to pick): those would be hidden inside an image
     const interactive = Boolean(drill || pick) || bands.includes("data-drill");
     const image = interactive ? "" : ` role="img" aria-label="${spoken.join("; ")}"`;
-    const html = `<figure class="zoom${dense ? " dense" : ""}${offDirection ? " ref-off" : ""}"${image}><div class="zplot">${columns.join(
+    const length = dense ? " dense" : `${slots.length >= 8 ? " is-long" : ""}${slots.length >= 9 ? " is-longer" : ""}`;
+    const html = `<figure class="zoom${length}${offDirection ? " ref-off" : ""}"${image}><div class="zplot">${columns.join(
       ""
     )}</div>${bands}</figure>`;
     return { html, marks: [...marks] };

@@ -414,10 +414,8 @@ export const STYLE = `
   .period-badge svg { width: 12px; height: 12px; fill: currentColor; }
   .period-badge.best { --badge: var(--success-color, #43a047); }
   .period-badge.peak { --badge: var(--error-color, #db4437); }
-  /* Centered on the top right corner of the highlighted column, like a badge on an app icon:
-     out of the flow, it takes no room. In a strip, its top just above the column's top instead
-     (further up is the day row, where the day's name runs across the columns) and 3 px further
-     out, so its ring stays clear of "Now" and of the next hour's time in a 40 px column */
+  /* On the column's top right corner. In a strip lower and further out: clear of the day row,
+     of "Now" and of the next hour's time in a 40 px column */
   .col > .period-badge, .zcol > .period-badge { position: absolute; top: -9px; right: -9px; z-index: 1; }
   .col > .period-badge { top: -4px; right: -12px; }
   .dense .zcol > .period-badge { top: -7px; right: -7px; width: 14px; height: 14px; }
@@ -758,10 +756,10 @@ export const STYLE = `
   /* Too narrow for "13:00" under each of eight hours, or nine with marked ones (the night the
      clocks go back): under every other bar, like the whole day's every third */
   @container zoom (max-width: 270px) {
-    .zoom:not(.dense) .zcol:nth-child(even):is(:nth-child(n + 8), :has(~ :nth-child(8))) .zlabel { visibility: hidden; }
+    .zoom.is-long .zcol:nth-child(even) .zlabel { visibility: hidden; }
   }
   @container zoom (max-width: 354px) {
-    .zoom:not(.dense) .zcol:nth-child(even):has(~ :nth-child(9)) .zlabel { visibility: hidden; }
+    .zoom.is-longer .zcol:nth-child(even) .zlabel { visibility: hidden; }
   }
   /* A whole day: narrow bars, a label every third hour, the parts of the day below */
   .dense .zplot { gap: 2px; }
