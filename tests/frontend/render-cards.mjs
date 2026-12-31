@@ -499,6 +499,19 @@ function expect(label, holds) {
   if (!holds) failures.push(`${label}: not as expected`);
 }
 
+// What a forecast card writes, and then the details of the hour or part of the day starting at `at`
+function forecast(hass, kind, at) {
+  const element = new (registry.get("tibber-prices-forecast-card"))();
+  element.setConfig({ device_id: "home" });
+  written.length = 0;
+  element.hass = hass;
+  flush();
+  const card = written.splice(0);
+  element._openDetails(element._detailIndex.get(`${kind}|${at}`), new FakeElement());
+  flush();
+  return { card, details: written.splice(0) };
+}
+
 // What a forecast detail advises: whether waiting pays, and from when
 function advice(language, kind, prices, tapped) {
   const hass = makeHass(SERIES.normal);
@@ -510,15 +523,9 @@ function advice(language, kind, prices, tapped) {
   // The parts reach one further than the data above, to the next morning
   if (kind === "parts") list.push({ ...list[0], start: iso(at(30)), end: iso(at(36)) });
   attributes[key] = list.map((block) => ({ ...block, price_mean: prices[(Date.parse(block.start) - midnight) / HOUR] ?? 25 }));
-  const element = new (registry.get("tibber-prices-forecast-card"))();
-  element.setConfig({ device_id: "home" });
-  element.hass = hass;
-  flush();
-  written.length = 0;
-  element._openDetails(element._detailIndex.get(`${kind}|${at(tapped)}`), new FakeElement());
-  flush();
+  const { details } = forecast(hass, kind, at(tapped));
   const sentences = /(?:Waiting pays|Warten lohnt sich|Nothing cheaper|No later)[^<]*?\.(?= |<|$)/g;
-  return [...new Set(written.splice(0).flatMap((text) => text.match(sentences) || []))].join(" ");
+  return [...new Set(details.flatMap((text) => text.match(sentences) || []))].join(" ");
 }
 
 if (caseName === "normal") {
@@ -549,6 +556,41 @@ if (caseName === "normal") {
       expect(`advice, nothing cheaper: ${said}`, !said.includes("Waiting pays"));
     });
   }
+}
+
+// The time never two bare digits beside a price of two digits; in the details it is the axis below
+if (caseName === "normal") {
+  attempt("the hour now keeps its time where only every other bar has one", () => {
+    const hass = makeHass(SERIES.normal);
+    const part = hass.states["sensor.price"].attributes.outlook_day_parts[1];
+    for (const first of [11, 12]) {
+      Object.assign(part, { start: iso(midnight + first * HOUR), end: iso(midnight + (first + 8) * HOUR) });
+      const { details } = forecast(hass, "parts", midnight + first * HOUR);
+      const columns = details.join("").split('<div class="zcol').slice(1);
+      const labelled = columns.map((column) => !column.slice(0, column.indexOf('"')).includes("is-between"));
+      const now = columns.findIndex((column) => column.startsWith(" current"));
+      expect(`from ${first}:00, eight hours marked as long`, details.join("").includes('class="zoom is-long'));
+      expect(`from ${first}:00, every other one from now`, now === 12 - first && labelled.every((has, i) => has === ((i - now) % 2 === 0)));
+    }
+  });
+  attempt("times and prices", () => {
+    for (const [kind, at, time] of [
+      ["hours", midnight + 13 * HOUR, "13:15"],
+      ["parts", midnight + 12 * HOUR, "13:00"],
+    ]) {
+      const { card, details } = forecast(makeHass(SERIES.normal), kind, at);
+      expect("the hour strip names an hour 13:00", /class="name"[^>]*>13:00</.test(card.join("")));
+      const columns = details.join("").split('<div class="zcol').slice(1);
+      expect(`${kind}: ${time} in the details`, columns.some((column) => column.includes(`class="zlabel">${time}<`)));
+      expect(
+        `${kind}: price, bar, time from top to bottom`,
+        columns.every((column) => {
+          const [label, graph, value] = ["zlabel", "zgraph", "zvalue"].map((name) => column.indexOf(`class="${name}"`));
+          return value >= 0 && value < graph && graph < label;
+        })
+      );
+    }
+  });
 }
 
 if (failures.length) {
