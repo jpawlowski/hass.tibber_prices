@@ -2903,6 +2903,8 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       : "";
     const scale = (value) => Math.min(100, Math.max(0, ((value - low) / span) * 100));
     const spoken = [];
+    // Where only every other bar has room for its time, the one now keeps its own
+    const labelled = Math.max(0, slots.findIndex((slot) => slot.start <= now && now < slot.end)) % 2;
     const columns = slots.map((slot, index) => {
       const known = typeof slot.price === "number";
       const isNow = slot.start <= now && now < slot.end;
@@ -2952,7 +2954,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
             : "";
       return `<div class="zcol${isNow ? " current" : ""}${slot.end <= now ? " past" : ""}${known ? "" : " missing"}${
         target !== undefined ? " drill" : ""
-      }${picked ? " is-picked" : ""}" title="${time} · ${value}"${open}${known && !dense ? ` data-value="${shown}"` : ""}>
+      }${picked ? " is-picked" : ""}${index % 2 === labelled ? "" : " is-between"}" title="${time} · ${value}"${open}${known && !dense ? ` data-value="${shown}"` : ""}>
         ${active ? periodBadge(active.kind, active.title) : ""}${
           dense ? "" : `<span class="zvalue">${known ? format(slot.price) : "?"}</span>`
         }

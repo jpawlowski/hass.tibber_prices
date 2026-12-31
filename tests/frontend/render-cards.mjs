@@ -560,6 +560,19 @@ if (caseName === "normal") {
 
 // The time never two bare digits beside a price of two digits; in the details it is the axis below
 if (caseName === "normal") {
+  attempt("the hour now keeps its time where only every other bar has one", () => {
+    const hass = makeHass(SERIES.normal);
+    const part = hass.states["sensor.price"].attributes.outlook_day_parts[1];
+    for (const first of [11, 12]) {
+      Object.assign(part, { start: iso(midnight + first * HOUR), end: iso(midnight + (first + 8) * HOUR) });
+      const { details } = forecast(hass, "parts", midnight + first * HOUR);
+      const columns = details.join("").split('<div class="zcol').slice(1);
+      const labelled = columns.map((column) => !column.slice(0, column.indexOf('"')).includes("is-between"));
+      const now = columns.findIndex((column) => column.startsWith(" current"));
+      expect(`from ${first}:00, eight hours marked as long`, details.join("").includes('class="zoom is-long'));
+      expect(`from ${first}:00, every other one from now`, now === 12 - first && labelled.every((has, i) => has === ((i - now) % 2 === 0)));
+    }
+  });
   attempt("times and prices", () => {
     for (const [kind, at, time] of [
       ["hours", midnight + 13 * HOUR, "13:15"],

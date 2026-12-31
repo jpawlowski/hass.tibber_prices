@@ -754,12 +754,12 @@ export const STYLE = `
   .zlabel { font-size: var(--ha-font-size-s, 12px); line-height: 14px; white-space: nowrap; color: var(--secondary-text-color); }
   .zcol.current .zlabel { color: var(--primary-text-color); font-weight: var(--ha-font-weight-bold, 600); }
   /* Too narrow for "13:00" under each of eight hours, or nine with marked ones (the night the
-     clocks go back): under every other bar, like the whole day's every third */
+     clocks go back): under every other bar. Unseen, not hidden: screen readers read them */
   @container zoom (max-width: 270px) {
-    .zoom.is-long .zcol:nth-child(even) .zlabel { visibility: hidden; }
+    .zoom.is-long .zcol.is-between .zlabel { opacity: 0; }
   }
   @container zoom (max-width: 354px) {
-    .zoom.is-longer .zcol:nth-child(even) .zlabel { visibility: hidden; }
+    .zoom.is-longer .zcol.is-between .zlabel { opacity: 0; }
   }
   /* A whole day: narrow bars, a label every third hour, the parts of the day below */
   .dense .zplot { gap: 2px; }
