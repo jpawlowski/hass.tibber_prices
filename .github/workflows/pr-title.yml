@@ -47,6 +47,20 @@ jobs:
             .commitlintrc.json
           sparse-checkout-cone-mode: false
 
+      # A private repository asks for credentials. This runs before anything the pull request brings, which could
+      # otherwise reach the token.
+      - name: Fetch the pull request's commits
+        id: commits
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if ! git -c credential.helper='!gh auth git-credential' fetch --quiet --no-tags origin "pull/${NUMBER}/head"; then
+            echo "::warning::Cannot fetch the commits, so none was checked — squash this pull request, do not rebase it"
+            exit 1
+          fi
+
       - name: Check the title against the commit message rules
         env:
           TITLE: ${{ github.event.pull_request.title }}
@@ -60,12 +74,11 @@ jobs:
 
       # Not required: a pull request meant for squashing may carry working commits. Rebase-merge only when this passes.
       - name: Check each commit, for a rebase merge
+        if: steps.commits.outcome == 'success'
         continue-on-error: true
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          git fetch --quiet --no-tags origin "pull/${NUMBER}/head"
           if ! npx --no-install commitlint --from "$(git merge-base "${BASE}" FETCH_HEAD)" --to FETCH_HEAD --verbose; then
             echo "::warning::Some commits do not follow the commit message rules — squash this pull request, do not rebase it"
             exit 1

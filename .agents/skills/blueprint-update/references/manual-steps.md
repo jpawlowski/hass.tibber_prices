@@ -4,6 +4,31 @@ What an integration repository has to do by hand because template sync cannot do
 for the `skipped` list in `.agents/blueprint-update.json`, the date it entered the blueprint, and a check that passes
 once it is done. Run the check from the repository root.
 
+## `beta-versioning` — 2026-12-31
+
+**Check:** `jq -e '.packages["."] | .versioning == "prerelease" and has("prerelease") and has("prerelease-type")' release-please-config.json >/dev/null`
+
+release-please planned the wrong version after a beta: a `fix` after `1.2.0-beta.1` gave `1.2.1-beta.1`, a `feat`
+`1.3.0-beta.1`. Its `prerelease` strategy counts the beta up instead, and one switch starts and ends a series.
+`release-please-config.json` is not synced, and agents may not edit it — the developer adds this to the `"."` package:
+
+```json
+"versioning": "prerelease",
+"prerelease": false,
+"prerelease-type": "beta.1",
+```
+
+Set `prerelease` to `true` if a beta series is running. How the switch works: `blueprint-release`, _A beta_.
+
+## `private-repository-fetch` — 2026-12-29
+
+**Check:** `! grep -qsE 'git fetch .*origin "pull/' .github/workflows/lint.yml .github/workflows/pr-title.yml`
+
+On a private repository two workflows could not fetch a pull request, because their checkout keeps no credentials:
+`Lint` failed on every push to `main` before it checked anything, and `PR title` never checked the single commits for
+a rebase merge. The fixed `lint.yml` and `pr-title.yml` reach a repository through the sync only with
+`TEMPLATE_SYNC_TARGET_PAT`; without one, copy both from the blueprint.
+
 ## `native-windows-unsupported` — 2026-12-14
 
 **Check:** `grep -qs 'No native Windows' AGENTS.md`

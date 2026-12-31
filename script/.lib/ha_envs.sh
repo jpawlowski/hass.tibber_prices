@@ -152,7 +152,7 @@ ha_envs_install() {
             # Not checked beforehand: a build in uv's cache installs without it.
             if ! command -v autoconf >/dev/null 2>&1; then
                 log_error "autoconf is not installed, and DTLSSocket, which Home Assistant requires, is built with it"
-                log_info "Install it with your package manager (macOS: brew install autoconf), then run this again"
+                log_info "Install it with your package manager, on macOS also with mise and script/setup/toolchain, then run this again"
             fi
             exit 1
         fi

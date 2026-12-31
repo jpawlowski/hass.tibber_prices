@@ -48,16 +48,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
-          pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/pulls" --jq '[.[] | select(.merged_at)][0].number // empty')
+          if ! pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/pulls" \
+            --jq '[.[] | select(.merged_at)][0].number // empty'); then
+            echo "::notice::Cannot look up the pull request behind ${SHA} — running everything"
+            exit 0
+          fi
           if [[ -z "${pr}" ]]; then
             echo "No merged pull request behind ${SHA} — running everything"
             exit 0
           fi
-          head=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${pr}" --jq .head.sha)
-          git fetch --quiet origin "pull/${pr}/head"
-          passed=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${head}/check-runs?check_name=Lint%20and%20test" \
-            --jq '[.check_runs[] | select(.conclusion == "success")] | length')
-          if [[ "$(git rev-parse "${SHA}^{tree}")" == "$(git rev-parse "FETCH_HEAD^{tree}")" && "${passed}" -gt 0 ]]; then
+          # The API rather than git fetch: the checkout keeps no credentials, which a private repository asks for.
+          if ! head=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${pr}" --jq .head.sha) ||
+            ! tree=$(gh api "repos/${GITHUB_REPOSITORY}/git/commits/${head}" --jq .tree.sha) ||
+            ! passed=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${head}/check-runs?check_name=Lint%20and%20test" \
+              --jq '[.check_runs[] | select(.conclusion == "success")] | length'); then
+            echo "::notice::Cannot look up what pull request #${pr} tested — running everything"
+            exit 0
+          fi
+          if [[ "$(git rev-parse "${SHA}^{tree}")" == "${tree}" && "${passed}" -gt 0 ]]; then
             echo "Pull request #${pr} passed this job on the same tree — nothing left to check" >> "${GITHUB_STEP_SUMMARY}"
             echo "done=true" >> "${GITHUB_OUTPUT}"
           else
