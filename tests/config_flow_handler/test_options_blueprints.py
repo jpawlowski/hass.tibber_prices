@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.tibber_prices.config_flow_handler import TibberPricesConfigFlowHandler
 from custom_components.tibber_prices.const import DOMAIN
 from custom_components.tibber_prices.utils.blueprints import async_load_selection
 from homeassistant.core import HomeAssistant
@@ -16,7 +17,7 @@ async def test_the_selection_is_installed_and_can_be_emptied_again(hass: HomeAss
     """An emptied list must not fall back to what was selected before."""
     hass.config.config_dir = str(tmp_path)
     plug = tmp_path / "blueprints" / "automation" / DOMAIN / "appliance_smart_plug.yaml"
-    entry = MockConfigEntry(domain=DOMAIN)
+    entry = MockConfigEntry(domain=DOMAIN, minor_version=TibberPricesConfigFlowHandler.MINOR_VERSION)
     entry.add_to_hass(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)

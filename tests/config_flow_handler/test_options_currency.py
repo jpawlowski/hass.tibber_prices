@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.tibber_prices.config_flow_handler import TibberPricesConfigFlowHandler
 from custom_components.tibber_prices.const import (
     CONF_CURRENCY_DISPLAY_MODE,
     DISPLAY_MODE_BASE,
@@ -36,7 +37,9 @@ async def test_reset_takes_the_display_unit_of_the_home_currency(
     hass: HomeAssistant, currency: str, expected: str
 ) -> None:
     """A factory reset picks the display unit that fits the currency the loaded home's prices carry."""
-    entry = MockConfigEntry(domain=DOMAIN, state=ConfigEntryState.LOADED)
+    entry = MockConfigEntry(
+        domain=DOMAIN, minor_version=TibberPricesConfigFlowHandler.MINOR_VERSION, state=ConfigEntryState.LOADED
+    )
     entry.runtime_data = Mock(coordinator=Mock(data={"currency": currency}))
     entry.add_to_hass(hass)
 
@@ -57,7 +60,12 @@ async def test_reset_of_an_entry_that_is_not_loaded_uses_the_stored_home(
     hass: HomeAssistant, home_data: dict, expected: str
 ) -> None:
     """Without prices, the home stored at setup decides; with nothing known, the general default applies."""
-    entry = MockConfigEntry(domain=DOMAIN, state=ConfigEntryState.NOT_LOADED, data={"home_data": home_data})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        minor_version=TibberPricesConfigFlowHandler.MINOR_VERSION,
+        state=ConfigEntryState.NOT_LOADED,
+        data={"home_data": home_data},
+    )
     entry.add_to_hass(hass)
 
     await _reset_to_defaults(hass, entry)
