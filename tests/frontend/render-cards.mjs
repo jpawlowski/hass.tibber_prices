@@ -551,6 +551,38 @@ if (caseName === "normal") {
   }
 }
 
+// The time never two bare digits beside a price of two digits; in the details it is the axis below
+if (caseName === "normal") {
+  attempt("times and prices", () => {
+    const element = new (registry.get("tibber-prices-forecast-card"))();
+    element.setConfig({ device_id: "home" });
+    element.hass = makeHass(SERIES.normal);
+    flush();
+    const html = (kind, at) => {
+      element._openDetails(element._detailIndex.get(`${kind}|${at}`), new FakeElement());
+      flush();
+      return written.splice(0).join("");
+    };
+    const strip = written.splice(0).join("");
+    expect("the hour strip names an hour 13:00", /class="name"[^>]*>13:00</.test(strip));
+    for (const [kind, at, time] of [
+      ["hours", midnight + 13 * HOUR, "13:15"],
+      ["parts", midnight + 12 * HOUR, "13:00"],
+    ]) {
+      const columns = html(kind, at).split('<div class="zcol').slice(1);
+      expect(`${kind}: ${time} in the details`, columns.some((column) => column.includes(`class="zlabel">${time}<`)));
+      expect(
+        `${kind}: price, bar, time from top to bottom`,
+        columns.length > 0 &&
+          columns.every((column) => {
+            const [label, graph, value] = ["zlabel", "zgraph", "zvalue"].map((name) => column.indexOf(`class="${name}"`));
+            return value >= 0 && value < graph && graph < label;
+          })
+      );
+    }
+  });
+}
+
 if (failures.length) {
   console.error([...new Set(failures)].slice(0, 40).join("\n"));
   process.exit(1);

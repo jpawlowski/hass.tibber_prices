@@ -622,7 +622,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     const periods = homePeriods(this._hass, entities, stateObj);
     const now = Date.now();
     const calendar = homeCalendar(this._hass, stateObj, this._timeZone());
-    const { zone, dateOf, weekday, clock, clockLong, hourTag } = calendar;
+    const { zone, dateOf, weekday, clock, clockLong } = calendar;
     const today = dateOf(now);
     const yesterday = dateOf(dayBounds(today, zone)[0] - 1);
     // The parts of the day reach back as far as the hours (scroll back to see them); four show at
@@ -770,7 +770,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     // What this card shows in its strips (all sections of a compact card), for the legends of
     // the other cards on the tab
     this._legendShows = { sections: [], marks: [] };
-    const hourName = (block) => hourTag(Date.parse(block.start));
+    const hourName = (block) => clock.format(new Date(block.start));
     // The hours' strip, built once: also where it isn't drawn, as "now" opens the details of the
     // hour running now
     let hoursHtml;
@@ -2868,8 +2868,9 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
    * The zoom chart: one bar per slot in its level color, from zero like the hour strip, the
    * day's average as the dashed line (the same line as in the strips), the slot running now
    * highlighted and past ones faded, the day's low and high as arrows, periods as lines
-   * underneath. Dense (a whole day): no values, a label every third hour, and below the parts
-   * of the day.
+   * underneath. The time is the axis below the bars in every one of them, unlike in the strips:
+   * tapping through the details, it stays in place. Dense (a whole day): no values, a label every
+   * third hour, and below the parts of the day.
    */
   _zoomChart(slots, { format, reference, label, dense = false, bands = "", drill, empty = false, pick }) {
     const { t, unit, clock, now, periods, extremes } = this._renderInfo;
@@ -2957,7 +2958,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
         }
         <div class="zgraph">${graph}${ref}${index === slots.length - 1 ? offReference : ""}</div>
         <span class="zmark">${here.map((x) => `<span class="${x.kind}">${extremeIcon(x.kind)}</span>`).join("")}</span>
-        <span class="zlabel">${label(slot, index, isNow)}</span>
+        <span class="zlabel">${label(slot, isNow)}</span>
         <div class="mark${segments ? " has" : ""}">${segments}</div>
       </div>`;
     });
@@ -3390,12 +3391,10 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     const pickKey = `${info.kind}|${block.start}`;
     if (this._picked && this._picked.key !== pickKey) this._picked = undefined;
     const picked = this._picked && this._picked.start;
-    const shortClock = calendar.clock;
     const chart = this._zoomChart(slots, {
       format: slotFormat,
       reference: info.reference,
-      label: (slot, i, isNow) =>
-        ranged ? calendar.hourTag(slot.start) : isNow ? t.now : shortClock.format(new Date(slot.start)),
+      label: (slot, isNow) => (isNow && !ranged ? t.now : calendar.clock.format(new Date(slot.start))),
       drill: ranged ? (slot) => this._hourDetail(slot.start) : undefined,
       // A quarter hour of an hour can be picked: what it costs against the hour, the day and now
       pick: ranged ? undefined : { selected: picked },
