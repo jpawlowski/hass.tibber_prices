@@ -3,6 +3,7 @@
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.tibber_prices.config_flow_handler import TibberPricesConfigFlowHandler
 from custom_components.tibber_prices.const import DOMAIN
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -19,7 +20,7 @@ from homeassistant.data_entry_flow import FlowResultType
 async def test_status_of_a_disabled_sensor_is_translated(hass: HomeAssistant, language: str, expected: str) -> None:
     """Without the sensor enabled, the step explains how to enable it, translated."""
     hass.config.language = language
-    entry = MockConfigEntry(domain=DOMAIN)
+    entry = MockConfigEntry(domain=DOMAIN, minor_version=TibberPricesConfigFlowHandler.MINOR_VERSION)
     entry.add_to_hass(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
