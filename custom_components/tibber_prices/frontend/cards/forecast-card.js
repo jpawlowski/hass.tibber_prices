@@ -19,6 +19,7 @@ import {
   fixedPriceFormat,
   formatPercent,
   homeEntities,
+  isStepInPrice,
   levelColor,
   levelOfMany,
   lowerFirst,
@@ -28,6 +29,7 @@ import {
   rankText,
   shownChange,
   shownPrice,
+  stepInPrice,
   storeValue,
   storedValue,
   timeRange,
@@ -187,11 +189,19 @@ function extremesIn(extremes, start, end) {
   return extremes.filter((x) => start <= x.at && x.at < end);
 }
 
-// "+12 %": how far a price lies from a base, in percent of the base, from the prices as shown
-// ("" without a usable base)
-function percentFrom(language, value, base, format, baseFormat = format) {
-  const change = shownChange(value, base, format, baseFormat);
-  return change === undefined ? "" : formatPercent(language, change, "always");
+// "+12 %": how far a price lies from a base, in percent of the base, from the prices as shown, or
+// the difference in `unit` where a percentage says nothing ("" without a base)
+function changeFrom(hass, value, base, unit, format, baseFormat = format) {
+  if (typeof value !== "number" || typeof base !== "number") return "";
+  const [earlier, later] = [shownPrice(baseFormat, base), shownPrice(format, value)];
+  return earlier !== later && isStepInPrice(earlier, later)
+    ? stepInPrice(hass, earlier, later, unit)
+    : formatPercent(hass.language, earlier === later ? 0 : later / earlier - 1, "always");
+}
+
+// The same without its sign, for sentences that say the direction in words
+function distanceFrom(hass, value, base, unit, format) {
+  return changeFrom(hass, value, base, unit, format).replace(/^[+\u2212]/, "");
 }
 
 // A price difference with its sign, e.g. "+0,16 kr/kWh"
@@ -979,9 +989,10 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
   /**
    * Hovering an hour (or focusing it by keyboard): arrows in the direction of time, from the top
    * of the bar before into its bar and from its bar to the one after, each with the price change
-   * in percent of the earlier price (so an arrow reads the same from both its hours). Only then, so the strip itself stays calm; not on touch,
-   * where a tap opens the details. The same in a detail card's chart (`column` and `bar` name
-   * its elements; its columns carry their price as data-value too)
+   * in percent of the earlier price (so an arrow reads the same from both its hours), or in the
+   * price's unit where a percentage says nothing (see stepInPrice). Only then, so the strip itself
+   * stays calm; not on touch, where a tap opens the details. The same in a detail card's chart
+   * (`column` and `bar` name its elements; its columns carry their price as data-value too)
    */
   _bindSteps(strip, { column: columnSelector = ".col", bar: barSelector = ".bar", hover = true } = {}) {
     // The hour shown (or waiting to show), the timer of the wait, the last mouse position, and
@@ -1043,8 +1054,8 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
           // The change from the earlier price to the later one, in percent of the earlier (the
           // arrow's tail): one number per arrow, whichever of its two hours is hovered
           const [earlier, later] = forward ? [value, other] : [other, value];
-          const change = earlier > 0 ? later / earlier - 1 : undefined;
-          const kind = change === undefined || Math.abs(change) < 0.005 ? "same" : change > 0 ? "up" : "down";
+          const change = later / earlier - 1;
+          const kind = later === earlier || (earlier > 0 && Math.abs(change) < 0.005) ? "same" : later > earlier ? "up" : "down";
           // Where the bars' heights don't say which way the price went, the arrow follows the
           // prices, anchored at the hovered bar: across midnight (each day has a scale of its
           // own) and between bars cut off at the top of their scale
@@ -1079,10 +1090,10 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
             head,
             // (No change: "±0 %" rather than a sign it doesn't have)
             text:
-              change === undefined
-                ? ""
-                : kind === "same"
-                  ? `±${formatPercent(language, 0, "never")}`
+              kind === "same"
+                ? `±${formatPercent(language, 0, "never")}`
+                : isStepInPrice(earlier, later)
+                  ? stepInPrice(this._hass, earlier, later, this._renderInfo.unit)
                   : formatPercent(language, change, "always"),
             // Over the middle of what shows of the arrow, whole in sight
             x: Math.min(Math.max((start[0] + end[0]) / 2, shownFrom + STEPS_LABEL_HALF), shownTo - STEPS_LABEL_HALF),
@@ -1108,9 +1119,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       const svgArrows = arrows
         .map(
           (a) =>
-            `<g class="${a.kind}"><line x1="${a.start[0]}" y1="${a.start[1]}" x2="${a.end[0]}" y2="${a.end[1]}"></line><path d="M${a.end[0]} ${a.end[1]}L${a.head[0][0]} ${a.head[0][1]}L${a.head[1][0]} ${a.head[1][1]}Z"></path>${
-              a.text ? `<text x="${a.x}" y="${a.y}">${a.text}</text>` : ""
-            }</g>`
+            `<g class="${a.kind}"><line x1="${a.start[0]}" y1="${a.start[1]}" x2="${a.end[0]}" y2="${a.end[1]}"></line><path d="M${a.end[0]} ${a.end[1]}L${a.head[0][0]} ${a.head[0][1]}L${a.head[1][0]} ${a.head[1][1]}Z"></path><text x="${a.x}" y="${a.y}">${a.text}</text></g>`
         )
         .join("");
       if (!svgArrows) return;
@@ -1344,6 +1353,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
   }
 
   connectedCallback() {
+    super.connectedCallback();
     // A card in another card's window stands alone: no other card counts it, it counts none
     if (!inCardWindow(this)) ATTACHED_CARDS.add(this);
     if (this.shadowRoot) this._fadeAll();
@@ -1544,10 +1554,10 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       const change = shownChange(cheapest.price_mean, current.price_mean, format);
       if (change === undefined || change > -0.01) continue;
       chips.set(cheapest, {
-        chip: formatPercent(language, change, "always"),
+        chip: changeFrom(this._hass, cheapest.price_mean, current.price_mean, unit, format),
         // The whole statement, for the tooltip and screen readers
         text: t.cheapest_tip[ranged ? "parts" : "hours"][day === today ? "today" : "tomorrow"]
-          .replace("{percent}", formatPercent(language, -change, "never"))
+          .replace("{percent}", distanceFrom(this._hass, cheapest.price_mean, current.price_mean, unit, format))
           .replace("{price}", format(cheapest.price_mean))
           .replace("{now}", format(current.price_mean))
           .replace("{unit}", unit),
@@ -1798,7 +1808,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
           ? ""
           : lowerFirst(
               fill(t.detail.vs_today[trendOf(ratio)], {
-                percent: formatPercent(this._hass.language, Math.abs(ratio), "never"),
+                percent: distanceFrom(this._hass, day[key], todayDay[key], unit, format),
               })
             );
       const left = place(day.price_min);
@@ -1832,10 +1842,12 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       // The line below the span: level, volatility, low and high, as far as not left out
       const vsHtml =
         comparison && besideToday && !hide.has("compare")
-          ? `<div class="day-vs ${trendOf(ratio)}" aria-hidden="true" title="${comparison}">${formatPercent(
-              this._hass.language,
-              ratio,
-              "always"
+          ? `<div class="day-vs ${trendOf(ratio)}" aria-hidden="true" title="${comparison}">${changeFrom(
+              this._hass,
+              day[key],
+              todayDay[key],
+              unit,
+              format
             )}</div>`
           : "";
       const main = [
@@ -2621,12 +2633,12 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     // (An hour's details pass theirs: the quarter hours there are shown unrounded)
     const formatNow = givenFormatNow || this._renderInfo.formatNowFor(section, format);
     const parts = [fill(n.valid_until, { time: clock.format(new Date(live.end)) })];
-    // The next quarter hour, with the change in percent (meaningless around a price of zero)
-    if (typeof live.next === "number" && live.price > 0) {
+    // The next quarter hour, with how far it lies from this one
+    if (typeof live.next === "number" && typeof live.price === "number") {
       parts.push(
         fill(n.then, {
           price: formatNow(live.next),
-          change: percentFrom(language, live.next, live.price, formatNow),
+          change: changeFrom(this._hass, live.next, live.price, unit, formatNow),
         })
       );
     }
@@ -2644,7 +2656,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
         label: t.day_reference[averageKind],
         value: `${format(reference)} ${unit}`,
         level: day && day.level,
-        note: reference ? `${t.now} ${percentFrom(language, live.price, reference, formatNow, format)}` : "",
+        note: `${t.now} ${changeFrom(this._hass, live.price, reference, unit, formatNow, format)}`,
       });
     }
     const status = [];
@@ -3051,7 +3063,9 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
   _difference(format, value, base) {
     const { unit } = this._renderInfo;
     const diff = shownPrice(format, value) - shownPrice(format, base);
-    return `${signedPrice(format, unit, diff)} (${percentFrom(this._hass.language, value, base, format)})`;
+    // (The difference itself stands there already)
+    if (isStepInPrice(shownPrice(format, base), shownPrice(format, value))) return signedPrice(format, unit, diff);
+    return `${signedPrice(format, unit, diff)} (${changeFrom(this._hass, value, base, unit, format)})`;
   }
 
   _openDetailsOf(element) {
@@ -3098,7 +3112,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     // against tomorrow)
     const vsOther = other && other[key] > 0 ? shownChange(day[key], other[key], format) : undefined;
     const vsKey = vsOther === undefined ? "" : trendOf(vsOther);
-    const vsPercent = vsOther === undefined ? "" : formatPercent(language, Math.abs(vsOther), "never");
+    const vsPercent = vsOther === undefined ? "" : distanceFrom(this._hass, day[key], other[key], unit, format);
     // Under the big number what it is like itself; comparisons go in the tiles
     const sub = capitalize(t.volatility[day.volatility] || "");
 
@@ -3206,7 +3220,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
           label: `${t.today} · ${t.day_reference[this._renderInfo.averageKind]}`,
           value: `${format(other[key])} ${unit}`,
           level: other.level,
-          note: `${info.name} ${formatPercent(language, vsOther, "always")}`,
+          note: `${info.name} ${changeFrom(this._hass, day[key], other[key], unit, format)}`,
         },
       ];
       if (hour) {
@@ -3226,7 +3240,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
           value: timeRange(clock, hour.start, hour.end),
           level: hour.level,
           note: `⌀ ${format(hour.price_mean)} ${unit}${
-            live.price > 0 ? ` · ${percentFrom(language, hour.price_mean, live.price, format, formatNow)}` : ""
+            typeof live.price === "number" ? ` · ${changeFrom(this._hass, hour.price_mean, live.price, unit, format, formatNow)}` : ""
           }`,
         });
       }
@@ -3479,8 +3493,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       const later = cheapestOf(coming, "price_mean");
       const change = later ? (shownChange(later.price_mean, block.price_mean, format) ?? 0) : 0;
       if (later && change <= -0.05) {
-        const percentOf = (b) =>
-          formatPercent(language, -shownChange(b.price_mean, block.price_mean, format), "never");
+        const percentOf = (b) => distanceFrom(this._hass, b.price_mean, block.price_mean, unit, format);
         const soon = soonEnough(coming, later, block.price_mean, !ranged);
         const when = this._whenText(soon, ranged);
         const percent = percentOf(soon);
@@ -3520,7 +3533,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     if (hasReference && !live) {
       facts.compare.push([x.facts.vs_day[averageKind], this._difference(format, block[key], reference)]);
     }
-    if (!info.isNow && current && typeof block[key] === "number" && current[key] > 0) {
+    if (!info.isNow && current && typeof block[key] === "number" && typeof current[key] === "number") {
       facts.compare.push([x.facts.vs_now, this._difference(format, block[key], current[key])]);
     }
     for (const e of info.here) {
@@ -3536,8 +3549,8 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     // Each tile's note says how the big number lies from the tile's value: here the price now
     // from the hour's (or part's) average
     const nowNote =
-      live && typeof block[key] === "number" && block[key] !== 0
-        ? `${t.now} ${percentFrom(language, live.price, block[key], formatNow, format)}`
+      live && typeof block[key] === "number"
+        ? `${t.now} ${changeFrom(this._hass, live.price, block[key], unit, formatNow, format)}`
         : "";
     const nowView = live
       ? this._nowView(live, {
@@ -3555,7 +3568,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
       // big number its own range
       const n = x.now;
       const self = ranged ? n.this_part : n.this_hour;
-      const share = (base, baseFormat = format) => percentFrom(language, block[key], base, format, baseFormat);
+      const share = (base, baseFormat = format) => changeFrom(this._hass, block[key], base, unit, format, baseFormat);
       nowView.tiles = [];
       if (hasReference) {
         // The level of the day this line is (none for yesterday's)
@@ -3616,7 +3629,7 @@ export class TibberPricesForecastCard extends TibberPricesCardBase {
     const language = this._hass.language;
     const pk = t.detail.pick;
     const vs = (template, base, againstFormat = baseFormat) => {
-      const percent = percentFrom(language, slot.price, base, format, againstFormat);
+      const percent = changeFrom(this._hass, slot.price, base, unit, format, againstFormat);
       return percent ? fill(template, { percent }) : "";
     };
     // Its rank among the day's quarter hours, whichever way says more

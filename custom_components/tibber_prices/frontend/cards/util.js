@@ -84,11 +84,17 @@ export function fixedPriceFormat(hass, decimals, maxDecimals = decimals) {
       minimumFractionDigits: decimals,
       maximumFractionDigits: maxDecimals,
     });
-    const format = (value) => (typeof value === "number" ? number.format(value) : "–");
+    const format = (value) => (typeof value === "number" ? number.format(withoutMinusZero(value, maxDecimals)) : "–");
     format.decimals = maxDecimals;
     PRICE_FORMATS.set(key, format);
   }
   return PRICE_FORMATS.get(key);
+}
+
+// A number that rounds to zero as zero, so it's never shown as "-0" (`signDisplay: "negative"` does
+// the same, but older browsers reject it)
+export function withoutMinusZero(value, decimals) {
+  return Number(value.toFixed(decimals)) === 0 ? 0 : value;
 }
 
 // A price as shown by `format` (rounded to its decimals): what percentages between shown prices
@@ -119,11 +125,29 @@ export function periodsTouching(periods, start, end) {
 }
 
 // How far a price lies from a base, as a share of the base, both as shown by their formats
-// (undefined without a usable base): percentages agree with the prices next to them
+// (undefined without a base, endless from zero): percentages agree with the prices next to them
 export function shownChange(value, base, format, baseFormat = format) {
   if (typeof value !== "number" || typeof base !== "number") return undefined;
   const shownBase = shownPrice(baseFormat, base);
-  return shownBase === 0 ? undefined : (shownPrice(format, value) - shownBase) / Math.abs(shownBase);
+  const difference = shownPrice(format, value) - shownBase;
+  return difference === 0 ? 0 : difference / Math.abs(shownBase);
+}
+
+// Whether a percentage says nothing about the step from one shown price to another: from a price of
+// zero or below, to one below zero, or "+2,200 %" from a price close to zero
+export function isStepInPrice(earlier, later) {
+  return earlier <= 0 || later < 0 || Math.abs(later / earlier - 1) >= 10;
+}
+
+// That step in the price's unit, such as "+3 ct"; the decimals as far as the prices have any
+export function stepInPrice(hass, earlier, later, unit) {
+  const decimals = Math.max(...[earlier, later].map((price) => (String(price).split(".")[1] || "").length));
+  const step = new Intl.NumberFormat(numberLocale(hass), {
+    minimumFractionDigits: decimals && Math.max(2, decimals),
+    maximumFractionDigits: decimals && Math.max(2, decimals),
+    signDisplay: "always",
+  }).format(later - earlier);
+  return `${step.replace("-", "\u2212")} ${unit.replace(/\/kWh$/, "")}`;
 }
 
 // A time of day, with midnight at the end of a span as 24:00
