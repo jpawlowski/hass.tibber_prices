@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.2.0-beta.3](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.2.0-beta.2...v1.2.0-beta.3) (2027-01-01)
+
+
+### 🎉 What's new
+
+* **blueprints:** plan a single wash with or without the dryer ([#485](https://github.com/jpawlowski/hass.tibber_prices/issues/485)) ([fa3eb31](https://github.com/jpawlowski/hass.tibber_prices/commit/fa3eb315fa79719b46e4db8fcaf4dbb4770db685))
+* **blueprints:** wait for tomorrow's prices before settling on a start ([#495](https://github.com/jpawlowski/hass.tibber_prices/issues/495)) ([e3a4231](https://github.com/jpawlowski/hass.tibber_prices/commit/e3a42312ab0e37142cdce64ed16e139f5f100545))
+
+
+### 🐛 Fixed
+
+* **blueprints:** keep the appliance plan notices true after a change ([c84206f](https://github.com/jpawlowski/hass.tibber_prices/commit/c84206f3055c87101a00f73d180b9a490b241f3d))
+* **blueprints:** keep the warning about an unconfirmed appliance start ([4ed8e19](https://github.com/jpawlowski/hass.tibber_prices/commit/4ed8e19f06e99a8424f81cc9cf2d043c6b8912e7))
+* **blueprints:** take an earliest start after midnight for the coming night ([#497](https://github.com/jpawlowski/hass.tibber_prices/issues/497)) ([4502a2b](https://github.com/jpawlowski/hass.tibber_prices/commit/4502a2bbdb63d0cf391706e23ca6f2be0884c46d))
+* **cards:** show full times in the forecast card, so hours don't read as prices ([#494](https://github.com/jpawlowski/hass.tibber_prices/issues/494)) ([cd8c9f5](https://github.com/jpawlowski/hass.tibber_prices/commit/cd8c9f51fe011b972ab683797b3149097b5c153d))
+* **cards:** show the difference in price where a percentage says nothing ([#496](https://github.com/jpawlowski/hass.tibber_prices/issues/496)) ([13cf919](https://github.com/jpawlowski/hass.tibber_prices/commit/13cf919f616e4262e58c1d3b68fec7c9a20553e3))
+* **config-flow:** show every text of a dialog in the language of the user ([#498](https://github.com/jpawlowski/hass.tibber_prices/issues/498)) ([10da89b](https://github.com/jpawlowski/hass.tibber_prices/commit/10da89be08fee39cc861caf7e10f513572429a58))
+* **coordinator:** stop asking Tibber for prices nobody can have published ([#487](https://github.com/jpawlowski/hass.tibber_prices/issues/487)) ([467a184](https://github.com/jpawlowski/hass.tibber_prices/commit/467a184440d48d695fb3694b27c2ac805cb2a783))
+
 ## [1.2.0-beta.2](https://github.com/jpawlowski/hass.tibber_prices/compare/v1.2.0-beta.1...v1.2.0-beta.2) (2026-12-30)
 
 
