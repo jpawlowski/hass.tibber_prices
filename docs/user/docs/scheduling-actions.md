@@ -139,6 +139,31 @@ One edge worth knowing: if a range snaps shut — say `14:47 → 14:50` with `in
 
 ---
 
+## How far the prices are known
+
+The prices of the next day are published in the early afternoon. Before that, a search for "ready by 7 tomorrow" can only see up to midnight, and the best it finds is not the best there will be. Every action that searches a range says so:
+
+| Field                  | What it says                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `prices_known_until`   | Up to when prices are published                                                                                                |
+| `search_range_covered` | `true` if published prices reach to the end of the range you asked for                                                         |
+| `latest_start`         | With a deadline (`must_finish_by`, in `plan_charging` also `must_reach_by`): the latest start that still meets it, else `null` |
+
+The action still returns the best of what is known. If `search_range_covered` is `false` and the job can wait, ask again once the prices are in, and start at `latest_start` at the latest:
+
+```yaml
+- action: tibber_prices.find_cheapest_block
+  data:
+    duration: "02:00:00"
+    must_finish_by: "{{ (today_at('07:00') + timedelta(days=1)).isoformat() }}"
+  response_variable: plan
+- variables:
+    start: >-
+      {{ plan.window.start if plan.search_range_covered and plan.window_found else plan.latest_start }}
+```
+
+The [appliance blueprints](automation-examples.md#plan-before-tomorrows-prices-are-known) do this for you.
+
 ## Common Parameters
 
 These parameters are available across all scheduling actions:

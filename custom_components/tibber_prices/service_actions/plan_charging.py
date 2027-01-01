@@ -47,6 +47,7 @@ from .helpers import (
     filter_intervals_by_price_level,
     interval_end,
     localize_to_home_tz,
+    price_coverage,
     resolve_home_timezone,
     resolve_search_range,
     resolve_service_target,
@@ -62,11 +63,15 @@ from .relaxation import (
 )
 
 if TYPE_CHECKING:
+    from custom_components.tibber_prices.coordinator import TibberPricesDataUpdateCoordinator
     from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
 
 _LOGGER = logging.getLogger(__name__)
 
 PLAN_CHARGING_SERVICE_NAME = "plan_charging"
+
+# What a caller says to end the range; "search_end_day_offset" has a default and says nothing
+_RANGE_END_PARAMS = ("search_end", "search_end_time", "search_end_offset_minutes", "search_scope")
 
 _CHARGING_ENTITY_PARAMS: dict[str, type] = {
     "battery_capacity_kwh": float,
@@ -627,6 +632,40 @@ def _attempt_plan(
     )
 
 
+def _charging_coverage(
+    coordinator: TibberPricesDataUpdateCoordinator,
+    price_info: list[dict[str, Any]],
+    *,
+    data: dict[str, Any],
+    search_end: datetime,
+    must_finish_by: datetime | None,
+    deadline: datetime | None,
+    total_intervals: int,
+    deadline_energy_kwh: float,
+    interval_energy_kwh: float,
+) -> dict[str, Any]:
+    """
+    Say how far the prices are known, for the amount asked for and not the one a plan ends up with.
+
+    A plan can be shortened or not be made at all, and the latest start is needed most then. With only
+    `must_reach_by` set, the range that has to be known ends there and not at the default end of the search.
+    """
+    own_end = any(key in data for key in _RANGE_END_PARAMS)
+    covered_until = deadline if deadline and not must_finish_by and not own_end else search_end
+    deadline_intervals = int(deadline_energy_kwh / interval_energy_kwh + 0.999999)
+    goals = [(deadline, deadline_intervals), (must_finish_by, total_intervals)]
+    coverage = price_coverage(coordinator, price_info, search_end=covered_until, deadline=None, minutes=None)
+    latest = [
+        price_coverage(
+            coordinator, price_info, search_end=covered_until, deadline=goal, minutes=count * INTERVAL_MINUTES
+        )["latest_start"]
+        for goal, count in goals
+        if goal and count
+    ]
+    coverage["latest_start"] = min(latest, key=datetime.fromisoformat) if latest else None
+    return coverage
+
+
 async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
     """Handle the plan_charging service call."""
     hass: HomeAssistant = call.hass
@@ -767,6 +806,22 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
         service_label=PLAN_CHARGING_SERVICE_NAME,
     )
 
+    coverage = _charging_coverage(
+        coordinator,
+        price_info,
+        data=data,
+        search_end=search_end,
+        must_finish_by=must_finish_by_dt,
+        deadline=deadline,
+        total_intervals=requested_intervals,
+        deadline_energy_kwh=calculate_energy_needed(
+            current_soc_kwh,
+            current_soc_kwh if must_reach_soc_kwh is None else must_reach_soc_kwh,
+            charging_efficiency,
+        ),
+        interval_energy_kwh=max_interval_energy,
+    )
+
     if not fetch_ok:
         # Price data unavailable (API outage on uncached range). Return a well-formed
         # empty response with success=False so automations can detect this directly.
@@ -776,6 +831,7 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
             "home_id": home_id,
             "search_start": search_start.isoformat(),
             "search_end": search_end.isoformat(),
+            **coverage,
             "must_finish_by": must_finish_by_dt.isoformat() if must_finish_by_dt else None,
             "intervals_found": False,
             "battery": _build_battery_info(
@@ -880,6 +936,7 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
             "home_id": home_id,
             "search_start": search_start.isoformat(),
             "search_end": search_end.isoformat(),
+            **coverage,
             "must_finish_by": must_finish_by_dt.isoformat() if must_finish_by_dt else None,
             "intervals_found": False,
             "reason": reason,
@@ -989,6 +1046,7 @@ async def handle_plan_charging(call: ServiceCall) -> ServiceResponse:
         "home_id": home_id,
         "search_start": search_start.isoformat(),
         "search_end": search_end.isoformat(),
+        **coverage,
         "must_finish_by": must_finish_by_dt.isoformat() if must_finish_by_dt else None,
         "intervals_found": True,
         "currency": currency,
