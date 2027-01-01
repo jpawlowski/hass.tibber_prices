@@ -53,6 +53,9 @@ async def tick_through(
         async_fire_time_changed(hass, fire_all=fire_all)
         for _ in range(100):
             await asyncio.sleep(0)
+            # Nothing is left to run at this moment; the remaining rounds would only cost time.
+            if not hass.loop._ready:  # noqa: SLF001 - asyncio has no public way to ask
+                break
 
 
 class Home:
@@ -1691,8 +1694,8 @@ async def test_shared_texts_are_identical_in_every_appliance_blueprint() -> None
         extra = {
             "smart_plug": {"plug_check", "emptied_button"},
             # These learn the duration after the start.
-            "home_connect": {"actual", "late"},
-            "home_connect_alt": {"actual", "late"},
+            "home_connect": {"actual"},
+            "home_connect_alt": {"actual"},
         }.get(name, set())
         assert set(blueprint) == set(local), name
         # Only Home Connect has a preview to confirm, a start by hand to catch and a delayed program.

@@ -19,7 +19,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml_dict
 
-from .test_appliance_blueprints import tick_through  # noqa: TID251 - shared between these two modules only
+from .test_appliance_blueprints import tick_through  # noqa: TID251 - shared between the blueprint tests only
 
 BLUEPRINT = (
     Path(__file__).parents[2]

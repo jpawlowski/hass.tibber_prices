@@ -154,6 +154,27 @@ blueprint:
                   - input_datetime
                   - time
 
+    waiting:
+      name: Before the prices are published
+      icon: mdi:clock-alert-outline
+      collapsed: true
+      description: >
+        Asked before the prices reach the end of the window, the automation
+        waits for them instead of settling for the best of what is known, unless
+        that is cheap, and starts in time without them.
+      input:
+        waiting_helper:
+          name: "Waiting marker (optional)"
+          description: >
+            An `input_boolean` used only by this automation. It is on while the
+            automation waits for prices, so that a restart of Home Assistant
+            takes the plan up again. Without it a restart drops the plan.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain: input_boolean
+
     notifications:
       name: Notifications
       icon: mdi:bell-outline
@@ -180,6 +201,9 @@ triggers:
   - trigger: time
     at: !input plan_time
     id: plan
+  - trigger: homeassistant
+    event: start
+    id: restart
 
 variables:
   _blueprint_variant: "ev_charging"
@@ -204,8 +228,15 @@ variables:
     {% set o = _search_end_override %}
     {{ states(o)[-8:] if o and has_value(o) else _search_end_default }}
   notify_service: !input notify_service
+  waiting_helper: !input waiting_helper
+  plan_time: !input plan_time
 
 actions:
+  # A restart takes up only a plan that was still waiting: one that had started to charge is not started again.
+  - condition: template
+    value_template: >-
+      {{ trigger.id | default('plan') != 'restart'
+         or (waiting_helper != '' and is_state(waiting_helper, 'on')) }}
   # Check: Tibber Prices integration installed?
   - variables:
       _tp_entities: "{{ integration_entities('tibber_prices') | list }}"
@@ -253,18 +284,207 @@ actions:
   # ════════════════════════════════════════════════════════
   # FIND CHEAPEST HOURS
   # ════════════════════════════════════════════════════════
-  - action: tibber_prices.find_cheapest_hours
-    data:
-      duration: "{{ charge_duration }}"
-      min_segment_duration: "{{ min_segment }}"
-      search_start_time: "{{ search_start }}"
-      search_end_time: "{{ search_end }}"
-      search_end_day_offset: 1
-    response_variable: result
-
+  # The window of this run, as moments: it stays the same however long the prices take. A run taken up after
+  # a restart continues the last daily plan, or a run started by hand since the window of that plan ended. Every
+  # restart triggers the automation too, so its last trigger alone does not say which plan it was.
+  - variables:
+      planned_at: >-
+        {% set last = this.attributes.last_triggered if this is defined and this else none %}
+        {% if trigger.id | default('plan') == 'restart' and last %}
+          {% set last = last | as_local %}
+          {% set at, from, to = plan_time.split(':'), search_start.split(':'), search_end.split(':') %}
+          {% set plan = last.replace(hour=at[0] | int, minute=at[1] | int, second=at[2] | default(0) | int, microsecond=0) %}
+          {% set plan = plan if plan <= last else plan - timedelta(days=1) %}
+          {% set start = plan.replace(hour=from[0] | int, minute=from[1] | int, second=0) %}
+          {% set end = plan.replace(hour=to[0] | int, minute=to[1] | int, second=0) %}
+          {% set end = end if end > start else end + timedelta(days=1) %}
+          {% set end = end if end > plan else end + timedelta(days=1) %}
+          {{ as_timestamp(plan if end > last else last) }}
+        {% else %}
+          {{ as_timestamp(now()) }}
+        {% endif %}
+  # The window that starts on the day of the plan, or the one after it where that has ended already.
+  - variables:
+      window: >-
+        {% set then = as_datetime(planned_at) | as_local %}
+        {% set from, to = search_start.split(':'), search_end.split(':') %}
+        {% set start = then.replace(hour=from[0] | int, minute=from[1] | int, second=0, microsecond=0) %}
+        {% set end = then.replace(hour=to[0] | int, minute=to[1] | int, second=0, microsecond=0) %}
+        {% set end = end if end > start else end + timedelta(days=1) %}
+        {% set days = timedelta(days=1 if end <= then else 0) %}
+        {{ {'start': (start + days).isoformat(), 'end': (end + days).isoformat()} }}
+  - variables:
+      deadline: "{{ window.end }}"
+  # A marker left over from long ago must not start a charge on a later day.
   - if:
       - condition: template
-        value_template: "{{ result.intervals_found }}"
+        value_template: "{{ as_datetime(deadline) <= now() }}"
+    then:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: "{{ waiting_helper }}"
+      - if:
+          - condition: template
+            value_template: "{{ notify_service | length > 0 }}"
+        then:
+          - repeat:
+              for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  continue_on_error: true
+                  data:
+                    title: "🔌 EV Charging Not Started"
+                    message: >
+                      The deadline of the waiting plan has passed, so it is dropped.
+        else:
+          - action: persistent_notification.create
+            data:
+              notification_id: "tibber_prices_ev_{{ charger_switch }}"
+              title: "🔌 EV Charging Not Started"
+              message: >
+                The deadline of the waiting plan has passed, so it is dropped.
+      - stop: "The deadline of the waiting plan has passed"
+  - variables:
+      earliest: "{{ window.start }}"
+      began: "{{ as_timestamp(now()) }}"
+      began_level: "{{ states(battery_sensor) | float(-1) if battery_sensor else -1 }}"
+      told: false
+      by_hand: false
+      on_since: 0
+      failed: false
+      result: {}
+  - repeat:
+      sequence:
+        - variables:
+            answer: {}
+        - action: tibber_prices.find_cheapest_hours
+          data:
+            duration: "{{ charge_duration }}"
+            min_segment_duration: "{{ min_segment }}"
+            search_start: "{{ max(as_datetime(earliest), now()).isoformat() }}"
+            must_finish_by: "{{ deadline }}"
+          response_variable: answer
+          continue_on_error: true
+        - variables:
+            failed: "{{ not (answer is mapping and answer.get('success', false)) }}"
+        # A search that fails changes nothing: what was answered before stays, and it is asked again.
+        - variables:
+            result: "{{ result if failed else answer }}"
+        # Prices up to the deadline are not there yet: wait for them, as long as the latest safe start
+        # allows. The best time known is taken at once where its level is cheap.
+        - variables:
+            wait_seconds: >-
+              {% set hours, minutes = charge_duration.split(':')[:2] %}
+              {% set own = as_timestamp(deadline) - hours | int * 3600 - minutes | int * 60 %}
+              {% set latest = as_timestamp(result.latest_start) if result.get('latest_start') else own %}
+              {% set levels = result.schedule.intervals | map(attribute='level', default='') | list
+                   if result.get('intervals_found') and result.schedule.get('intervals') else [] %}
+              {# A shortened charge leaves out the hours that may yet be cheaper. #}
+              {% set cheap = not result.get('relaxation_applied', false)
+                   and levels | select('in', ['cheap', 'very_cheap']) | list | count * 2 > levels | count %}
+              {% set open = failed or (not result.get('search_range_covered', true) and not cheap) %}
+              {{ (latest - as_timestamp(now())) | int if open else 0 }}
+        - if:
+            - condition: template
+              value_template: "{{ wait_seconds | int > 60 }}"
+          then:
+            - if:
+                - condition: template
+                  value_template: "{{ waiting_helper != '' }}"
+              then:
+                - action: input_boolean.turn_on
+                  target:
+                    entity_id: "{{ waiting_helper }}"
+            - if:
+                - condition: template
+                  value_template: "{{ not told and not failed and notify_service | length > 0 }}"
+              then:
+                - repeat:
+                    for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
+                    sequence:
+                      - action: "{{ repeat.item }}"
+                        continue_on_error: true
+                        data:
+                          title: "🔌 EV Charging Waits"
+                          message: >
+                            Prices up to the deadline are not published yet. Charging is planned when they are, and
+                            starts at {{ as_timestamp(result.latest_start) | timestamp_custom('%H:%M') }} at the
+                            latest.
+                - variables:
+                    told: true
+            # A charger switched on for a moment, by plugging in or for a test, is no charge.
+            - wait_for_trigger:
+                - trigger: event
+                  event_type: tibber_prices_data_updated
+                - trigger: state
+                  entity_id: !input charger_switch
+                  from: "off"
+                  to: "on"
+                  id: switched_on
+                - trigger: state
+                  entity_id: !input charger_switch
+                  from: "on"
+                  to: "off"
+                  id: switched_off
+                - trigger: event
+                  event_type: state_changed
+                  event_data:
+                    entity_id: !input search_end_override
+                  id: deadline
+              # In case an event was missed, or the search failed: look again at 1 p.m., and every quarter of an
+              # hour after it; and once a charger switched on has been on for five minutes
+              timeout:
+                seconds: >-
+                  {% set until_one = (as_timestamp(today_at('13:00')) - as_timestamp(now())) | int %}
+                  {% set waits = [wait_seconds | int, 900 if failed or until_one <= 0 else until_one] %}
+                  {% set on_for = as_timestamp(now()) - on_since %}
+                  {{ (waits + ([(300 - on_for) | int + 1] if on_since > 0 and on_for < 300 else [])) | min }}
+              continue_on_timeout: true
+            - variables:
+                woke: "{{ wait.trigger.id | default('') if wait.trigger is not none else '' }}"
+            # Only off turned on is somebody's doing: a lost connection or a restart shows on as well.
+            - variables:
+                by_hand: >-
+                  {% set on = on_since > 0 and is_state(charger_switch, 'on') and as_timestamp(now()) - on_since >= 300 %}
+                  {% set over = woke == 'switched_off' and on_since > 0
+                       and as_timestamp(wait.trigger.to_state.last_changed) - on_since >= 300 %}
+                  {# Where the battery level was read, a charge has to have raised it. #}
+                  {% set flowed = began_level < 0 or states(battery_sensor) | float(-1) > began_level %}
+                  {{ (on or over) and flowed }}
+                on_since: >-
+                  {{ as_timestamp(wait.trigger.to_state.last_changed) if woke == 'switched_on'
+                     else 0 if woke == 'switched_off' else on_since }}
+            # Another deadline moves the window, its start with it
+            - if:
+                - condition: template
+                  value_template: "{{ woke == 'deadline' }}"
+              then:
+                - variables:
+                    window: >-
+                      {% set o = _search_end_override %}
+                      {% set then = as_datetime(planned_at) | as_local %}
+                      {% set from = search_start.split(':') %}
+                      {% set to = (states(o)[-8:] if o and has_value(o) else _search_end_default).split(':') %}
+                      {% set start = then.replace(hour=from[0] | int, minute=from[1] | int, second=0, microsecond=0) %}
+                      {% set end = then.replace(hour=to[0] | int, minute=to[1] | int, second=0, microsecond=0) %}
+                      {% set end = end if end > start else end + timedelta(days=1) %}
+                      {% set days = timedelta(days=1 if end <= now() else 0) %}
+                      {{ {'start': (start + days).isoformat(), 'end': (end + days).isoformat()} }}
+                - variables:
+                    deadline: "{{ window.end }}"
+                    earliest: "{{ window.start }}"
+      until: "{{ by_hand or wait_seconds | int <= 60 }}"
+  - if:
+      - condition: template
+        value_template: "{{ waiting_helper != '' }}"
+    then:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: "{{ waiting_helper }}"
+  # Somebody charged while the plan waited: it is not charged a second time.
+  - if:
+      - condition: template
+        value_template: "{{ by_hand }}"
     then:
       - if:
           - condition: template
@@ -274,6 +494,68 @@ actions:
               for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
               sequence:
                 - action: "{{ repeat.item }}"
+                  continue_on_error: true
+                  data:
+                    title: "🔌 EV Charging Plan Dropped"
+                    message: >
+                      The charger was switched on by hand, so the planned charge is dropped.
+        else:
+          - action: persistent_notification.create
+            data:
+              notification_id: "tibber_prices_ev_{{ charger_switch }}"
+              title: "🔌 EV Charging Plan Dropped"
+              message: >
+                The charger was switched on by hand, so the planned charge is dropped.
+      - stop: "Charged by hand"
+  # At the latest start the car is charged, with a plan or without one.
+  - variables:
+      missing: "{{ failed or not result.get('intervals_found', false) }}"
+  - if:
+      - condition: template
+        value_template: "{{ missing }}"
+    then:
+      - variables:
+          result: >-
+            {% set hours, minutes = charge_duration.split(':')[:2] %}
+            {% set start = max(as_datetime(earliest), now()) %}
+            {% set end = min(as_datetime(deadline), start + timedelta(hours=hours | int, minutes=minutes | int)) %}
+            {{ {'intervals_found': true, 'price_unit': '',
+                'schedule': {'segment_count': 1,
+                             'segments': [{'start': start.isoformat(), 'end': end.isoformat(), 'price_mean': 0}]}} }}
+      - if:
+          - condition: template
+            value_template: "{{ notify_service | length > 0 }}"
+        then:
+          - repeat:
+              for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  continue_on_error: true
+                  data:
+                    title: "🔌 EV Charging"
+                    message: >
+                      {{ 'The prices could not be read.' if failed else 'No charging hours were found.' }} Charging starts {% if as_datetime(earliest) > now() %}at {{ as_timestamp(earliest) | timestamp_custom('%H:%M') }}{% else %}now{% endif %}.{% set hours, minutes = charge_duration.split(':')[:2] %}{% if max(as_timestamp(now()), as_timestamp(earliest)) + hours | int * 3600 + minutes | int * 60 > as_timestamp(deadline) %} It will not be done by {{ as_timestamp(deadline) | timestamp_custom('%H:%M') }}.{% endif %}
+        else:
+          - action: persistent_notification.create
+            data:
+              notification_id: "tibber_prices_ev_{{ charger_switch }}"
+              title: "🔌 EV Charging"
+              message: >
+                {{ 'The prices could not be read.' if failed else 'No charging hours were found.' }} Charging starts {% if as_datetime(earliest) > now() %}at {{ as_timestamp(earliest) | timestamp_custom('%H:%M') }}{% else %}now{% endif %}.{% set hours, minutes = charge_duration.split(':')[:2] %}{% if max(as_timestamp(now()), as_timestamp(earliest)) + hours | int * 3600 + minutes | int * 60 > as_timestamp(deadline) %} It will not be done by {{ as_timestamp(deadline) | timestamp_custom('%H:%M') }}.{% endif %}
+
+  - if:
+      - condition: template
+        value_template: "{{ result.intervals_found }}"
+    then:
+      - if:
+          - condition: template
+            value_template: "{{ notify_service | length > 0 and not missing }}"
+        then:
+          - repeat:
+              for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  continue_on_error: true
                   data:
                     title: "🔌 EV Charging Planned"
                     message: >
@@ -289,28 +571,42 @@ actions:
       - repeat:
           for_each: "{{ result.schedule.segments }}"
           sequence:
+            # A search at any moment begins with the quarter hour that is running.
             - delay: >
-                {{ ((repeat.item.start | as_datetime | as_local
-                | as_timestamp) - (now() | as_timestamp)) | int }}
+                {{ [as_timestamp(repeat.item.start) - as_timestamp(now()), 0] | max | int }}
             - action: switch.turn_on
+              continue_on_error: true
               target:
                 entity_id: "{{ charger_switch }}"
+            - wait_template: "{{ is_state(charger_switch, 'on') }}"
+              timeout:
+                seconds: 20
+            - if:
+                - condition: template
+                  value_template: "{{ not wait.completed }}"
+              then:
+                - if:
+                    - condition: template
+                      value_template: "{{ notify_service | length > 0 }}"
+                  then:
+                    - repeat:
+                        for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
+                        sequence:
+                          - action: "{{ repeat.item }}"
+                            continue_on_error: true
+                            data:
+                              title: "⚠️ EV Charging Not Started"
+                              message: >
+                                The charger did not switch on. Please check it.
+                  else:
+                    - action: persistent_notification.create
+                      data:
+                        notification_id: "tibber_prices_ev_{{ charger_switch }}"
+                        title: "⚠️ EV Charging Not Started"
+                        message: >
+                          The charger did not switch on. Please check it.
             - delay: >
-                {{ ((repeat.item.end | as_datetime | as_local
-                | as_timestamp) - (repeat.item.start | as_datetime
-                | as_local | as_timestamp)) | int }}
+                {{ [as_timestamp(repeat.item.end) - as_timestamp(now()), 0] | max | int }}
             - action: switch.turn_off
               target:
                 entity_id: "{{ charger_switch }}"
-    else:
-      - if:
-          - condition: template
-            value_template: "{{ notify_service | length > 0 }}"
-        then:
-          - repeat:
-              for_each: "{{ notify_service.split(',') | map('trim') | reject('eq', '') | list }}"
-              sequence:
-                - action: "{{ repeat.item }}"
-                  data:
-                    title: "🔌 EV Charging"
-                    message: No cheap intervals found in the search window.

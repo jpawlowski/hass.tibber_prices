@@ -778,6 +778,42 @@ def build_response_interval(
     }
 
 
+def price_coverage(
+    coordinator: TibberPricesDataUpdateCoordinator,
+    intervals: list[dict[str, Any]],
+    *,
+    search_end: datetime,
+    deadline: datetime | None,
+    minutes: int | None,
+) -> dict[str, Any]:
+    """
+    Return what every action that searches a range says about how far it could look.
+
+    Asked before tomorrow's prices are published, the best of what is known is not the best there will be, which the
+    caller has to be able to tell.
+
+    Args:
+        coordinator: The coordinator of the target.
+        intervals: The prices the search was made in, in the order of time.
+        search_end: Where the range asked for ends.
+        deadline: By when the job has to be done, None if the caller set no deadline.
+        minutes: How long the job takes, None if nothing was found to say it by.
+
+    """
+    sources = (intervals, (coordinator.data or {}).get("priceInfo") or [])
+    starts = [source[-1]["startsAt"] for source in sources if source]
+    last_start = max(
+        (datetime.fromisoformat(start) if isinstance(start, str) else start for start in starts), default=None
+    )
+    known = interval_end(last_start) if last_start else None
+    latest = shift_real_time(deadline, -timedelta(minutes=minutes)) if deadline and minutes else None
+    return {
+        "prices_known_until": known.astimezone(search_end.tzinfo).isoformat() if known else None,
+        "search_range_covered": known is not None and known.timestamp() >= search_end.timestamp(),
+        "latest_start": latest.isoformat() if latest else None,
+    }
+
+
 def resolve_search_range(
     call_data: dict[str, Any],
     now: datetime,

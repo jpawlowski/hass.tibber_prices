@@ -36,6 +36,10 @@ This is what lets you rehearse an automation against a day whose prices you alre
 
 Leave `view_id` empty for live data. When you do pick a view, `entry_id` is redundant — the view already identifies its home — but harmless as long as the two agree. See [Using a view from an action](time-travel.md#using-a-view-from-an-action) for details.
 
+## Planning before tomorrow's prices are known
+
+Actions that search a range say [how far the prices are known](scheduling-actions.md#how-far-the-prices-are-known), so an automation can tell the best of what is known from the best there is.
+
 ## All Actions at a Glance
 
 ### Scheduling Actions

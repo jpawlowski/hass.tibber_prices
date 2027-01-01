@@ -153,6 +153,37 @@ Your appliance must start its program by itself when the power comes back. Load 
 - With the **Power** sensor, the run ends when the appliance stops drawing power. Without it, the run ends after **Program duration**.
 - With a **Door** contact, opening it ends the reminders. Without one, the notifications have an **Emptied** button.
 
+### Plan before tomorrow's prices are known
+
+Tomorrow's prices are published in the early afternoon. Load the dishwasher at 10:00 with "done by 7 tomorrow", and the night, often the cheapest time, is not priced yet. The appliance blueprints and the EV charging blueprint do not settle for the best of what is known then:
+
+- Where the best time among the known prices has the level cheap or very cheap, they take it. A dishwasher loaded at 09:00, with a cheap stretch at midday, runs at midday.
+- Otherwise they set the start to the latest one that still meets the deadline, and say so.
+- When the prices arrive, they plan again and send the new start. They also look again after a restart of Home Assistant, when you change the deadline helper, and every quarter hour from 13:00 in case the news was missed.
+- If the prices never arrive, or the action fails, the program starts at that latest moment, so it is still done in time.
+- **Start at the latest after** counts from the first plan, not from each new one.
+
+So, unless it is cheap by its level, an hour before the prices are published is passed over in favor of what the night may offer. Where there is no level, for example without enough price history or with a constant price, the blueprints wait too. **No delay** starts at once.
+
+A waiting plan is given up only when you say so:
+
+- **Smart plug:** switching the plug on keeps the plan. It is dropped, with a notification, once a program ran: the power sensor shows it for five minutes, or without a sensor the plug was on for the whole program time.
+- **EV charging:** a charger switched on for less than five minutes keeps the plan, and so does one that was on before the plan was made. With a battery sensor, the level also has to have risen.
+- **Home Connect:** **Finish earlier** and **Finish later** move the time the program is sent at, and keep holding it until then.
+- **This time without dryer** and **This time with dryer** plan the load again. It keeps waiting, with a latest start that leaves time for the dryer or not.
+
+At the latest start something always happens. If a held program cannot be sent, because Remote Start is off, the door is open or the appliance is asleep or not connected, you are told at once; a connection that was just lost gets five minutes to come back. It is still sent if the appliance is ready within the next two hours, and the plan is dropped after that. A plan left over for longer, for example after a long outage, is dropped too. Nothing starts on a later day. A start after the latest one says that the deadline is missed.
+
+For EV charging the car is charged at the latest start even without a plan, when the prices cannot be read or no hours are found. Without a notification service this appears under **Notifications** in Home Assistant.
+
+With the appliance blueprints, a time that was announced as fixed, chosen with a button or sent never moves by itself. If you move your deadline before it, the time stays and you are told that it now ends after the deadline. The smart plug's daily planning time leaves such a time alone too; it is for a new load, and the planning button still plans anew.
+
+A charge that is longer than the EV charging window starts no earlier than the window. The window is the one that starts on the day of the planning time; if that has already ended, it is the next day's. If you change the deadline helper after the charge was planned, it counts from the next plan on.
+
+With a smart plug this needs nothing from you. With Home Connect the appliance cannot move a delayed start once it has it, so the blueprint keeps the program back and sends it later. That needs the **Memory** helper, and Remote Start has to stay on; without the helper the program is sent at once, planned with the prices known then. For EV charging, select an `input_boolean` as **Waiting marker** so a restart takes the waiting plan up again; without it a restart drops the plan.
+
+To build this yourself, see [How far the prices are known](scheduling-actions.md#how-far-the-prices-are-known).
+
 ### Dishwasher: Find Cheapest 2-Hour Window Tonight
 
 The classic use case. Every evening at 20:00, the automation plans when to start the dishwasher overnight.
