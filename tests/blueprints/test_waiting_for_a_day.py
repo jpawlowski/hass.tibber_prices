@@ -761,3 +761,25 @@ async def test_a_waiting_plug_plan_goes_without_the_dryer(
     assert _choice(hass) == 1
     assert _planned_start(hass) == without
     assert not switched
+
+
+@pytest.mark.parametrize(
+    ("earliest_start", "late"),
+    [pytest.param("04:00:00", False, id="only_the_dryer"), pytest.param("06:00:00", True, id="the_program")],
+)
+async def test_a_waiting_plug_plan_keeps_the_earliest_start(
+    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, earliest_start: str, late: bool
+) -> None:
+    """Neither the dryer nor the deadline moves it before the plug may be switched on, and a late end is told."""
+    home, switched = await _setup_plug(
+        hass, tmp_path, freezer, plan_time="11:00:00", earliest_start=earliest_start, followup_minutes=150
+    )
+    Prices(hass)
+    freezer.move_to(MORNING)
+    await home.set("input_button.plan", "2026-12-15T09:00:00+00:00")
+
+    assert _waiting(hass)
+    expected = (MORNING + timedelta(days=1)).replace(hour=int(earliest_start[:2]), minute=0, second=0)
+    assert _planned_start(hass) == expected
+    assert ("after your deadline at 07:00" in home.message) is late
+    assert not switched
