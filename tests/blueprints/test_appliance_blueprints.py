@@ -1481,14 +1481,21 @@ async def test_smart_plug_switches_on_late_after_the_automation_was_off(
 
 
 @pytest.mark.parametrize(
-    ("earliest_start", "switched_on"),
+    ("earliest_start", "search_start", "switched_on"),
     [
-        pytest.param("20:00:00", 1, id="earliest-start-passed"),
-        pytest.param("23:00:00", 0, id="earliest-start-ahead"),
+        pytest.param("20:00:00", "2026-12-14T22:00", 1, id="earliest-start-passed"),
+        pytest.param("23:00:00", "2026-12-14T23:00", 0, id="earliest-start-ahead"),
+        pytest.param("01:00:00", "2026-12-15T01:00", 0, id="after-midnight"),
+        pytest.param("00:00:00", "2026-12-14T22:00", 1, id="any-time"),
     ],
 )
 async def test_smart_plug_skips_the_wait_only_once_it_may_switch_on(
-    hass: HomeAssistant, tmp_path: Path, freezer: FrozenDateTimeFactory, earliest_start: str, switched_on: int
+    hass: HomeAssistant,
+    tmp_path: Path,
+    freezer: FrozenDateTimeFactory,
+    earliest_start: str,
+    search_start: str,
+    switched_on: int,
 ) -> None:
     """Saving too little switches on right away, but never before the earliest start."""
     home, switched = await _setup_plug(hass, tmp_path, freezer, min_savings=12, earliest_start=earliest_start)
@@ -1496,6 +1503,7 @@ async def test_smart_plug_skips_the_wait_only_once_it_may_switch_on(
     await home.set("input_button.plan", "2026-12-14T21:00:00+00:00")
     await home.wait(1)
 
+    assert home.searches[-1]["search_start"].startswith(search_start)
     assert len(switched) == switched_on
 
 

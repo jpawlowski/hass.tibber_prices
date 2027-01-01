@@ -109,7 +109,9 @@ blueprint:
                   - button
         earliest_start:
           name: Earliest start
-          description: The appliance is not switched on before this time.
+          description: >
+            The appliance is not switched on before this time. A time after
+            midnight means the coming night. At 00:00 it may start at any time.
           default: "22:00:00"
           selector:
             time:
@@ -2128,13 +2130,13 @@ actions:
                      if must_finish_by_override and has_value(must_finish_by_override)
                      else must_finish_by) %}
                 {{ (at if at > now() else at + timedelta(days=1)).isoformat() }}
-              # The first moment the plug may be switched on.
+              # The first moment the plug may be switched on: the last earliest start before the deadline, 00:00 for none.
               from_ts: >-
-                {% set earliest = today_at(earliest_start) %}
-                {% if earliest >= as_datetime(deadline) %}
-                  {% set earliest = earliest - timedelta(days=1) %}
-                {% endif %}
-                {{ as_timestamp([earliest, now()] | max) }}
+                {% set from = today_at(earliest_start) %}
+                {% set by = as_local(as_datetime(deadline)) %}
+                {% set at = by.replace(hour=from.hour, minute=from.minute, second=from.second, microsecond=0) %}
+                {% set earliest = at - timedelta(days=1) if at >= by else at %}
+                {{ as_timestamp(now() if from == today_at('00:00') else [earliest, now()] | max) }}
               late_wanted: >-
                 {{ appliance_type in ['washing_machine', 'dryer']
                    if finish_late == 'auto' else finish_late in ['yes', true] }}
@@ -2189,10 +2191,6 @@ actions:
                           search_start=(from | as_datetime | as_local).isoformat(),
                           search_end=((from + block_seconds) | as_datetime | as_local).isoformat()) }}
                 {% else %}
-                  {% set earliest = today_at(earliest_start) %}
-                  {% if earliest >= as_datetime(deadline) %}
-                    {% set earliest = earliest - timedelta(days=1) %}
-                  {% endif %}
                   {% set finish_by = deadline %}
                   {% if latest_ts > 0 and latest_ts + block_seconds < as_timestamp(deadline) %}
                     {% set finish_by = ((latest_ts + block_seconds) | as_datetime | as_local).isoformat() %}
@@ -2201,7 +2199,7 @@ actions:
                     {% set finish_by = (series_end | as_datetime | as_local).isoformat() %}
                   {% endif %}
                   {{ dict(data, must_finish_by=finish_by,
-                          search_start=([earliest, now()] | max).isoformat()) }}
+                          search_start=(from_ts | as_datetime | as_local).isoformat()) }}
                 {% endif %}
           - action: tibber_prices.find_cheapest_block
             data: "{{ query }}"
@@ -2229,11 +2227,12 @@ actions:
                 {{ true if prices is mapping and prices.get('success', false) and prices.get('latest_start')
                    and not prices.get('search_range_covered', true) else false }}
           - variables:
-              # The latest moment to start that still meets the deadline, with the dryer's run behind a washer.
+              # The latest moment to start that still meets the deadline, with the dryer's run behind a washer,
+              # but never before the plug may be switched on.
               safe_start: >-
                 {% set behind = (1 + (dry_minutes | int / 15) | round(0, 'ceil') | int) * 900
                      if appliance_type == 'washing_machine' and dry_minutes | int > 0 and latest_ts == 0 else 0 %}
-                {{ as_timestamp(prices.latest_start) - behind if waitable else 0 }}
+                {{ [as_timestamp(prices.latest_start) - behind, from_ts] | max if waitable else 0 }}
           - variables:
               reason: >-
                 {% if pinned_end > 0 %}pinned
@@ -2515,7 +2514,12 @@ actions:
                   {% set tail = tail ~ ' ' ~ line.format(
                        count=loads_left - 1, time=night_ts | timestamp_custom('%H:%M')) %}
                 {% endif %}
-                {% if hold %}{% set tail = t.waiting.format(time=safe_start | float | timestamp_custom('%H:%M')) %}{% endif %}
+                {% if hold %}
+                  {% set tail = t.waiting.format(time=safe_start | float | timestamp_custom('%H:%M')) %}
+                  {% if safe_start | float + duration_seconds > as_timestamp(deadline) %}
+                    {% set tail = t.late.format(deadline=as_timestamp(deadline) | timestamp_custom('%H:%M')) ~ ' ' ~ tail %}
+                  {% endif %}
+                {% endif %}
                 {{ [head, tail] | select | join(' ') }}
           - variables:
               m_start: "{{ as_timestamp(now()) + start_in }}"

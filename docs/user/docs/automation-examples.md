@@ -149,7 +149,7 @@ These blueprints need no planning time: you select the program, close the door a
 
 Your appliance must start its program by itself when the power comes back. Load it, select the program and leave the plug switched off.
 
-- The plan is made every day at **Planning time**, or when you press the button you select under **Plan now button**. The plug is not switched on before **Earliest start**.
+- The plan is made every day at **Planning time**, or when you press the button you select under **Plan now button**. The plug is not switched on before **Earliest start**. A time after midnight, such as 01:00, means the coming night; at 00:00 it may start at any time.
 - With the **Power** sensor, the run ends when the appliance stops drawing power. Without it, the run ends after **Program duration**.
 - With a **Door** contact, opening it ends the reminders. Without one, the notifications have an **Emptied** button.
 
