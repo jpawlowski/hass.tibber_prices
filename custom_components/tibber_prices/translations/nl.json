@@ -107,7 +107,14 @@
     "override_field_label_min_periods_peak": "Minimale periodes",
     "override_field_label_relaxation_attempts_peak": "Ontspanningspogingen",
     "chart_data_export_status_enabled": "✅ **Status: sensor is ingeschakeld**\n\nDe sensor **Grafiekdata Export** is actief en levert zijn gegevens als attributen. Standaard exporteert hij vandaag en morgen in intervallen van 15 minuten, alleen prijzen.\n\n**Andere gegevens:** roep de actie `tibber_prices.get_chartdata` aan, die elke parameter per aanroep neemt. Het `chart_export`-blok in `configuration.yaml` is verouderd.",
-    "chart_data_export_status_disabled": "❌ **Status: sensor is uitgeschakeld**\n\n**Sensor inschakelen:**\n\n1. Open **Instellingen > Apparaten & diensten > Tibber Prices & Planning**\n2. Kies je woning en zoek **Grafiekdata Export** in het diagnosegedeelte\n3. Schakel de sensor in"
+    "chart_data_export_status_disabled": "❌ **Status: sensor is uitgeschakeld**\n\n**Sensor inschakelen:**\n\n1. Open **Instellingen > Apparaten & diensten > Tibber Prices & Planning**\n2. Kies je woning en zoek **Grafiekdata Export** in het diagnosegedeelte\n3. Schakel de sensor in",
+    "contract_status_none": "Geen actief contract",
+    "contract_status_expired": "Contract verlopen",
+    "contract_status_future": "Contract begint binnenkort",
+    "no_affected_sensors_warning": "⚠️ **Let op:** Er zijn momenteel geen sensoren ingeschakeld waarop deze instellingen van invloed zijn. Schakel eerst relevante sensoren in, zoals *{sensors}*, via **Instellingen > Apparaten & diensten > Tibber Prices & Planning**.",
+    "managed_field_warning": "🔒 **1 veld wordt beheerd door een configuratie-entiteit** (grijs weergegeven). Schakel de entiteit uit om de waarde hier te bewerken, of wijzig deze rechtstreeks via de entiteit.",
+    "managed_fields_warning": "🔒 **{count} velden worden beheerd door configuratie-entiteiten** (grijs weergegeven). Schakel een entiteit uit om de waarde hier te bewerken, of wijzig deze rechtstreeks via de entiteit.",
+    "no_such_date": "niet beschikbaar (deze datum bestaat niet in het doeljaar)"
   },
   "config_subentries": {
     "time_travel": {

@@ -107,7 +107,14 @@
     "override_field_label_min_periods_peak": "Minimum Periods",
     "override_field_label_relaxation_attempts_peak": "Relaxation Attempts",
     "chart_data_export_status_enabled": "✅ **Status: Sensor is enabled**\n\nThe **Chart Data Export** sensor is active and provides its data as attributes. By default it exports today and tomorrow in 15-minute intervals, prices only.\n\n**Other data:** call the `tibber_prices.get_chartdata` action, which takes every parameter per call. The `chart_export` block in `configuration.yaml` is deprecated.",
-    "chart_data_export_status_disabled": "❌ **Status: Sensor is disabled**\n\n**Enable the sensor:**\n\n1. Open **Settings > Devices & services > Tibber Prices & Planning**\n2. Select your home and find **Chart Data Export** in the diagnostic section\n3. Enable the sensor"
+    "chart_data_export_status_disabled": "❌ **Status: Sensor is disabled**\n\n**Enable the sensor:**\n\n1. Open **Settings > Devices & services > Tibber Prices & Planning**\n2. Select your home and find **Chart Data Export** in the diagnostic section\n3. Enable the sensor",
+    "contract_status_none": "No active contract",
+    "contract_status_expired": "Contract expired",
+    "contract_status_future": "Contract starts soon",
+    "no_affected_sensors_warning": "⚠️ **Note:** No sensors affected by these settings are currently enabled. To use these settings, first enable relevant sensors like *{sensors}* in **Settings > Devices & services > Tibber Prices & Planning**.",
+    "managed_field_warning": "🔒 **1 field is managed by a configuration entity** (grayed out). Disable the entity to edit the value here, or change it directly via the entity.",
+    "managed_fields_warning": "🔒 **{count} fields are managed by configuration entities** (grayed out). Disable an entity to edit its value here, or change it directly via the entity.",
+    "no_such_date": "unavailable (no such date in the target year)"
   },
   "config_subentries": {
     "time_travel": {

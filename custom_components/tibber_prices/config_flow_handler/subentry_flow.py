@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 import probatio
 
+from custom_components.tibber_prices.config_flow_handler.language import async_load_dialog_language
 from custom_components.tibber_prices.const import (
     CONF_HEADLESS,
     CONF_REALISTIC_TOMORROW,
@@ -27,7 +28,7 @@ from custom_components.tibber_prices.time_travel import (
     max_selectable_days,
     max_selectable_years,
 )
-from custom_components.tibber_prices.utils.translations import get_custom_translation
+from custom_components.tibber_prices.utils.translations import get_custom_translation, get_translation
 from homeassistant.config_entries import ConfigSubentryFlow, SubentryFlowResult
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -137,7 +138,7 @@ class TibberPricesSubentryFlowHandler(ConfigSubentryFlow):
             step_id="offset",
             data_schema=self._offset_schema(),
             errors=errors,
-            description_placeholders=self._placeholders(),
+            description_placeholders=await self._placeholders(),
         )
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
@@ -175,7 +176,7 @@ class TibberPricesSubentryFlowHandler(ConfigSubentryFlow):
             step_id="reconfigure",
             data_schema=self._offset_schema(subentry.data),
             errors=errors,
-            description_placeholders=self._placeholders(subentry.data),
+            description_placeholders=await self._placeholders(subentry.data),
         )
 
     def _validate(self, offsets: _Offsets) -> dict[str, str]:
@@ -276,7 +277,7 @@ class TibberPricesSubentryFlowHandler(ConfigSubentryFlow):
             }
         )
 
-    def _placeholders(self, current: Any = None) -> dict[str, str]:
+    async def _placeholders(self, current: Any = None) -> dict[str, str]:
         """Provide context for the form description, including a live preview."""
         real_now = self._real_now()
         return {
@@ -284,10 +285,10 @@ class TibberPricesSubentryFlowHandler(ConfigSubentryFlow):
             "max_days": str(max_selectable_days(real_now.date())),
             "max_years": str(max_selectable_years(real_now.date())),
             "retention_days": str(RETENTION_WARNING_DAYS),
-            "preview": self._preview(real_now, current),
+            "preview": await self._preview(real_now, current),
         }
 
-    def _preview(self, real_now: datetime, current: Any) -> str:
+    async def _preview(self, real_now: datetime, current: Any) -> str:
         """
         Render "real time -> shown time" for the currently stored offset.
 
@@ -304,7 +305,8 @@ class TibberPricesSubentryFlowHandler(ConfigSubentryFlow):
 
         shifted = shift.resolve(real_now)
         if shifted is None:
-            return f"{real_now:%Y-%m-%d %H:%M} -> unavailable (no such date in the target year)"
+            language = await async_load_dialog_language(self.hass)
+            return f"{real_now:%Y-%m-%d %H:%M} -> {get_translation(['common', 'no_such_date'], language)}"
         return f"{real_now:%Y-%m-%d %H:%M} -> {shifted:%Y-%m-%d %H:%M}"
 
     def _build_unique_id(self, parent_entry: ConfigEntry, offsets: _Offsets) -> str:
