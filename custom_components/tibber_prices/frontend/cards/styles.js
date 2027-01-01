@@ -13,6 +13,9 @@ export const BASE_STYLE = `
   :host([data-keyboard]) { --focus-ring: 2px solid var(--primary-color, #03a9f4); }
   :host(:not([data-keyboard])) :focus-visible { outline: none; }
   [hidden] { display: none !important; }
+  /* The card picker makes a row of previews as high as its highest card. The cards fill the height they get, as a
+     dashboard wants it, and would be drawn out */
+  :host([data-in-picker]) { height: auto; }
 `;
 
 // The pulsing dot of what's live (now): a ring slowly pulsing out of it, like a live broadcast's

@@ -123,6 +123,23 @@ export class TibberPricesCardBase extends HTMLElement {
   // The cards this one shows in a window, `when` its config asks for it
   static windowCards = [];
 
+  // A subclass with its own connectedCallback calls this one
+  connectedCallback() {
+    this.toggleAttribute("data-in-picker", this._inCardPicker());
+  }
+
+  // Whether this is the card picker's preview, not the one beside a card's editor or on a
+  // dashboard, which show the home's own data: the picker's element surrounds it (the picker sets
+  // no `preview` on the card)
+  _inCardPicker() {
+    let node = this;
+    for (let depth = 0; node && depth < 40; depth += 1) {
+      if (node.localName === "hui-card-picker") return true;
+      node = node.parentNode || node.host;
+    }
+    return false;
+  }
+
   // The price shown (see priceState): the total or the energy price alone, as set
   _priceSource() {
     return this._config.price_source;

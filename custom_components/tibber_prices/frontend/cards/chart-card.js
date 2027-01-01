@@ -26,11 +26,14 @@ import {
   fixedPriceFormat,
   formatPercent,
   homeEntities,
+  isStepInPrice,
   levelColor,
   periodsTouching,
   rankAmong,
   rankText,
   shownChange,
+  shownPrice,
+  stepInPrice,
   storeValue,
   storedValue,
   timeRange,
@@ -1034,6 +1037,7 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
   }
 
   connectedCallback() {
+    super.connectedCallback();
     this._joinCursorGroup();
     // The line of now moves on, and the outlook with it, also while the prices stay the same
     clearInterval(this._ticker);
@@ -2477,7 +2481,13 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     const viewWide = g.viewAverage !== undefined && t.chart.vs_view[this._view];
     const reference = viewWide ? g.viewAverage : d.references[date];
     const change = typeof reference === "number" ? shownChange(slot.price, reference, g.format) : undefined;
-    const percent = change !== undefined ? formatPercent(this._hass.language, change, "always") : "";
+    // The difference in price where a percentage says nothing (around zero)
+    const saysNothing = (base) => isStepInPrice(shownPrice(g.format, base), shownPrice(g.format, slot.price));
+    const changeText = (value, base) =>
+      value !== 0 && saysNothing(base)
+        ? stepInPrice(this._hass, shownPrice(g.format, base), shownPrice(g.format, slot.price), d.unit)
+        : formatPercent(this._hass.language, value, "always");
+    const percent = change !== undefined ? changeText(change, reference) : "";
     const delta = percent
       ? fill((viewWide ? t.chart.vs_view[this._view] : t.detail.pick.vs_day)[d.averageKind], { percent })
       : "";
@@ -2534,9 +2544,10 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
         cls: `period ${period.k}`,
       });
     // A change with its sign, as wide as for three digits whatever it holds, so moving the cursor
-    // doesn't shake the line (wider only from 1000 %); the number counts over, the sign doesn't
+    // doesn't shake the line; the number counts over, the sign doesn't
     const lang = this._hass.language;
-    const changeHtml = (value) => {
+    const changeHtml = (value, base) => {
+      if (value !== 0 && saysNothing(base)) return `<span>${changeText(value, base)}</span>`;
       const plain = formatPercent(lang, Math.abs(value));
       const sign = formatPercent(lang, value, "always").replace(plain, "");
       return steadyText(
@@ -2555,16 +2566,16 @@ export class TibberPricesChartCard extends TibberPricesCardBase {
     const previousText =
       previousChange !== undefined &&
       fill(t.chart.vs_previous[previousKind], {
-        percent: formatPercent(lang, previousChange, "always"),
+        percent: changeText(previousChange, previous),
       });
     // Both comparisons in one chip, each half tinted in its direction: against the average, then
     // against the day before (the half that gives way first where the line is short)
     const parts = [
       delta &&
         deltaShown &&
-        `<span class="part gap" style="--chip:${changeColor(change)}" title="${delta}">${changeHtml(change)} ${d.averageLabel}</span>`,
+        `<span class="part gap" style="--chip:${changeColor(change)}" title="${delta}">${changeHtml(change, reference)} ${d.averageLabel}</span>`,
       previousText &&
-        `<span class="part previous" style="--chip:${changeColor(previousChange)}" title="${previousText} (${t[previousKind]} ${g.format(previous)} ${d.unit})">${changeHtml(previousChange)} ${t.chart.previous_word[previousKind]}</span>`,
+        `<span class="part previous" style="--chip:${changeColor(previousChange)}" title="${previousText} (${t[previousKind]} ${g.format(previous)} ${d.unit})">${changeHtml(previousChange, previous)} ${t.chart.previous_word[previousKind]}</span>`,
     ].filter(Boolean);
     const compareChip = parts.length > 0 && this._chip(parts.join(""), { cls: "compare" });
     // Steady widths first, the level's names and the period that comes and goes last, so nothing

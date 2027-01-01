@@ -475,6 +475,8 @@ if (caseName === "normal") {
     expect("nothing to say with a battery", (await energy({ sources: [{ type: "battery" }] })).note === "");
     // (The picker hands the card its config and `hass`, and never sets `preview`)
     const picked = await energy({ sources: [], picker: true });
+    picked.element.connectedCallback();
+    expect("a preview in the picker is marked", picked.element.getAttribute("data-in-picker") !== null);
     expect("the picker shows an example and says so", picked.note.includes("Example") && picked.element._availableSeries().includes("charge"));
     expect("beside the editor the home's own data", !(await energy({ sources: [], preview: true })).note.includes("Example"));
   } catch (error) {
@@ -542,6 +544,8 @@ if (caseName === "normal") {
     ["equal percentages", later("Thursday from 00:00", "24%"), "en", "hours", night(18.7, 18.65), 12],
     ["the first part that fits", soon("this evening", "20%", "Thursday morning", "24%"), "en", "parts", { 18: 19.5, 24: 24, 30: 18.65 }, 12],
     ["a later part that fits", soon("Thursday night", "20%", "Thursday morning", "24%"), "en", "parts", { 18: 24, 24: 19.5, 30: 18.65 }, 12],
+    ["down to a price below zero", later("today from 15:00", "23 ct"), "en", "hours", { 12: 20, 15: -3 }, 12],
+    ["a percentage that says nothing", later("today from 15:00", "21 ct"), "en", "hours", { 12: 1, 15: -20 }, 12],
     ["German", "Warten lohnt sich: Schon Donnerstag ab 00:00 ist es 20 % günstiger, am günstigsten ab 03:00 (24 %).", "de", "hours", night(19.5, 19.7, 19.6, 18.65), 12],
   ]) {
     attempt(`advice, ${name}`, () => {
@@ -556,6 +560,18 @@ if (caseName === "normal") {
       expect(`advice, nothing cheaper: ${said}`, !said.includes("Waiting pays"));
     });
   }
+}
+
+if (caseName === "normal") {
+  const { fixedPriceFormat, isStepInPrice, shownChange, stepInPrice } = await import(pathToFileURL(path.join(cardsDir, "util.js")));
+  const hass = makeHass(SERIES.normal);
+  const format = fixedPriceFormat(hass, 0);
+  expect("no minus on a price rounded to zero", format(-0.3) === "0" && format(-3) === "-3");
+  expect("a step up from below zero", stepInPrice(hass, -2, 1, "ct/kWh") === "+3 ct");
+  expect("a step down to below zero", stepInPrice({ ...hass, locale: { number_format: "decimal_comma" } }, 0.3, -0.1, "€/kWh") === "\u22120,40 €");
+  expect("a change from zero has a direction", shownChange(-3, 0, format) < 0 && shownChange(0.2, 0, format) === 0);
+  expect("a percentage up to 1000 %", !isStepInPrice(1, 10.9) && isStepInPrice(1, 11));
+  expect("and only between prices above zero, or down to it", isStepInPrice(0, 1) && isStepInPrice(1, -1) && !isStepInPrice(1, 0));
 }
 
 // The time never two bare digits beside a price of two digits; in the details it is the axis below

@@ -17,6 +17,7 @@ import {
   storeValue,
   storedValue,
   timeRange,
+  withoutMinusZero,
 } from "./util.js";
 import { STRINGS, languageStrings } from "./strings.js";
 import { dayBounds, localFloor } from "./time.js";
@@ -379,18 +380,6 @@ function sampleSolar(from, to, now) {
 }
 
 export class TibberPricesEnergyCard extends TibberPricesChartCard {
-  // Whether this is the card picker's preview, not the one beside a card's editor or on a
-  // dashboard, which show the home's own data: the picker's element surrounds it (the picker sets
-  // no `preview` on the card)
-  _inCardPicker() {
-    let node = this;
-    for (let depth = 0; node && depth < 40; depth += 1) {
-      if (node.localName === "hui-card-picker") return true;
-      node = node.parentNode || node.host;
-    }
-    return false;
-  }
-
   setConfig(config) {
     // The defaults where a key is unset (an explicit undefined or null is unset too)
     const merged = { ...config };
@@ -925,7 +914,7 @@ export class TibberPricesEnergyCard extends TibberPricesChartCard {
     const base = !(d.subunit && unit === d.unit);
     const digits = base ? 2 : Math.abs(value) < 10 ? 1 : 0;
     const text = new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: base ? 2 : 0 });
-    return `${text.format(value)} ${unit.split("/")[0]}`;
+    return `${text.format(withoutMinusZero(value, digits))} ${unit.split("/")[0]}`;
   }
 
   // A dot on each solar curve at the cursor's moment. Where the prices are off, the shade of the
