@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from custom_components.tibber_prices.const import DOMAIN
 from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
+from homeassistant.helpers.translation import async_get_translations
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -20,8 +21,6 @@ _LOGGER = logging.getLogger(__name__)
 
 # Maximum number of example sensors to show in warning message
 MAX_EXAMPLE_SENSORS = 3
-# Threshold for using "and" vs "," in formatted names
-NAMES_SIMPLE_JOIN_THRESHOLD = 2
 
 # Mapping of options flow steps to affected sensor keys
 # These are the entity keys (from sensor/definitions.py and binary_sensor/definitions.py)
@@ -196,28 +195,22 @@ def check_relevant_entities_enabled(
     return False, example_sensors
 
 
-def format_sensor_names_for_warning(sensor_keys: list[str]) -> str:
+async def async_get_entity_names(hass: HomeAssistant, entity_keys: list[str], language: str) -> list[str]:
     """
-    Format sensor keys into human-readable names for warning message.
+    Return the names entities have in a language, as Home Assistant shows them.
 
     Args:
-        sensor_keys: List of sensor keys
-
-    Returns:
-        Formatted string like "Best Price Period, Best Price End Time, ..."
+        hass: Home Assistant instance
+        entity_keys: Translation keys of sensors and binary sensors
+        language: The language of the names
 
     """
-    # Convert snake_case keys to Title Case names
-    names = []
-    for key in sensor_keys:
-        # Replace underscores with spaces and title case
-        name = key.replace("_", " ").title()
-        names.append(name)
-
-    if len(names) <= NAMES_SIMPLE_JOIN_THRESHOLD:
-        return " and ".join(names)
-
-    return ", ".join(names[:-1]) + ", and " + names[-1]
+    translations = await async_get_translations(hass, language, "entity", {DOMAIN})
+    prefix = f"component.{DOMAIN}.entity"
+    return [
+        translations.get(f"{prefix}.sensor.{key}.name") or translations.get(f"{prefix}.binary_sensor.{key}.name") or key
+        for key in entity_keys
+    ]
 
 
 def check_chart_data_export_enabled(

@@ -8,10 +8,11 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 from custom_components.tibber_prices.config_flow_handler.entity_check import (
+    async_get_entity_names,
     check_chart_data_export_enabled,
     check_relevant_entities_enabled,
-    format_sensor_names_for_warning,
 )
+from custom_components.tibber_prices.config_flow_handler.language import async_load_dialog_language
 from custom_components.tibber_prices.config_flow_handler.schemas import (
     ConfigOverrides,
     get_best_price_schema,
@@ -82,7 +83,7 @@ from custom_components.tibber_prices.const import (
 from custom_components.tibber_prices.time_travel import entry_log
 from custom_components.tibber_prices.utils.blueprints import async_apply_selection, async_load_selection
 from custom_components.tibber_prices.utils.currency import get_entry_currency
-from custom_components.tibber_prices.utils.translations import async_load_translations, get_translation
+from custom_components.tibber_prices.utils.translations import get_translation
 from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
@@ -198,7 +199,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
             return True
         return False
 
-    def _get_entity_warning_placeholders(self, step_id: str) -> dict[str, str]:
+    async def _get_entity_warning_placeholders(self, step_id: str) -> dict[str, str]:
         """
         Get description placeholders for entity availability warning.
 
@@ -219,12 +220,10 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
             return {"entity_warning": ""}
 
         # Build warning message with example sensor names
-        sensor_names = format_sensor_names_for_warning(example_sensors)
-        return {
-            "entity_warning": f"\n\n⚠️ **Note:** No sensors affected by these settings are currently enabled. "
-            f"To use these settings, first enable relevant sensors like *{sensor_names}* "
-            f"in **Settings → Devices & Services → Tibber Prices → Entities**."
-        }
+        language = await async_load_dialog_language(self.hass)
+        names = await async_get_entity_names(self.hass, example_sensors, language)
+        template = get_translation(["common", "no_affected_sensors_warning"], language)
+        return {"entity_warning": f"\n\n{template.format(sensors=', '.join(names))}"}
 
     def _get_enabled_config_entities(self) -> set[str]:
         """
@@ -312,7 +311,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
         _LOGGER.debug("Active overrides structure: %s", overrides)
         return overrides
 
-    def _get_override_warning_placeholder(self, step_id: str, overrides: ConfigOverrides) -> dict[str, str]:
+    async def _get_override_warning_placeholder(self, step_id: str, overrides: ConfigOverrides) -> dict[str, str]:
         """
         Get description placeholder for config override warning.
 
@@ -349,34 +348,24 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
         override_count = sum(1 for k in enabled_keys if k in keys_to_check)
 
         if override_count > 0:
-            field_word = "field is" if override_count == 1 else "fields are"
-            return {
-                "override_warning": (
-                    f"\n\n🔒 **{override_count} {field_word} managed by configuration entities** "
-                    "(grayed out). Disable the config entity to edit here, "
-                    "or change the value directly via the entity."
-                )
-            }
+            language = await async_load_dialog_language(self.hass)
+            key = "managed_field_warning" if override_count == 1 else "managed_fields_warning"
+            template = get_translation(["common", key], language)
+            return {"override_warning": f"\n\n{template.format(count=override_count)}"}
         return {"override_warning": ""}
 
     async def _get_override_translations(self) -> dict[str, Any]:
         """
         Load override translations from common section.
 
-        Uses the system language setting from Home Assistant.
-        Note: HA Options Flow does not provide user_id in context,
-        so we cannot determine the individual user's language preference.
-
         Returns:
             Dictionary with override_warning_template, override_warning_and,
             and override_field_label_* keys for each config field.
 
         """
-        # Use system language - HA Options Flow context doesn't include user_id
-        language = self.hass.config.language or "en"
+        language = await async_load_dialog_language(self.hass)
         _LOGGER.debug("Loading override translations for language: %s", language)
         translations: dict[str, Any] = {}
-        await async_load_translations(self.hass, language)
 
         # Load template and connector from common section
         template = get_translation(["common", "override_warning_template"], language)
@@ -588,7 +577,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
             step_id="current_interval_price_rating",
             data_schema=get_price_rating_schema(self.config_entry.options),
             errors=errors,
-            description_placeholders=self._get_entity_warning_placeholders("current_interval_price_rating"),
+            description_placeholders=await self._get_entity_warning_placeholders("current_interval_price_rating"),
         )
 
     async def async_step_price_level(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -608,7 +597,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
             step_id="price_level",
             data_schema=get_price_level_schema(self.config_entry.options),
             errors=errors,
-            description_placeholders=self._get_entity_warning_placeholders("price_level"),
+            description_placeholders=await self._get_entity_warning_placeholders("price_level"),
         )
 
     async def async_step_best_price(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -669,8 +658,8 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
             return await self.async_step_init()
 
         overrides = self._get_active_overrides()
-        placeholders = self._get_entity_warning_placeholders("best_price")
-        placeholders.update(self._get_override_warning_placeholder("best_price", overrides))
+        placeholders = await self._get_entity_warning_placeholders("best_price")
+        placeholders.update(await self._get_override_warning_placeholder("best_price", overrides))
 
         # Load translations for override warnings only when overrides are active
         override_translations = await self._get_override_translations() if overrides else {}
@@ -741,8 +730,8 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
             return await self.async_step_init()
 
         overrides = self._get_active_overrides()
-        placeholders = self._get_entity_warning_placeholders("peak_price")
-        placeholders.update(self._get_override_warning_placeholder("peak_price", overrides))
+        placeholders = await self._get_entity_warning_placeholders("peak_price")
+        placeholders.update(await self._get_override_warning_placeholder("peak_price", overrides))
 
         # Load translations for override warnings only when overrides are active
         override_translations = await self._get_override_translations() if overrides else {}
@@ -836,7 +825,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
                 price_unit=price_unit,
             ),
             errors=errors,
-            description_placeholders=self._get_entity_warning_placeholders("price_trend"),
+            description_placeholders=await self._get_entity_warning_placeholders("price_trend"),
         )
 
     async def async_step_chart_data_export(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -860,8 +849,7 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
     async def _get_chart_export_status_info(self, *, is_enabled: bool) -> str:
         """Get the status info block for chart data export sensor."""
         key = "chart_data_export_status_enabled" if is_enabled else "chart_data_export_status_disabled"
-        language = self.hass.config.language or "en"
-        await async_load_translations(self.hass, language)
+        language = await async_load_dialog_language(self.hass)
         return get_translation(["common", key], language) or ""
 
     async def async_step_volatility(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -920,5 +908,5 @@ class TibberPricesOptionsFlowHandler(OptionsFlow):
             step_id="volatility",
             data_schema=get_volatility_schema(self.config_entry.options),
             errors=errors,
-            description_placeholders=self._get_entity_warning_placeholders("volatility"),
+            description_placeholders=await self._get_entity_warning_placeholders("volatility"),
         )

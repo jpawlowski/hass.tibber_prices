@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 import probatio
 
+from custom_components.tibber_prices.config_flow_handler.language import async_load_dialog_language
 from custom_components.tibber_prices.config_flow_handler.options_flow import TibberPricesOptionsFlowHandler
 from custom_components.tibber_prices.config_flow_handler.schemas import (
     get_reauth_confirm_schema,
@@ -197,7 +198,7 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
         new_token_label = (
             get_translation(
                 ["selector", "account_choice", "options", "new_token"],
-                self.hass.config.language,
+                await async_load_dialog_language(self.hass),
             )
             or "Add new Tibber account API token"
         )
@@ -282,6 +283,8 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
         if not available_homes:
             return self.async_abort(reason="already_configured")
 
+        language = await async_load_dialog_language(self.hass)
+
         if user_input is not None:
             selected_home_id = user_input["home_id"]
             selected_home = next((home for home in available_homes if home["id"] == selected_home_id), None)
@@ -299,7 +302,7 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                         [
                             SelectOptionDict(
                                 value=home["id"],
-                                label=self._get_home_title_with_status(home),
+                                label=self._get_home_title_with_status(home, language),
                             )
                             for home in available_homes
                         ]
@@ -314,7 +317,7 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
                         [
                             SelectOptionDict(
                                 value=home["id"],
-                                label=self._get_home_title_with_status(home),
+                                label=self._get_home_title_with_status(home, language),
                             )
                             for home in available_homes
                         ]
@@ -382,7 +385,7 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
         home_options = [
             SelectOptionDict(
                 value=home["id"],
-                label=self._get_home_title_with_status(home),
+                label=self._get_home_title_with_status(home, language),
             )
             for home in available_homes
         ]
@@ -417,19 +420,14 @@ class TibberPricesConfigFlowHandler(ConfigFlow, domain=DOMAIN):
             return "future"
         return "active"
 
-    def _get_home_title_with_status(self, home: dict) -> str:
+    def _get_home_title_with_status(self, home: dict, language: str) -> str:
         """Generate a user-friendly title for a home with subscription status."""
         base_title = self._get_home_title(home)
         status = self._get_subscription_status(home)
 
-        if status == "none":
-            return f"{base_title} ⚠️ (No active contract)"
-        if status == "expired":
-            return f"{base_title} ⚠️ (Contract expired)"
-        if status == "future":
-            return f"{base_title} ⚠️ (Contract starts soon)"
-
-        return base_title
+        if status == "active":
+            return base_title
+        return f"{base_title} ⚠️ ({get_translation(['common', f'contract_status_{status}'], language)})"
 
     @staticmethod
     def _format_city_name(city: str) -> str:

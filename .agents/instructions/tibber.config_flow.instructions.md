@@ -20,3 +20,6 @@ paths:
 - **Range checks** go into `validators/periods.py` (period options) or `validators/thresholds.py` (rating, volatility
   and trend thresholds); `validators/credentials.py` only talks to Tibber.
 - Callers import from the `schemas` and `validators` packages, so export a new function in their `__init__.py`.
+- **Text a flow puts into a dialog itself (placeholders, labels of options) uses `async_load_dialog_language()`**
+  (`language.py`), the language of the person who sees it. `hass.config.language` is only for what is stored, such as
+  titles.

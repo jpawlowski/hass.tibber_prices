@@ -107,7 +107,14 @@
     "override_field_label_min_periods_peak": "Minimiperioder",
     "override_field_label_relaxation_attempts_peak": "Avslappningsförsök",
     "chart_data_export_status_enabled": "✅ **Status: sensorn är aktiverad**\n\nSensorn **Diagramdataexport** är aktiv och ger sina data som attribut. Som standard exporterar den i dag och i morgon i 15-minutersintervall, bara priser.\n\n**Andra data:** anropa åtgärden `tibber_prices.get_chartdata`, som tar alla parametrar vid varje anrop. `chart_export`-blocket i `configuration.yaml` är föråldrat.",
-    "chart_data_export_status_disabled": "❌ **Status: sensorn är avaktiverad**\n\n**Aktivera sensorn:**\n\n1. Öppna **Inställningar > Enheter och tjänster > Tibber Prices & Planning**\n2. Välj ditt hem och hitta **Diagramdataexport** i diagnostikdelen\n3. Aktivera sensorn"
+    "chart_data_export_status_disabled": "❌ **Status: sensorn är avaktiverad**\n\n**Aktivera sensorn:**\n\n1. Öppna **Inställningar > Enheter och tjänster > Tibber Prices & Planning**\n2. Välj ditt hem och hitta **Diagramdataexport** i diagnostikdelen\n3. Aktivera sensorn",
+    "contract_status_none": "Inget aktivt avtal",
+    "contract_status_expired": "Avtalet har löpt ut",
+    "contract_status_future": "Avtalet börjar snart",
+    "no_affected_sensors_warning": "⚠️ **Obs:** Inga sensorer som påverkas av de här inställningarna är aktiverade. Aktivera först relevanta sensorer som *{sensors}* under **Inställningar > Enheter och tjänster > Tibber Prices & Planning** för att använda inställningarna.",
+    "managed_field_warning": "🔒 **1 fält styrs av en konfigurationsentitet** (nedtonat). Avaktivera entiteten för att redigera värdet här, eller ändra det direkt via entiteten.",
+    "managed_fields_warning": "🔒 **{count} fält styrs av konfigurationsentiteter** (nedtonade). Avaktivera en entitet för att redigera dess värde här, eller ändra det direkt via entiteten.",
+    "no_such_date": "inte tillgängligt (datumet finns inte i målåret)"
   },
   "config_subentries": {
     "time_travel": {

@@ -107,7 +107,14 @@
     "override_field_label_min_periods_peak": "Mindestperioden",
     "override_field_label_relaxation_attempts_peak": "Lockerungsversuche",
     "chart_data_export_status_enabled": "✅ **Status: Sensor ist aktiviert**\n\nDer Sensor **Diagramm-Datenexport** ist aktiv und stellt seine Daten als Attribute bereit. Standardmäßig exportiert er heute und morgen in 15-Minuten-Intervallen, nur Preise.\n\n**Andere Daten:** Rufe die Aktion `tibber_prices.get_chartdata` auf, die jeden Parameter pro Aufruf nimmt. Der `chart_export`-Block in der `configuration.yaml` ist abgekündigt.",
-    "chart_data_export_status_disabled": "❌ **Status: Sensor ist deaktiviert**\n\n**Sensor aktivieren:**\n\n1. Öffne **Einstellungen > Geräte & Dienste > Tibber Prices & Planning**\n2. Wähle dein Zuhause und suche **Diagramm-Datenexport** im Diagnosebereich\n3. Aktiviere den Sensor"
+    "chart_data_export_status_disabled": "❌ **Status: Sensor ist deaktiviert**\n\n**Sensor aktivieren:**\n\n1. Öffne **Einstellungen > Geräte & Dienste > Tibber Prices & Planning**\n2. Wähle dein Zuhause und suche **Diagramm-Datenexport** im Diagnosebereich\n3. Aktiviere den Sensor",
+    "contract_status_none": "Kein aktiver Vertrag",
+    "contract_status_expired": "Vertrag abgelaufen",
+    "contract_status_future": "Vertrag beginnt bald",
+    "no_affected_sensors_warning": "⚠️ **Hinweis:** Derzeit ist kein Sensor aktiviert, auf den sich diese Einstellungen auswirken. Um sie zu nutzen, aktiviere zuerst passende Sensoren wie *{sensors}* unter **Einstellungen > Geräte & Dienste > Tibber Prices & Planning**.",
+    "managed_field_warning": "🔒 **1 Feld wird durch eine Konfigurations-Entität gesteuert** (ausgegraut). Deaktiviere die Entität, um den Wert hier zu bearbeiten, oder ändere ihn direkt über die Entität.",
+    "managed_fields_warning": "🔒 **{count} Felder werden durch Konfigurations-Entitäten gesteuert** (ausgegraut). Deaktiviere eine Entität, um ihren Wert hier zu bearbeiten, oder ändere ihn direkt über die Entität.",
+    "no_such_date": "nicht verfügbar (dieses Datum gibt es im Zieljahr nicht)"
   },
   "config_subentries": {
     "time_travel": {
